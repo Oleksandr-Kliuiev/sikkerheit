@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Link } from 'react-router';
 import type { OrganizationOverview } from '../api/types';
 import { useI18n } from '../i18n/i18n';
@@ -40,12 +41,15 @@ export function CustomerCard({ item, state, hero, onOpen }: {
         <meter className="cc-meter" min={0} max={1} low={0.8} high={0.95} optimum={1} value={coverageAt ?? 0} aria-hidden="true" />
         <span>{t('orgs.coverageLine', { coverage: formatPercent(coverageAt, locale, t('common.noData')) })}</span>
       </span>
+      {/* Each part stays whole; the «·» keeps to the part before it, so a line never starts with it. */}
       <span className="cc-meta">
         {[
           t(`connection.status.${m365Status}`),
           lastCollectedAt ? t('overview.lastCollected', { time: formatDateTime(lastCollectedAt, locale) }) : t('overview.neverCollected'),
           t('orgs.devices', { count: activeDevices }),
-        ].join(' · ')}
+        ].map((part, index) => (
+          <Fragment key={part}>{index > 0 && '\u00a0· '}<span className="cc-meta-part">{part}</span></Fragment>
+        ))}
       </span>
       {organization.status !== 'active' && <span className="badge badge-warn cc-status">{t(`orgStatus.${organization.status}`)}</span>}
     </Link>

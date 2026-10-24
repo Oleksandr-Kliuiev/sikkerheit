@@ -1285,6 +1285,10 @@ input[type='radio'] {
   line-height: 1.45;
 }
 
+.cc-meta-part {
+  white-space: nowrap;
+}
+
 .cc-status {
   align-self: flex-start;
 }
