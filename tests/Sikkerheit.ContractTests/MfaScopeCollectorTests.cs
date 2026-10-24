@@ -94,7 +94,7 @@ public sealed class MfaScopeCollectorTests
         var schemas = new ContractSchemas();
         using var configuration = JsonDocument.Parse(new PolicyRules(schemas).DefaultConfiguration);
         var collector = new M365Collector(client, schemas, new CollectorOptions { PerUserMfa = false }, clock);
-        return await collector.CollectAsync(tenant.TenantId, CollectorPolicy.From(configuration.RootElement), new HashSet<Guid>(), TestContext.Current.CancellationToken);
+        return await collector.CollectAsync(tenant.TenantId, CollectorPolicy.From(configuration.RootElement), new HashSet<Guid>(), null, TestContext.Current.CancellationToken);
     }
 
     private sealed class NoDelay : IGraphRateStore

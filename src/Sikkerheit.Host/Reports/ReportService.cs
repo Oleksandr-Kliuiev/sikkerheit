@@ -151,6 +151,8 @@ public sealed class ReportService(DbScopes scopes, IFileStore files, TimeProvide
             report.FailureCode = null;
             report.BlobKey = key;
             report.Snapshot = JsonSerializer.Serialize(snapshot, ApiJson.Options);
+            // Written in the same UPDATE as ready: the row is immutable afterwards (05 «Отчёт и покрытие»).
+            report.Summary = JsonSerializer.Serialize(ReportSummary.From(snapshot), ApiJson.Options);
             report.PolicyVersions = [.. snapshot.PolicyVersions];
         }
         await scope.Db.SaveChangesAsync(ct);

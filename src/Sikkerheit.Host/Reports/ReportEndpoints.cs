@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Sikkerheit.Contracts;
 using Sikkerheit.Host.Data;
@@ -9,10 +10,11 @@ using Sikkerheit.Host.Platform;
 namespace Sikkerheit.Host.Reports;
 
 public sealed record ReportDto(Guid Id, DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, string Timezone, string Language,
-    string State, string Format, string? FailureCode)
+    string State, string Format, string? FailureCode, ReportSummary? Summary)
 {
     public static ReportDto From(Report r) =>
-        new(r.Id, r.PeriodStart, r.PeriodEnd, r.Timezone, r.Language, r.State, r.Format, r.FailureCode);
+        new(r.Id, r.PeriodStart, r.PeriodEnd, r.Timezone, r.Language, r.State, r.Format, r.FailureCode,
+            r.State == "ready" && r.Summary is not null ? JsonSerializer.Deserialize<ReportSummary>(r.Summary, ApiJson.Options) : null);
 }
 
 public sealed record ReportCreateBody(DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, string Format);

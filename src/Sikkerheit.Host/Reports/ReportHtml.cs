@@ -135,16 +135,15 @@ public sealed class ReportHtml
 
     private void Summary()
     {
-        var newCount = _s.Events.Count(e => e.EventType is "opened" or "reopened" && e.Cause == "source_change");
-        var fixedCount = _s.Events.Count(e => e.EventType == "resolved" && e.Cause == "source_change");
+        // The same numbers are Report.summary (05 «Отчёт и покрытие»).
+        var summary = ReportSummary.From(_s);
         _html.Append("<section class=\"summary\" aria-label=\"").Append(E(T("summary"))).Append("\">\n");
-        Card(T("openCritical"), _s.OpenAtEnd.Count(o => o.Severity == "critical").ToString(CultureInfo.InvariantCulture),
-            _s.OpenAtEnd.Any(o => o.Severity == "critical") ? "bad" : "");
-        Card(T("openWarning"), _s.OpenAtEnd.Count(o => o.Severity == "warning").ToString(CultureInfo.InvariantCulture), "");
-        Card(T("newFindings"), newCount.ToString(CultureInfo.InvariantCulture), "");
-        Card(T("fixed"), fixedCount.ToString(CultureInfo.InvariantCulture), "");
-        Card(T("coverageAt"), Percent(_s.Coverage.CoverageAt), "");
-        Card(T("compliance"), Percent(_s.Coverage.Compliance), "");
+        Card(T("openCritical"), summary.OpenCritical.ToString(CultureInfo.InvariantCulture), summary.OpenCritical > 0 ? "bad" : "");
+        Card(T("openWarning"), summary.OpenWarning.ToString(CultureInfo.InvariantCulture), "");
+        Card(T("newFindings"), summary.Opened.ToString(CultureInfo.InvariantCulture), "");
+        Card(T("fixed"), summary.Verified.ToString(CultureInfo.InvariantCulture), "");
+        Card(T("coverageAt"), Percent(summary.CoverageAt), "");
+        Card(T("compliance"), Percent(summary.Compliance), "");
         _html.Append("</section>\n");
     }
 
@@ -199,9 +198,10 @@ public sealed class ReportHtml
 
     private void Findings()
     {
-        var created = _s.Events.Where(e => e.EventType is "opened" or "reopened" && e.Cause == "source_change").ToList();
+        var created = _s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Opened).ToList();
         EventTable(T("newFindings"), created, withEvent: true);
-        EventTable(T("fixed"), _s.Events.Where(e => e.EventType == "resolved" && e.Cause == "source_change").ToList(), withEvent: false);
+        EventTable(T("fixed"), _s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Verified).ToList(),
+            withEvent: false);
         OpenTable(T("criticalNow"), _s.OpenAtEnd.Where(o => o.Severity == "critical").ToList());
         OpenTable(T("ongoing"), _s.OpenAtEnd.Where(o => !o.NewInPeriod).ToList());
         var byCheck = _s.OpenAtEnd.GroupBy(o => o.CheckId).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();

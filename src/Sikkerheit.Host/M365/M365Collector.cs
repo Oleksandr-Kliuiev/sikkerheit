@@ -73,14 +73,22 @@ public sealed partial class M365Collector(GraphClient graph, ContractSchemas sch
     };
 
     public async Task<CollectionOutcome> CollectAsync(Guid tenantId, CollectorPolicy policy,
-        IReadOnlySet<Guid> previouslyPrivileged, CancellationToken ct)
+        IReadOnlySet<Guid> previouslyPrivileged, Func<CollectionProgress, CancellationToken, Task>? progress,
+        CancellationToken ct)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(options.RunTimeout);
         var run = new RunState(clock.GetUtcNow());
+        // The progress of the run before each module, with the modules finished so far (05 «Подключение M365 и сбор»).
+        Task Step(string module) => progress is null
+            ? Task.CompletedTask
+            : progress(new CollectionProgress(CollectionProgress.Collecting, module, new Dictionary<string, string>(run.Modules)),
+                deadline.Token);
         try
         {
+            await Step("tenant");
             await CollectTenantAsync(tenantId, run, deadline.Token);
+            await Step("users");
             await CollectUsersAsync(tenantId, run, deadline.Token);
         }
         catch (GraphTokenException error)
@@ -102,12 +110,19 @@ public sealed partial class M365Collector(GraphClient graph, ContractSchemas sch
 
         try
         {
+            await Step("licenses");
             await CollectLicensesAsync(tenantId, run, deadline.Token);
+            await Step("roles");
             await CollectRolesAsync(tenantId, policy, run, deadline.Token);
+            await Step("auth_methods");
             await CollectMethodsAsync(tenantId, policy, previouslyPrivileged, run, deadline.Token);
+            await Step("security_defaults");
             await CollectSecurityDefaultsAsync(tenantId, run, deadline.Token);
+            await Step("conditional_access");
             await CollectConditionalAccessAsync(tenantId, policy, run, deadline.Token);
+            await Step("authorization_policy");
             await CollectAuthorizationPolicyAsync(tenantId, run, deadline.Token);
+            await Step("per_user_mfa");
             await CollectPerUserMfaAsync(tenantId, policy, run, deadline.Token);
         }
         catch (GraphTokenException error)
@@ -130,7 +145,7 @@ public sealed partial class M365Collector(GraphClient graph, ContractSchemas sch
         {
             if (extensions is not null)
             {
-                var extra = await extensions.CollectAsync(tenantId, policy.ActiveCheckIds, deadline.Token);
+                var extra = await extensions.CollectAsync(tenantId, policy.ActiveCheckIds, Step, deadline.Token);
                 observations.AddRange(extra.Observations);
                 foreach (var (module, status) in extra.Modules) run.Modules[module] = status;
             }

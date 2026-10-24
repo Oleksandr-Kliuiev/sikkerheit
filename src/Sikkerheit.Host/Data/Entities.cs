@@ -118,6 +118,9 @@ public sealed class CollectionRun
     public bool UsersComplete { get; set; }
     public bool? EntraP1 { get; set; }
     public int? PolicyVersion { get; set; }
+
+    /// <summary>Phase and current module while running (05); the database clears it when the run leaves running.</summary>
+    public string? Progress { get; set; }
 }
 
 public sealed class Subject
@@ -224,6 +227,9 @@ public sealed class Report
     public string? BlobKey { get; set; }
     public int[] PolicyVersions { get; set; } = [];
     public string? Snapshot { get; set; }
+
+    /// <summary>The numbers of the summary cards, written from the snapshot with the transition to ready (05).</summary>
+    public string? Summary { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Guid? CreatedBy { get; set; }
 }

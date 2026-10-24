@@ -15,7 +15,9 @@ public sealed class CloudExtensionCollector(GraphClient graph, DefenderEndpointC
         { ["M365-008"] = "intune_devices", ["M365-009"] = "defender_endpoint", ["M365-010"] = "secure_score",
           ["M365-011"] = "application_governance", ["M365-012"] = "application_governance" };
 
-    public async Task<CloudExtensionOutcome> CollectAsync(Guid tenant, IReadOnlySet<string> active, CancellationToken ct)
+    /// <summary>beforeModule reports the progress of the run before a module is read.</summary>
+    public async Task<CloudExtensionOutcome> CollectAsync(Guid tenant, IReadOnlySet<string> active, Func<string, Task>? beforeModule,
+        CancellationToken ct)
     {
         var modules = Checks.Values.Distinct().ToDictionary(m => m, _ => "skipped");
         var observations = new List<JsonObject>();
@@ -36,6 +38,10 @@ public sealed class CloudExtensionCollector(GraphClient graph, DefenderEndpointC
             string? reason = "partial_data";
             if (enabled)
             {
+                if (beforeModule is not null)
+                {
+                    await beforeModule(module);
+                }
                 try
                 {
                     evidence = id switch

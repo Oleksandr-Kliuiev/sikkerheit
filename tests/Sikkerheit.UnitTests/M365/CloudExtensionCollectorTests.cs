@@ -20,7 +20,7 @@ public sealed class CloudExtensionCollectorTests
         using var defenderHandler = new Handler(_ => throw new InvalidOperationException("No request expected"));
         var tokens = new Tokens("graph");
         var collector = Collector(graphHandler, defenderHandler, new(), tokens, new Tokens("mde"));
-        var result = await collector.CollectAsync(Tenant, Active, Ct);
+        var result = await collector.CollectAsync(Tenant, Active, null, Ct);
         Assert.All(result.Modules.Values, status => Assert.Equal("skipped", status));
         Assert.Equal(3, result.Observations.Count);
         Assert.All(result.Observations, o => Assert.Equal("unavailable", o["collectionStatus"]!.GetValue<string>()));
@@ -44,7 +44,7 @@ public sealed class CloudExtensionCollectorTests
             return Json("""{"value":[{"id":"abcdef","aadDeviceId":"22222222-2222-4222-8222-222222222222","lastSeen":"2026-10-20T10:00:00Z","healthStatus":"Active","riskScore":"Low","onboardingStatus":"Onboarded","lastIpAddress":"private-ip"}]}""");
         });
         var collector = Collector(graph, mde, Enabled(), new Tokens("graph-token"), new Tokens("mde-token"));
-        var result = await collector.CollectAsync(Tenant, Active, Ct);
+        var result = await collector.CollectAsync(Tenant, Active, null, Ct);
         Assert.All(result.Modules.Where(pair => pair.Key != "application_governance").Select(pair => pair.Value), status => Assert.Equal("available", status));
         Assert.Equal("skipped", result.Modules["application_governance"]);
         var text = new JsonArray(result.Observations.Select(o => (JsonNode?)o.DeepClone()).ToArray()).ToJsonString();
@@ -62,7 +62,7 @@ public sealed class CloudExtensionCollectorTests
     {
         using var graph = new Handler(_ => new HttpResponseMessage(code) { Content = new StringContent("{}") });
         using var mde = new Handler(_ => Json("""{"value":[]}"""));
-        var result = await Collector(graph, mde, Enabled(), new Tokens("graph"), new Tokens("mde")).CollectAsync(Tenant, Active, Ct);
+        var result = await Collector(graph, mde, Enabled(), new Tokens("graph"), new Tokens("mde")).CollectAsync(Tenant, Active, null, Ct);
         Assert.Equal(status, result.Modules["intune_devices"]);
         Assert.Equal(reason, result.Observations.Single(o => o["checkId"]!.GetValue<string>() == "M365-008")["reasonCode"]!.GetValue<string>());
         Assert.Equal("available", result.Modules["defender_endpoint"]);
@@ -75,7 +75,7 @@ public sealed class CloudExtensionCollectorTests
         using var graph = new Handler(_ => Json("""{"value":[]}"""));
         using var mde = new Handler(_ => Json("""{"value":[],"@odata.nextLink":"https://evil.invalid/api/machines"}"""));
         var result = await Collector(graph, mde, Enabled(), new Tokens("g"), new Tokens("m"))
-            .CollectAsync(Tenant, new HashSet<string> { "M365-009" }, Ct);
+            .CollectAsync(Tenant, new HashSet<string> { "M365-009" }, null, Ct);
         Assert.Equal("partial", result.Modules["defender_endpoint"]);
         Assert.False(result.Observations.Single()["evidence"]!["complete"]!.GetValue<bool>());
         Assert.Equal(1, mde.Count);
@@ -90,7 +90,7 @@ public sealed class CloudExtensionCollectorTests
         using var graph = new Handler(_ => Json($$"""{"value":[{"id":"11111111-1111-4111-8111-111111111111","lastSyncDateTime":"{{date}}","complianceState":"compliant","isEncrypted":true}]}"""));
         using var mde = new Handler(_ => Json("""{"value":[]}"""));
         var result = await Collector(graph, mde, Enabled(), new Tokens("g"), new Tokens("m"))
-            .CollectAsync(Tenant, new HashSet<string> { "M365-008" }, Ct);
+            .CollectAsync(Tenant, new HashSet<string> { "M365-008" }, null, Ct);
         Assert.Null(result.Observations.Single()["evidence"]!["devices"]![0]!["lastSeenAt"]);
     }
 

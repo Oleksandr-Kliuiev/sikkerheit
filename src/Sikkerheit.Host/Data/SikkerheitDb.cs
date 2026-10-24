@@ -65,6 +65,7 @@ public sealed class SikkerheitDb(DbContextOptions<SikkerheitDb> options) : DbCon
             e.ToTable("collection_run");
             e.HasKey(x => new { x.OrganizationId, x.Id });
             e.Property(x => x.Capabilities).HasColumnType("jsonb");
+            e.Property(x => x.Progress).HasColumnType("jsonb");
         });
         model.Entity<Subject>(e => { e.ToTable("subject"); e.HasKey(x => new { x.OrganizationId, x.Id }); });
         model.Entity<Observation>(e =>
@@ -87,6 +88,7 @@ public sealed class SikkerheitDb(DbContextOptions<SikkerheitDb> options) : DbCon
             e.ToTable("report");
             e.HasKey(x => new { x.OrganizationId, x.Id });
             e.Property(x => x.Snapshot).HasColumnType("jsonb");
+            e.Property(x => x.Summary).HasColumnType("jsonb");
         });
         model.Entity<OrganizationExport>(e =>
         {

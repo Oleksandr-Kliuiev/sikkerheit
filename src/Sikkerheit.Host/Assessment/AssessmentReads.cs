@@ -24,6 +24,12 @@ public sealed record CriticalCount(Guid OrganizationId, string CheckId, int Coun
 /// <summary>Open findings of an organization by severity.</summary>
 public sealed record OpenCounts(int Critical, int Warning);
 
+/// <summary>One week [Start, End) of an organization, named by its ISO week key.</summary>
+public sealed record OrganizationWeek(Guid OrganizationId, string Week, DateTimeOffset Start, DateTimeOffset End);
+
+/// <summary>State events of a week by event type and cause, summed over the organizations of the request.</summary>
+public sealed record WeekEventCount(string Week, string EventType, string Cause, int Count);
+
 /// <summary>A subject seen in a period; ActiveAtEnd is false for subjects active only earlier in it.</summary>
 public sealed record SubjectInPeriod(Guid Id, string Type, string Key, string? Name, bool ActiveAtEnd, Guid? DeviceId = null);
 
@@ -140,6 +146,40 @@ public static class FindingHistory
         while (await reader.ReadAsync(ct))
         {
             counts.Add(new CriticalCount(reader.GetGuid(0), reader.GetString(1), reader.GetInt32(2)));
+        }
+        return counts;
+    }
+
+    /// <summary>
+    /// State events of the given weeks of organizations, by week key, type and cause: the same events that
+    /// StateEventsAsync gives the report of that week (05 «Сводка недель по всем клиентам»); only for the read-all scope.
+    /// </summary>
+    public static async Task<IReadOnlyList<WeekEventCount>> WeeklyEventCountsAsync(DbScope all,
+        IReadOnlyList<OrganizationWeek> weeks, CancellationToken ct)
+    {
+        if (weeks.Count == 0)
+        {
+            return [];
+        }
+        await using var command = new NpgsqlCommand("""
+            select w.week, e.event_type, e.cause, count(*)::int
+            from unnest(@org, @week, @start, @end) as w(organization_id, week, period_start, period_end)
+            join finding_event e on e.organization_id = w.organization_id
+             and e.occurred_at >= w.period_start and e.occurred_at < w.period_end
+            where e.event_type = any(@state_events)
+            group by w.week, e.event_type, e.cause
+            order by w.week, e.event_type, e.cause
+            """, all.Connection, all.Transaction);
+        command.Parameters.AddWithValue("org", weeks.Select(w => w.OrganizationId).ToArray());
+        command.Parameters.AddWithValue("week", weeks.Select(w => w.Week).ToArray());
+        command.Parameters.AddWithValue("start", weeks.Select(w => w.Start.ToUniversalTime()).ToArray());
+        command.Parameters.AddWithValue("end", weeks.Select(w => w.End.ToUniversalTime()).ToArray());
+        command.Parameters.AddWithValue("state_events", StateEvents);
+        var counts = new List<WeekEventCount>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            counts.Add(new WeekEventCount(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3)));
         }
         return counts;
     }

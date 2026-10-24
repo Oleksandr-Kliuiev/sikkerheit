@@ -274,6 +274,7 @@ AgentEndpoints.Map(app);
 ReleaseCatalog.Map(app);
 Sikkerheit.Host.Assessment.FindingEndpoints.Map(app);
 ReportEndpoints.Map(app);
+PortfolioEndpoints.Map(app);
 Sikkerheit.Host.Exports.OrganizationExports.Map(app);
 app.MapFallback("/api/{**path}", (HttpContext http) => Problems.Result(http, ProblemCodes.NotFound));
 app.MapFallback("/auth/{**path}", (HttpContext http) => Problems.Result(http, ProblemCodes.NotFound));

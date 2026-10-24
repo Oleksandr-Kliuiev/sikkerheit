@@ -58,12 +58,20 @@ public sealed class M365CollectionJob(DbScopes scopes, M365Collector collector, 
             run.State = "running";
             run.StartedAt = clock.GetUtcNow();
             run.PolicyVersion = policy.Version;
+            // A repeated capture of the job starts the progress again (05 «Подключение M365 и сбор»).
+            run.Capabilities = "[]";
+            run.Progress = null;
             previouslyPrivileged = await M365Evaluator.PreviouslyPrivilegedAsync(start, ct);
             await start.CommitAsync(ct);
         }
 
         var configuration = JsonDocument.Parse(policy.Configuration).RootElement;
-        var outcome = await collector.CollectAsync(tenant, CollectorPolicy.From(configuration), previouslyPrivileged, ct);
+        var outcome = await collector.CollectAsync(tenant, CollectorPolicy.From(configuration), previouslyPrivileged,
+            (progress, token) => ProgressAsync(lease, org, runId, progress, token), ct);
+        if (outcome.State != "failed")
+        {
+            await ProgressAsync(lease, org, runId, new CollectionProgress(CollectionProgress.Assessing, null, outcome.Modules), ct);
+        }
 
         await using var final = await scopes.OrganizationAsync(org, ct);
         if (!await lease.HoldAsync(final, ct))
@@ -125,6 +133,33 @@ public sealed class M365CollectionJob(DbScopes scopes, M365Collector collector, 
         }
         await lease.CompleteAsync(final, ct);
         await final.CommitAsync(ct);
+    }
+
+    /// <summary>
+    /// The progress of the run in a short transaction of the organization (05 «Подключение M365 и сбор»): only while the job
+    /// holds its lease and only for a run that is still running. A lost lease stops the job; another failure of this
+    /// write does not stop the collection.
+    /// </summary>
+    private async Task ProgressAsync(JobLease lease, Guid org, Guid runId, CollectionProgress progress, CancellationToken ct)
+    {
+        try
+        {
+            await using var scope = await scopes.OrganizationAsync(org, ct);
+            if (!await lease.HoldAsync(scope, ct))
+            {
+                throw new JobLeaseLostException();
+            }
+            var json = progress.ProgressJson();
+            var capabilities = progress.CapabilitiesJson();
+            await scope.Db.CollectionRuns.Where(r => r.OrganizationId == org && r.Id == runId && r.State == "running")
+                .ExecuteUpdateAsync(u => u.SetProperty(r => r.Progress, json).SetProperty(r => r.Capabilities, capabilities), ct);
+            await scope.CommitAsync(ct);
+        }
+        catch (Exception error) when (error is not (JobLeaseLostException or OperationCanceledException))
+        {
+            logger.LogWarning(error, "Progress of collection run {RunId} of organization {OrganizationId} was not written",
+                runId, org);
+        }
     }
 
     /// <summary>A periodic job (periodKey = local date) creates the scheduled run unless one is open.</summary>
