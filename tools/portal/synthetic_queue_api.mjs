@@ -52,6 +52,11 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
     'Sletta Regnskap', 'Brattli Transport', 'Hagelund Interiør', 'Sørvik Elektro', 'Kvitstein Sport', 'Åsmyra Gård', 'Nesbu Auto',
     'Lundeby Tannlege', 'Heggli Logistikk'];
   const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  /** A report id of the contract (UUID) from the customer's place, the ISO week and whether it was asked for here. */
+  const reportId = (index, week, asked = false) => {
+    const [year, number] = week.split('-W');
+    return `00000000-0000-4${number.padStart(3, '0')}-${asked ? 'b' : 'a'}${String(Number(year) % 1000).padStart(3, '0')}-${String(index + 1).padStart(12, '0')}`;
+  };
   const orgs = names.map((name, index) => ({
     organization: { id: id(index + 1), name, timezone: 'Europe/Oslo', reportLanguage: 'nb', status: 'active', deletionDueAt: null, createdAt: iso(3000) },
     m365Status: 'active', lastCollectedAt: iso(6 + (index % 4)), openCritical: 0, openWarning: 0, activeDevices: 4 + (index * 7) % 20, coverageAt: 0.98,
@@ -95,6 +100,8 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
   const events = new Map(findings.map((f) => [f.id, [{ id: `${f.id}-o`, occurredAt: f.openedAt, eventType: 'opened', cause: 'source_change',
     assessmentId: null, actorId: null, fromWorkflowState: null, toWorkflowState: null }]]));
   const runs = new Map();
+  // When each run was asked for: kept beside the run, which carries only the fields of the contract.
+  const started = new WeakMap();
   const reports = new Map();
   let verifiedNow = 0;
   const today = new Date();
@@ -131,7 +138,7 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
 
   /** The run as it stands now: queued, then each module in its order, then «assessing», then the result. */
   function advance(run, orgId) {
-    const age = Date.now() - run.startedMs;
+    const age = Date.now() - started.get(run);
     const step = 3200 / READ_ORDER.length;
     const finished = (names) => MODULES.filter((module) => names.includes(module)).map((module) => ({ module, status: 'available' }));
     if (age < 400) return;
@@ -172,7 +179,7 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
     const start = osloMidnight(mondayOf(year, number));
     const end = osloMidnight(new Date(mondayOf(year, number).getTime() + 7 * 86_400_000));
     return orgs.map((o, index) => {
-      const base = { id: `rep-${index}-${week}`, periodStart: start.toISOString(), periodEnd: end.toISOString(), timezone: 'Europe/Oslo',
+      const base = { id: reportId(index, week), periodStart: start.toISOString(), periodEnd: end.toISOString(), timezone: 'Europe/Oslo',
         language: 'nb', format: 'html', failureCode: null };
       const asked = reports.get(`${o.organization.id}:${week}`);
       let list = [];
@@ -227,9 +234,10 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
     m = p.match(/^\/api\/v1\/organizations\/([^/]+)\/collection-runs$/);
     if (m) {
       if (method === 'POST') {
-        const run = { id: `run-${m[1]}`, trigger: 'manual', state: 'queued', queuedAt: new Date().toISOString(), startedAt: null,
-          completedAt: null, failureCode: null, capabilities: [], progress: null, startedMs: Date.now() };
+        const run = { id: id(7000 + orgs.findIndex((item) => item.organization.id === m[1]) + 1), trigger: 'manual', state: 'queued',
+          queuedAt: new Date().toISOString(), startedAt: null, completedAt: null, failureCode: null, capabilities: [], progress: null };
         runs.set(m[1], run);
+        started.set(run, Date.now());
         return json(run, 202);
       }
       const run = runs.get(m[1]);
@@ -240,7 +248,8 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
     if (m && method === 'POST') {
       const body = request.postDataJSON();
       const week = weekKey(isoWeekOfDay(new Date(Date.parse(body.periodStart) + 12 * 3_600_000)));
-      const report = { id: `rep-new-${m[1]}-${week}`, periodStart: body.periodStart, periodEnd: body.periodEnd, timezone: 'Europe/Oslo',
+      const report = { id: reportId(orgs.findIndex((item) => item.organization.id === m[1]), week, true), periodStart: body.periodStart,
+        periodEnd: body.periodEnd, timezone: 'Europe/Oslo',
         language: 'nb', state: 'queued', format: 'html', failureCode: null, summary: null };
       reports.set(`${m[1]}:${week}`, { report, createdMs: Date.now() });
       return json(report, 202);
