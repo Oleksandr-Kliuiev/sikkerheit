@@ -1,5 +1,7 @@
+import { Suspense } from 'react';
 import { NavLink, Outlet, useParams } from 'react-router';
 import { useOrganization } from '../../api/hooks';
+import { ScreenBoundary } from '../../components/ErrorBoundary';
 import { Badge, ErrorMessage, Loading } from '../../components/ui';
 import { M365AssessmentNotice } from '../../components/M365AssessmentNotice';
 import { useI18n } from '../../i18n/i18n';
@@ -44,7 +46,11 @@ export function OrganizationLayout() {
             ))}
           </nav>
           <M365AssessmentNotice organizationId={id} />
-          <Outlet context={organization.data} />
+          <ScreenBoundary>
+            <Suspense fallback={<Loading />}>
+              <Outlet context={organization.data} />
+            </Suspense>
+          </ScreenBoundary>
         </>
       )}
     </>

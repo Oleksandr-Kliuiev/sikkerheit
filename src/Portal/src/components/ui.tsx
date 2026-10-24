@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttribu
 import { ApiError } from '../api/client';
 import { useI18n } from '../i18n/i18n';
 import { prefersReducedMotion } from '../lib/motion';
+import { PanelBoundary } from './ErrorBoundary';
 import { Icon, severityIcon } from './Icon';
 import { ToastOutlet } from './Toasts';
 
@@ -214,8 +215,10 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, v
               <Icon name="close" />
             </button>
           </header>
-          <div className="dialog-body">{children}</div>
-          {footer && <footer ref={footerRef} className="dialog-footer">{footer}</footer>}
+          <PanelBoundary>
+            <div className="dialog-body">{children}</div>
+            {footer && <footer ref={footerRef} className="dialog-footer">{footer}</footer>}
+          </PanelBoundary>
           <ToastOutlet />
         </>
       )}

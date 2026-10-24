@@ -1,15 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { Suspense, useEffect, useMemo } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { post } from '../api/client';
 import { useOrganizations } from '../api/hooks';
+import logoDarkUrl from '../assets/vardahei-logo-dark.png';
 import logoUrl from '../assets/vardahei-logo.png';
 import { useI18n } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
 import { summarize } from '../lib/overview';
 import { usePreferences, type MotionChoice, type ThemeChoice } from '../lib/preferences';
 import { useNow } from '../lib/use-now';
+import { ScreenBoundary } from './ErrorBoundary';
 import { Icon, type IconName } from './Icon';
+import { Loading } from './ui';
 import { LanguageSelect } from './LanguageSelect';
 
 interface Item {
@@ -37,6 +40,16 @@ function closeMenu() {
 }
 
 /** Rail with the Vardahei logo on wide screens, a top bar and bottom tabs on phones; the account menu is a popover. */
+/** The logo in both themes; the dark file keeps the brand colours exact where a CSS filter would only approximate them. */
+function Logo() {
+  return (
+    <span className="brand-logo">
+      <img className="logo-light" src={logoUrl} alt="" width={131} height={30} />
+      <img className="logo-dark" src={logoDarkUrl} alt="" width={131} height={30} />
+    </span>
+  );
+}
+
 export function Layout() {
   const { t } = useI18n();
   const { pathname } = useLocation();
@@ -69,7 +82,7 @@ export function Layout() {
       <a className="skip-link" href="#main">{t('nav.skip')}</a>
       <aside className="rail" aria-label={t('app.name')}>
         <NavLink to="/overview" viewTransition className="brand" aria-label={t('nav.home')}>
-          <span className="brand-logo"><img src={logoUrl} alt="" width={131} height={30} /></span>
+          <Logo />
           <span className="brand-product">{t('app.name')}</span>
         </NavLink>
         <nav className="rail-nav" aria-label={t('nav.main')}>
@@ -82,13 +95,17 @@ export function Layout() {
       <div className="shell-main">
         <header className="topbar">
           <NavLink to="/overview" viewTransition className="brand" aria-label={t('nav.home')}>
-            <span className="brand-logo"><img src={logoUrl} alt="" width={131} height={30} /></span>
+            <Logo />
             <span className="brand-product">{t('app.name')}</span>
           </NavLink>
           <AccountButton className="topbar-account" compact />
         </header>
         <main id="main" className="content" tabIndex={-1}>
-          <Outlet />
+          <ScreenBoundary>
+            <Suspense fallback={<Loading />}>
+              <Outlet />
+            </Suspense>
+          </ScreenBoundary>
         </main>
       </div>
       <nav className="tabbar" aria-label={t('nav.main')}>

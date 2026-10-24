@@ -1,7 +1,7 @@
 /** Local check of «Oversikt», «Problemkø» and the finding panel with a synthetic API: the verified close, a notice
  * above the modal panel, focus after a row leaves, theme and motion settings, the phone sheet, then the layout audit of
  * five screens at four widths in both themes. No Azure, Graph or Atera traffic.
- * Portal: npm run dev -- --host 127.0.0.1 (in src/Portal).
+ * Portal: npm run dev -- --host 127.0.0.1 (in src/Portal). UI_AUDIT_BROWSER=webkit or firefox runs the same in that engine.
  * PLAYWRIGHT_MODULE=/absolute/path/to/playwright UI_AUDIT_MODULE=/absolute/path/to/audit.mjs node tools/portal/audit_overview_queue.mjs
  */
 import { createRequire } from 'node:module';
@@ -11,29 +11,36 @@ import { pathToFileURL } from 'node:url';
 import { createSyntheticApi } from './synthetic_queue_api.mjs';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const { auditPage } = await import(pathToFileURL(process.env.UI_AUDIT_MODULE).href);
+const engine = process.env.UI_AUDIT_BROWSER || 'chromium';
+if (!['chromium', 'webkit', 'firefox'].includes(engine)) throw new Error(`Unknown browser ${engine}`);
 const root = resolve(import.meta.dirname, '../..');
-const out = resolve(root, process.env.UI_AUDIT_OUT || '.dev/portal-overview-queue');
+const out = resolve(root, process.env.UI_AUDIT_OUT || `.dev/portal-overview-queue/${engine}`);
 const base = process.env.UI_AUDIT_BASE || 'http://127.0.0.1:5173';
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) throw new Error('Only a local portal may be audited');
 await mkdir(out, { recursive: true });
 
-const browser = await chromium.launch(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {});
+const browser = await playwright[engine].launch(engine === 'chromium' && process.env.CHROMIUM_EXECUTABLE
+  ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {});
+// Firefox has no mobile emulation; the phone checks then run at the phone width only.
+const phone = engine === 'firefox' ? {} : { isMobile: true, hasTouch: true };
 const checks = [];
 const audits = [];
 const runtimeErrors = [];
 const check = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
 
-async function open(api, options) {
+async function open(api, options, record = true) {
   const context = await browser.newContext(options);
   await context.addInitScript(() => localStorage.setItem('sikkerheit.language', 'nb'));
   await context.route('**/api/v1/**', (route) => api.handle(route));
   // Only Vite and the synthetic API are used.
   await context.route((url) => url.origin !== base, (route) => route.abort());
   const page = await context.newPage();
-  page.on('pageerror', (error) => runtimeErrors.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'error') runtimeErrors.push(message.text().slice(0, 200)); });
+  if (record) {
+    page.on('pageerror', (error) => runtimeErrors.push(error.message));
+    page.on('console', (message) => { if (message.type() === 'error') runtimeErrors.push(message.text().slice(0, 200)); });
+  }
   return { context, page };
 }
 
@@ -99,6 +106,9 @@ async function flow() {
   await menu.getByRole('button', { name: 'Redusert' }).click();
   const chosen = () => page.evaluate(() => document.documentElement.dataset.theme === 'dark' && document.documentElement.dataset.motion === 'reduced');
   check('dark theme and reduced motion on <html>', await chosen());
+  check('dark logo file instead of the light one', await page.locator('.rail .logo-dark').isVisible() && !(await page.locator('.rail .logo-light').isVisible()));
+  check('Manrope is the interface font', await page.evaluate(() => document.fonts.check('600 16px Manrope')
+    && getComputedStyle(document.body).fontFamily.replace(/["']/g, '').startsWith('Manrope')));
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
   check('menu closed by Escape', !(await menu.isVisible()));
@@ -128,11 +138,28 @@ async function flow() {
   await context.close();
 }
 
+/** A malformed record (a finding without a subject) fails only its page: the menu stays and the next page works. */
+async function brokenRecord() {
+  const api = createSyntheticApi({ brokenFinding: true });
+  // React reports the caught error to the console on purpose; this context does not count it.
+  const { context, page } = await open(api, { viewport: { width: 1440, height: 900 } }, false);
+  await page.goto(`${base}/findings`, { waitUntil: 'networkidle' });
+  const failed = page.getByRole('alert').filter({ hasText: 'Denne siden kunne ikke vises.' });
+  await failed.waitFor();
+  check('a malformed record fails only its page', await page.locator('.rail-nav').isVisible());
+  await page.screenshot({ path: resolve(out, 'broken-record.png') });
+  await page.locator('.rail-nav').getByRole('link', { name: /^Oversikt/ }).click();
+  await page.waitForURL('**/overview');
+  await page.locator('.stat').first().waitFor();
+  check('the next page starts clean', await failed.count() === 0);
+  await context.close();
+}
+
 /** On a phone the notice sits above the sheet's actions, clear of its title and close button. */
 async function sheet() {
   for (const width of [390, 320]) {
     const api = createSyntheticApi();
-    const { context, page } = await open(api, { viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+    const { context, page } = await open(api, { viewport: { width, height: 800 }, ...phone });
     await page.goto(`${base}/findings`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Anders Berg mangler registrert MFA-metode' }).click();
     await page.locator('dialog[open]').getByRole('button', { name: 'Ta saken' }).click();
@@ -180,6 +207,7 @@ async function layout() {
 
 try {
   await flow();
+  await brokenRecord();
   await sheet();
   await layout();
 } finally {

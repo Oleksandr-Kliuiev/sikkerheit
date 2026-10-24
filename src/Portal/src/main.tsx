@@ -11,6 +11,7 @@ import './styles/dialogs.css';
 import './styles/workflows.css';
 import './styles/template-library.css';
 import './styles/vardahei.css';
+import { AppBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/Toasts';
 import { bootPreferences, PreferencesProvider } from './lib/preferences';
 
@@ -43,13 +44,15 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
       <I18nProvider>
-        <PreferencesProvider>
-          <ToastProvider>
-            <BrowserRouter>
-              <Root />
-            </BrowserRouter>
-          </ToastProvider>
-        </PreferencesProvider>
+        <AppBoundary>
+          <PreferencesProvider>
+            <ToastProvider>
+              <BrowserRouter>
+                <Root />
+              </BrowserRouter>
+            </ToastProvider>
+          </PreferencesProvider>
+        </AppBoundary>
       </I18nProvider>
     </QueryClientProvider>
   </StrictMode>,

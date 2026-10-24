@@ -2,7 +2,7 @@
  * collection runs for 1.5 s and then resolves the customer's Graph-checked findings (M365 and SYS-007..009), except
  * M365-005, so both the verified close and «still failing» can be played. No backend, no Microsoft traffic.
  */
-export function createSyntheticApi({ role = 'Technician' } = {}) {
+export function createSyntheticApi({ role = 'Technician', brokenFinding = false } = {}) {
   const now = Date.now();
   const iso = (hours) => new Date(now - hours * 3_600_000).toISOString();
   const names = ['Breheim Bygg AS', 'Skarvøy Tannhelse', 'Lysvik Regnskap', 'Myrhaug Transport', 'Granlund Advokater', 'Solbakken Barnehage',
@@ -51,6 +51,8 @@ export function createSyntheticApi({ role = 'Technician' } = {}) {
     freshness: 'fresh', severity, revision: 1, title, recommendation: 'Rett innstillingen hos kunden og be om ny innsamling for å bekrefte.',
     openedAt: iso(openedHours), latestObservedAt: iso(6), assigneeId, dueAt, workflowReason: null, reviewAt: null, workflowDecidedBy: null,
   }));
+  // A record that breaks the contract (no subject), to show that only its page fails.
+  if (brokenFinding) findings.push({ ...findings[findings.length - 1], id: id(199), subject: null, title: 'Ødelagt post' });
   const events = new Map(findings.map((f) => [f.id, [{ id: `${f.id}-o`, occurredAt: f.openedAt, eventType: 'opened', cause: 'source_change',
     assessmentId: null, actorId: null, fromWorkflowState: null, toWorkflowState: null }]]));
   const runs = new Map();

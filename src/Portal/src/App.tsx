@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { lazy } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from './api/client';
 import { useMe } from './api/hooks';
@@ -9,20 +10,24 @@ import { FindingsQueuePage } from './pages/FindingsQueue';
 import { NotFoundPage } from './pages/NotFound';
 import { OrganizationsPage } from './pages/Organizations';
 import { ConsentCompletePage } from './pages/ConsentComplete';
-import { AssessmentsTab } from './pages/organization/AssessmentsTab';
-import { DevicesTab } from './pages/organization/DevicesTab';
 import { FindingsTab } from './pages/organization/FindingsTab';
 import { OrganizationLayout } from './pages/organization/OrganizationLayout';
 import { OverviewTab } from './pages/organization/Overview';
-import { PolicyTab } from './pages/organization/PolicyTab';
-import { ReportsTab } from './pages/organization/ReportsTab';
-import { SettingsTab } from './pages/organization/SettingsTab';
 import { SignInPage } from './pages/SignIn';
-import { StaffPage } from './pages/Staff';
 import { DashboardPage } from './pages/Dashboard';
-import { PolicyTemplateLibrary } from './pages/policy-templates/PolicyTemplateLibrary';
-import { CollectionQualityTab } from './pages/organization/CollectionQualityTab';
-import { WindowsReleasesPage } from './pages/WindowsReleases';
+
+// Pages of the daily work load with the portal; settings, policy and admin pages load on their first visit.
+const AssessmentsTab = lazy(() => import('./pages/organization/AssessmentsTab').then((module) => ({ default: module.AssessmentsTab })));
+const DevicesTab = lazy(() => import('./pages/organization/DevicesTab').then((module) => ({ default: module.DevicesTab })));
+const PolicyTab = lazy(() => import('./pages/organization/PolicyTab').then((module) => ({ default: module.PolicyTab })));
+const ReportsTab = lazy(() => import('./pages/organization/ReportsTab').then((module) => ({ default: module.ReportsTab })));
+const SettingsTab = lazy(() => import('./pages/organization/SettingsTab').then((module) => ({ default: module.SettingsTab })));
+const CollectionQualityTab = lazy(() => import('./pages/organization/CollectionQualityTab')
+  .then((module) => ({ default: module.CollectionQualityTab })));
+const StaffPage = lazy(() => import('./pages/Staff').then((module) => ({ default: module.StaffPage })));
+const PolicyTemplateLibrary = lazy(() => import('./pages/policy-templates/PolicyTemplateLibrary')
+  .then((module) => ({ default: module.PolicyTemplateLibrary })));
+const WindowsReleasesPage = lazy(() => import('./pages/WindowsReleases').then((module) => ({ default: module.WindowsReleasesPage })));
 
 /** The consent return page is public; everything else needs a staff session. */
 export function Root() {
