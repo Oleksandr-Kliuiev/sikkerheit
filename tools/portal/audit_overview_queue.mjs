@@ -1,6 +1,6 @@
 /** Local check of «Oversikt», «Problemkø» and the finding panel with a synthetic API: the verified close, a notice
  * above the modal panel, focus after a row leaves, theme and motion settings, the phone sheet, then the layout audit of
- * five screens at four widths in both themes. No Azure, Graph or Atera traffic.
+ * seven screens (with sign-in and the consent return page) at four widths in both themes. No Azure, Graph or Atera traffic.
  * Portal: npm run dev -- --host 127.0.0.1 (in src/Portal). UI_AUDIT_BROWSER=webkit or firefox runs the same in that engine.
  * PLAYWRIGHT_MODULE=/absolute/path/to/playwright UI_AUDIT_MODULE=/absolute/path/to/audit.mjs node tools/portal/audit_overview_queue.mjs
  */
@@ -39,7 +39,10 @@ async function open(api, options, record = true) {
   const page = await context.newPage();
   if (record) {
     page.on('pageerror', (error) => runtimeErrors.push(error.message));
-    page.on('console', (message) => { if (message.type() === 'error') runtimeErrors.push(message.text().slice(0, 200)); });
+    // A 401 is how the portal learns that there is no session (the sign-in screens); anything else counts.
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().includes('status of 401')) runtimeErrors.push(message.text().slice(0, 200));
+    });
   }
   return { context, page };
 }
@@ -200,6 +203,14 @@ async function layout() {
       audits.push({ name, width, theme, findings: await auditPage(page) });
       await page.screenshot({ path: resolve(out, `${name}-${width}-${theme}.png`), fullPage: true });
       if (act) await page.keyboard.press('Escape');
+    }
+    // The pages before a session: the consent return page and sign-in (the session check answers 401).
+    await page.route('**/api/v1/me', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: '{"code":"session_required"}' }));
+    for (const [name, path] of [['consent', '/consent-complete'], ['signin', '/overview']]) {
+      await page.goto(base + path, { waitUntil: 'networkidle' });
+      await page.locator('.signin-card h1').waitFor();
+      audits.push({ name, width, theme, findings: await auditPage(page) });
+      await page.screenshot({ path: resolve(out, `${name}-${width}-${theme}.png`), fullPage: true });
     }
     await context.close();
   }

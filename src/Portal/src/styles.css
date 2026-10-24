@@ -922,12 +922,25 @@ code,
 
 .signin-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  /* On a narrow phone the language choice moves under the logo instead of pushing the page sideways. */
+  gap: 12px 16px;
 }
 
 .signin-card h1 {
   margin-top: 12px;
+}
+
+@media (max-width: 400px) {
+  .signin {
+    padding: 16px;
+  }
+
+  .signin-card {
+    padding: 20px;
+  }
 }
 
 .dev-signin {
@@ -956,12 +969,13 @@ code,
     padding: 18px 10px 12px;
   }
 
-  .brand {
+  .rail .brand {
     align-items: center;
     padding: 4px 0;
   }
 
-  .brand-logo {
+  /* The collapsed rail keeps the mark only; the sign-in card has room for the whole logo. */
+  .rail .brand-logo {
     width: 43px;
     height: 27px;
   }

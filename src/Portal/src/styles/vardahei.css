@@ -130,6 +130,13 @@ input[type='radio'] {
   max-width: none;
 }
 
+/* The language choice keeps room for its chevron and the longest name («Nynorsk»), also on the sign-in card. */
+.language select {
+  min-width: 9em;
+  padding: 0 32px 0 12px;
+  font-size: 14px;
+}
+
 /* Segmented control: presets of the queue, theme and motion choices */
 .segmented-control {
   display: inline-grid;
