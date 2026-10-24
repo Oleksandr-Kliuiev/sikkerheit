@@ -3147,6 +3147,289 @@
         ]
       }
     },
+    "/api/v1/findings/weekly-summary": {
+      "get": {
+        "operationId": "getFindingWeeklySummary",
+        "summary": "Недельная сводка проблем всех клиентов",
+        "x-phase": "P1",
+        "security": [
+          {
+            "PortalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный результат по семантике 05-data-and-api.md.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingWeeklySummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Seconds before retry."
+              }
+            }
+          },
+          "503": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Seconds before retry."
+              }
+            }
+          }
+        },
+        "description": "Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»). Недели клиентов — в их timezone, только активные клиенты и только числа (05, «Сводка недель по всем клиентам»).",
+        "x-allowed-roles": [
+          "Admin",
+          "Technician",
+          "Reader"
+        ],
+        "parameters": [
+          {
+            "name": "weeks",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 26,
+              "default": 8
+            },
+            "description": "Число недель, последняя — текущая; иначе 422 validation_failed."
+          }
+        ]
+      }
+    },
+    "/api/v1/reports": {
+      "get": {
+        "operationId": "listReportsAcrossOrganizations",
+        "summary": "Отчёты недели всех клиентов",
+        "x-phase": "P1",
+        "security": [
+          {
+            "PortalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный результат по семантике 05-data-and-api.md.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationWeekReportsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Seconds before retry."
+              }
+            }
+          },
+          "503": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Seconds before retry."
+              }
+            }
+          }
+        },
+        "description": "Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»): активные клиенты по имени, у каждого — границы недели в его timezone и её отчёты (05, «Отчёт и покрытие»).",
+        "x-allowed-roles": [
+          "Admin",
+          "Technician",
+          "Reader"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "description": "Непрозрачный cursor, связанный с запросом и фильтром; иначе 400 invalid_cursor."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "week",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 8,
+              "pattern": "^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$"
+            },
+            "description": "ISO-неделя YYYY-Www не позже текущей; иначе 422 validation_failed."
+          }
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/assessments": {
       "get": {
         "operationId": "listAssessments",
@@ -19309,7 +19592,19 @@
               "$ref": "#/components/schemas/Capability"
             },
             "minItems": 0,
-            "maxItems": 14
+            "maxItems": 14,
+            "description": "В running — модули, завершённые к этому моменту, каждый один раз; в итоговом состоянии — итог запуска, а у отменённого и закрытого как зависший — модули, завершённые до этого."
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CollectionRunProgress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ход запуска; только в running (05, «Подключение M365 и сбор»)."
           }
         },
         "required": [
@@ -19320,7 +19615,29 @@
           "startedAt",
           "completedAt",
           "failureCode",
-          "capabilities"
+          "capabilities",
+          "progress"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "running"
+                }
+              },
+              "required": [
+                "state"
+              ]
+            },
+            "else": {
+              "properties": {
+                "progress": {
+                  "type": "null"
+                }
+              }
+            }
+          }
         ]
       },
       "Subject": {
@@ -20415,6 +20732,17 @@
               null
             ],
             "description": "translation_missing — нет перевода; generation_error — сбой генерации по иной причине."
+          },
+          "summary": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReportSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Записывается из снимка вместе с переходом в ready; null у queued и failed и у отчёта ready, сформированного до появления поля: неизменяемую строку не переписывают."
           }
         },
         "required": [
@@ -20425,9 +20753,31 @@
           "language",
           "state",
           "format",
-          "failureCode"
+          "failureCode",
+          "summary"
         ],
-        "description": "Отчёт ready неизменяем: снимок, записанный при генерации, не переписывается, а потерянный файл строится заново из снимка. Отчёт failed повторный createReport ставит в генерацию заново (05, «Отчёт и покрытие»)."
+        "description": "Отчёт ready неизменяем: снимок, записанный при генерации, не переписывается, а потерянный файл строится заново из снимка. Отчёт failed повторный createReport ставит в генерацию заново (05, «Отчёт и покрытие»).",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "ready"
+                }
+              },
+              "required": [
+                "state"
+              ]
+            },
+            "else": {
+              "properties": {
+                "summary": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
       },
       "EnrollmentKeyCreate": {
         "type": "object",
@@ -29634,6 +29984,284 @@
           "devices",
           "qualification"
         ]
+      },
+      "FindingWeek": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "week": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 8,
+            "pattern": "^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$",
+            "description": "ISO-неделя; у каждого клиента — в его timezone."
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "Неделя закончилась у всех учтённых клиентов."
+          },
+          "opened": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "opened и reopened с source_change — «Новые проблемы» отчётов."
+          },
+          "verified": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "resolved с source_change — «Исправленные» отчётов."
+          },
+          "openedOther": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "opened и reopened с rule_change или policy_change."
+          },
+          "closedOther": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Закрытия без засчитывания как исправление: resolved с rule_change, policy_change или applicability_change, policy_changed и subject_retired."
+          }
+        },
+        "required": [
+          "week",
+          "complete",
+          "opened",
+          "verified",
+          "openedOther",
+          "closedOther"
+        ]
+      },
+      "FindingWeeklySummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$"
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FindingWeek"
+            },
+            "minItems": 1,
+            "maxItems": 26
+          }
+        },
+        "required": [
+          "generatedAt",
+          "weeks"
+        ],
+        "description": "Суммы недель по активным клиентам, по порядку, последняя — текущая; только числа (05, «Сводка недель по всем клиентам»)."
+      },
+      "ReportSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "openCritical": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "openWarning": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "opened": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verified": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "coverageAt": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "compliance": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "unavailable": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Пары раздела «Недоступные данные» на конец периода."
+          },
+          "lastRunState": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              null
+            ],
+            "description": "Последний завершённый запуск сбора M365 до конца периода; null — запуска не было."
+          }
+        },
+        "required": [
+          "openCritical",
+          "openWarning",
+          "opened",
+          "verified",
+          "coverageAt",
+          "compliance",
+          "unavailable",
+          "lastRunState"
+        ],
+        "description": "Числа сводки HTML-отчёта из его снимка (05, «Отчёт и покрытие»)."
+      },
+      "OrganizationWeekReports": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "organization": {
+            "$ref": "#/components/schemas/Organization"
+          },
+          "periodStart": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$"
+          },
+          "periodEnd": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$"
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Report"
+            },
+            "minItems": 0,
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "organization",
+          "periodStart",
+          "periodEnd",
+          "reports"
+        ],
+        "description": "Границы недели в timezone клиента — те, что принимает createReport; reports — отчёты этой недели, по одному на язык, новые первыми."
+      },
+      "OrganizationWeekReportsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationWeekReports"
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "CollectionRunProgress": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": [
+              "collecting",
+              "assessing"
+            ]
+          },
+          "module": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "tenant",
+              "licenses",
+              "users",
+              "auth_methods",
+              "roles",
+              "security_defaults",
+              "conditional_access",
+              "authorization_policy",
+              "sign_in_activity",
+              "per_user_mfa",
+              "intune_devices",
+              "defender_endpoint",
+              "secure_score",
+              "application_governance",
+              null
+            ],
+            "description": "Модуль, который читается сейчас."
+          },
+          "modulesTotal": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 14
+          }
+        },
+        "required": [
+          "phase",
+          "module",
+          "modulesTotal"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "phase": {
+                  "const": "collecting"
+                }
+              },
+              "required": [
+                "phase"
+              ]
+            },
+            "then": {
+              "properties": {
+                "module": {
+                  "type": "string"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "module": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ],
+        "description": "collecting — чтение модулей Graph; assessing — модули прочитаны, идёт оценка и запись итога."
       }
     }
   }

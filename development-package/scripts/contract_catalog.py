@@ -231,7 +231,8 @@ AUDIT_READS = ['downloadOrganizationExport', 'listAuditEvents', 'downloadReport'
 # Portal operations outside /organizations/{organizationId}: reads across organizations or staff data.
 CROSS_ORG_OPERATIONS = ['listOrganizations', 'createOrganization', 'listFindingsAcrossOrganizations', 'listStaff',
                         'listPolicyTemplates', 'createPolicyTemplate', 'getPolicyTemplate', 'listPolicyTemplateRevisions',
-                        'createPolicyTemplateRevision', 'previewPolicyTemplate', 'getCurrentStaff', 'listWindowsReleases', 'importWindowsReleases', 'verifyWindowsReleaseMonth']
+                        'createPolicyTemplateRevision', 'previewPolicyTemplate', 'getCurrentStaff', 'listWindowsReleases', 'importWindowsReleases', 'verifyWindowsReleaseMonth',
+                        'getFindingWeeklySummary', 'listReportsAcrossOrganizations']
 # Actions of changeOrganizationLifecycle (OrganizationLifecycleChange.action and audit details).
 LIFECYCLE_ACTIONS = ['disable', 'enable', 'schedule_deletion', 'cancel_deletion']
 # Deletion order of retention_purge (04 «Сроки хранения», 05); keys of RetentionPurgeAuditDetails.deleted.
@@ -245,6 +246,8 @@ AUDIT_DETAILS = {'policy.template_apply': 'PolicyTemplateApplicationAuditDetails
 # Operations accepting Accept-Language and answering with Content-Language.
 LOCALIZED_OPERATIONS = ['listAssessments', 'listFindings', 'listFindingsAcrossOrganizations', 'getFinding',
                         'patchFinding', 'decideFindingRisk']
+# Portal GET operations that answer 422 validation_failed for a query value outside the contract.
+QUERY_VALIDATED_OPERATIONS = ['getFindingWeeklySummary', 'listReportsAcrossOrganizations']
 # Portal GET operations that may answer 409 (resource not ready).
 DOWNLOAD_OPERATIONS = ['downloadReport', 'downloadOrganizationExport']
 # Restrictive security actions written to the append-only security log before commit (04, 06).

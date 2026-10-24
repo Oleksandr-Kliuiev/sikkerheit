@@ -1,6 +1,8 @@
 """OpenAPI operations of the contract: paths, phases, security, responses and headers."""
 from contract_catalog import (ACCEPT_LANGUAGE_MAX, ADMIN_ROLES, AUDIT_READS, CHECK_IDS, DOWNLOAD_OPERATIONS,
-                              LANGUAGES, LOCALIZED_OPERATIONS, READ_ROLES, SUBJECT_TYPES, WORK_ROLES, WORKFLOW_STATES)
+                              LANGUAGES, LOCALIZED_OPERATIONS, QUERY_VALIDATED_OPERATIONS, READ_ROLES, SUBJECT_TYPES,
+                              WORK_ROLES, WORKFLOW_STATES)
+from contract_portal_overview import SUMMARY_DEFAULT_WEEKS, SUMMARY_WEEKS, week_key
 from contract_schemas import ETAG, TIME_UTC, UUID, array, enum, integer, ref, string
 
 AGENT_HOST = 'https://agent.example.invalid'
@@ -84,7 +86,8 @@ def _error_codes(operation_id, kind, has_body, if_match):
     if kind in ('agent', 'agent_bootstrap'):
         return AGENT_SETS.get(operation_id, AGENT_WRITE_SET)
     if kind == 'portal':
-        return PORTAL_GET_SET + (['409'] if operation_id in DOWNLOAD_OPERATIONS else [])
+        return (PORTAL_GET_SET + (['409'] if operation_id in DOWNLOAD_OPERATIONS else [])
+                + (['422'] if operation_id in QUERY_VALIDATED_OPERATIONS else []))
     codes = list(PORTAL_MUTATION_SET)
     if has_body:
         codes += ['413', '415']
@@ -267,6 +270,21 @@ def _finding_paths():
             'listFindingsAcrossOrganizations', 'Очередь проблем всех клиентов', 'P1', 'portal', 200, 'FindingPage',
             roles=READ_ROLES, parameters=PAGE + FINDING_FILTERS, description=(
                 'Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»).'))},
+        '/api/v1/findings/weekly-summary': {'get': operation(
+            'getFindingWeeklySummary', 'Недельная сводка проблем всех клиентов', 'P1', 'portal', 200,
+            'FindingWeeklySummary', roles=READ_ROLES, parameters=[
+                {'name': 'weeks', 'in': 'query',
+                 'schema': integer(1, maximum=SUMMARY_WEEKS, default=SUMMARY_DEFAULT_WEEKS),
+                 'description': 'Число недель, последняя — текущая; иначе 422 validation_failed.'}], description=(
+                'Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»). Недели клиентов — '
+                'в их timezone, только активные клиенты и только числа (05, «Сводка недель по всем клиентам»).'))},
+        '/api/v1/reports': {'get': operation(
+            'listReportsAcrossOrganizations', 'Отчёты недели всех клиентов', 'P1', 'portal', 200,
+            'OrganizationWeekReportsPage', roles=READ_ROLES, parameters=PAGE + [
+                {'name': 'week', 'in': 'query', 'required': True, 'schema': week_key(string),
+                 'description': 'ISO-неделя YYYY-Www не позже текущей; иначе 422 validation_failed.'}], description=(
+                'Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»): активные клиенты по '
+                'имени, у каждого — границы недели в его timezone и её отчёты (05, «Отчёт и покрытие»).'))},
         o + '/assessments': {'get': operation(
             'listAssessments', 'Оценки и основания', 'P1', 'portal', 200, 'AssessmentPage', roles=READ_ROLES,
             parameters=ORG + PAGE + [

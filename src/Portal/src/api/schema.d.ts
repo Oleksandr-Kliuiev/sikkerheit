@@ -304,6 +304,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/findings/weekly-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Недельная сводка проблем всех клиентов
+         * @description Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»). Недели клиентов — в их timezone, только активные клиенты и только числа (05, «Сводка недель по всем клиентам»).
+         */
+        get: operations["getFindingWeeklySummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Отчёты недели всех клиентов
+         * @description Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»): активные клиенты по имени, у каждого — границы недели в его timezone и её отчёты (05, «Отчёт и покрытие»).
+         */
+        get: operations["listReportsAcrossOrganizations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/assessments": {
         parameters: {
             query?: never;
@@ -2865,8 +2905,11 @@ export interface components {
              * @enum {string|null}
              */
             failureCode: "consent_missing" | "tenant_mismatch" | "credential_error" | "cancelled" | "run_timeout" | "temporary_error" | null;
+            /** @description В running — модули, завершённые к этому моменту, каждый один раз; в итоговом состоянии — итог запуска, а у отменённого и закрытого как зависший — модули, завершённые до этого. */
             capabilities: components["schemas"]["Capability"][];
-        };
+            /** @description Ход запуска; только в running (05, «Подключение M365 и сбор»). */
+            progress: components["schemas"]["CollectionRunProgress"] | null;
+        } & unknown;
         Subject: {
             /** @enum {string} */
             type: "tenant" | "user" | "device" | "volume" | "organization";
@@ -3010,7 +3053,9 @@ export interface components {
              * @enum {string|null}
              */
             failureCode: "translation_missing" | "generation_error" | null;
-        };
+            /** @description Записывается из снимка вместе с переходом в ready; null у queued и failed и у отчёта ready, сформированного до появления поля: неизменяемую строку не переписывают. */
+            summary: components["schemas"]["ReportSummary"] | null;
+        } & unknown;
         EnrollmentKeyCreate: {
             label: string;
         };
@@ -6130,6 +6175,66 @@ export interface components {
             devices: components["schemas"]["DeviceCompatibility"][];
             qualification: components["schemas"]["CheckQualification"][];
         };
+        FindingWeek: {
+            /** @description ISO-неделя; у каждого клиента — в его timezone. */
+            week: string;
+            /** @description Неделя закончилась у всех учтённых клиентов. */
+            complete: boolean;
+            /** @description opened и reopened с source_change — «Новые проблемы» отчётов. */
+            opened: number;
+            /** @description resolved с source_change — «Исправленные» отчётов. */
+            verified: number;
+            /** @description opened и reopened с rule_change или policy_change. */
+            openedOther: number;
+            /** @description Закрытия без засчитывания как исправление: resolved с rule_change, policy_change или applicability_change, policy_changed и subject_retired. */
+            closedOther: number;
+        };
+        /** @description Суммы недель по активным клиентам, по порядку, последняя — текущая; только числа (05, «Сводка недель по всем клиентам»). */
+        FindingWeeklySummary: {
+            /** Format: date-time */
+            generatedAt: string;
+            weeks: components["schemas"]["FindingWeek"][];
+        };
+        /** @description Числа сводки HTML-отчёта из его снимка (05, «Отчёт и покрытие»). */
+        ReportSummary: {
+            openCritical: number;
+            openWarning: number;
+            opened: number;
+            verified: number;
+            coverageAt: number | null;
+            compliance: number | null;
+            /** @description Пары раздела «Недоступные данные» на конец периода. */
+            unavailable: number;
+            /**
+             * @description Последний завершённый запуск сбора M365 до конца периода; null — запуска не было.
+             * @enum {string|null}
+             */
+            lastRunState: "completed" | "partial" | "failed" | null;
+        };
+        /** @description Границы недели в timezone клиента — те, что принимает createReport; reports — отчёты этой недели, по одному на язык, новые первыми. */
+        OrganizationWeekReports: {
+            organization: components["schemas"]["Organization"];
+            /** Format: date-time */
+            periodStart: string;
+            /** Format: date-time */
+            periodEnd: string;
+            reports: components["schemas"]["Report"][];
+        };
+        OrganizationWeekReportsPage: {
+            items: components["schemas"]["OrganizationWeekReports"][];
+            nextCursor: string | null;
+        };
+        /** @description collecting — чтение модулей Graph; assessing — модули прочитаны, идёт оценка и запись итога. */
+        CollectionRunProgress: {
+            /** @enum {string} */
+            phase: "collecting" | "assessing";
+            /**
+             * @description Модуль, который читается сейчас.
+             * @enum {string|null}
+             */
+            module: "tenant" | "licenses" | "users" | "auth_methods" | "roles" | "security_defaults" | "conditional_access" | "authorization_policy" | "sign_in_activity" | "per_user_mfa" | "intune_devices" | "defender_endpoint" | "secure_score" | "application_governance" | null;
+            modulesTotal: number;
+        } & unknown;
     };
     responses: never;
     parameters: never;
@@ -8093,6 +8198,189 @@ export interface operations {
             };
             /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getFindingWeeklySummary: {
+        parameters: {
+            query?: {
+                /** @description Число недель, последняя — текущая; иначе 422 validation_failed. */
+                weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingWeeklySummary"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listReportsAcrossOrganizations: {
+        parameters: {
+            query: {
+                /** @description Непрозрачный cursor, связанный с запросом и фильтром; иначе 400 invalid_cursor. */
+                cursor?: string;
+                limit?: number;
+                /** @description ISO-неделя YYYY-Www не позже текущей; иначе 422 validation_failed. */
+                week: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationWeekReportsPage"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

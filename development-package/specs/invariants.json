@@ -3985,6 +3985,144 @@
         "reasonCode": "permission_denied"
       },
       "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-248",
+      "rule": "Сводка недель относит событие к ISO-неделе в timezone клиента с границами его недельного отчёта, поэтому opened и verified завершённой недели равны сумме «Новых проблем» и «Исправленных» отчётов клиентов.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сводка недель по всем клиентам"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Событие opened в понедельник 00:30 Europe/Oslo, то есть в воскресенье по UTC.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-249",
+      "rule": "В verified входят только resolved с source_change; resolved с rule_change, policy_change или applicability_change, policy_changed и subject_retired считаются в closedOther.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сводка недель по всем клиентам"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Проблема закрыта как неприменимая (resolved, applicability_change).",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-250",
+      "rule": "Недельная сводка и отчёты недели учитывают только клиентов в статусе active; сводка содержит только числа, без имён клиентов, субъектов и идентификаторов.",
+      "sourceDoc": {
+        "file": "02-architecture-and-stack.md",
+        "section": "Разделение клиентов"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "События и отчёт отключённого клиента за неделю.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-251",
+      "rule": "getFindingWeeklySummary принимает weeks только от 1 до 26.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "API портала"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "weeks=27.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-252",
+      "rule": "listReportsAcrossOrganizations принимает только существующую ISO-неделю не позже текущей.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сводка недель по всем клиентам"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "week=2026-W54 или неделя после текущей.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-253",
+      "rule": "Cursor listReportsAcrossOrganizations связан с неделей: cursor другой недели отклоняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "API портала"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Cursor недели 2026-W41 в запросе недели 2026-W42.",
+      "expectedError": {
+        "http": 400,
+        "code": "invalid_cursor"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-254",
+      "rule": "Отчёт получает summary из снимка в той же транзакции, что и переход в ready, и summary совпадает со сводкой HTML; переход в ready без summary отклоняет база, summary готового отчёта не переписывается.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "UPDATE report SET state = ready без summary.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-255",
+      "rule": "progress есть только у запуска running: при выходе из running база обнуляет его при любом завершении, отмене и закрытии зависшего запуска.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Подключение M365 и сбор"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Подключение отключено во время сбора, запуск отменён.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-04"
+    },
+    {
+      "id": "INV-256",
+      "rule": "Ход сбора пишется только при удержании аренды задания и только для запуска running: он не меняет отменённый запуск и TenantConnection.capabilities, а в пределах попытки задания завершённые модули не повторяются и не исчезают.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Подключение M365 и сбор"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Запись хода после отмены запуска и после потери аренды.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-04"
     }
   ]
 }

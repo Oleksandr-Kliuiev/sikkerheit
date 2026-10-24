@@ -11,7 +11,7 @@
 | policy_revision | organizationId, version, effectiveFrom, createdAt, createdBy, configuration | Неизменяема; хранится, пока на неё ссылаются сохраняемые записи, но не меньше 12 месяцев. Номер следующей версии хранит организация; после восстановления базы он переходит на следующую эпоху (`06`, «Резервное копирование и восстановление»). Структура — подраздел «Политика клиента» |
 | tenant_connection | organizationId, status (not_connected, consent_pending, active, disconnected), entraTenantId, tenantDisplayName, primaryDomain, pendingTenantId, pendingExpiresAt, entraP1, connectedAt, connectedBy, disconnectedAt, lastCollectedAt, lastCollectionState | Одна на организацию. `entraTenantId` уникален среди подключений `active` всех организаций (частичный уникальный индекс). Автомат — раздел «Подключение M365 и сбор» |
 | idempotency_record | organizationId, operationId, key, requestHash, responseStatus, resultId, createdAt, expiresAt | Повтор операций портала с `idempotencyKey`: тот же ключ и `requestHash` в течение 24 часов возвращают прежний результат, тот же ключ с другим телом — 409 `idempotency_conflict`. Удаляется через 7 суток |
-| collection_run | organizationId, id, trigger (scheduled, manual), state (queued, running, completed, partial, failed), queuedAt, startedAt, completedAt, failureCode, capabilities, usersComplete | Не больше одного запуска в `queued` или `running` на организацию (частичный уникальный индекс) |
+| collection_run | organizationId, id, trigger (scheduled, manual), state (queued, running, completed, partial, failed), queuedAt, startedAt, completedAt, failureCode, capabilities, usersComplete, progress | Не больше одного запуска в `queued` или `running` на организацию (частичный уникальный индекс). `progress` есть только в `running`: выход из него обнуляет поле триггером базы |
 | subject | organizationId, id, type (tenant, user, device, volume), key, displayName, deviceId, firstSeenAt, lastSeenAt, retiredAt | Unique(organizationId, type, key). Ключ — подраздел «Субъекты и идентичность устройства». `displayName` — UPN пользователя или имя ПК, недоверенная строка |
 | device | organizationId, id, displayName, status (active, revoked), installationId, machineFingerprintHash, publicKeyJwk, keyThumbprint, keyProtection, identityState, identityConflictAt, conflictKind (fingerprint, key), conflictFingerprintHash, conflictPublicKeyJwk, conflictDisplayName, clockStatus, enrollmentKeyId, enrolledAt, lastSeenAt, lastFullScanAt, lastAcceptedSequence, projectionSequence, projectionCompletedAt, agentVersion, configSchemaVersion, supportedCheckIds, capabilitiesObservedAt, telemetry, rebootEpisodeSince, rebootEpisodeBootAt | P2. `installationId` уникален среди неудалённых устройств организации, включая отозванные; `keyThumbprint` уникален глобально. Строка устройства — точка сериализации приёма пакетов и заданий по субъектам устройства (`SELECT … FOR UPDATE`). `telemetry` — счётчики последнего check-in. Признак `dormant` в API вычисляется: последний check-in старше 14 суток |
 | device_presence | organizationId, deviceId, day | P2. Unique(deviceId, day): сутки UTC, в которые был check-in или принятый пакет. Основа знаменателя покрытия Windows за период и NFR-02 |
@@ -27,7 +27,7 @@
 | finding | organizationId, id, subjectId, checkId, technicalState, workflowState, severity, assigneeId, dueAt, workflowReason, reviewAt, workflowDecidedBy, revision, openedAt, resolvedAt | Unique(organizationId, subjectId, checkId). Создаётся только для режима `assessed` |
 | finding_event | organizationId, findingId, id, eventType, cause, assessmentId, actorId, fromWorkflowState, toWorkflowState, occurredAt | Неизменяемы: UPDATE у роли приложения отозван. Допустимые сочетания — подраздел «Допустимые сочетания eventType и cause»; `actorId` не null тогда и только тогда, когда `cause=manual_action` |
 | risk_decision | organizationId, id, findingId, decision (risk_accepted, suppressed, withdrawn), reason, reviewAt, decidedBy, decidedAt, findingEventId | Неизменяемая запись каждого решения `decideFindingRisk`, созданная в одной транзакции с его событием `workflow_changed`/`manual_action`; UPDATE у роли приложения отозван. Подраздел «Автомат workflowState» |
-| report | organizationId, id, periodStart, periodEnd, timezone, language, format, state, failureCode, blobKey, policyVersions, snapshot | Unique(organizationId, periodStart, language). При переходе в `ready` записывается неизменяемый снимок, и строку `ready` изменить нельзя: UPDATE отклоняет триггер базы. Опубликованный отчёт не пересчитывается. Подраздел «Отчёт и покрытие» |
+| report | organizationId, id, periodStart, periodEnd, timezone, language, format, state, failureCode, blobKey, policyVersions, snapshot, summary | Unique(organizationId, periodStart, language). При переходе в `ready` записываются неизменяемый снимок и `summary`, и строку `ready` изменить нельзя: UPDATE отклоняет триггер базы. Опубликованный отчёт не пересчитывается. Подраздел «Отчёт и покрытие» |
 | organization_export | organizationId, id, state (queued, ready, failed, expired), blobKey, createdAt, expiresAt, requestedBy | Файл хранится 7 дней и выдаётся только через сервис |
 | audit_event | organizationId, id, occurredAt, actorType (staff, device, system), actorId, action, targetType, targetId, outcome, correlationId, details | Клиентская таблица под RLS; UPDATE у роли приложения отозван. `details` — закрытая структура для трёх действий (`organization.lifecycle_change`, `finding.assignment_change`, `retention.purge_summary`), для остальных null |
 | job | id, type, organizationId, inputId, periodKey, state, leaseOwner, leaseToken, leaseUntil, attempts, nextAttemptAt | Платформенная таблица. Unique(type, organizationId, coalesce(inputId, periodKey)) NULLS NOT DISTINCT: задания без организации тоже уникальны. Раздел «Фоновые задания и планировщик» |
@@ -200,6 +200,8 @@ WIN-012…014 добавлены в рабочую 0.3.3 как необязат
   - `temporary_error` — остальные сбои.
 
   Failed-запуск наблюдений не пишет, поднимает оповещение и попадает в ежедневную сводку.
+
+**Ход запуска.** `CollectionRun.progress` есть только у запуска `running`. Фаза `collecting` — читаются модули Graph, `module` — модуль, который читается сейчас; фаза `assessing` — модули прочитаны, идёт финальная транзакция. Пока запуск `running`, `capabilities` содержит модули, завершённые к этому моменту, каждый один раз, и в пределах попытки задания их число не убывает; повторный захват задания начинает ход заново с пустого списка. Ход пишется перед каждым модулем короткой транзакцией в области организации, только при удержании аренды задания и только для запуска в `running`: потеря аренды прерывает задание, а иной сбой записи хода сбор не прерывает. Итог запуска и `TenantConnection.capabilities` пишет финальная транзакция; отменённый запуск и запуск, закрытый как зависший, сохраняют модули, завершённые до этого. При выходе из `running` — итог, отмена, закрытие зависшего запуска — триггер базы обнуляет `progress`. Наблюдения и оценки ход не содержит: только имена и статусы модулей.
 
 Наблюдения запуска:
 
@@ -542,16 +544,18 @@ Check-in сравнивает `CheckIn.observedAt` со временем сер�
 | startTenantConsent | POST `{org}/m365-connection/consent` | A | Тело `tenantHint`; ссылка только для ожидаемого tenant, действует 7 суток | 201 ConsentStart |
 | verifyTenantConnection | POST `{org}/m365-connection/verify` | A | Повтор после успеха возвращает активное подключение | 200 TenantConnection |
 | disconnectTenant | POST `{org}/m365-connection/disconnect` | A | Идемпотентно; сначала журнал безопасности | 200 TenantConnection |
-| listCollectionRuns | GET `{org}/collection-runs` | A, T, R | cursor | 200 CollectionRunPage |
+| listCollectionRuns | GET `{org}/collection-runs` | A, T, R | cursor; у `running` — `progress` и уже завершённые модули | 200 CollectionRunPage |
 | requestCollection | POST `{org}/collection-runs` | A, T | `idempotencyKey`; незавершённый запуск объединяет запросы | 202 CollectionRun |
 | listFindingsAcrossOrganizations | GET `/api/v1/findings` | A, T, R | cursor; область чтения всех организаций; фильтры как у listFindings; `Accept-Language` | 200 FindingPage |
+| getFindingWeeklySummary | GET `/api/v1/findings/weekly-summary` | A, T, R | `weeks` от 1 до 26, по умолчанию 8, иначе 422 `validation_failed`; область чтения всех организаций; только числа, подраздел «Сводка недель по всем клиентам» | 200 FindingWeeklySummary |
 | listAssessments | GET `{org}/assessments` | A, T, R | cursor; фильтры `subjectType`, `subjectKey`, `checkId`, `scope` (current или all); `Accept-Language` | 200 AssessmentPage |
 | listFindings | GET `{org}/findings` | A, T, R | Фильтры `technicalState`, `freshness`, `severity`, `checkId`, `workflowState` (несколько значений через запятую); `Accept-Language` | 200 FindingPage |
 | getFinding | GET `{org}/findings/{findingId}` | A, T, R | `Accept-Language` | 200 Finding + ETag |
 | patchFinding | PATCH `{org}/findings/{findingId}` | A, T | `If-Match` обязателен; `Accept-Language` | 200 Finding + ETag |
 | decideFindingRisk | POST `{org}/findings/{findingId}/risk-decisions` | A | `If-Match` обязателен; `Accept-Language`; запись `risk_decision` | 200 Finding + ETag |
 | listFindingEvents | GET `{org}/findings/{findingId}/events` | A, T, R | cursor | 200 FindingEventPage |
-| listReports | GET `{org}/reports` | A, T, R | cursor | 200 ReportPage |
+| listReports | GET `{org}/reports` | A, T, R | cursor; `summary` у `ready` | 200 ReportPage |
+| listReportsAcrossOrganizations | GET `/api/v1/reports` | A, T, R | cursor связан с неделей; обязательный `week`: существующая ISO-неделя не позже текущей, иначе 422 `validation_failed`; область чтения всех организаций; активные клиенты по имени | 200 OrganizationWeekReportsPage |
 | createReport | POST `{org}/reports` | A, T | Только завершённая неделя; один отчёт на неделю и язык: повтор возвращает существующий, `failed` ставит в генерацию заново, `ready` не меняет | 202 Report |
 | downloadReport | GET `{org}/reports/{reportId}/download` | A, T, R | Аудит каждого чтения | 200 только `text/html` |
 | createEnrollmentKey | POST `{org}/enrollment-keys` | A | Секрет показывается один раз; не больше двух активных ключей | 201 EnrollmentKey |
@@ -613,6 +617,8 @@ Check-in сравнивает `CheckIn.observedAt` со временем сер�
 
 Поэтому смена ролей, исключений и политики, возврат субъекта и удаление evidence после генерации не меняют показатели закрытой недели. Строку `ready` изменить нельзя: UPDATE отклоняет триггер базы, а отдельной исправленной редакции отчёта в P1 нет. Если файл в Blob потерян, при выдаче он строится заново из снимка; заголовки и рекомендации берутся при этом из текстов текущей версии правил.
 
+**Сводка отчёта.** В той же транзакции, что и переход в `ready`, сервис записывает `Report.summary` — числа карточек сводки HTML, посчитанные из снимка той же функцией, что строит HTML: открытые `critical` и `warning` на конец периода, «Новые проблемы», «Исправленные», `coverageAt`, compliance, число пар «Недоступных данных» и итог последнего завершённого запуска сбора M365 до конца периода. У `queued` и `failed` поле равно `null`. У отчёта `ready`, сформированного до появления поля, оно тоже `null`: строку `ready` не переписывают. Каждый новый переход в `ready` без `summary` база отклоняет.
+
 Содержание отдельно для Microsoft 365 и Windows:
 
 - **Новые проблемы** — `opened` и `reopened` с `source_change`.
@@ -663,6 +669,19 @@ Informational исключаются из числителя и знаменат
 - unknown — 2, stale — 0.
 
 Informational, not_applicable и принятые риски не скрывают недостаток покрытия. Compliance не означает вероятность безопасности и не сравнивается между разными версиями политик без пояснения.
+
+### Сводка недель по всем клиентам
+
+`getFindingWeeklySummary` складывает недели клиентов в статусе `active`. Неделя клиента — ISO-неделя в его timezone с границами его недельного отчёта, поэтому числа завершённой недели равны сумме отчётов клиентов. Для каждой недели:
+
+- `opened` — `opened` и `reopened` с `source_change`, «Новые проблемы» отчёта;
+- `verified` — `resolved` с `source_change`, «Исправленные» отчёта;
+- `openedOther` — `opened` и `reopened` с `rule_change` или `policy_change`;
+- `closedOther` — закрытия без засчитывания как исправление: `resolved` с `rule_change`, `policy_change` или `applicability_change`, `policy_changed` и `subject_retired`.
+
+Последняя из `weeks` недель — самая поздняя текущая неделя среди клиентов; без клиентов недели считаются по UTC. `complete` истинно, когда неделя закончилась у всех учтённых клиентов. События хранятся 12 месяцев (`04`, «Сроки хранения»), поэтому 26 недель всегда полны. Ответ содержит только числа, без имён клиентов, субъектов и идентификаторов. Клиент, сменивший timezone, считается по новому: границы его прошлых недель в сводке могут отличаться от его прежних отчётов.
+
+`listReportsAcrossOrganizations` отвечает на одну неделю `week`: строка на каждого клиента в статусе `active`, по имени, с границами этой недели в его timezone — теми, что принимает `createReport`, и отчётами этой недели, по одному на язык, новые первыми. Отчёт относится к неделе по своему timezone, поэтому смена timezone клиента его не теряет. Несуществующая неделя и неделя позже самой поздней текущей недели клиентов (без клиентов — по UTC) — 422 `validation_failed`. Отчёт скачивается через `downloadReport` с аудитом, отсутствующий или упавший ставится через `createReport`.
 
 ## Инварианты вне JSON Schema
 

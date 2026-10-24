@@ -695,3 +695,5 @@ from invariants_pilot_expansion import BLOCKS as PILOT_BLOCKS
 BLOCKS.extend(PILOT_BLOCKS)
 from invariants_linux import BLOCKS as LINUX_BLOCKS
 BLOCKS.extend(LINUX_BLOCKS)
+from invariants_portal_overview import BLOCKS as PORTAL_OVERVIEW_BLOCKS
+BLOCKS.extend(PORTAL_OVERVIEW_BLOCKS)

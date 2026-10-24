@@ -6,6 +6,7 @@ import contract_windows_extension
 import contract_assurance
 import contract_pilot_expansion
 import contract_advanced
+import contract_portal_overview
 from contract_event_schemas import event_branches, audit_details_branches
 
 from contract_catalog import (AGENT_COLLECTOR_REASONS, AGENT_IDS, ALWAYS_INFORMATIONAL, CA_CONDITIONS,
@@ -687,4 +688,5 @@ def api_schemas(observation, batch):
     for entity in [*PAGED, 'PolicyTemplate']:
         schemas[entity + 'Page'] = obj({'items': array(ref(entity), 100), 'nextCursor': nullable(string(2048))})
     contract_advanced.extend(schemas, obj, array, integer, string, enum, nullable, ref, TIME, UUID, BOOL)
+    contract_portal_overview.extend(schemas, obj, array, integer, number, string, enum, nullable, ref, TIME, BOOL)
     return schemas
