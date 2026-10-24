@@ -28,6 +28,7 @@ const StaffPage = lazy(() => import('./pages/Staff').then((module) => ({ default
 const PolicyTemplateLibrary = lazy(() => import('./pages/policy-templates/PolicyTemplateLibrary')
   .then((module) => ({ default: module.PolicyTemplateLibrary })));
 const WindowsReleasesPage = lazy(() => import('./pages/WindowsReleases').then((module) => ({ default: module.WindowsReleasesPage })));
+const WeeklyReportsPage = lazy(() => import('./pages/WeeklyReports').then((module) => ({ default: module.WeeklyReportsPage })));
 
 /** The consent return page is public; everything else needs a staff session. */
 export function Root() {
@@ -75,6 +76,7 @@ export function App() {
           </Route>
           <Route path="policy-templates" element={<PolicyTemplateLibrary />} />
           <Route path="findings" element={<FindingsQueuePage />} />
+          <Route path="reports" element={<WeeklyReportsPage />} />
           <Route path="windows-releases" element={<WindowsReleasesPage />} />
           <Route path="staff" element={<StaffPage />} />
           <Route path="*" element={<NotFoundPage />} />

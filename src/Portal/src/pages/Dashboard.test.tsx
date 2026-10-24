@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CurrentStaff } from '../api/types';
@@ -12,6 +13,10 @@ const organization = (id: string, name: string, patch: object) => ({
   organization: { id, name, timezone: 'Europe/Oslo', reportLanguage: 'nb', status: 'active', deletionDueAt: null, createdAt: hoursAgo(900) },
   m365Status: 'active', lastCollectedAt: hoursAgo(5), openCritical: 0, openWarning: 0, activeDevices: 12, coverageAt: 1, ...patch,
 });
+const week = (n: number, opened: number, verified: number, closedOther = 0, complete = true) =>
+  ({ week: `2026-W${String(n).padStart(2, '0')}`, complete, opened, verified, openedOther: 0, closedOther });
+const weeks = [week(36, 4, 2), week(37, 6, 3), week(38, 2, 5), week(39, 7, 1), week(40, 3, 3), week(41, 5, 6), week(42, 1, 4),
+  week(43, 2, 3, 2, false)];
 const critical = {
   id: 'f-1', organizationId: 'org-a', checkId: 'M365-002', title: 'Two admins without MFA', severity: 'critical',
   technicalState: 'open', workflowState: 'new', freshness: 'fresh', openedAt: hoursAgo(6), dueAt: null, assigneeId: null,
@@ -29,6 +34,7 @@ beforeEach(() => {
       ], nextCursor: null });
     }
     if (url.includes('severity=critical')) return Response.json({ items: [critical], nextCursor: null });
+    if (url.startsWith('/api/v1/findings/weekly-summary')) return Response.json({ generatedAt: hoursAgo(0), weeks });
     return Response.json({ items: [], nextCursor: null });
   }));
 });
@@ -47,7 +53,8 @@ it('puts the work that needs a person first and never calls missing data «in or
   view('Technician');
   expect(await screen.findByRole('link', { name: /^Critical findings: 1\. New in the last day: 1/ })).toBeTruthy();
   expect(screen.getByRole('link', { name: /^Warnings: 2/ })).toBeTruthy();
-  expect(screen.getByRole('link', { name: /^My findings: 0/ })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: /^Verified fixed: 3\. This week · other closures not counted: 2/ })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'My findings: 0' })).toBeTruthy();
   const attention = screen.getByRole('region', { name: 'Needs attention' });
   expect(within(attention).getByText('Two admins without MFA')).toBeTruthy();
   expect(within(attention).getByText('Microsoft 365 access is broken')).toBeTruthy();
@@ -57,8 +64,25 @@ it('puts the work that needs a person first and never calls missing data «in or
   expect(screen.getByRole('link', { name: 'Lysvik Regnskap: In order' })).toBeTruthy();
 });
 
-it('shows readers the customer count instead of a personal queue', async () => {
+it('shows readers the verified fixes of the week and no personal queue', async () => {
   view('Reader');
-  expect(await screen.findByRole('link', { name: /^Customers: 3/ })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: /^Verified fixed: 3/ })).toBeTruthy();
   expect(screen.queryByRole('link', { name: /^My findings/ })).toBeNull();
+});
+
+it('draws opened and verified fixed per week and shows the same numbers as a table', async () => {
+  const user = userEvent.setup();
+  view('Technician');
+  const chart = await screen.findByRole('group', { name: /^Opened and verified fixed per week, last 8 weeks\. Week 43: 2 opened, 3 verified fixed/ });
+  expect(within(screen.getByRole('region', { name: 'Opened and verified fixed' })).getByText('Opened')).toBeTruthy();
+  expect(screen.getByText(/week 43 so far/)).toBeTruthy();
+  chart.focus();
+  await user.keyboard('{ArrowLeft}');
+  expect(screen.getByText('Week 42: 1 opened, 4 verified fixed')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Show table' }));
+  const table = screen.getByRole('table', { name: 'Opened and verified fixed' });
+  const rows = within(table).getAllByRole('row').map((row) => row.textContent);
+  expect(rows[1]).toBe('Week 36420');
+  expect(rows.at(-1)).toBe('Week 43 · in progress232');
+  expect(screen.getByRole('button', { name: 'Show chart' }).getAttribute('aria-pressed')).toBe('true');
 });

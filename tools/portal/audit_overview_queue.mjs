@@ -1,6 +1,7 @@
-/** Local check of «Oversikt», «Problemkø» and the finding panel with a synthetic API: the verified close, a notice
- * above the modal panel, focus after a row leaves, theme and motion settings, the phone sheet, then the layout audit of
- * nine screens (with the palette, a selection, sign-in and the consent return page) at four widths in both themes. No Azure, Graph or Atera traffic.
+/** Local check of «Oversikt», «Problemkø», «Ukerapporter» and the finding panel with a synthetic API: the verified close
+ * with the progress of the run, a notice above the modal panel, focus after a row leaves, theme and motion settings, the
+ * weekly chart and its table, the reports of a week, the phone sheet, then the layout audit of ten screens (with the
+ * palette, a selection, sign-in and the consent return page) at four widths in both themes. No Azure, Graph or Atera traffic.
  * Portal: npm run dev -- --host 127.0.0.1 (in src/Portal). UI_AUDIT_BROWSER=webkit or firefox runs the same in that engine.
  * PLAYWRIGHT_MODULE=/absolute/path/to/playwright UI_AUDIT_MODULE=/absolute/path/to/audit.mjs node tools/portal/audit_overview_queue.mjs
  */
@@ -77,7 +78,10 @@ async function flow() {
   // A new collection proves the fix; the panel closes the case only on a passing result (cause source_change).
   await drawer.getByRole('button', { name: /Be om ny innsamling/ }).click();
   await drawer.locator('.verify-running').waitFor();
-  await page.waitForTimeout(450);
+  // The run reads its modules one by one: the trail names the module and counts what is done.
+  await drawer.locator('.trail-detail', { hasText: /^Leser .+ · \d+ av 14 moduler$/ }).waitFor({ timeout: 6000 });
+  check('the trail names the module being read', true, await drawer.locator('.trail-detail').textContent());
+  check('only the phase is in the live region', (await drawer.locator('.verify-running [role="status"]').textContent()) === 'Innsamlingen: Samler inn.');
   await page.screenshot({ path: resolve(out, 'flow-2-collecting.png') });
   await drawer.locator('.verify-good').waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);
@@ -214,6 +218,47 @@ async function concept() {
   await context.close();
 }
 
+/** «Åpnet og verifisert løst» on the overview and «Ukerapporter»: a week of every customer, reservations, a new report. */
+async function reports() {
+  const api = createSyntheticApi();
+  const { context, page } = await open(api, { viewport: { width: 1440, height: 900 } });
+  await page.goto(`${base}/overview`, { waitUntil: 'networkidle' });
+  const chart = page.locator('.chart-card');
+  await chart.locator('.chart-line-opened').waitFor();
+  check('the chart has a week label for each of 8 weeks', await chart.locator('text.chart-axis').evaluateAll((labels) =>
+    labels.filter((label) => /^Uke \d+$/.test(label.textContent)).length) === 8);
+  check('«Verifisert løst» tile counts this week', (await page.getByRole('link', { name: /^Verifisert løst: 3\./ }).count()) === 1);
+  await chart.locator('.chart').focus();
+  await page.keyboard.press('ArrowLeft');
+  check('the arrow keys move the crosshair to the week before', /^Uke \d+$/.test((await chart.locator('.chart-tip strong').textContent()).trim()));
+  await page.screenshot({ path: resolve(out, 'chart.png') });
+  await chart.getByRole('button', { name: 'Vis tabell' }).click();
+  check('the table shows the same 8 weeks', await chart.locator('tbody tr').count() === 8);
+  await chart.getByRole('button', { name: 'Vis graf' }).click();
+
+  await page.getByRole('link', { name: /^Verifisert løst/ }).click();
+  await page.waitForURL('**/reports');
+  await page.locator('.rep-row').first().waitFor();
+  check('every active customer has a row', await page.locator('.rep-row').count() === 40);
+  check('the counts say how many are ready, with reservations, failed and missing',
+    /^Klare: \d+ · Med forbehold: 2 · Mislyktes: 1 · Mangler: \d+$/.test((await page.locator('.rep-list .card-header .small').textContent()).trim()));
+  await page.getByRole('button', { name: /Nordlys Fysioterapi/ }).click();
+  check('a report with reservations says why', (await page.locator('.paper-note').textContent()).includes('Utilgjengelige data: 6 · Siste innsamling: mislyktes'));
+  await page.screenshot({ path: resolve(out, 'reports-reserved.png') });
+  await page.getByRole('button', { name: /Solbakken Barnehage/ }).click();
+  await page.locator('.rep-preview').getByRole('button', { name: 'Lag rapport' }).click();
+  await page.locator('.toast', { hasText: 'Rapporten for Solbakken Barnehage er satt i kø.' }).waitFor();
+  await page.locator('.rep-row', { hasText: 'Solbakken Barnehage' }).locator('.badge', { hasText: 'Klar' }).waitFor({ timeout: 12000 });
+  check('an asked report becomes ready in the list', true);
+  check('a ready report downloads through the service', /^\/api\/v1\/organizations\/[^/]+\/reports\/[^/]+\/download$/
+    .test(await page.locator('.rep-preview a[download]').getAttribute('href')));
+  const week = new URL(page.url()).searchParams.get('week');
+  await page.getByRole('link', { name: 'Forrige uke' }).click();
+  await page.waitForURL(/week=\d{4}-W\d{2}/);
+  check('«Forrige uke» moves one week back', new URL(page.url()).searchParams.get('week') !== week);
+  await context.close();
+}
+
 /** A malformed record (a finding without a subject) fails only its page: the menu stays and the next page works. */
 async function brokenRecord() {
   const api = createSyntheticApi({ brokenFinding: true });
@@ -267,6 +312,7 @@ async function layout() {
         await page.locator('dialog[open] h2').waitFor();
       }],
       ['customers', '/organizations', null],
+      ['reports', '/reports', null],
       ['customer', `/organizations/${api.id(1)}`, null],
       ['palette', '/overview', async () => {
         await page.keyboard.press('Control+k');
@@ -300,6 +346,7 @@ async function layout() {
 try {
   await flow();
   await concept();
+  await reports();
   await brokenRecord();
   await sheet();
   await layout();

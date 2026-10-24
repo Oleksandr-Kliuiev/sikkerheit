@@ -9,9 +9,11 @@ import type {
   EnrollmentKeySummary,
   Finding,
   FindingEvent,
+  FindingWeeklySummary,
   Organization,
   OrganizationExport,
   OrganizationOverview,
+  OrganizationWeekReports,
   Page,
   PolicyRevision,
   PolicyTemplate,
@@ -79,12 +81,13 @@ export function useConnection(id: string) {
   return useQuery({ queryKey: ['connection', id], queryFn: () => get<TenantConnection>(`${org(id)}/m365-connection`) });
 }
 
+/** While a run is queued or running it is read every 2 s: its progress moves module by module (05). */
 export function useRuns(id: string, enabled = true) {
   return useQuery({
     queryKey: ['runs', id],
     enabled,
     queryFn: () => get<Page<CollectionRun>>(`${org(id)}/collection-runs?limit=20`),
-    refetchInterval: (q) => (q.state.data?.items.some((r) => r.state === 'queued' || r.state === 'running') ? 5000 : false),
+    refetchInterval: (q) => (q.state.data?.items.some((r) => r.state === 'queued' || r.state === 'running') ? 2000 : false),
   });
 }
 
@@ -132,6 +135,24 @@ export function useReports(organizationId: string) {
     queryKey: ['reports', organizationId],
     queryFn: () => get<Page<Report>>(`${org(organizationId)}/reports?limit=100`),
     refetchInterval: (q) => (q.state.data?.items.some((r) => r.state === 'queued') ? 5000 : false),
+  });
+}
+
+/** Opened and verified fixes per week across all customers, each week in the customer's own time zone (05). */
+export function useWeeklySummary(weeks = 8) {
+  return useQuery({
+    queryKey: ['weekly-summary', weeks],
+    queryFn: () => get<FindingWeeklySummary>(`/api/v1/findings/weekly-summary?weeks=${weeks}`),
+    staleTime: 60_000,
+  });
+}
+
+/** Every active customer with the week's boundaries in its time zone and the reports of that week. */
+export function useWeekReports(week: string) {
+  return useQuery({
+    queryKey: ['week-reports', week],
+    queryFn: () => all<OrganizationWeekReports>(`/api/v1/reports?week=${encodeURIComponent(week)}`),
+    refetchInterval: (q) => (q.state.data?.some((row) => row.reports.some((report) => report.state === 'queued')) ? 5000 : false),
   });
 }
 

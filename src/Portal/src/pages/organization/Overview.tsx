@@ -224,6 +224,12 @@ function RunsCard() {
                       {t(`runState.${run.state}`)}
                     </Badge>
                     {run.failureCode && <span className="muted"> · {t(`runFailure.${run.failureCode}`)}</span>}
+                    {run.state === 'running' && run.progress && (
+                      <span className="muted"> · {run.progress.phase === 'assessing' || !run.progress.module
+                        ? t(`runPhase.${run.progress.phase}`)
+                        : t('runs.progress', { module: t(`module.${run.progress.module}`), done: run.capabilities.length,
+                          total: run.progress.modulesTotal })}</span>
+                    )}
                   </td>
                   <td>{formatDateTime(run.completedAt, locale)}</td>
                 </tr>

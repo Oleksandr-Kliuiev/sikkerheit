@@ -1,7 +1,46 @@
 /** Synthetic portal API for tools/portal/audit_overview_queue.mjs: 40 customers and 16 findings in Norwegian. A requested
- * collection runs for 1.5 s and then resolves the customer's Graph-checked findings (M365 and SYS-007..009), except
- * M365-005, so both the verified close and «still failing» can be played. No backend, no Microsoft traffic.
+ * collection reads its modules one by one for about 4.5 s (progress, then «Vurderer funn») and then resolves the
+ * customer's Graph-checked findings (M365 and SYS-007..009), except M365-005, so both the verified close and «still
+ * failing» can be played. The weekly summary and the reports of a week follow the contract shapes. No backend, no
+ * Microsoft traffic.
  */
+const MODULES = ['tenant', 'licenses', 'users', 'auth_methods', 'roles', 'security_defaults', 'conditional_access', 'authorization_policy',
+  'sign_in_activity', 'per_user_mfa', 'intune_devices', 'defender_endpoint', 'secure_score', 'application_governance'];
+const READ_ORDER = ['tenant', 'users', 'licenses', 'roles', 'auth_methods', 'security_defaults', 'conditional_access', 'authorization_policy',
+  'per_user_mfa'];
+
+/** ISO week of a calendar day given as a UTC date, and the key «YYYY-Www». */
+function isoWeekOfDay(day) {
+  const thursday = new Date(day);
+  thursday.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
+  const yearStart = Date.UTC(thursday.getUTCFullYear(), 0, 1);
+  return { year: thursday.getUTCFullYear(), week: Math.ceil(((thursday.getTime() - yearStart) / 86_400_000 + 1) / 7) };
+}
+const weekKey = ({ year, week }) => `${year}-W${String(week).padStart(2, '0')}`;
+function mondayOf(year, week) {
+  const january4 = new Date(Date.UTC(year, 0, 4));
+  const monday = new Date(january4);
+  monday.setUTCDate(january4.getUTCDate() - (january4.getUTCDay() || 7) + 1 + (week - 1) * 7);
+  return monday;
+}
+function shiftWeek(key, delta) {
+  const [year, week] = key.split('-W').map(Number);
+  const monday = mondayOf(year, week);
+  monday.setUTCDate(monday.getUTCDate() + delta * 7);
+  return weekKey(isoWeekOfDay(monday));
+}
+/** Local midnight in Oslo of a calendar day, as an instant. */
+function osloMidnight(day) {
+  const offset = (instant) => {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Oslo', hourCycle: 'h23', year: 'numeric', month: '2-digit',
+      day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(instant);
+    const value = (type) => Number(parts.find((part) => part.type === type).value);
+    return (Date.UTC(value('year'), value('month') - 1, value('day'), value('hour'), value('minute'), value('second')) - instant.getTime()) / 60_000;
+  };
+  const guess = day.getTime();
+  return new Date(guess - offset(new Date(guess - offset(new Date(guess)) * 60_000)) * 60_000);
+}
+
 export function createSyntheticApi({ role = 'Technician', brokenFinding = false } = {}) {
   const now = Date.now();
   const iso = (hours) => new Date(now - hours * 3_600_000).toISOString();
@@ -56,6 +95,10 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
   const events = new Map(findings.map((f) => [f.id, [{ id: `${f.id}-o`, occurredAt: f.openedAt, eventType: 'opened', cause: 'source_change',
     assessmentId: null, actorId: null, fromWorkflowState: null, toWorkflowState: null }]]));
   const runs = new Map();
+  const reports = new Map();
+  let verifiedNow = 0;
+  const today = new Date();
+  const currentWeek = weekKey(isoWeekOfDay(new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()))));
   for (const f of findings) {
     const o = orgs.find((item) => item.organization.id === f.organizationId);
     if (f.severity === 'critical') o.openCritical += 1; else o.openWarning += 1;
@@ -83,6 +126,66 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
     if (f.severity === 'critical') o.openCritical -= 1; else o.openWarning -= 1;
     events.get(f.id).push({ id: `${f.id}-r`, occurredAt: new Date().toISOString(), eventType: 'resolved', cause: 'source_change',
       assessmentId: null, actorId: null, fromWorkflowState: null, toWorkflowState: null });
+    verifiedNow += 1;
+  }
+
+  /** The run as it stands now: queued, then each module in its order, then «assessing», then the result. */
+  function advance(run, orgId) {
+    const age = Date.now() - run.startedMs;
+    const step = 3200 / READ_ORDER.length;
+    const finished = (names) => MODULES.filter((module) => names.includes(module)).map((module) => ({ module, status: 'available' }));
+    if (age < 400) return;
+    run.startedAt = run.queuedAt;
+    if (age < 3600) {
+      const index = Math.min(READ_ORDER.length - 1, Math.floor((age - 400) / step));
+      Object.assign(run, { state: 'running', capabilities: finished(READ_ORDER.slice(0, index)),
+        progress: { phase: 'collecting', module: READ_ORDER[index], modulesTotal: MODULES.length } });
+    } else if (age < 4500) {
+      Object.assign(run, { state: 'running', capabilities: MODULES.map((module) => ({ module, status: READ_ORDER.includes(module) ? 'available' : 'skipped' })),
+        progress: { phase: 'assessing', module: null, modulesTotal: MODULES.length } });
+    } else if (run.state !== 'completed') {
+      Object.assign(run, { state: 'completed', completedAt: new Date().toISOString(), progress: null });
+      // The fix holds for the Graph-checked findings of this customer (SYS-007..009 are derived from Graph data).
+      for (const f of findings) if (f.organizationId === orgId && (f.checkId.startsWith('M365-') || /^SYS-00[789]$/.test(f.checkId)) && f.checkId !== 'M365-005') resolve(f);
+    }
+  }
+
+  function weeklySummary(count) {
+    const keys = [currentWeek];
+    while (keys.length < count) keys.unshift(shiftWeek(keys[0], -1));
+    return { generatedAt: new Date().toISOString(), weeks: keys.map((week, index) => {
+      const current = week === currentWeek;
+      return { week, complete: !current, opened: current ? 4 : 6 + ((index * 7) % 9), verified: current ? 3 + verifiedNow : 4 + ((index * 5) % 8),
+        openedOther: index % 2, closedOther: current ? 2 : index % 3 };
+    }) };
+  }
+
+  function summaryOf(index, over = {}) {
+    const o = orgs[index];
+    return { openCritical: o.openCritical, openWarning: o.openWarning, opened: (index * 3) % 5, verified: (index * 2) % 4,
+      coverageAt: 0.92 + (index % 8) / 100, compliance: 0.7 + (index % 5) / 20, unavailable: 0, lastRunState: 'completed', ...over };
+  }
+
+  /** The reports of a week: most ready, two with reservations, one failed, a few missing; asked ones are generated. */
+  function weekRows(week) {
+    const [year, number] = week.split('-W').map(Number);
+    const start = osloMidnight(mondayOf(year, number));
+    const end = osloMidnight(new Date(mondayOf(year, number).getTime() + 7 * 86_400_000));
+    return orgs.map((o, index) => {
+      const base = { id: `rep-${index}-${week}`, periodStart: start.toISOString(), periodEnd: end.toISOString(), timezone: 'Europe/Oslo',
+        language: 'nb', format: 'html', failureCode: null };
+      const asked = reports.get(`${o.organization.id}:${week}`);
+      let list = [];
+      if (asked) {
+        list = [Date.now() - asked.createdMs < 2500 ? { ...asked.report, state: 'queued', summary: null }
+          : { ...asked.report, state: 'ready', summary: summaryOf(index) }];
+      } else if (week !== currentWeek && index % 13 !== 5) {
+        list = [index === 21 ? { ...base, state: 'failed', failureCode: 'generation_error', summary: null }
+          : { ...base, state: 'ready', summary: index === 10 ? summaryOf(index, { unavailable: 6, lastRunState: 'failed' })
+            : index === 13 ? summaryOf(index, { unavailable: 2, lastRunState: 'partial' }) : summaryOf(index) }];
+      }
+      return { organization: o.organization, periodStart: base.periodStart, periodEnd: base.periodEnd, reports: list };
+    });
   }
 
   async function handle(route) {
@@ -96,6 +199,16 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
     if (p === '/api/v1/organizations') return json({ items: orgs, nextCursor: null });
     if (p === '/api/v1/findings') return json({ items: list(url.searchParams), nextCursor: null });
     if (p === '/api/v1/staff') return json({ items: staff, nextCursor: null });
+    if (p === '/api/v1/findings/weekly-summary') {
+      const count = Number(url.searchParams.get('weeks') ?? 8);
+      if (!Number.isInteger(count) || count < 1 || count > 26) return json({ code: 'validation_failed' }, 422);
+      return json(weeklySummary(count));
+    }
+    if (p === '/api/v1/reports') {
+      const week = url.searchParams.get('week') ?? '';
+      if (!/^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/.test(week) || week > currentWeek) return json({ code: 'validation_failed' }, 422);
+      return json({ items: weekRows(week), nextCursor: null });
+    }
     let m = p.match(/^\/api\/v1\/organizations\/([^/]+)\/findings\/([^/]+)\/events$/);
     if (m) return json({ items: events.get(m[2]) ?? [], nextCursor: null });
     m = p.match(/^\/api\/v1\/organizations\/([^/]+)\/findings\/([^/]+)$/);
@@ -115,22 +228,27 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
     if (m) {
       if (method === 'POST') {
         const run = { id: `run-${m[1]}`, trigger: 'manual', state: 'queued', queuedAt: new Date().toISOString(), startedAt: null,
-          completedAt: null, failureCode: null, capabilities: [], startedMs: Date.now() };
+          completedAt: null, failureCode: null, capabilities: [], progress: null, startedMs: Date.now() };
         runs.set(m[1], run);
         return json(run, 202);
       }
       const run = runs.get(m[1]);
-      if (run) {
-        const age = Date.now() - run.startedMs;
-        run.state = age < 1500 ? 'running' : 'completed';
-        if (run.state === 'running') run.startedAt = run.queuedAt;
-        if (run.state === 'completed' && !run.completedAt) {
-          run.completedAt = new Date().toISOString();
-          // The fix holds for the Graph-checked findings of this customer (SYS-007..009 are derived from Graph data).
-          for (const f of findings) if (f.organizationId === m[1] && (f.checkId.startsWith('M365-') || /^SYS-00[789]$/.test(f.checkId)) && f.checkId !== 'M365-005') resolve(f);
-        }
-      }
+      if (run) advance(run, m[1]);
       return json({ items: run ? [run] : [], nextCursor: null });
+    }
+    m = p.match(/^\/api\/v1\/organizations\/([^/]+)\/reports$/);
+    if (m && method === 'POST') {
+      const body = request.postDataJSON();
+      const week = weekKey(isoWeekOfDay(new Date(Date.parse(body.periodStart) + 12 * 3_600_000)));
+      const report = { id: `rep-new-${m[1]}-${week}`, periodStart: body.periodStart, periodEnd: body.periodEnd, timezone: 'Europe/Oslo',
+        language: 'nb', state: 'queued', format: 'html', failureCode: null, summary: null };
+      reports.set(`${m[1]}:${week}`, { report, createdMs: Date.now() });
+      return json(report, 202);
+    }
+    m = p.match(/^\/api\/v1\/organizations\/([^/]+)\/reports\/([^/]+)\/download$/);
+    if (m) {
+      return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8',
+        headers: { 'Content-Disposition': `attachment; filename="report-${m[2]}.html"` }, body: '<!doctype html><title>Ukerapport</title><p>Syntetisk</p>' });
     }
     m = p.match(/^\/api\/v1\/organizations\/([^/]+)\/devices\/([^/]+)\/scan-requests$/);
     if (m) return json({ id: 'scan-1', state: 'requested', expiresAt: new Date(Date.now() + 86_400_000).toISOString() }, 202);

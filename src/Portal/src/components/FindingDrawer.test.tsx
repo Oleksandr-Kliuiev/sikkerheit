@@ -95,3 +95,44 @@ it('offers readers no work controls', async () => {
   expect(screen.queryByRole('button', { name: /Request a new collection/ })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Take it' })).toBeNull();
 });
+
+/** A run that is still running, as listCollectionRuns shows it while the modules are read. */
+function running(progress: { phase: 'collecting' | 'assessing'; module: string | null }, capabilities: { module: string; status: string }[]) {
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      return Response.json({ id: 'run-1', trigger: 'manual', state: 'queued', queuedAt: '2026-10-23T08:31:00Z', startedAt: null,
+        completedAt: null, failureCode: null, capabilities: [], progress: null }, { status: 202 });
+    }
+    if (url.includes('/collection-runs')) {
+      return Response.json({ items: [{ id: 'run-1', trigger: 'manual', state: 'running', queuedAt: '2026-10-23T08:31:00Z',
+        startedAt: '2026-10-23T08:31:05Z', completedAt: null, failureCode: null, capabilities, progress: { ...progress, modulesTotal: 14 } }],
+      nextCursor: null });
+    }
+    if (url.includes('/events')) return Response.json({ items: [], nextCursor: null });
+    if (url.includes('/staff')) return Response.json({ items: [], nextCursor: null });
+    return Response.json(finding(), { headers: { ETag: '"3"' } });
+  }));
+}
+
+it('shows the module that is read now and announces only the phase', async () => {
+  running({ phase: 'collecting', module: 'users' }, [{ module: 'tenant', status: 'available' }]);
+  open();
+  await screen.findByRole('heading', { name: 'Two admins without MFA' });
+  await userEvent.click(screen.getByRole('button', { name: /Request a new collection/ }));
+  expect(await screen.findByText('Reading Users · 1 of 14 modules')).toBeTruthy();
+  expect(screen.getByText('Collection: Collecting.').getAttribute('role')).toBe('status');
+  // The module line is not in a live region: it changes every few seconds.
+  expect(screen.getByText('Reading Users · 1 of 14 modules').closest('[role="status"]')).toBeNull();
+  const bar = screen.getByRole('progressbar', { name: 'Collection progress' });
+  expect([bar.getAttribute('value'), bar.getAttribute('max')]).toEqual(['1', '14']);
+});
+
+it('moves to the assessment once every module is read', async () => {
+  running({ phase: 'assessing', module: null }, [{ module: 'tenant', status: 'available' }, { module: 'users', status: 'available' }]);
+  open();
+  await screen.findByRole('heading', { name: 'Two admins without MFA' });
+  await userEvent.click(screen.getByRole('button', { name: /Request a new collection/ }));
+  expect(await screen.findByText('All modules read · assessing findings')).toBeTruthy();
+  expect(screen.getByText('Collection: Assessing findings.').getAttribute('role')).toBe('status');
+  expect(screen.getByRole('progressbar').getAttribute('value')).toBe('14');
+});

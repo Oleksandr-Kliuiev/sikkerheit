@@ -24,6 +24,8 @@ const paths = {
   cairn: <><ellipse cx="12" cy="19" rx="8" ry="2.6" /><ellipse cx="12" cy="13.7" rx="5.8" ry="2.3" /><ellipse cx="12" cy="8.9" rx="3.9" ry="2" /><ellipse cx="12" cy="5" rx="2.1" ry="1.4" /></>,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></>,
   search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m20 20-4.9-4.9" /></>,
+  report: <><path d="M6.5 3.5h7.5l4 4v13h-11.5z" /><path d="M14 3.5V7.5h4" /><path d="M9.5 12.5h5M9.5 16h5" /></>,
+  download: <><path d="M12 4v11" /><path d="m7.5 10.5 4.5 4.5 4.5-4.5" /><path d="M5 19.5h14" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;

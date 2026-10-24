@@ -51,6 +51,7 @@ export function Layout() {
     const title = parts[0] === 'organizations' && parts[1]
       ? `${t('nav.organizations')} — ${t(`tabs.${parts[2] ?? 'overview'}`)}`
       : t(parts[0] === 'findings' ? 'nav.findings' : parts[0] === 'staff' ? 'nav.staff' : parts[0] === 'overview' ? 'nav.overview'
+        : parts[0] === 'reports' ? 'nav.reports'
         : parts[0] === 'policy-templates' ? 'library.title' : parts[0] === 'windows-releases' ? 'nav.releases' : 'nav.organizations');
     document.title = `${title} — ${t('app.name')}`;
   }, [pathname, t]);
@@ -73,6 +74,7 @@ export function Layout() {
     { to: '/overview', label: t('nav.overview'), icon: 'overview' },
     { to: '/findings', label: t('nav.findings'), icon: 'queue', count: organizations.data ? open : undefined, alert: summary.critical > 0 },
     { to: '/organizations', label: t('nav.organizations'), icon: 'customers' },
+    { to: '/reports', label: t('nav.reports'), icon: 'report' },
   ];
   const admin: Item[] = [
     { to: '/policy-templates', label: t('library.nav'), icon: 'templates' },
@@ -124,7 +126,7 @@ export function Layout() {
         {main.map((item) => (
           <NavLink key={item.to} to={item.to} viewTransition className="tab-link">
             <span className="tab-pill" aria-hidden="true"><Icon name={item.icon} /></span>
-            <span>{item.to === '/findings' ? t('nav.queueShort') : item.label}</span>
+            <span>{item.to === '/findings' ? t('nav.queueShort') : item.to === '/reports' ? t('nav.reportsShort') : item.label}</span>
           </NavLink>
         ))}
         <button type="button" className="tab-link" popoverTarget={menuId}>

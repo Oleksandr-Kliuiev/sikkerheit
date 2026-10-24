@@ -2,12 +2,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
-import { useFindings, useOrganizations, type FindingFilters } from '../api/hooks';
+import { useFindings, useOrganizations, useWeeklySummary, type FindingFilters } from '../api/hooks';
 import type { Finding } from '../api/types';
 import { FindingDrawer } from '../components/FindingDrawer';
 import { FreshnessLine } from '../components/FreshnessLine';
 import { Icon, severityIcon, type IconName } from '../components/Icon';
 import { ErrorMessage, Loading } from '../components/ui';
+import { WeeklyChart } from '../components/WeeklyChart';
 import { useI18n } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
 import { focusNeighbour, neighboursOf } from '../lib/focus';
@@ -33,6 +34,8 @@ export function DashboardPage() {
   const newCritical = useFindings(null, newCriticalFilters, language, staff.entraUserId);
   const overdue = useFindings(null, overdueFilters, language, staff.entraUserId);
   const mine = useFindings(null, mineFilters, language, staff.entraUserId, canWork);
+  const weekly = useWeeklySummary();
+  const thisWeek = weekly.data?.weeks.at(-1);
   const [selected, setSelected] = useState<Finding | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
   const [settled, setSettled] = useState(0);
@@ -127,11 +130,9 @@ export function DashboardPage() {
           foot={t('overview.newToday', { count: newToday })} beacon={newToday > 0} />
         <Stat to="/findings?view=warning" tone="warn" icon="warning" label={t('overview.statWarning')} value={summary?.warning}
           foot={summary ? t('overview.atCustomers', { count: summary.withFindings }) : ''} />
-        {canWork
-          ? <Stat to="/findings?view=mine" tone="info" icon="queue" label={t('overview.statMine')} value={mine.isPending ? undefined : mineCount}
-            suffix={mineMore ? '+' : ''} foot={t('overview.overdueCount', { count: late.length })} />
-          : <Stat to="/organizations" tone="info" icon="customers" label={t('overview.statCustomers')} value={summary?.customers}
-            foot={summary ? t('overview.atCustomers', { count: summary.withFindings }) : ''} />}
+        {/* Fixed by the source and confirmed by a new collection; other closings are not counted as fixes (05). */}
+        <Stat to="/reports" tone="good" icon="ok" label={t('overview.statVerified')} value={thisWeek?.verified}
+          foot={thisWeek ? t('overview.verifiedFoot', { count: thisWeek.closedOther }) : ''} />
         <Stat to="/organizations" tone={summary && summary.missingData === 0 ? 'good' : 'warn'} icon="clock" label={t('overview.statFresh')}
           value={freshShare ?? undefined} suffix="%" empty={summary !== null && freshShare === null}
           foot={summary ? t('overview.freshFoot', { fresh: summary.fresh, connected: summary.connected }) : ''} />
@@ -140,7 +141,14 @@ export function DashboardPage() {
         <section className="card attention" aria-labelledby="attention-heading">
           <header className="card-header">
             <h2 id="attention-heading" tabIndex={-1} ref={attentionHeading}>{t('overview.attention')}</h2>
-            {!readingFindings && <span className="muted small">{t('overview.attentionCount', { count: attentionCount })}</span>}
+            <span className="attention-tools">
+              {!readingFindings && <span className="muted small">{t('overview.attentionCount', { count: attentionCount })}</span>}
+              {canWork && !mine.isPending && (
+                <Link className="inline-link" to="/findings?view=mine">
+                  {t('overview.mine', { count: `${mineCount}${mineMore ? '+' : ''}` })}
+                </Link>
+              )}
+            </span>
           </header>
           {(readingFindings || organizations.isPending) && <Loading />}
           <ErrorMessage error={newCritical.error ?? overdue.error} onRetry={() => { void newCritical.refetch(); void overdue.refetch(); }} />
@@ -191,6 +199,8 @@ export function DashboardPage() {
           )}
         </section>
       </div>
+      <ErrorMessage error={weekly.error} onRetry={() => void weekly.refetch()} />
+      {weekly.data && <WeeklyChart weeks={weekly.data.weeks} />}
       {selected && (
         <FindingDrawer organizationId={selected.organizationId} findingId={selected.id}
           organizationName={names.get(selected.organizationId)} onClose={closed} />
