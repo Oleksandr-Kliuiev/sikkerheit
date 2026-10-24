@@ -39,7 +39,7 @@ export function BulkFindingWork({ selected, organizationNames, onClear }: {
     return id ? workers.find((person) => person.entraUserId === id)?.displayName ?? id : t('finding.noAssignee');
   }
   return <>
-    {selected.length > 0 && <section className="panel" aria-label={t('bulk.title')}>
+    {selected.length > 0 && <section className="panel bulk-bar" aria-label={t('bulk.title')}>
       <p>{t('bulk.selected', { count: selected.length, limit: BULK_FINDING_LIMIT })}</p>
       <ErrorMessage error={preview.error ?? staff.error} />
       <form onSubmit={(event) => {
@@ -83,7 +83,7 @@ export function BulkFindingWork({ selected, organizationNames, onClear }: {
           const result = results?.find((item) => findingKey(item.finding) === findingKey(plan.finding));
           return <tr key={findingKey(plan.finding)}>
             <td>{organizationNames?.get(plan.finding.organizationId) ?? plan.finding.organizationId}</td>
-            <th scope="row">{plan.finding.title}<span className="id">{plan.finding.id}</span></th>
+            <th scope="row">{plan.finding.title}<span className="id mono">{plan.finding.checkId}</span></th>
             <td>{'assigneeId' in plan.change && <p>{assigneeName(plan.finding.assigneeId)}</p>}
               {'dueAt' in plan.change && <p>{formatDateTime(plan.finding.dueAt, locale)}</p>}</td>
             <td>{'assigneeId' in plan.change && <p>{assigneeName(plan.change.assigneeId)}</p>}

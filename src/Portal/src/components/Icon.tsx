@@ -1,0 +1,40 @@
+import type { ReactNode } from 'react';
+
+/** Stroke icons drawn for the portal; colour follows the text (currentColor), size comes from the class. */
+const paths = {
+  overview: <><path d="M3.5 10.5 12 3.5l8.5 7" /><path d="M5.5 9v11h13V9" /><path d="M10 20v-5.5h4V20" /></>,
+  queue: <><path d="M3.5 13.5h4.5l1.5 2.5h5l1.5-2.5h4.5" /><path d="M6 5h12l2.5 8.5V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-5.5z" /></>,
+  customers: <><path d="M4.5 20.5V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v15.5" /><path d="M14.5 9.5h4a1 1 0 0 1 1 1v10" /><path d="M3 20.5h18" /><path d="M8 8h3M8 11.5h3M8 15h3" /></>,
+  templates: <><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z" /><path d="m3.5 12.5 8.5 4.5 8.5-4.5" /><path d="m3.5 16.5 8.5 4.5 8.5-4.5" /></>,
+  releases: <><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M8.5 20h7M12 16v4" /></>,
+  staff: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8" /><path d="M18 14.3a6.5 6.5 0 0 1 3.5 5.7" /></>,
+  critical: <><path d="M8.2 3h7.6L21 8.2v7.6L15.8 21H8.2L3 15.8V8.2z" /><path d="M12 7.5v5.5" /><path d="M12 16.6h.01" /></>,
+  warning: <><path d="M10.3 4 2.6 17.5a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0z" /><path d="M12 9.5v4" /><path d="M12 17h.01" /></>,
+  ok: <><circle cx="12" cy="12" r="9" /><path d="m8 12.4 2.8 2.8 5.2-5.4" /></>,
+  unknown: <><circle cx="12" cy="12" r="9" strokeDasharray="3.2 2.6" /><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.6" /><path d="M12 17h.01" /></>,
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5" /><path d="M12 7.6h.01" /></>,
+  refresh: <><path d="M19.5 11A7.5 7.5 0 0 0 6.2 7.2L4.5 9" /><path d="M4.5 4.5V9H9" /><path d="M4.5 13a7.5 7.5 0 0 0 13.3 3.8l1.7-1.8" /><path d="M19.5 19.5V15H15" /></>,
+  check: <path d="M5 12.5 9.5 17 19 7" />,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  chevron: <path d="m9 6 6 6-6 6" />,
+  clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.2 2" /></>,
+  plug: <><path d="M9 3.5v4.5M15 3.5v4.5" /><path d="M6.5 8h11v3a5.5 5.5 0 0 1-11 0z" /><path d="M12 16.5v4" /></>,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  logout: <><path d="M14 4h4.5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H14" /><path d="M9.5 16.5 5 12l4.5-4.5" /><path d="M5 12h10" /></>,
+  cairn: <><ellipse cx="12" cy="19" rx="8" ry="2.6" /><ellipse cx="12" cy="13.7" rx="5.8" ry="2.3" /><ellipse cx="12" cy="8.9" rx="3.9" ry="2" /><ellipse cx="12" cy="5" rx="2.1" ry="1.4" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></>,
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof paths;
+
+export function Icon({ name, className }: { name: IconName; className?: string }) {
+  return (
+    <svg className={`icon${className ? ` ${className}` : ''}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {paths[name]}
+    </svg>
+  );
+}
+
+export function severityIcon(severity: string): IconName {
+  return severity === 'critical' ? 'critical' : 'warning';
+}

@@ -79,9 +79,10 @@ export function useConnection(id: string) {
   return useQuery({ queryKey: ['connection', id], queryFn: () => get<TenantConnection>(`${org(id)}/m365-connection`) });
 }
 
-export function useRuns(id: string) {
+export function useRuns(id: string, enabled = true) {
   return useQuery({
     queryKey: ['runs', id],
+    enabled,
     queryFn: () => get<Page<CollectionRun>>(`${org(id)}/collection-runs?limit=20`),
     refetchInterval: (q) => (q.state.data?.items.some((r) => r.state === 'queued' || r.state === 'running') ? 5000 : false),
   });
@@ -97,14 +98,16 @@ export interface FindingFilters {
   overdue?: 'true';
 }
 
-export function useFindings(organizationId: string | null, filters: FindingFilters, language: string, currentStaffId: string) {
+export function useFindings(organizationId: string | null, filters: FindingFilters, language: string, currentStaffId: string, enabled = true) {
   const base = organizationId ? `${org(organizationId)}/findings` : '/api/v1/findings';
-  return usePaged<Finding>(['findings', organizationId ?? 'all', filters, language, filters.assignedTo ? currentStaffId : null], base + query({ ...filters }), true, filters.overdue ? 60_000 : undefined);
+  return usePaged<Finding>(['findings', organizationId ?? 'all', filters, language, filters.assignedTo ? currentStaffId : null], base + query({ ...filters }), enabled, filters.overdue ? 60_000 : undefined);
 }
 
-export function useFinding(organizationId: string, findingId: string, language: string) {
+/** poll: re-read while a scan request waits for the device's next check-in. */
+export function useFinding(organizationId: string, findingId: string, language: string, poll?: number) {
   return useQuery({
     queryKey: ['finding', organizationId, findingId, language],
+    refetchInterval: poll,
     queryFn: async () => {
       const result = await request<Finding>(`${org(organizationId)}/findings/${encodeURIComponent(findingId)}`);
       return { finding: result.data, etag: result.etag, contentLanguage: result.contentLanguage };
@@ -112,9 +115,10 @@ export function useFinding(organizationId: string, findingId: string, language: 
   });
 }
 
-export function useFindingEvents(organizationId: string, findingId: string) {
+export function useFindingEvents(organizationId: string, findingId: string, poll?: number) {
   return useQuery({
     queryKey: ['finding-events', organizationId, findingId],
+    refetchInterval: poll,
     queryFn: () => all<FindingEvent>(`${org(organizationId)}/findings/${encodeURIComponent(findingId)}/events`, 5),
   });
 }

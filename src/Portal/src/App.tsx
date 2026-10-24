@@ -19,6 +19,7 @@ import { ReportsTab } from './pages/organization/ReportsTab';
 import { SettingsTab } from './pages/organization/SettingsTab';
 import { SignInPage } from './pages/SignIn';
 import { StaffPage } from './pages/Staff';
+import { DashboardPage } from './pages/Dashboard';
 import { PolicyTemplateLibrary } from './pages/policy-templates/PolicyTemplateLibrary';
 import { CollectionQualityTab } from './pages/organization/CollectionQualityTab';
 import { WindowsReleasesPage } from './pages/WindowsReleases';
@@ -53,7 +54,8 @@ export function App() {
     <AuthProvider staff={me.data}>
       <Routes>
         <Route element={<Layout />}>
-          <Route index element={<Navigate to="/organizations" replace />} />
+          <Route index element={<Navigate to="/overview" replace />} />
+          <Route path="overview" element={<DashboardPage />} />
           <Route path="organizations" element={<OrganizationsPage />} />
           <Route path="organizations/:organizationId" element={<OrganizationLayout />}>
             <Route index element={<OverviewTab />} />

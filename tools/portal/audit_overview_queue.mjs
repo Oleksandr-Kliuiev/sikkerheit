@@ -1,0 +1,196 @@
+/** Local check of «Oversikt», «Problemkø» and the finding panel with a synthetic API: the verified close, a notice
+ * above the modal panel, focus after a row leaves, theme and motion settings, the phone sheet, then the layout audit of
+ * five screens at four widths in both themes. No Azure, Graph or Atera traffic.
+ * Portal: npm run dev -- --host 127.0.0.1 (in src/Portal).
+ * PLAYWRIGHT_MODULE=/absolute/path/to/playwright UI_AUDIT_MODULE=/absolute/path/to/audit.mjs node tools/portal/audit_overview_queue.mjs
+ */
+import { createRequire } from 'node:module';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createSyntheticApi } from './synthetic_queue_api.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { auditPage } = await import(pathToFileURL(process.env.UI_AUDIT_MODULE).href);
+const root = resolve(import.meta.dirname, '../..');
+const out = resolve(root, process.env.UI_AUDIT_OUT || '.dev/portal-overview-queue');
+const base = process.env.UI_AUDIT_BASE || 'http://127.0.0.1:5173';
+if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) throw new Error('Only a local portal may be audited');
+await mkdir(out, { recursive: true });
+
+const browser = await chromium.launch(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {});
+const checks = [];
+const audits = [];
+const runtimeErrors = [];
+const check = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+
+async function open(api, options) {
+  const context = await browser.newContext(options);
+  await context.addInitScript(() => localStorage.setItem('sikkerheit.language', 'nb'));
+  await context.route('**/api/v1/**', (route) => api.handle(route));
+  // Only Vite and the synthetic API are used.
+  await context.route((url) => url.origin !== base, (route) => route.abort());
+  const page = await context.newPage();
+  page.on('pageerror', (error) => runtimeErrors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') runtimeErrors.push(message.text().slice(0, 200)); });
+  return { context, page };
+}
+
+/** The work of one finding on a desktop, with motion allowed. */
+async function flow() {
+  const api = createSyntheticApi();
+  const { context, page } = await open(api, { viewport: { width: 1440, height: 900 } });
+  const focused = () => page.evaluate(() => document.activeElement?.outerHTML.slice(0, 90));
+  await page.goto(`${base}/findings`, { waitUntil: 'networkidle' });
+  const title = 'Anders Berg mangler registrert MFA-metode';
+  await page.getByRole('button', { name: title }).click();
+  const drawer = page.locator('dialog[open]');
+  await drawer.getByRole('heading', { name: title }).waitFor();
+  check('focus starts inside the panel', await page.evaluate(() => document.activeElement?.closest('dialog[open]') !== null));
+
+  // «Ta saken», then «Angre» from the notice: outside the modal panel it would be inert.
+  await drawer.getByRole('button', { name: 'Ta saken' }).click();
+  await page.locator('.toast').waitFor();
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: resolve(out, 'flow-1-taken.png') });
+  check('«Angre» is on top of the panel', await page.evaluate(() => {
+    const button = document.querySelector('.toast-undo');
+    const box = button.getBoundingClientRect();
+    return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === button;
+  }));
+  check('finding taken', (await drawer.locator('.facts').textContent()).includes('Under arbeid'));
+  await page.locator('.toast-undo').click();
+  await page.waitForTimeout(800);
+  check('«Angre» restores «Ny»', !(await drawer.locator('.facts').textContent()).includes('Under arbeid'));
+
+  // A new collection proves the fix; the panel closes the case only on a passing result (cause source_change).
+  await drawer.getByRole('button', { name: /Be om ny innsamling/ }).click();
+  await drawer.locator('.verify-running').waitFor();
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: resolve(out, 'flow-2-collecting.png') });
+  await drawer.locator('.verify-good').waitFor({ timeout: 15000 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: resolve(out, 'flow-3-verified.png') });
+  check('verified banner', (await drawer.locator('.verify-good').textContent()).startsWith('Verifisert løst'));
+  check('badge turns to «Løst»', (await drawer.locator('.drawer-badges').textContent()).includes('Løst'));
+  check('no empty action bar once closed', await drawer.locator('.dialog-footer').count() === 0);
+  check('verified notice', (await page.locator('.toast').textContent()).includes('Verifisert løst'));
+
+  // Escape: the panel plays its exit, the row leaves the open queue and focus goes to the next row.
+  const before = await page.locator('tbody tr').count();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(120);
+  check('panel plays its exit', await page.evaluate(() => document.querySelector('dialog.dialog-closing') !== null));
+  await page.waitForTimeout(250);
+  check('row plays out of the queue', await page.locator('tbody tr.row-leaving').count() === 1);
+  await page.waitForTimeout(900);
+  const after = await page.locator('tbody tr').count();
+  check('row removed after the re-read', after === before - 1, `${before} → ${after}`);
+  check('focus on the next row', await page.evaluate(() => document.activeElement?.matches('tbody tr .link-button') === true), await focused());
+  await page.screenshot({ path: resolve(out, 'flow-4-queue-after.png') });
+
+  // Account menu: theme and motion survive a reload; Escape closes the menu.
+  await page.locator('.rail-account').click();
+  const menu = page.locator('#account-menu');
+  await menu.waitFor();
+  await menu.getByRole('button', { name: 'Mørk' }).click();
+  await page.waitForTimeout(600);
+  await menu.getByRole('button', { name: 'Redusert' }).click();
+  const chosen = () => page.evaluate(() => document.documentElement.dataset.theme === 'dark' && document.documentElement.dataset.motion === 'reduced');
+  check('dark theme and reduced motion on <html>', await chosen());
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  check('menu closed by Escape', !(await menu.isVisible()));
+  await page.reload({ waitUntil: 'networkidle' });
+  check('choices survive a reload', await chosen());
+
+  // Overview (reduced motion now): a verified finding leaves «Trenger oppmerksomhet», focus goes to its neighbour.
+  await page.goto(`${base}/overview`, { waitUntil: 'networkidle' });
+  const dmarc = 'DMARC mangler for e-postdomenet';
+  await page.locator('.attention-item', { hasText: dmarc }).first().click();
+  const panel = page.locator('dialog[open]');
+  await panel.getByRole('button', { name: /Be om ny innsamling/ }).click();
+  await panel.locator('.verify-good').waitFor({ timeout: 15000 });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(1500);
+  check('overview: the finding left the list', await page.locator('.attention-item', { hasText: dmarc }).count() === 0);
+  check('overview: focus on the neighbour item', await page.evaluate(() => document.activeElement?.matches('.attention-item') === true), await focused());
+  await page.screenshot({ path: resolve(out, 'flow-5-overview-dark.png') });
+
+  // A figure opens its queue preset.
+  await page.getByRole('link', { name: /^Kritiske avvik/ }).click();
+  await page.waitForURL('**/findings?view=critical');
+  await page.locator('tbody tr').first().waitFor();
+  const critical = api.findings.filter((finding) => finding.severity === 'critical' && finding.technicalState === 'open').length;
+  const rows = await page.locator('tbody tr').count();
+  check('«Kritiske avvik» opens the critical queue', rows === critical, `${rows} of ${critical}`);
+  await context.close();
+}
+
+/** On a phone the notice sits above the sheet's actions, clear of its title and close button. */
+async function sheet() {
+  for (const width of [390, 320]) {
+    const api = createSyntheticApi();
+    const { context, page } = await open(api, { viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+    await page.goto(`${base}/findings`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Anders Berg mangler registrert MFA-metode' }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Ta saken' }).click();
+    await page.locator('.toast').waitFor();
+    await page.waitForTimeout(500);
+    const place = await page.evaluate(() => {
+      const toast = document.querySelector('.toast').getBoundingClientRect();
+      const close = document.querySelector('dialog[open] .dialog-close').getBoundingClientRect();
+      const bar = document.querySelector('dialog[open] .dialog-footer').getBoundingClientRect();
+      const undo = document.querySelector('.toast-undo').getBoundingClientRect();
+      return { aboveActions: toast.bottom <= bar.top, clearOfClose: toast.top >= close.bottom || toast.bottom <= close.top,
+        onTop: document.elementFromPoint(undo.left + undo.width / 2, undo.top + undo.height / 2)?.classList.contains('toast-undo') === true };
+    });
+    check(`${width}px sheet: notice above the actions, clear of the close button`, place.aboveActions && place.clearOfClose && place.onTop, JSON.stringify(place));
+    await page.screenshot({ path: resolve(out, `sheet-${width}.png`) });
+    await context.close();
+  }
+}
+
+async function layout() {
+  for (const theme of ['light', 'dark']) for (const width of [1440, 768, 390, 320]) {
+    const api = createSyntheticApi();
+    const { context, page } = await open(api, { viewport: { width, height: 900 }, colorScheme: theme, reducedMotion: 'reduce' });
+    const screens = [
+      ['overview', '/overview', null],
+      ['queue', '/findings', null],
+      ['drawer', '/findings', async () => {
+        await page.locator('tbody .link-button').first().click();
+        await page.locator('dialog[open] h2').waitFor();
+      }],
+      ['customers', '/organizations', null],
+      ['customer', `/organizations/${api.id(1)}`, null],
+    ];
+    for (const [name, path, act] of screens) {
+      await page.goto(base + path, { waitUntil: 'networkidle' });
+      await page.waitForTimeout(300);
+      if (act) await act();
+      audits.push({ name, width, theme, findings: await auditPage(page) });
+      await page.screenshot({ path: resolve(out, `${name}-${width}-${theme}.png`), fullPage: true });
+      if (act) await page.keyboard.press('Escape');
+    }
+    await context.close();
+  }
+}
+
+try {
+  await flow();
+  await sheet();
+  await layout();
+} finally {
+  await browser.close();
+}
+await writeFile(resolve(out, 'audit.json'), JSON.stringify({ checks, audits, runtimeErrors }, null, 2));
+const counts = {};
+for (const audit of audits) for (const item of audit.findings) counts[`${item.level} ${item.rule}`] = (counts[`${item.level} ${item.rule}`] || 0) + 1;
+for (const item of checks) console.log(`${item.ok ? 'PASS' : 'FAIL'}  ${item.name}${item.detail ? `  (${item.detail})` : ''}`);
+console.log(JSON.stringify({ checks: `${checks.filter((item) => item.ok).length}/${checks.length}`, captures: audits.length, counts,
+  runtimeErrors, report: resolve(out, 'audit.json') }, null, 2));
+if (checks.some((item) => !item.ok) || audits.some((audit) => audit.findings.some((item) => item.level === 'error')) || runtimeErrors.length) {
+  process.exitCode = 1;
+}
