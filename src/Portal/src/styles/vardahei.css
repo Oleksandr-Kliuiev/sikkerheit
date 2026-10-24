@@ -10,6 +10,12 @@ textarea {
   border-radius: 10px;
 }
 
+/* A long value on a narrow phone (a policy template name) ends with «…» instead of a cut through a letter;
+   WebKit ignores this and still cuts. */
+select {
+  text-overflow: ellipsis;
+}
+
 input[type='checkbox'],
 input[type='radio'] {
   accent-color: var(--accent);

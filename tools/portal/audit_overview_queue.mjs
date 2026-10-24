@@ -110,8 +110,12 @@ async function flow() {
   const chosen = () => page.evaluate(() => document.documentElement.dataset.theme === 'dark' && document.documentElement.dataset.motion === 'reduced');
   check('dark theme and reduced motion on <html>', await chosen());
   check('dark logo file instead of the light one', await page.locator('.rail .logo-dark').isVisible() && !(await page.locator('.rail .logo-light').isVisible()));
-  check('Manrope is the interface font', await page.evaluate(() => document.fonts.check('600 16px Manrope')
-    && getComputedStyle(document.body).fontFamily.replace(/["']/g, '').startsWith('Manrope')));
+  check('Manrope for text, IBM Plex Mono for identifiers', await page.evaluate(() => {
+    const family = (element) => getComputedStyle(element).fontFamily.replace(/["']/g, '');
+    const mono = document.querySelector('.mono');
+    return document.fonts.check('600 16px Manrope') && document.fonts.check('400 13px "IBM Plex Mono"')
+      && family(document.body).startsWith('Manrope') && mono !== null && family(mono).startsWith('IBM Plex Mono');
+  }));
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
   check('menu closed by Escape', !(await menu.isVisible()));

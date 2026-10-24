@@ -75,7 +75,7 @@
   background: var(--page);
   border: 1px solid var(--line);
   border-radius: 0.375rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   overflow-wrap: anywhere;
   user-select: all;
 }
@@ -222,7 +222,7 @@ legend {
 
 .copy-row input {
   max-width: none;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.85rem;
 }
 
