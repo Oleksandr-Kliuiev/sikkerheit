@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import { useFindings, useOrganizations, type FindingFilters } from '../api/hooks';
 import type { Finding } from '../api/types';
@@ -11,7 +12,7 @@ import { useI18n } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
 import { focusNeighbour, neighboursOf } from '../lib/focus';
 import { formatDateTime, isoWeek } from '../lib/format';
-import { useCountUp } from '../lib/motion';
+import { heroCustomerId, rememberHeroCustomer, useCountUp } from '../lib/motion';
 import { customerState, dueFirst, isNew, newestFirst, summarize, type CollectionIssue, type CustomerState } from '../lib/overview';
 import { useNow } from '../lib/use-now';
 
@@ -35,6 +36,7 @@ export function DashboardPage() {
   const [selected, setSelected] = useState<Finding | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
   const [settled, setSettled] = useState(0);
+  const [hero, setHero] = useState(heroCustomerId);
   const attentionHeading = useRef<HTMLHeadingElement>(null);
   const neighbours = useRef<Element[]>([]);
 
@@ -164,6 +166,9 @@ export function DashboardPage() {
               const state = customerState(item, now);
               return (
                 <Link key={item.organization.id} className={`tile tile-${state}`} to={`/organizations/${encodeURIComponent(item.organization.id)}`}
+                  viewTransition data-hero={hero === item.organization.id ? '' : undefined}
+                  // The tile opens into the customer page header (the shared View Transition name).
+                  onClick={() => { rememberHeroCustomer(item.organization.id); flushSync(() => setHero(item.organization.id)); }}
                   aria-label={`${item.organization.name}: ${t(`overview.state.${state}`)}`}
                   onMouseEnter={() => setPointed(item.organization.id)} onFocus={() => setPointed(item.organization.id)}
                   onBlur={() => setPointed(null)} />

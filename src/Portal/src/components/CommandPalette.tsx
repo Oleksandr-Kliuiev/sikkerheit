@@ -1,0 +1,146 @@
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useNavigate } from 'react-router';
+import { useOrganizations } from '../api/hooks';
+import { dictionaries, useI18n } from '../i18n/i18n';
+import { customerState, type CustomerState } from '../lib/overview';
+import { useNow } from '../lib/use-now';
+import { Icon, type IconName } from './Icon';
+
+export interface PalettePage {
+  to: string;
+  label: string;
+  icon: IconName;
+}
+
+interface Result {
+  key: string;
+  title: string;
+  kind: 'page' | 'customer' | 'check';
+  icon: IconName;
+  to: string;
+}
+
+// Check names come from the portal's own strings (check.<ID>), so searching them needs no request.
+const checkIds = Object.keys(dictionaries.nb).filter((key) => /^check\.[A-Z][A-Z0-9]*-\d+$/.test(key)).map((key) => key.slice('check.'.length));
+const rank: Record<CustomerState, number> = { critical: 0, warning: 1, gap: 2, ok: 3 };
+const LIMIT = 8;
+
+/** The shortcut shown beside «Søk eller gå til»: ⌘K on Apple devices, Ctrl K elsewhere. */
+export function paletteShortcut(): string {
+  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+}
+
+/**
+ * «Søk eller gå til» (⌘K / Ctrl+K): pages, customers and checks in one list. ↑ ↓ choose, ↵ opens, Esc closes; the
+ * input is a combobox, so a screen reader hears the chosen result and the number of results.
+ */
+export function CommandPalette({ open, pages, onClose }: { open: boolean; pages: PalettePage[]; onClose: () => void }) {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const organizations = useOrganizations();
+  const now = useNow();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const [query, setQuery] = useState('');
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (open && !element.open) {
+      element.showModal?.();
+      input.current?.focus();
+    } else if (!open && element.open) {
+      element.close?.();
+    }
+  }, [open]);
+
+  const results = useMemo<Result[]>(() => {
+    const customers = (organizations.data ?? []).filter((item) => item.organization.status === 'active')
+      .map((item) => ({ item, state: customerState(item, now) }));
+    const customer = ({ item }: (typeof customers)[number]): Result => ({
+      key: `customer:${item.organization.id}`, title: item.organization.name, kind: 'customer', icon: 'customers',
+      to: `/organizations/${encodeURIComponent(item.organization.id)}`,
+    });
+    const pageResults = pages.map((page): Result => ({ key: `page:${page.to}`, title: page.label, kind: 'page', icon: page.icon, to: page.to }));
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      // Before typing: the main pages and the customers that need a person most.
+      const attention = customers.filter(({ state }) => state === 'critical' || state === 'warning')
+        .sort((a, b) => rank[a.state] - rank[b.state] || b.item.openCritical - a.item.openCritical || b.item.openWarning - a.item.openWarning)
+        .slice(0, 3).map(customer);
+      return [...pageResults.slice(0, 3), ...attention];
+    }
+    const checks = checkIds.map((id): Result => ({
+      key: `check:${id}`, title: `${id} · ${t(`check.${id}`)}`, kind: 'check', icon: 'cairn', to: `/findings?check=${encodeURIComponent(id)}`,
+    }));
+    const hit = (result: Result) => result.title.toLowerCase().includes(q);
+    return [...pageResults.filter(hit), ...customers.map(customer).filter(hit), ...checks.filter(hit)].slice(0, LIMIT);
+  }, [organizations.data, now, pages, query, t]);
+  const active = Math.min(index, results.length - 1);
+
+  // The chosen result stays in view when the list is taller than a phone screen.
+  useEffect(() => {
+    if (active >= 0) document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [active, listId]);
+
+  function close() {
+    setQuery('');
+    setIndex(0);
+    onClose();
+  }
+
+  function go(result: Result | undefined) {
+    if (!result) return;
+    dialog.current?.close?.();
+    void navigate(result.to, { viewTransition: true });
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      setIndex(Math.max(0, Math.min(results.length - 1, active + (event.key === 'ArrowDown' ? 1 : -1))));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      go(results[active]);
+    }
+  }
+
+  const trimmed = query.trim();
+  return (
+    <dialog ref={dialog} className="palette" aria-label={t('palette.label')} onClose={close}
+      onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close?.(); }}>
+      {open && (
+        <div className="palette-box">
+          <div className="palette-input">
+            <Icon name="search" />
+            <input ref={input} type="text" role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
+              aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined} aria-label={t('palette.label')}
+              placeholder={t('palette.placeholder')} value={query} autoComplete="off" spellCheck={false}
+              onChange={(event) => { setQuery(event.target.value); setIndex(0); }} onKeyDown={onKeyDown} />
+            <kbd>Esc</kbd>
+          </div>
+          <ul id={listId} role="listbox" aria-label={t('palette.results')} className="palette-results">
+            {results.map((result, position) => (
+              <li key={result.key} id={`${listId}-${position}`} role="option" aria-selected={position === active}
+                className={`palette-item${position === active ? ' palette-item-active' : ''}`}
+                onMouseMove={() => { if (position !== active) setIndex(position); }} onClick={() => go(result)}>
+                <Icon name={result.icon} />
+                <span className="palette-title">{result.title}</span>
+                <span className="palette-kind">{t(`palette.kind.${result.kind}`)}</span>
+              </li>
+            ))}
+          </ul>
+          {trimmed !== '' && results.length === 0 && <p className="palette-empty">{t('palette.empty', { query: trimmed })}</p>}
+          <p className="visually-hidden" role="status">{t('palette.count', { count: results.length })}</p>
+          <p className="palette-foot" aria-hidden="true">
+            <span><kbd>↑</kbd> <kbd>↓</kbd> {t('palette.keyChoose')}</span>
+            <span><kbd>↵</kbd> {t('palette.keyOpen')}</span>
+            <span><kbd>Esc</kbd> {t('palette.keyClose')}</span>
+          </p>
+        </div>
+      )}
+    </dialog>
+  );
+}

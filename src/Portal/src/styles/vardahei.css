@@ -158,6 +158,11 @@ input[type='radio'] {
   display: grid;
 }
 
+/* Segments as wide as their words, where equal widths would push the row past its place. */
+.segmented-auto {
+  grid-auto-columns: auto;
+}
+
 .segment {
   min-height: 34px;
   padding: 0 12px;
@@ -918,6 +923,468 @@ input[type='radio'] {
   animation: spin 900ms linear infinite;
 }
 
+/* «Søk eller gå til»: the field in the rail, the icon in the phone top bar and the palette (⌘K / Ctrl+K) */
+.rail-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  margin: -4px 0 -6px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--t-2) var(--e-std), color var(--t-2) var(--e-std);
+}
+
+.rail-search:hover {
+  border-color: var(--field);
+  color: var(--ink);
+}
+
+.rail-search .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.rail-search .rail-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rail-kbd,
+.palette kbd {
+  padding: 3px 6px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--sunken);
+  color: var(--muted);
+  font: 500 12px/1 var(--font-mono);
+}
+
+.topbar-search {
+  margin-left: auto;
+}
+
+.palette {
+  width: min(640px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(560px, 76vh);
+  margin: 12vh auto auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-3);
+}
+
+.palette[open] {
+  animation: pop var(--t-3) var(--e-in);
+}
+
+.palette::backdrop {
+  background: var(--scrim);
+  animation: fade var(--t-3) var(--e-std);
+}
+
+.palette-box {
+  display: flex;
+  flex-direction: column;
+  max-height: min(560px, 76vh);
+}
+
+/* The field is an underlined row: its edge reaches 3:1 like every field (WCAG 1.4.11). */
+.palette-input {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--field);
+  transition: border-color var(--t-2) var(--e-std);
+}
+
+/* The row shows focus instead of a ring around the field: the field is the only control. */
+.palette-input:focus-within {
+  border-bottom-color: var(--accent);
+}
+
+.palette-input .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+
+.palette-input input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  outline: none;
+}
+
+.palette-results {
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.palette-item .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.palette-item-active {
+  background: var(--accent-soft);
+}
+
+.palette-item-active .icon {
+  color: var(--accent-text);
+}
+
+.palette-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-kind {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.palette-empty {
+  margin: 0;
+  padding: 14px 18px;
+  color: var(--muted);
+}
+
+.palette-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Customers: cards that open into the customer page; the card becomes its header (customer-hero) */
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px 16px;
+}
+
+.list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.filter-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.filter-scroll .count-pill {
+  margin-left: 6px;
+}
+
+.search-field {
+  display: flex;
+  flex: 0 1 280px;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+/* The field row shows the focus ring; the field inside has no border of its own. */
+.search-field:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.search-field .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+}
+
+.customer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  animation: rise var(--t-4) var(--e-in) backwards;
+}
+
+.customer-grid > li {
+  display: flex;
+}
+
+.customer-card {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 16px 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color var(--t-2) var(--e-std), box-shadow var(--t-2) var(--e-std), transform var(--t-2) var(--e-std);
+}
+
+/* The state as a mark at the start of the card, beside its word and icon. */
+.customer-card::before {
+  position: absolute;
+  inset: 14px auto 14px 0;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--state-mark);
+  content: '';
+}
+
+.customer-card-critical { --state-mark: var(--bad-mark); }
+.customer-card-warning { --state-mark: var(--warn-mark); }
+.customer-card-gap { --state-mark: var(--unknown-mark); }
+.customer-card-ok { --state-mark: var(--good-mark); }
+
+.customer-card:hover {
+  border-color: var(--line-2);
+  box-shadow: var(--shadow-2);
+  transform: translateY(-1px);
+}
+
+.cc-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cc-name {
+  min-width: 0;
+  font-size: 15.5px;
+  font-weight: 750;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.cc-top .badge {
+  flex: none;
+}
+
+.cc-counts {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.cc-coverage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Coverage on the scale the meter element carries: good from 95 %, a warning below, bad below 80 %. */
+.cc-meter {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--sunken);
+  appearance: none;
+}
+
+.cc-meter::-webkit-meter-bar {
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--sunken);
+}
+
+.cc-meter::-webkit-meter-optimum-value { border-radius: 3px; background: var(--good-mark); }
+.cc-meter::-webkit-meter-suboptimum-value { border-radius: 3px; background: var(--warn-mark); }
+.cc-meter::-webkit-meter-even-less-good-value { border-radius: 3px; background: var(--bad-mark); }
+.cc-meter::-moz-meter-bar { border-radius: 3px; background: var(--good-mark); }
+.cc-meter:-moz-meter-sub-optimum::-moz-meter-bar { background: var(--warn-mark); }
+.cc-meter:-moz-meter-sub-sub-optimum::-moz-meter-bar { background: var(--bad-mark); }
+
+.cc-meta {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.cc-status {
+  align-self: flex-start;
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--accent-text);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.crumbs a:hover {
+  text-decoration: underline;
+}
+
+.crumbs .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* The customer page header is a card too, so the opening card can become it. */
+.customer-hero {
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.hero-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.hero-title h1 {
+  margin: 0;
+}
+
+[data-hero],
+.customer-hero {
+  view-transition-name: customer-hero;
+}
+
+::view-transition-group(customer-hero) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--e-std);
+}
+
+/* The queue's tools: more filters at the start, the order at the end; open filters take the next line */
+.list-tools-queue {
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.list-tools-queue .filters-details[open] {
+  flex-basis: 100%;
+  order: 2;
+}
+
+.sort-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.sort-label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.sort-hint {
+  margin: 0 0 12px;
+}
+
+/* The queue narrowed to one check from the palette */
+.queue-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
 /* A page that failed (ErrorBoundary): the message and its two actions wrap as one block. */
 .screen-error {
   flex-wrap: wrap;
@@ -1135,9 +1602,50 @@ input[type='radio'] {
   .queue-table .row-customer {
     display: inline;
   }
+
+  .rail-search {
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+  }
+
+  .rail-kbd {
+    display: none;
+  }
 }
 
 @media (max-width: 759px) {
+  .palette {
+    margin-top: 8px;
+  }
+
+  .list-tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* Five filters do not fit a phone: they scroll sideways, and the fade says there is more. */
+  .filter-scroll {
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+
+  .filter-scroll .segmented-control {
+    width: max-content;
+  }
+
+  .search-field {
+    flex-basis: auto;
+  }
+
+  .customer-hero {
+    padding: 16px;
+  }
+
+  /* Phones have no arrow keys to explain. */
+  .palette-foot {
+    display: none;
+  }
+
   .account-menu {
     inset: auto 0 0;
     width: auto;

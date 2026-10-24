@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Suspense, useEffect, useMemo } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { post } from '../api/client';
 import { useOrganizations } from '../api/hooks';
@@ -9,6 +9,7 @@ import { summarize } from '../lib/overview';
 import { usePreferences, type MotionChoice, type ThemeChoice } from '../lib/preferences';
 import { useNow } from '../lib/use-now';
 import { Logo } from './Brand';
+import { CommandPalette, paletteShortcut } from './CommandPalette';
 import { ScreenBoundary } from './ErrorBoundary';
 import { Icon, type IconName } from './Icon';
 import { Loading } from './ui';
@@ -53,6 +54,19 @@ export function Layout() {
         : parts[0] === 'policy-templates' ? 'library.title' : parts[0] === 'windows-releases' ? 'nav.releases' : 'nav.organizations');
     document.title = `${title} — ${t('app.name')}`;
   }, [pathname, t]);
+  // ⌘K / Ctrl+K opens «Søk eller gå til» anywhere in the portal; the same keys close it again.
+  const [palette, setPalette] = useState(false);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPalette((value) => !value);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const shortcut = paletteShortcut();
 
   const open = summary.critical + summary.warning;
   const main: Item[] = [
@@ -74,6 +88,12 @@ export function Layout() {
           <Logo />
           <span className="brand-product">{t('app.name')}</span>
         </NavLink>
+        <button type="button" className="rail-search" onClick={() => setPalette(true)} aria-label={t('palette.open')}
+          aria-keyshortcuts={shortcut.startsWith('⌘') ? 'Meta+K' : 'Control+K'}>
+          <Icon name="search" />
+          <span className="rail-label" aria-hidden="true">{t('palette.open')}</span>
+          <kbd className="rail-kbd" aria-hidden="true">{shortcut}</kbd>
+        </button>
         <nav className="rail-nav" aria-label={t('nav.main')}>
           {main.map((item) => <RailLink key={item.to} item={item} />)}
           <p className="rail-group"><span className="rail-group-text">{t('nav.admin')}</span></p>
@@ -87,6 +107,9 @@ export function Layout() {
             <Logo />
             <span className="brand-product">{t('app.name')}</span>
           </NavLink>
+          <button type="button" className="icon-button topbar-search" onClick={() => setPalette(true)} aria-label={t('palette.open')}>
+            <Icon name="search" />
+          </button>
           <AccountButton className="topbar-account" compact />
         </header>
         <main id="main" className="content" tabIndex={-1}>
@@ -110,6 +133,7 @@ export function Layout() {
         </button>
       </nav>
       <AccountMenu admin={admin} />
+      <CommandPalette open={palette} pages={[...main, ...admin]} onClose={() => setPalette(false)} />
     </div>
   );
 }

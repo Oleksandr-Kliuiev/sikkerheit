@@ -1,7 +1,7 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import type { Finding } from '../api/types';
-import { applyFindingWork, prepareFindingWork } from './bulk-finding-work';
+import { applyFindingWork, prepareFindingWork, releaseFindings, takeFindings } from './bulk-finding-work';
 
 const first = { id: 'first', organizationId: 'org-a', technicalState: 'open', workflowState: 'new', title: 'First', assigneeId: null, dueAt: null } as Finding;
 const second = { ...first, id: 'second', organizationId: 'org-b', title: 'Second' };
@@ -66,4 +66,54 @@ it('does not create changes for the same deadline in another timezone representa
   const finding = { ...first, dueAt: '2026-10-20T12:00:00+00:00' };
   vi.stubGlobal('fetch', vi.fn(async () => Response.json(finding, { headers: { ETag: '"8"' } })));
   expect(await prepareFindingWork([finding], { dueAt: '2026-10-20T14:00:00+02:00' })).toEqual([]);
+});
+
+describe('takeFindings and releaseFindings', () => {
+  /** A service that keeps each finding's state and revision and checks If-Match. */
+  function service(findings: Finding[]) {
+    const state = new Map(findings.map((finding) => [finding.id, { ...finding, revision: 1 }]));
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const id = url.split('/').pop()!;
+      const finding = state.get(id)!;
+      if (init?.method === 'PATCH') {
+        if (new Headers(init.headers).get('If-Match') !== `"${finding.revision}"`) return Response.json({ code: 'revision_mismatch' }, { status: 412 });
+        Object.assign(finding, JSON.parse(String(init.body)), { revision: finding.revision + 1 });
+      }
+      return Response.json(finding, { headers: { ETag: `"${finding.revision}"` } });
+    });
+    vi.stubGlobal('fetch', fetch);
+    return { state, fetch };
+  }
+
+  it('takes new and other people\'s findings, skips work that is already mine, and gives it all back', async () => {
+    const mine = { ...second, id: 'mine', assigneeId: 'kari', workflowState: 'in_progress' } as Finding;
+    const theirs = { ...second, id: 'theirs', assigneeId: 'ola', workflowState: 'in_progress' } as Finding;
+    const { state, fetch } = service([first, theirs, mine]);
+    const { results, taken } = await takeFindings([first, theirs, mine], 'kari');
+    expect(results.map((result) => result.outcome)).toEqual(['applied', 'applied', 'skipped']);
+    const bodies = fetch.mock.calls.filter(([, init]) => init?.method === 'PATCH').map(([, init]) => JSON.parse(String(init!.body)));
+    expect(bodies).toEqual([{ assigneeId: 'kari', workflowState: 'in_progress' }, { assigneeId: 'kari' }]);
+    expect(state.get('first')).toMatchObject({ assigneeId: 'kari', workflowState: 'in_progress' });
+
+    const back = await releaseFindings(taken, 'kari');
+    expect(back.map((result) => result.outcome)).toEqual(['applied', 'applied']);
+    expect(state.get('first')).toMatchObject({ assigneeId: null, workflowState: 'new' });
+    expect(state.get('theirs')).toMatchObject({ assigneeId: 'ola', workflowState: 'in_progress' });
+  });
+
+  it('does not give back a finding someone changed after it was taken', async () => {
+    const { state } = service([first]);
+    const { taken } = await takeFindings([first], 'kari');
+    Object.assign(state.get('first')!, { assigneeId: 'siri' });
+    const back = await releaseFindings(taken, 'kari');
+    expect(back.map((result) => result.outcome)).toEqual(['skipped']);
+    expect(state.get('first')).toMatchObject({ assigneeId: 'siri', workflowState: 'in_progress' });
+  });
+
+  it('stops after an ambiguous network result', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('connection reset'); }));
+    const { results, taken } = await takeFindings([first, second], 'kari');
+    expect(results.map((result) => result.outcome)).toEqual(['unknown', 'skipped']);
+    expect(taken).toEqual([]);
+  });
 });

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useFindings, type FindingFilters } from '../api/hooks';
 import type { Finding } from '../api/types';
 import { useI18n } from '../i18n/i18n';
@@ -8,6 +8,7 @@ import { BULK_FINDING_LIMIT, canBulkWork, findingKey } from '../lib/bulk-finding
 import { focusNeighbour, neighboursOf } from '../lib/focus';
 import { formatDateTime } from '../lib/format';
 import { prefersReducedMotion, useFlip } from '../lib/motion';
+import { queueSorts, sortFindings, type QueueSort } from '../lib/queue-sort';
 import { useNow } from '../lib/use-now';
 import { BulkFindingWork } from './BulkFindingWork';
 import { FindingDrawer, subjectText } from './FindingDrawer';
@@ -53,7 +54,9 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
   const [leaving, setLeaving] = useState<string | null>(null);
   const [workSelection, setWorkSelection] = useState<Map<string, Finding>>(new Map());
   const findings = useFindings(organizationId, filters, language, currentStaff.entraUserId);
-  const items = findings.data?.pages.flatMap((page) => page.items) ?? [];
+  const [sort, setSort] = useState<QueueSort>('severity');
+  const sortLabel = useId();
+  const items = useMemo(() => sortFindings(findings.data?.pages.flatMap((page) => page.items) ?? [], sort), [findings.data, sort]);
   const body = useRef<HTMLTableSectionElement>(null);
   const heading = useRef<HTMLParagraphElement>(null);
   const neighbours = useRef<Element[]>([]);
@@ -104,6 +107,7 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
   return (
     <>
       <FindingViews key={currentStaff.entraUserId} filters={filters} onChange={(next) => { setFilters(next); setWorkSelection(new Map()); }} />
+      <div className="list-tools list-tools-queue">
       <details className="filters-details">
         <summary>{t('findings.moreFilters')}{activeFilters > 0 && <span className="count-pill">{activeFilters}</span>}</summary>
         <div className="filters" role="group">
@@ -120,6 +124,19 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
           ))}
         </div>
       </details>
+      {/* A new order moves the rows to their places (useFlip); the service order is «Alvorlighet». */}
+      <div className="sort-control">
+        <span className="sort-label" id={sortLabel}>{t('sort.label')}</span>
+        <div className="segmented-control segmented-auto" role="group" aria-labelledby={sortLabel}>
+          {queueSorts.map((value) => (
+            <button key={value} type="button" className="segment" aria-pressed={sort === value} onClick={() => setSort(value)}>
+              {t(`sort.${value}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+      </div>
+      {sort !== 'severity' && findings.hasNextPage && <p className="help sort-hint">{t('sort.loadedOnly', { count: items.length })}</p>}
       <p className="visually-hidden" tabIndex={-1} ref={heading}>{t('findings.listHeading')}</p>
       {findings.isPending && <Loading />}
       <ErrorMessage error={findings.error} onRetry={() => void findings.refetch()} />

@@ -50,3 +50,69 @@ export async function applyFindingWork(plans: FindingWorkPlan[]): Promise<Findin
   }
   return results;
 }
+
+export interface TakenFinding { finding: Finding; before: Pick<Finding, 'assigneeId' | 'workflowState'> }
+
+const stops = (error: unknown) => !(error instanceof ApiError) || error.status === 0 || error.status >= 500
+  || error.status === 401 || error.status === 403 || error.status === 429;
+const outcomeOf = (error: unknown): FindingWorkResult['outcome'] =>
+  !(error instanceof ApiError) || error.status === 0 || error.status >= 500 ? 'unknown' : 'failed';
+
+/**
+ * «Ta sakene»: every selected finding is read again and taken (assigned to this person, «Under arbeid») with its own
+ * If-Match, as one «Ta saken» would. Work that is already this person's, decided or closed is left as it is.
+ */
+export async function takeFindings(selected: Finding[], me: string): Promise<{ results: FindingWorkResult[]; taken: TakenFinding[] }> {
+  const unique = [...new Map(selected.map((finding) => [findingKey(finding), finding])).values()];
+  if (unique.length === 0 || unique.length > BULK_FINDING_LIMIT) throw new ApiError(400, 'validation_failed');
+  const results: FindingWorkResult[] = [];
+  const taken: TakenFinding[] = [];
+  let stopped = false;
+  for (const selectedFinding of unique) {
+    if (stopped) { results.push({ finding: selectedFinding, outcome: 'skipped' }); continue; }
+    try {
+      const current = await request<Finding>(path(selectedFinding));
+      const finding = current.data;
+      const change: { assigneeId?: string; workflowState?: 'in_progress' } = {};
+      if (finding.assigneeId !== me) change.assigneeId = me;
+      if (finding.workflowState !== 'in_progress') change.workflowState = 'in_progress';
+      if (!canBulkWork(finding) || !current.etag || Object.keys(change).length === 0) {
+        results.push({ finding, outcome: 'skipped' });
+        continue;
+      }
+      await patch<Finding>(path(finding), change, current.etag);
+      results.push({ finding, outcome: 'applied' });
+      taken.push({ finding, before: { assigneeId: finding.assigneeId, workflowState: finding.workflowState } });
+    } catch (error) {
+      results.push({ finding: selectedFinding, outcome: outcomeOf(error), error });
+      stopped = stops(error);
+    }
+  }
+  return { results, taken };
+}
+
+/** «Angre»: gives back what this person took, unless someone changed the finding in the meantime. */
+export async function releaseFindings(taken: TakenFinding[], me: string): Promise<FindingWorkResult[]> {
+  const results: FindingWorkResult[] = [];
+  let stopped = false;
+  for (const { finding, before } of taken) {
+    if (stopped) { results.push({ finding, outcome: 'skipped' }); continue; }
+    try {
+      const current = await request<Finding>(path(finding));
+      const now = current.data;
+      const change: Partial<Pick<Finding, 'assigneeId' | 'workflowState'>> = {};
+      if (before.assigneeId !== me) change.assigneeId = before.assigneeId;
+      if (before.workflowState !== 'in_progress') change.workflowState = before.workflowState;
+      if (now.assigneeId !== me || now.workflowState !== 'in_progress' || !current.etag || Object.keys(change).length === 0) {
+        results.push({ finding: now, outcome: 'skipped' });
+        continue;
+      }
+      await patch<Finding>(path(now), change, current.etag);
+      results.push({ finding: now, outcome: 'applied' });
+    } catch (error) {
+      results.push({ finding, outcome: outcomeOf(error), error });
+      stopped = stops(error);
+    }
+  }
+  return results;
+}

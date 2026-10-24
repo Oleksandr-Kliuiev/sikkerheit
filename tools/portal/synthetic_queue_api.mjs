@@ -69,6 +69,7 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
     if (has('severity')) items = items.filter((f) => has('severity').includes(f.severity));
     if (has('workflowState')) items = items.filter((f) => has('workflowState').includes(f.workflowState));
     if (has('freshness')) items = items.filter((f) => has('freshness').includes(f.freshness));
+    if (has('checkId')) items = items.filter((f) => has('checkId').includes(f.checkId));
     if (q.get('assignedTo') === 'me') items = items.filter((f) => f.assigneeId === 'kari');
     if (q.get('overdue') === 'true') items = items.filter((f) => f.dueAt && Date.parse(f.dueAt) < Date.now() && f.technicalState === 'open');
     return items;

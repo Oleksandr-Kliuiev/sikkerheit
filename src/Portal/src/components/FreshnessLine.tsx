@@ -21,7 +21,7 @@ export function FreshnessLine({ summary, updatedAt }: { summary: OverviewSummary
         {complete
           ? t('freshness.lineComplete', { time, count: summary.customers })
           : t('freshness.lineMissing', { time, missing: summary.missingData, count: summary.customers })}
-        {!complete && <> · <Link className="inline-link" to="/organizations">{t('freshness.show')}</Link></>}
+        {!complete && <> · <Link className="inline-link" to="/organizations?state=gap">{t('freshness.show')}</Link></>}
       </span>
     </p>
   );

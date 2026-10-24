@@ -23,6 +23,7 @@ const paths = {
   logout: <><path d="M14 4h4.5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H14" /><path d="M9.5 16.5 5 12l4.5-4.5" /><path d="M5 12h10" /></>,
   cairn: <><ellipse cx="12" cy="19" rx="8" ry="2.6" /><ellipse cx="12" cy="13.7" rx="5.8" ry="2.3" /><ellipse cx="12" cy="8.9" rx="3.9" ry="2" /><ellipse cx="12" cy="5" rx="2.1" ry="1.4" /></>,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></>,
+  search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m20 20-4.9-4.9" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;

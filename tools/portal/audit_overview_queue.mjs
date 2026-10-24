@@ -1,6 +1,6 @@
 /** Local check of «Oversikt», «Problemkø» and the finding panel with a synthetic API: the verified close, a notice
  * above the modal panel, focus after a row leaves, theme and motion settings, the phone sheet, then the layout audit of
- * seven screens (with sign-in and the consent return page) at four widths in both themes. No Azure, Graph or Atera traffic.
+ * nine screens (with the palette, a selection, sign-in and the consent return page) at four widths in both themes. No Azure, Graph or Atera traffic.
  * Portal: npm run dev -- --host 127.0.0.1 (in src/Portal). UI_AUDIT_BROWSER=webkit or firefox runs the same in that engine.
  * PLAYWRIGHT_MODULE=/absolute/path/to/playwright UI_AUDIT_MODULE=/absolute/path/to/audit.mjs node tools/portal/audit_overview_queue.mjs
  */
@@ -145,6 +145,75 @@ async function flow() {
   await context.close();
 }
 
+/** «Søk eller gå til», the queue order, «Ta sakene» with «Angre», and the customer cards that open into the customer page. */
+async function concept() {
+  const api = createSyntheticApi();
+  const { context, page } = await open(api, { viewport: { width: 1440, height: 900 } });
+  const palette = page.locator('dialog.palette[open]');
+  await page.goto(`${base}/overview`, { waitUntil: 'networkidle' });
+  await page.keyboard.press('Control+k');
+  await palette.waitFor();
+  check('Ctrl+K opens the palette with focus in the field', await page.evaluate(() => document.activeElement?.getAttribute('role') === 'combobox'));
+  await page.keyboard.type('fjellro');
+  await palette.getByRole('option', { name: /Fjellro Hytteutleie/ }).waitFor();
+  await page.screenshot({ path: resolve(out, 'palette.png') });
+  await page.keyboard.press('Enter');
+  await page.locator('.customer-hero h1', { hasText: 'Fjellro Hytteutleie' }).waitFor();
+  check('Enter opens the chosen customer', !(await palette.count()));
+  await page.keyboard.press('Control+k');
+  await palette.waitFor();
+  await page.keyboard.type('m365-002');
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/findings?check=M365-002');
+  await page.locator('tbody tr').first().waitFor();
+  const checks = await page.locator('tbody tr .id .mono').allTextContents();
+  check('a check opens the queue for that check', checks.length > 0 && checks.every((id) => id === 'M365-002'), checks.join(','));
+  await page.keyboard.press('Control+k');
+  await palette.waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  check('Esc closes the palette', !(await palette.count()));
+
+  // «Frist»: the nearest due date first, findings without one last; the rows move to their places.
+  await page.goto(`${base}/findings`, { waitUntil: 'networkidle' });
+  await page.locator('tbody tr').first().waitFor();
+  await page.getByRole('button', { name: 'Frist', exact: true }).click();
+  await page.waitForTimeout(700);
+  const order = await page.locator('tbody tr .id .mono').allTextContents();
+  check('«Frist» puts the nearest due date first', order[0] === 'SYS-002' && order[1] === 'M365-004', order.slice(0, 4).join(','));
+  await page.getByRole('button', { name: 'Alvorlighet', exact: true }).click();
+
+  // «Ta sakene» for two new findings, then «Angre».
+  const rows = ['Anders Berg mangler registrert MFA-metode', 'DMARC mangler for e-postdomenet'];
+  for (const title of rows) await page.getByRole('checkbox', { name: new RegExp(title) }).check();
+  await page.locator('.bulk-bar').waitFor();
+  await page.screenshot({ path: resolve(out, 'bulk-selected.png') });
+  await page.getByRole('button', { name: 'Ta sakene' }).click();
+  await page.locator('.toast', { hasText: 'Tildelt deg' }).waitFor();
+  const taken = rows.map((title) => api.findings.find((finding) => finding.title === title));
+  check('«Ta sakene» takes both', taken.every((finding) => finding.assigneeId === 'kari' && finding.workflowState === 'in_progress'));
+  await page.locator('.toast-undo').click();
+  await page.waitForTimeout(1200);
+  check('«Angre» gives both back', taken.every((finding) => finding.assigneeId === null && finding.workflowState === 'new'));
+
+  // Customers: the gap filter, and a card that becomes the customer page header and back.
+  await page.goto(`${base}/organizations`, { waitUntil: 'networkidle' });
+  await page.locator('.customer-card').first().waitFor();
+  await page.getByRole('button', { name: /Mangler ferske data/ }).click();
+  await page.waitForURL('**/organizations?state=gap');
+  await page.waitForFunction(() => document.querySelectorAll('.customer-card').length === 3);
+  check('the gap filter shows the customers without fresh data', true);
+  const card = page.locator('.customer-card').first();
+  const name = (await card.locator('.cc-name').textContent()).trim();
+  await card.click();
+  await page.locator('.customer-hero h1', { hasText: name }).waitFor();
+  await page.locator('.crumbs a').click();
+  await page.locator('.customer-card[data-hero]').waitFor();
+  check('back on the customers the same card holds the transition name',
+    (await page.locator('.customer-card[data-hero] .cc-name').textContent()).trim() === name);
+  await context.close();
+}
+
 /** A malformed record (a finding without a subject) fails only its page: the menu stays and the next page works. */
 async function brokenRecord() {
   const api = createSyntheticApi({ brokenFinding: true });
@@ -199,6 +268,14 @@ async function layout() {
       }],
       ['customers', '/organizations', null],
       ['customer', `/organizations/${api.id(1)}`, null],
+      ['palette', '/overview', async () => {
+        await page.keyboard.press('Control+k');
+        await page.locator('dialog.palette[open] [role="option"]').first().waitFor();
+      }],
+      ['queue-selected', '/findings', async () => {
+        await page.locator('tbody input[type="checkbox"]').first().check();
+        await page.locator('.bulk-bar').waitFor();
+      }],
     ];
     for (const [name, path, act] of screens) {
       await page.goto(base + path, { waitUntil: 'networkidle' });
@@ -222,6 +299,7 @@ async function layout() {
 
 try {
   await flow();
+  await concept();
   await brokenRecord();
   await sheet();
   await layout();

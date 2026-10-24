@@ -3,9 +3,14 @@ import { useState } from 'react';
 import { useStaff } from '../api/hooks';
 import type { Finding } from '../api/types';
 import { useI18n } from '../i18n/i18n';
-import { applyFindingWork, BULK_FINDING_LIMIT, findingKey, prepareFindingWork, type FindingWorkPlan, type FindingWorkResult, type WorkChange } from '../lib/bulk-finding-work';
+import { useAuth } from '../lib/auth';
+import {
+  applyFindingWork, BULK_FINDING_LIMIT, findingKey, prepareFindingWork, releaseFindings, takeFindings,
+  type FindingWorkPlan, type FindingWorkResult, type WorkChange,
+} from '../lib/bulk-finding-work';
 import { formatDateTime, fromLocalInput } from '../lib/format';
-import { Button, Dialog, ErrorMessage, Field, Notice } from './ui';
+import { useToast } from './Toasts';
+import { Button, Dialog, ErrorMessage, Field, Notice, useProblemText } from './ui';
 
 export function BulkFindingWork({ selected, organizationNames, onClear }: {
   selected: Finding[]; organizationNames?: Map<string, string>; onClear: () => void;
@@ -29,7 +34,45 @@ export function BulkFindingWork({ selected, organizationNames, onClear }: {
       ]);
     },
   });
-  const busy = preview.isPending || apply.isPending;
+  const { staff: me } = useAuth();
+  const toast = useToast();
+  const problem = useProblemText();
+  async function refresh() {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['findings'] }), client.invalidateQueries({ queryKey: ['finding'] }),
+      client.invalidateQueries({ queryKey: ['finding-events'] }), client.invalidateQueries({ queryKey: ['organizations'] }),
+    ]);
+  }
+  // «Ta sakene»: the quick way for the selected findings; «Angre» in the notice gives them back.
+  const take = useMutation({
+    retry: false,
+    mutationFn: () => takeFindings(selected, me.entraUserId),
+    onSuccess: async ({ results, taken }) => {
+      await refresh();
+      if (taken.length === 0) {
+        toast({ tone: 'warn', text: t('bulk.takeNone') });
+        return;
+      }
+      onClear();
+      toast({
+        tone: 'info',
+        text: taken.length === results.length ? t('bulk.taken', { count: taken.length }) : t('bulk.takenSome', { taken: taken.length, total: results.length }),
+        undo: () => {
+          void (async () => {
+            try {
+              const back = await releaseFindings(taken, me.entraUserId);
+              await refresh();
+              const released = back.filter((result) => result.outcome === 'applied').length;
+              if (released < taken.length) toast({ tone: 'warn', text: t('bulk.releasedSome', { released, total: taken.length }) });
+            } catch (error) {
+              toast({ tone: 'warn', text: problem(error) });
+            }
+          })();
+        },
+      });
+    },
+  });
+  const busy = preview.isPending || apply.isPending || take.isPending;
   const workers = (staff.data ?? []).filter((person) => person.active && person.roles.some((role) => role === 'Admin' || role === 'Technician'));
   function close() {
     if (busy) return;
@@ -41,7 +84,7 @@ export function BulkFindingWork({ selected, organizationNames, onClear }: {
   return <>
     {selected.length > 0 && <section className="panel bulk-bar" aria-label={t('bulk.title')}>
       <p>{t('bulk.selected', { count: selected.length, limit: BULK_FINDING_LIMIT })}</p>
-      <ErrorMessage error={preview.error ?? staff.error} />
+      <ErrorMessage error={take.error ?? preview.error ?? staff.error} />
       <form onSubmit={(event) => {
         event.preventDefault();
         const change: WorkChange = {};
@@ -62,6 +105,9 @@ export function BulkFindingWork({ selected, organizationNames, onClear }: {
             disabled={busy} onChange={(event) => setDueAt(event.target.value)} />}</Field>}
         </div>
         <div className="button-row">
+          <Button variant="primary" busy={take.isPending} disabled={busy || selected.length > BULK_FINDING_LIMIT} onClick={() => take.mutate()}>
+            {t('bulk.take')}
+          </Button>
           <Button type="submit" busy={preview.isPending} disabled={busy || (assignee === 'keep' && dueMode === 'keep') || selected.length > BULK_FINDING_LIMIT}>
             {t('bulk.review')}
           </Button><Button disabled={busy} onClick={onClear}>{t('bulk.clearSelection')}</Button>

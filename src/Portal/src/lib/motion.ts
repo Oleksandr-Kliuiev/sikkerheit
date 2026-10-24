@@ -78,3 +78,17 @@ export function useFlip(container: RefObject<HTMLElement | null>, order: string)
     positions.current = next;
   }, [container, order]);
 }
+
+let heroCustomer: string | null = null;
+
+/**
+ * The customer whose card or overview tile becomes the customer page header, and back again: the View Transition
+ * pairs the two states by the shared name customer-hero, which only that one element carries.
+ */
+export function rememberHeroCustomer(id: string | null): void {
+  heroCustomer = id;
+}
+
+export function heroCustomerId(): string | null {
+  return heroCustomer;
+}
