@@ -67,8 +67,8 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
     }
 
     [Fact]
-    [Invariant("INV-243")]
-    public async Task Inv243_a_week_of_the_summary_is_the_week_of_each_customer_and_the_sum_of_their_reports()
+    [Invariant("INV-248")]
+    public async Task Inv248_a_week_of_the_summary_is_the_week_of_each_customer_and_the_sum_of_their_reports()
     {
         var oslo = await _host.OrganizationAsync("Fjord Regnskap AS");
         var york = await OrganizationAsync("Hudson Bygg AS", "America/New_York");
@@ -110,8 +110,8 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
     }
 
     [Fact]
-    [Invariant("INV-244")]
-    public async Task Inv244_only_resolved_by_the_source_is_verified_every_other_closing_is_counted_apart()
+    [Invariant("INV-249")]
+    public async Task Inv249_only_resolved_by_the_source_is_verified_every_other_closing_is_counted_apart()
     {
         var org = await _host.OrganizationAsync();
         // Tuesday of 2026-W43 in Oslo.
@@ -131,8 +131,8 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
     }
 
     [Fact]
-    [Invariant("INV-245")]
-    public async Task Inv245_a_disabled_customer_is_neither_in_the_summary_nor_in_the_reports_and_the_summary_has_counts_only()
+    [Invariant("INV-250")]
+    public async Task Inv250_a_disabled_customer_is_neither_in_the_summary_nor_in_the_reports_and_the_summary_has_counts_only()
     {
         var active = await _host.OrganizationAsync("Fjord Regnskap AS");
         var disabled = await _host.OrganizationAsync("Nordlys Tannklinikk AS");
@@ -154,8 +154,8 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
     }
 
     [Fact]
-    [Invariant("INV-246")]
-    public async Task Inv246_weeks_outside_one_to_twenty_six_is_refused()
+    [Invariant("INV-251")]
+    public async Task Inv251_weeks_outside_one_to_twenty_six_is_refused()
     {
         foreach (var weeks in new[] { "27", "0", "-1", "eight" })
         {
@@ -168,8 +168,8 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
     }
 
     [Fact]
-    [Invariant("INV-247")]
-    public async Task Inv247_reports_of_a_week_accept_only_an_existing_week_up_to_the_current_one()
+    [Invariant("INV-252")]
+    public async Task Inv252_reports_of_a_week_accept_only_an_existing_week_up_to_the_current_one()
     {
         await _host.OrganizationAsync();
         // 2026 has 53 ISO weeks, 2027 has 52.
@@ -191,8 +191,8 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
     }
 
     [Fact]
-    [Invariant("INV-248")]
-    public async Task Inv248_a_cursor_of_another_week_is_refused()
+    [Invariant("INV-253")]
+    public async Task Inv253_a_cursor_of_another_week_is_refused()
     {
         await _host.OrganizationAsync("Fjord Regnskap AS");
         await _host.OrganizationAsync("Nordlys Tannklinikk AS");

@@ -88,10 +88,25 @@ public sealed class PortalOverviewWorkerTests(PostgresFixture postgres) : IAsync
     }
 
     [Fact]
-    [Invariant("INV-249")]
-    public async Task Inv249_a_ready_report_has_the_summary_of_its_html_and_the_database_keeps_it()
+    [Invariant("INV-254")]
+    public async Task Inv254_a_report_becomes_ready_only_with_the_summary_of_its_html_and_keeps_it()
     {
         var org = await _host.OrganizationAsync();
+        // Every state of a report row as the database stores it (a trigger of the test, as the owner).
+        await using (var connection = new NpgsqlConnection(Owner))
+        {
+            await connection.OpenAsync(Ct);
+            await using var log = new NpgsqlCommand("""
+                create table public.report_log (seq bigserial primary key, report_id uuid, state text, summary jsonb);
+                create function public.log_report() returns trigger language plpgsql security definer as $$
+                begin
+                    insert into public.report_log (report_id, state, summary) values (new.id, new.state, new.summary);
+                    return null;
+                end $$;
+                create trigger log_report after insert or update on report for each row execute function public.log_report();
+                """, connection);
+            await log.ExecuteNonQueryAsync(Ct);
+        }
         // Tuesday of 2026-W42 in Oslo: two issues opened by the source (one critical), one fixed, one not applicable.
         var at = Utc("2026-10-13T08:00:00Z");
         await EventAsync(org, "opened", "source_change", at, "critical");
@@ -122,16 +137,22 @@ public sealed class PortalOverviewWorkerTests(PostgresFixture postgres) : IAsync
         Assert.Contains("<div class=\"value\">2</div><div class=\"label\">Nye problemer</div>", html, StringComparison.Ordinal);
         Assert.Contains("<div class=\"value\">1</div><div class=\"label\">Utbedret</div>", html, StringComparison.Ordinal);
 
-        // The database: a report never becomes ready without a summary, and a ready report keeps its summary.
-        var queued = await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = "2026-10-04T22:00:00Z", periodEnd = "2026-10-11T22:00:00Z", format = "html" }, "Report");
-        var queuedId = Guid.Parse(queued.Body.GetProperty("id").GetString()!);
-        await using (var scope = await _host.Scopes.OrganizationAsync(org, Ct))
+        // A second week: the generation never stores a ready row without its summary (the rule is the service's until a
+        // later contract migration, so the previous service can still run on this schema after a rollback).
+        Assert.Equal(HttpStatusCode.Accepted, (await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports",
+            new { periodStart = "2026-10-04T22:00:00Z", periodEnd = "2026-10-11T22:00:00Z", format = "html" }, "Report")).Status);
+        await _host.RunJobsAsync();
+        var states = new List<(Guid Report, string State, bool Summary)>();
+        await using (var connection = new NpgsqlConnection(Owner))
         {
-            var refused = await Assert.ThrowsAsync<PostgresException>(() => scope.Db.Database.ExecuteSqlInterpolatedAsync(
-                $"update report set state = 'ready', blob_key = 'x', snapshot = '{{}}'::jsonb where id = {queuedId}", Ct));
-            Assert.Equal((PostgresErrorCodes.CheckViolation, "report_ready_summary"), (refused.SqlState, refused.ConstraintName));
+            await connection.OpenAsync(Ct);
+            await using var read = new NpgsqlCommand("select report_id, state, summary is not null from public.report_log order by seq", connection);
+            await using var reader = await read.ExecuteReaderAsync(Ct);
+            while (await reader.ReadAsync(Ct)) states.Add((reader.GetGuid(0), reader.GetString(1), reader.GetBoolean(2)));
         }
+        Assert.Equal(2, states.Count(entry => entry.State == "ready"));
+        Assert.All(states, entry => Assert.Equal(entry.State == "ready", entry.Summary));
+        // A ready report keeps its summary: the immutability trigger refuses any rewrite.
         await using (var scope = await _host.Scopes.OrganizationAsync(org, Ct))
         {
             var refused = await Assert.ThrowsAsync<PostgresException>(() => scope.Db.Database.ExecuteSqlInterpolatedAsync(
@@ -145,8 +166,8 @@ public sealed class PortalOverviewWorkerTests(PostgresFixture postgres) : IAsync
     }
 
     [Fact]
-    [Invariant("INV-250")]
-    public async Task Inv250_progress_exists_only_while_the_run_is_running_whatever_ends_it()
+    [Invariant("INV-255")]
+    public async Task Inv255_progress_exists_only_while_the_run_is_running_whatever_ends_it()
     {
         var (org, _) = await ConnectedAsync();
         var first = await _host.LastRunAsync(org);
@@ -204,8 +225,8 @@ public sealed class PortalOverviewWorkerTests(PostgresFixture postgres) : IAsync
     }
 
     [Fact]
-    [Invariant("INV-251")]
-    public async Task Inv251_progress_is_written_only_under_the_lease_and_grows_within_an_attempt()
+    [Invariant("INV-256")]
+    public async Task Inv256_progress_is_written_only_under_the_lease_and_grows_within_an_attempt()
     {
         var (org, _) = await ConnectedAsync();
         // Every write of a run as the database sees it, in order (a trigger of the test, as the owner).

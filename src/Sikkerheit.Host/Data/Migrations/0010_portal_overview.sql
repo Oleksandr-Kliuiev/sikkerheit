@@ -1,14 +1,14 @@
--- Overview across customers (05 «Отчёт и покрытие», «Подключение M365 и сбор»).
+-- Overview across customers (05 «Отчёт и покрытие», «Подключение M365 и сбор»). Expand only: the previous service
+-- (0009) runs on this schema unchanged, so a rollback returns the previous app without restoring the database.
 
--- The numbers of the summary cards of a report, written from its snapshot together with the transition to ready.
--- Ready rows of earlier versions keep null: a ready row is immutable (report_ready_immutable), so the check is NOT VALID
--- and holds for every later transition to ready.
+-- The numbers of the summary cards of a report, written from its snapshot together with the transition to ready. Ready
+-- rows of earlier versions keep null; the previous service writes ready without it, so the rule «ready only with a
+-- summary» is the service's until a later contract migration, after the previous service is no rollback target.
 alter table report add column summary jsonb
     constraint report_summary_object check (summary is null or jsonb_typeof(summary) = 'object');
-alter table report add constraint report_ready_summary check (state <> 'ready' or summary is not null) not valid;
 
 -- The progress of a run exists only while it is running; whatever path leaves running (final transaction,
--- cancellation, closing an abandoned run) clears it in the database.
+-- cancellation, closing an abandoned run) clears it in the database. The previous service never writes it.
 alter table collection_run add column progress jsonb;
 alter table collection_run add constraint collection_run_progress
     check (progress is null or (state = 'running' and jsonb_typeof(progress) = 'object'));

@@ -24,9 +24,9 @@ BLOCKS = [('P1', [
     ('Cursor listReportsAcrossOrganizations связан с неделей: cursor другой недели отклоняется.', PORTAL,
      'portal_api', 'Cursor недели 2026-W41 в запросе недели 2026-W42.', {'http': 400, 'code': 'invalid_cursor'},
      'AT-01'),
-    ('Отчёт получает summary из снимка в той же транзакции, что и переход в ready, и summary совпадает со сводкой '
-     'HTML; переход в ready без summary отклоняет база, summary готового отчёта не переписывается.', REPORT,
-     'worker', 'UPDATE report SET state = ready без summary.', NONE, 'AT-07'),
+    ('Отчёт получает summary из снимка в том же UPDATE, что и переход в ready, и summary совпадает со сводкой HTML; '
+     'summary готового отчёта не переписывается.', REPORT, 'worker',
+     'Генерация, которая переводит отчёт в ready без summary.', NONE, 'AT-07'),
     ('progress есть только у запуска running: при выходе из running база обнуляет его при любом завершении, '
      'отмене и закрытии зависшего запуска.', COLLECTION, 'worker',
      'Подключение отключено во время сбора, запуск отменён.', NONE, 'AT-04'),

@@ -4081,14 +4081,14 @@
     },
     {
       "id": "INV-254",
-      "rule": "Отчёт получает summary из снимка в той же транзакции, что и переход в ready, и summary совпадает со сводкой HTML; переход в ready без summary отклоняет база, summary готового отчёта не переписывается.",
+      "rule": "Отчёт получает summary из снимка в том же UPDATE, что и переход в ready, и summary совпадает со сводкой HTML; summary готового отчёта не переписывается.",
       "sourceDoc": {
         "file": "05-data-and-api.md",
         "section": "Отчёт и покрытие"
       },
       "phase": "P1",
       "enforcement": "worker",
-      "negativeExample": "UPDATE report SET state = ready без summary.",
+      "negativeExample": "Генерация, которая переводит отчёт в ready без summary.",
       "expectedError": {
         "effect": "none"
       },
