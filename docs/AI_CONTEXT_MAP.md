@@ -24,7 +24,7 @@
 
 ## Портал: недельная сводка, отчёты недели и ход сбора — 2026-10-24/25
 
-Candidate07 собран и проверен локально, на VPS не выкатывался — [план и состояние](dev/portal-candidate07.md).
+Candidate07 выкатан на VPS 2026-10-25 повтором retry01 после автоматического отката попытки 1 — [план и состояние](dev/portal-candidate07.md), [протокол](reports/2026-10-25-portal-candidate07.md).
 
 Ветка `claude/portal-candidate07` — снимок незакоммиченной main от 25.10 (с Linux-слоем) и поверх него работа `claude/vardahei-portal` и `claude/portal-api-gaps`; не слита и не отправлена, пакет не собирался. Контракт: `getFindingWeeklySummary`, `listReportsAcrossOrganizations`, `Report.summary`, `CollectionRun.progress` (`scripts/contract_portal_overview.py`, `contract_paths.py`, INV-243…INV-251 в `scripts/invariants_portal_overview.py`; 05 «Сводка недель по всем клиентам», ADR-18). Сервис: `Reports/PortfolioEndpoints.cs`, `Reports/ReportSummary.cs`, `Assessment/AssessmentReads.cs` (`WeeklyEventCountsAsync`), `M365/CollectionProgress.cs`, `M365CollectionJob.ProgressAsync`, миграция `0010_portal_overview.sql`; тесты `PortfolioInvariantTests`, `PortalOverviewWorkerTests`. Портал: `components/WeeklyChart.tsx`, `pages/WeeklyReports.tsx`, `lib/weekly.ts`, ход сбора в `FindingDrawer` и `pages/organization/Overview.tsx`; описание — [portal-ui.md](dev/portal-ui.md).
 
