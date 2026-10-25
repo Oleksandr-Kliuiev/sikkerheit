@@ -8,7 +8,7 @@ obj/
 TestResults/
 *.user
 .vs/
-node_modules/
+node_modules
 src/Portal/dist/
 /src/Agent/Installer/out/
 # The built portal is copied into the service at build time (npm run build).
