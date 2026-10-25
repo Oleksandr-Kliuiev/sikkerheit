@@ -1,7 +1,8 @@
 """Freeze, verify and deploy candidate07 (portal redesign and overview API, migration 0010); private evidence only.
 
 Modes run in this order: preflight (read-only on the VPS), source, freeze, build, export (all local), then upload, deploy
-and final, which change the VPS and run only with the owner's explicit consent.
+and final, which change the VPS and run only with the owner's explicit consent. Attempt 1 applied 0010 and returned
+candidate06; retry01 reuses the frozen bundle with its own target directory and evidence names.
 """
 import gzip
 import hashlib
@@ -16,7 +17,8 @@ import tarfile
 
 ROOT=Path(__file__).resolve().parents[2]
 WORK=ROOT/'.dev/portal-candidate07-20261025/backend'
-TARGET='/srv/sikkerheit-test-artifacts/portal-v1-20261025'
+TARGET='/srv/sikkerheit-test-artifacts/portal-v1-20261025-retry01'
+ATTEMPT='-retry01'
 BASE='sikkerheit-vps:linux-v1-20261024-candidate06'
 BASE_ID='sha256:3c7f87b1f62604a2510dddd75e88018290f2fabfd88e86f57750f063e08fa72b'
 TAG='sikkerheit-vps:portal-v1-20261025-candidate07'
@@ -51,12 +53,13 @@ def preflight():
     spec=importlib.util.spec_from_file_location('v2_preflight',ROOT/'tools/pilot/macos_vps_preflight.py')
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     r=subprocess.run([*SSH,'python3 -'],input=module.REMOTE.encode(),capture_output=True,timeout=150)
-    (WORK/'preflight.stderr.private').write_bytes(r.stderr)
+    (WORK/('preflight'+ATTEMPT+'.stderr.private')).write_bytes(r.stderr)
     if r.returncode:raise RuntimeError('Read-only preflight failed')
-    value=json.loads(r.stdout);save('preflight',value)
-    assert value['app']['imageId']==BASE_ID and len(value['database']['migrations'])==9
+    value=json.loads(r.stdout);save('preflight'+ATTEMPT,value)
+    # Attempt 1 left the expand-only 0010 applied under candidate06.
+    assert value['app']['imageId']==BASE_ID and len(value['database']['migrations'])==10 and value['database']['migrations'][-1]==MIGRATION
     assert value['app']['environment']['Jobs__Enabled']=='true' and value['app']['environment']['Jobs__SchedulerEnabled']=='true'
-    print(json.dumps({'readOnly':True,'image':BASE_ID,'migrations':9,'organizations':len(value['database']['organizations']),
+    print(json.dumps({'readOnly':True,'image':BASE_ID,'migrations':10,'organizations':len(value['database']['organizations']),
         'backupState':value['backup'].get('state'),'ready':value['readyByHost']}))
 
 
@@ -123,14 +126,14 @@ def export():
 
 
 def upload():
-    run([*SSH,'umask 077; mkdir '+TARGET],'create-target')
-    run(['scp','-q',str(WORK/'deployment.tar'),str(ROOT/'tools/pilot/portal_release_remote.py'),'vardahei-vps:'+TARGET+'/'],'upload',timeout=300)
+    run([*SSH,'umask 077; mkdir '+TARGET],'create-target'+ATTEMPT)
+    run(['scp','-q',str(WORK/'deployment.tar'),str(ROOT/'tools/pilot/portal_release_remote.py'),'vardahei-vps:'+TARGET+'/'],'upload'+ATTEMPT,timeout=300)
     print('Frozen artifacts uploaded; running services unchanged.')
 
 
 def remote(mode):
-    value=json.loads(run([*SSH,'python3 -I '+TARGET+'/portal_release_remote.py '+mode],mode,timeout=600))
-    save(mode,value);print(json.dumps(value))
+    value=json.loads(run([*SSH,'python3 -I '+TARGET+'/portal_release_remote.py '+mode],mode+ATTEMPT,timeout=600))
+    save(mode+ATTEMPT,value);print(json.dumps(value))
 
 
 if __name__=='__main__':

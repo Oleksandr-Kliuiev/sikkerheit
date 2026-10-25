@@ -1,5 +1,7 @@
-"""Candidate07 (portal redesign, overview API): expand-only migration 0010, verified local restore, app-only update and
-retained company cutoff. Runs on the VPS only with the owner's explicit consent."""
+"""Candidate07 (portal redesign, overview API), retry01: verified local restore, app-only update and retained company
+cutoff. Attempt 1 applied the expand-only migration 0010, then compared whole rows, which now carry the two new null
+columns, and returned candidate06; the retry expects 10 migrations and compares the existing columns of every table.
+Runs on the VPS only with the owner's explicit consent."""
 import fcntl
 import hashlib
 import http.client
@@ -14,7 +16,9 @@ import tarfile
 import time
 
 ROOT=Path('/srv/sikkerheit-test')
-HERE=Path('/srv/sikkerheit-test-artifacts/portal-v1-20261025')
+HERE=Path('/srv/sikkerheit-test-artifacts/portal-v1-20261025-retry01')
+ATTEMPT1=Path('/srv/sikkerheit-test-artifacts/portal-v1-20261025')
+TIMER='sikkerheit-portal-v1-retry01-rollback'
 RELEASE=Path('/opt/sikkerheit/releases/portal-v1-20261025-candidate07')
 APP='sikkerheit-test-app-1'
 DB='sikkerheit-test-db-1'
@@ -45,13 +49,20 @@ def query(sql, database="sikkerheit"):
         "begin read only;set local statement_timeout='20s';"+sql+';rollback;']).stdout)
 
 
-def rows(database="sikkerheit"):
-    tables=query("select json_agg(tablename order by tablename) from pg_tables where schemaname='public' and tablename<>'schema_migrations'",database)
+def columns(database="sikkerheit"):
+    return query("select json_object_agg(t.tablename,(select json_agg(a.attname::text order by a.attnum) from pg_attribute a"
+        " where a.attrelid=format('public.%I',t.tablename)::regclass and a.attnum>0 and not a.attisdropped))"
+        " from pg_tables t where t.schemaname='public' and t.tablename<>'schema_migrations'",database)
+
+
+def rows(database="sikkerheit",cols=None):
+    # Hash the given columns of each table: an expand-only migration adds columns, and a whole row then reads differently.
     selects=[]
-    for name in tables:
-        assert re.fullmatch('[a-z_]+',name)
+    for name,names in sorted((cols or columns(database)).items()):
+        assert re.fullmatch('[a-z_]+',name) and all(re.fullmatch('[a-z0-9_]+',c) for c in names)
         value='row_to_json(t)::text'
-        selects.append("select '"+name+"' as name,count(*) as count,md5(coalesce(string_agg("+value+",'' order by "+value+"),'')) as hash from public."+name+' t')
+        selects.append("select '"+name+"' as name,count(*) as count,md5(coalesce(string_agg("+value+",'' order by "+value+"),'')) as hash"
+            " from (select "+','.join('"'+c+'"' for c in names)+' from public.'+name+') t')
     return query("select json_object_agg(name,json_build_object('count',count,'hash',hash)) from ("+' union all '.join(selects)+') t',database)
 
 
@@ -102,7 +113,7 @@ def preserve(a,b):
     for key in ['env','mounts','jobs','scheduler','migrate','neighbors','protectedHashes']:
         if a[key]!=b[key]:raise RuntimeError('Deployment preservation failed: '+key)
     if normalized_networks(a['networks'])!=normalized_networks(b['networks']):raise RuntimeError('Network drift')
-    if a['migrations']!=b['migrations'][:9] or len(b['migrations'])!=10:raise RuntimeError('Unexpected migrations')
+    if a['migrations']!=b['migrations'] or len(b['migrations'])!=10:raise RuntimeError('Unexpected migrations')
 
 
 def extract(path,target):
@@ -115,6 +126,7 @@ def extract(path,target):
 
 def deploy():
     if (HERE/'before.json').exists():raise RuntimeError('Already attempted; inspect evidence before retry')
+    assert json.loads((ATTEMPT1/'rollback-executed.json').read_text())['image']==OLD
     extract(HERE/'deployment.tar',HERE);identity=json.loads((HERE/'identity.json').read_text())
     assert identity['previousImageId']==OLD
     for name,digest in identity['artifacts'].items():assert sha(HERE/name)==digest
@@ -128,7 +140,8 @@ def deploy():
     image=json.loads(run(['docker','image','inspect',identity['image']]).stdout)[0]
     assert image['Id']==identity['imageId'] and image['Architecture']=='amd64'
     before=snapshot();save('before',before);assert before['image']==OLD
-    assert before['jobs']=='true' and before['scheduler']=='true' and before['migrate']=='false' and len(before['migrations'])==9
+    assert before['jobs']=='true' and before['scheduler']=='true' and before['migrate']=='false' and len(before['migrations'])==10
+    assert before['migrations'][-1]=={'name':identity['migration'],'sha256':identity['migrationSha256']}
     for row in before['migrations']:assert sha(RELEASE/'src/Sikkerheit.Host/Data/Migrations'/row['name'])==row['sha256']
     base=command(before['labels']);save('base-command',base)
     overlay=HERE/'compose.image.json';overlay.write_text(json.dumps({'services':{name:{'image':identity['image']} for name in ['app','migrate']}}))
@@ -146,14 +159,16 @@ def deploy():
             if now[key]!=before[key]:raise RuntimeError('Baseline drift before deployment: '+key)
         running=query("select json_build_object('running',(select count(*) from job where state='running'))")
         if running['running']:raise RuntimeError('Running job; wait without interrupting it')
-        run(['systemd-run','--unit=sikkerheit-portal-v1-rollback','--on-active=10m','--timer-property=AccuracySec=1s',
+        run(['systemd-run','--unit='+TIMER,'--on-active=10m','--timer-property=AccuracySec=1s',
              '/usr/bin/python3','-I',str(HERE/'portal_release_remote.py'),'rollback'])
-        run(['docker','stop','--time','60',APP]);original_rows=rows();save('before-migration-rows',original_rows)
+        run(['docker','stop','--time','60',APP]);cols=columns();original_rows=rows(cols=cols);save('before-migration-rows',original_rows)
         try:
-            local_backup(original_rows)
+            local_backup(original_rows,cols)
             run([*new,'--profile','maintenance','run','--rm','--no-deps','--pull','never','migrate'],240)
-            after_migration=rows();save('after-migration-rows',after_migration)
+            after_migration=rows(cols=cols);save('after-migration-rows',after_migration)
             if original_rows!=after_migration:raise RuntimeError('Migration changed existing rows')
+            # 0010 is applied already, so the migrate step must leave the schema as it was.
+            if columns()!=cols:raise RuntimeError('Schema changed although 0010 was applied')
             metadata=query("select json_build_object('count',(select count(*) from schema_migrations))")
             if metadata['count']!=10:raise RuntimeError('Expected exactly migration 0010')
             update_operator(identity['imageId'],overlay)
@@ -167,14 +182,14 @@ def deploy():
             restore_operator()
             run([*base,'up','--detach','--no-deps','--no-build','--pull','never','app'],180);ready()
             save('rollback-executed',{'image':inspect()['Image'],'ready':200,'expandOnlyMigrationRetained':True})
-            run(['systemctl','stop','sikkerheit-portal-v1-rollback.timer']);raise
+            run(['systemctl','stop',TIMER+'.timer']);raise
         escrow=ROOT/'offline-material/portal-v1-20261025';escrow.mkdir(mode=0o700)
         for name in ['identity.json','source-candidate.tar.gz','compose.image.json']:shutil.copyfile(HERE/name,escrow/name)
         shutil.copyfile(RELEASE/'source-manifest.json',escrow/'source-manifest.json')
         result={'deployed':True,'image':identity['imageId'],'previousImage':OLD,'migrations':10,'existingTablesPreserved':len(original_rows),
             'companyCutoffPreserved':True,'neighborsPreserved':len(after['neighbors']),'jobs':after['jobs'],
             'scheduler':after['scheduler'],'ready':200,'imageOnlyComposeChange':True,'migration':'0010_portal_overview.sql'}
-        save('deployment-result',result);run(['systemctl','stop','sikkerheit-portal-v1-rollback.timer']);return result
+        save('deployment-result',result);run(['systemctl','stop',TIMER+'.timer']);return result
 
 
 def final():
@@ -215,7 +230,7 @@ def restore_operator():
         for name,data in json.loads(path.read_text()).items():write_in_place(OPERATOR/name,data.encode())
 
 
-def local_backup(expected):
+def local_backup(expected,cols):
     backup=HERE/'local-backup';backup.mkdir(mode=0o700)
     dump=backup/'database.dump'
     with dump.open('xb') as output:
@@ -230,7 +245,7 @@ def local_backup(expected):
         with dump.open('rb') as input_:
             p=subprocess.run(['docker','exec','-i',DB,'pg_restore','-U','postgres','--exit-on-error','-d',database],stdin=input_,capture_output=True,timeout=180)
         if p.returncode:raise RuntimeError('Local restore failed')
-        if rows(database)!=expected:raise RuntimeError('Restored row hashes differ')
+        if rows(database,cols)!=expected:raise RuntimeError('Restored row hashes differ')
         save('local-backup-proof',{'databaseSha256':sha(dump),'configurationSha256':sha(backup/'configuration.tar.gz'),'restoredTables':len(expected),'rowHashesEqual':True,'destination':'same VPS private directory','offsiteTransfer':False})
     finally:run(['docker','exec',DB,'dropdb','-U','postgres',database])
 
