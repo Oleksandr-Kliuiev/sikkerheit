@@ -61,7 +61,7 @@ it('puts the work that needs a person first and never calls missing data «in or
   expect(screen.getByText(/customers without fresh Microsoft 365 data: 1 of 3/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Fjord AS: Critical' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Breheim Bygg: No fresh data' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Lysvik Regnskap: In order' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Lysvik Regnskap: No open findings' })).toBeTruthy();
 });
 
 it('shows readers the verified fixes of the week and no personal queue', async () => {

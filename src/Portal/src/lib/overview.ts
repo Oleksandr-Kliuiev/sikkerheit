@@ -34,7 +34,7 @@ export function isFresh(item: OrganizationOverview, now: number): boolean {
     && now - Date.parse(item.lastCollectedAt) <= FRESH_HOURS * 3_600_000;
 }
 
-/** A customer is green only when nothing is open and its data was read: missing data is never «in order». */
+/** `ok` keeps existing filter URLs; it means no open findings with fresh data, not successful security assessment. */
 export function customerState(item: OrganizationOverview, now: number): CustomerState {
   if (item.openCritical > 0) return 'critical';
   if (item.openWarning > 0) return 'warning';

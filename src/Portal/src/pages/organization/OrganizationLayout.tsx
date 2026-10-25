@@ -42,7 +42,7 @@ export function OrganizationLayout() {
             <div>
               <div className="hero-title">
                 <h1>{organization.data.name}</h1>
-                {overview && <CustomerStateBadge state={customerState(overview, now)} />}
+                {overview && organization.data.status === 'active' && <CustomerStateBadge state={customerState(overview, now)} />}
               </div>
               <p className="muted">
                 {organization.data.timezone} · {t(`language.${organization.data.reportLanguage}`)}

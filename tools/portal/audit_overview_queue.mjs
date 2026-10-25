@@ -300,9 +300,56 @@ async function sheet() {
   }
 }
 
+function withInactiveCustomers() {
+  const api = createSyntheticApi();
+  for (const [index, status, name] of [[9001, 'disabled', 'Deaktivert laboratorium'],
+    [9002, 'deletion_scheduled', 'Tidligere kunde']]) {
+    api.orgs.push({ ...api.orgs[0], organization: { ...api.orgs[0].organization, id: api.id(index), name, status },
+      lastCollectedAt: null, openCritical: 99, openWarning: 99 });
+  }
+  return api;
+}
+
+async function customerLifecycle() {
+  const api = withInactiveCustomers();
+  const { context, page } = await open(api, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await page.goto(`${base}/organizations`, { waitUntil: 'networkidle' });
+  const cards = page.locator('.customer-card');
+  const toggle = page.getByRole('checkbox', { name: 'Vis inaktive kunder (2)' });
+  check('inactive customers hidden by default', await cards.count() === 40 && !await toggle.isChecked());
+  const gap = page.getByRole('button', { name: /^Mangler ferske data\s*3$/ });
+  const critical = page.getByRole('button', { name: /^Kritisk\s*5$/ });
+  check('monitoring counters exclude inactive customers', await gap.count() === 1 && await critical.count() === 1);
+  await gap.click();
+  await page.waitForURL(url => url.searchParams.get('state') === 'gap');
+  await page.waitForFunction(() => document.querySelectorAll('.customer-card').length === 3);
+  await toggle.click();
+  await page.waitForURL(url => url.searchParams.get('includeInactive') === '1' && !url.searchParams.has('state'));
+  await page.waitForFunction(() => document.querySelectorAll('.customer-card').length === 42);
+  check('including inactive resets the state filter', await cards.count() === 42 && !new URL(page.url()).searchParams.has('state'));
+  check('active customers precede inactive customers', await cards.nth(39).getAttribute('class') !== 'customer-card customer-card-inactive'
+    && await page.locator('.customer-card-inactive').count() === 2 && (await cards.last().getAttribute('class')).includes('inactive'));
+  const inactive = page.locator('.customer-card-inactive');
+  check('inactive cards show lifecycle status without a monitoring alarm',
+    (await inactive.allTextContents()).every(text => !text.includes('Mangler ferske data') && text.includes('Overvåkingen er stoppet'))
+      && await inactive.locator('meter').count() === 0 && await inactive.getByText('Deaktivert', { exact: true }).count() === 1
+      && await inactive.getByText('Planlagt sletting', { exact: true }).count() === 1);
+  const neutral = page.locator('.customer-card-ok').first();
+  check('zero findings have a neutral badge', await neutral.locator('.badge-neutral', { hasText: 'Ingen åpne avvik' }).count() === 1
+    && await neutral.locator('.badge-good').count() === 0);
+  await critical.click();
+  await page.waitForURL(url => url.searchParams.get('state') === 'critical');
+  await page.waitForFunction(() => document.querySelectorAll('.customer-card').length === 5);
+  check('severity filters include only active customers', await cards.count() === 5 && await inactive.count() === 0);
+  await page.goto(`${base}/organizations/${api.id(9001)}`, { waitUntil: 'networkidle' });
+  check('inactive header does not show a freshness alarm', !((await page.locator('.customer-hero').textContent()).includes('Mangler ferske data'))
+    && await page.locator('.customer-hero .badge', { hasText: 'Deaktivert' }).count() === 1);
+  await context.close();
+}
+
 async function layout() {
   for (const theme of ['light', 'dark']) for (const width of [1440, 768, 390, 320]) {
-    const api = createSyntheticApi();
+    const api = withInactiveCustomers();
     const { context, page } = await open(api, { viewport: { width, height: 900 }, colorScheme: theme, reducedMotion: 'reduce' });
     const screens = [
       ['overview', '/overview', null],
@@ -312,6 +359,10 @@ async function layout() {
         await page.locator('dialog[open] h2').waitFor();
       }],
       ['customers', '/organizations', null],
+      ['customers-archive', '/organizations?includeInactive=1', async () => {
+        await page.locator('.search-field input').fill('laboratorium');
+      }],
+      ['customer-inactive', `/organizations/${api.id(9001)}`, null],
       ['reports', '/reports', null],
       ['customer', `/organizations/${api.id(1)}`, null],
       ['palette', '/overview', async () => {
@@ -349,6 +400,7 @@ try {
   await reports();
   await brokenRecord();
   await sheet();
+  await customerLifecycle();
   await layout();
 } finally {
   await browser.close();

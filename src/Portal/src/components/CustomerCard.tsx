@@ -6,8 +6,8 @@ import { formatDateTime, formatPercent } from '../lib/format';
 import type { CustomerState } from '../lib/overview';
 import { Icon, type IconName } from './Icon';
 
-const tone: Record<CustomerState, string> = { critical: 'bad', warning: 'warn', gap: 'neutral', ok: 'good' };
-const icon: Record<CustomerState, IconName> = { critical: 'critical', warning: 'warning', gap: 'unknown', ok: 'ok' };
+const tone: Record<CustomerState, string> = { critical: 'bad', warning: 'warn', gap: 'neutral', ok: 'neutral' };
+const icon: Record<CustomerState, IconName> = { critical: 'critical', warning: 'warning', gap: 'unknown', ok: 'info' };
 
 /** The state of a customer in words with its mark, never colour alone. */
 export function CustomerStateBadge({ state }: { state: CustomerState }) {
@@ -27,31 +27,33 @@ export function CustomerCard({ item, state, hero, onOpen }: {
 }) {
   const { t, locale } = useI18n();
   const { organization, openCritical, openWarning, coverageAt, activeDevices, lastCollectedAt, m365Status } = item;
+  const active = organization.status === 'active';
   return (
-    <Link to={`/organizations/${encodeURIComponent(organization.id)}`} viewTransition className={`customer-card customer-card-${state}`}
+    <Link to={`/organizations/${encodeURIComponent(organization.id)}`} viewTransition className={`customer-card customer-card-${active ? state : 'inactive'}`}
       data-hero={hero ? '' : undefined} onClick={() => onOpen(organization.id)}>
       <span className="cc-top">
         <span className="cc-name">{organization.name}</span>
-        <CustomerStateBadge state={state} />
+        {active ? <CustomerStateBadge state={state} /> : <span className="badge badge-neutral">{t(`orgStatus.${organization.status}`)}</span>}
       </span>
-      <span className="cc-counts">
-        {openCritical + openWarning > 0 ? t('orgs.counts', { critical: openCritical, warning: openWarning }) : t('orgs.noOpen')}
-      </span>
-      <span className="cc-coverage">
-        <meter className="cc-meter" min={0} max={1} low={0.8} high={0.95} optimum={1} value={coverageAt ?? 0} aria-hidden="true" />
-        <span>{t('orgs.coverageLine', { coverage: formatPercent(coverageAt, locale, t('common.noData')) })}</span>
-      </span>
-      {/* Each part stays whole; the «·» keeps to the part before it, so a line never starts with it. */}
-      <span className="cc-meta">
-        {[
-          t(`connection.status.${m365Status}`),
-          lastCollectedAt ? t('overview.lastCollected', { time: formatDateTime(lastCollectedAt, locale) }) : t('overview.neverCollected'),
-          t('orgs.devices', { count: activeDevices }),
-        ].map((part, index) => (
-          <Fragment key={part}>{index > 0 && '\u00a0· '}<span className="cc-meta-part">{part}</span></Fragment>
-        ))}
-      </span>
-      {organization.status !== 'active' && <span className="badge badge-warn cc-status">{t(`orgStatus.${organization.status}`)}</span>}
+      {active ? <>
+        {openCritical + openWarning > 0 && <span className="cc-counts">
+          {t('orgs.counts', { critical: openCritical, warning: openWarning })}
+        </span>}
+        <span className="cc-coverage">
+          <meter className="cc-meter" min={0} max={1} low={0.8} high={0.95} optimum={1} value={coverageAt ?? 0} aria-hidden="true" />
+          <span>{t('orgs.coverageLine', { coverage: formatPercent(coverageAt, locale, t('common.noData')) })}</span>
+        </span>
+        {/* Each part stays whole; the «·» keeps to the part before it, so a line never starts with it. */}
+        <span className="cc-meta">
+          {[
+            t(`connection.status.${m365Status}`),
+            lastCollectedAt ? t('overview.lastCollected', { time: formatDateTime(lastCollectedAt, locale) }) : t('overview.neverCollected'),
+            t('orgs.devices', { count: activeDevices }),
+          ].map((part, index) => (
+            <Fragment key={part}>{index > 0 && '\u00a0· '}<span className="cc-meta-part">{part}</span></Fragment>
+          ))}
+        </span>
+      </> : <span className="cc-meta">{t('orgs.monitoringStopped')}</span>}
     </Link>
   );
 }

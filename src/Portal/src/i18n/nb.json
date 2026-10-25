@@ -845,7 +845,7 @@
   "overview.state.critical": "Kritisk",
   "overview.state.warning": "Advarsel",
   "overview.state.gap": "Mangler ferske data",
-  "overview.state.ok": "I orden",
+  "overview.state.ok": "Ingen åpne avvik",
   "overview.tileCounts": "kritiske: {critical}, advarsler: {warning}",
   "overview.tileHint": "Hold pekeren over en rute for å se kunden, klikk for å åpne.",
   "palette.open": "Søk eller gå til …",
@@ -941,5 +941,8 @@
   "verify.module": "Leser {module} · {done} av {total} moduler",
   "verify.assessing": "Alle moduler er lest · vurderer funn",
   "verify.phase": "Innsamlingen: {phase}.",
-  "runs.progress": "{module} · {done} av {total}"
+  "runs.progress": "{module} · {done} av {total}",
+  "orgs.includeInactive": "Vis inaktive kunder ({count})",
+  "orgs.noActive": "Ingen aktive kunder. Inaktive kunder er ikke med i overvåkingen.",
+  "orgs.monitoringStopped": "Overvåkingen er stoppet for denne kunden."
 }

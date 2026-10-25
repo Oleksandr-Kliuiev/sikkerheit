@@ -38,19 +38,43 @@ export function OrganizationsPage() {
   const [hero, setHero] = useState(heroCustomerId);
   const asked = params.get('state');
   const filter: CustomerFilter = filters.find((value) => value === asked) ?? 'all';
+  const includeInactive = params.get('includeInactive') === '1';
   const summary = useMemo(() => (organizations.data ? summarize(organizations.data, now) : null), [organizations.data, now]);
   const cards = useMemo(() => (organizations.data ?? []).map((item) => ({ item, state: customerState(item, now) }))
-    .sort((a, b) => rank[a.state] - rank[b.state] || b.item.openCritical - a.item.openCritical || b.item.openWarning - a.item.openWarning
+    .sort((a, b) => Number(b.item.organization.status === 'active') - Number(a.item.organization.status === 'active')
+      || rank[a.state] - rank[b.state] || b.item.openCritical - a.item.openCritical || b.item.openWarning - a.item.openWarning
       || a.item.organization.name.localeCompare(b.item.organization.name)), [organizations.data, now]);
+  const activeCards = cards.filter(({ item }) => item.organization.status === 'active');
+  const inactiveCount = cards.length - activeCards.length;
+  const visibleCards = includeInactive ? cards : activeCards;
   const q = query.trim().toLocaleLowerCase();
-  const shown = cards.filter(({ item, state }) => (filter === 'all' || state === filter)
+  const shown = visibleCards.filter(({ item, state }) => (filter === 'all' || (item.organization.status === 'active' && state === filter))
     && (!q || item.organization.name.toLocaleLowerCase().includes(q)));
-  const critical = cards.reduce((sum, { item }) => sum + item.openCritical, 0);
+  const critical = summary?.critical ?? 0;
+
+  function showInactive(value: boolean) {
+    setParams((current) => {
+      const updated = new URLSearchParams(current);
+      if (value) updated.set('includeInactive', '1'); else updated.delete('includeInactive');
+      if (value) updated.delete('state');
+      return updated;
+    }, { replace: true });
+  }
 
   function choose(next: CustomerFilter) {
     setParams((current) => {
       const updated = new URLSearchParams(current);
       if (next === 'all') updated.delete('state'); else updated.set('state', next);
+      return updated;
+    }, { replace: true });
+  }
+
+  function showAll() {
+    setQuery('');
+    setParams((current) => {
+      const updated = new URLSearchParams(current);
+      updated.delete('state');
+      if (activeCards.length === 0) updated.set('includeInactive', '1');
       return updated;
     }, { replace: true });
   }
@@ -66,7 +90,7 @@ export function OrganizationsPage() {
       <div className="page-header">
         <div>
           <h1 tabIndex={-1}>{t('orgs.title')}</h1>
-          {organizations.data && <p className="page-sub">{t('orgs.summaryLine', { count: cards.length, critical })}</p>}
+          {organizations.data && <p className="page-sub">{t('orgs.summaryLine', { count: visibleCards.length, critical })}</p>}
         </div>
         <div className="page-actions">
           <FreshnessLine summary={summary} updatedAt={organizations.dataUpdatedAt} />
@@ -78,13 +102,19 @@ export function OrganizationsPage() {
       {organizations.data && cards.length === 0 && <Empty>{t('orgs.empty')}</Empty>}
       {cards.length > 0 && (
         <>
+          {inactiveCount > 0 && (
+            <label className="customer-archive-toggle">
+              <input type="checkbox" checked={includeInactive} onChange={(event) => showInactive(event.target.checked)} />
+              <span>{t('orgs.includeInactive', { count: inactiveCount })}</span>
+            </label>
+          )}
           <div className="list-tools">
             <div className="filter-scroll">
               <div className="segmented-control segmented-auto" role="group" aria-label={t('orgs.filter')}>
                 {filters.map((value) => (
                   <button key={value} type="button" className="segment" aria-pressed={filter === value} onClick={() => choose(value)}>
                     {value === 'all' ? t('orgs.filterAll') : t(`overview.state.${value}`)}
-                    <span className="count-pill">{value === 'all' ? cards.length : cards.filter(({ state }) => state === value).length}</span>
+                    <span className="count-pill">{value === 'all' ? visibleCards.length : activeCards.filter(({ state }) => state === value).length}</span>
                   </button>
                 ))}
               </div>
@@ -106,8 +136,8 @@ export function OrganizationsPage() {
           ) : (
             <div className="empty empty-cairn">
               <Icon name="cairn" />
-              <p>{t('orgs.noMatch')}</p>
-              <Button onClick={() => { setQuery(''); choose('all'); }}>{t('orgs.showAll')}</Button>
+              <p>{t(activeCards.length === 0 && !includeInactive && !q ? 'orgs.noActive' : 'orgs.noMatch')}</p>
+              <Button onClick={showAll}>{t('orgs.showAll')}</Button>
             </div>
           )}
           <p className="help">{t('orgs.assessmentHelp')}</p>

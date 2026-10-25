@@ -523,7 +523,7 @@ input[type='radio'] {
   transform: scale(1.18);
 }
 
-.tile-ok { background: var(--good-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good-mark) 45%, transparent); }
+.tile-ok { background: var(--neutral-soft); box-shadow: inset 0 0 0 1px var(--line-2); }
 .tile-warning { background: var(--warn-mark); }
 .tile-critical { background: var(--bad-mark); }
 .tile-gap { background: repeating-linear-gradient(135deg, var(--unknown-mark) 0 2px, var(--unknown-soft) 2px 5px); box-shadow: inset 0 0 0 1px var(--unknown-mark); }
@@ -1590,6 +1590,9 @@ input[type='radio'] {
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
+  /* Labels can overflow on a tablet too. The trailing space keeps the last count clear of the fade at the end. */
+  padding-right: 24px;
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
 
 .filter-scroll .count-pill {
@@ -1677,7 +1680,8 @@ input[type='radio'] {
 .customer-card-critical { --state-mark: var(--bad-mark); }
 .customer-card-warning { --state-mark: var(--warn-mark); }
 .customer-card-gap { --state-mark: var(--unknown-mark); }
-.customer-card-ok { --state-mark: var(--good-mark); }
+.customer-card-ok,
+.customer-card-inactive { --state-mark: var(--line-2); }
 
 .customer-card:hover {
   border-color: var(--line-2);
@@ -2097,11 +2101,6 @@ input[type='radio'] {
   .list-tools {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  /* Five filters do not fit a phone: they scroll sideways, and the fade says there is more. */
-  .filter-scroll {
-    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
   }
 
   .filter-scroll .segmented-control {

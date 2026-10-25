@@ -845,7 +845,7 @@
   "overview.state.critical": "Critical",
   "overview.state.warning": "Warning",
   "overview.state.gap": "No fresh data",
-  "overview.state.ok": "In order",
+  "overview.state.ok": "No open findings",
   "overview.tileCounts": "critical: {critical}, warnings: {warning}",
   "overview.tileHint": "Point at a square to see the customer, click to open it.",
   "palette.open": "Search or go to …",
@@ -941,5 +941,8 @@
   "verify.module": "Reading {module} · {done} of {total} modules",
   "verify.assessing": "All modules read · assessing findings",
   "verify.phase": "Collection: {phase}.",
-  "runs.progress": "{module} · {done} of {total}"
+  "runs.progress": "{module} · {done} of {total}",
+  "orgs.includeInactive": "Show inactive customers ({count})",
+  "orgs.noActive": "There are no active customers. Inactive customers are excluded from monitoring.",
+  "orgs.monitoringStopped": "Monitoring is stopped for this customer."
 }

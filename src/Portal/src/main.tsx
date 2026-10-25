@@ -11,6 +11,7 @@ import './styles/dialogs.css';
 import './styles/workflows.css';
 import './styles/template-library.css';
 import './styles/vardahei.css';
+import './styles/customer-status.css';
 import { AppBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/Toasts';
 import { bootPreferences, PreferencesProvider } from './lib/preferences';
