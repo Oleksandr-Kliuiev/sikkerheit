@@ -148,6 +148,15 @@ public sealed class MappingTests
     }
 
     [Fact]
+    public void Windows_11_arm64_inventory_preserves_native_architecture_and_build()
+    {
+        var result = new OsInventoryCollector(new FakeInventory(new OsInventoryRaw("Professional", "26H1", null, 28000, 3231, "arm64"))).Collect(Context);
+        Assert.True(result.IsCollected);
+        Assert.Equal("arm64", result.Evidence!["architecture"]!.GetValue<string>());
+        Assert.Equal(28000, result.Evidence["build"]!.GetValue<int>());
+    }
+
+    [Fact]
     public void Secure_boot_on_legacy_bios_is_disabled_and_an_unreadable_uefi_state_is_unsupported()
     {
         var legacy = new SecureBootCollector(new FakeSecureBoot(new SecureBootRaw(FirmwareKind.LegacyBios, null))).Collect(Context);
@@ -159,7 +168,7 @@ public sealed class MappingTests
     }
 
     [Fact]
-    public void The_fixed_set_of_collectors_is_win_001_to_win_011_once_each()
+    public void The_fixed_set_of_collectors_matches_the_windows_catalog_once_each()
     {
         var ids = CollectorSet.Create(FakeReaders.Good()).Select(c => c.CheckId).ToList();
 

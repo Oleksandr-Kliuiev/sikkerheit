@@ -57,6 +57,9 @@ public sealed class RecalculatePolicyJob(DbScopes scopes, TimeProvider clock, IC
         {
             throw new JobLeaseLostException();
         }
+        if (await OrganizationLifecycle.FindAsync(done, forUpdate: true, ct) is { Status: "active" })
+            await OrganizationAssurance.RecalculateAsync(done, await Policies.CurrentAsync(done, ct)
+                ?? throw new InvalidOperationException("Organization has no policy"), new Sikkerheit.Contracts.ContractSchemas(), clock.GetUtcNow(), ct);
         await lease.CompleteAsync(done, ct);
         await done.CommitAsync(ct);
     }

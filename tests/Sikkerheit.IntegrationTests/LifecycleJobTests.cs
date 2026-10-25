@@ -173,9 +173,14 @@ public sealed class LifecycleJobTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var org = await CollectedOrganizationAsync();
         var scopes = _factory.Services.GetRequiredService<DbScopes>();
+        Guid[] oldObservations;
+        Guid[] oldAssessments;
         await using (var before = await scopes.OrganizationAsync(Guid.Parse(org), Ct))
         {
-            Assert.NotEqual(0, await before.Db.Observations.CountAsync(Ct));
+            oldObservations = await before.Db.Observations.Select(o => o.Id).ToArrayAsync(Ct);
+            oldAssessments = await before.Db.Assessments.Select(a => a.Id).ToArrayAsync(Ct);
+            Assert.NotEmpty(oldObservations);
+            Assert.NotEmpty(oldAssessments);
         }
         // 100 days later at 03:00 the daily purge removes observations older than 90 days.
         await MoveToAsync(2027, 1, 15, 3);
@@ -184,8 +189,12 @@ public sealed class LifecycleJobTests(PostgresFixture postgres) : IAsyncLifetime
 
         await using (var after = await scopes.OrganizationAsync(Guid.Parse(org), Ct))
         {
-            Assert.Equal(0, await after.Db.Observations.CountAsync(Ct));
-            Assert.All(await after.Db.Assessments.AsNoTracking().ToListAsync(Ct),
+            Assert.Equal(0, await after.Db.Observations.CountAsync(o => oldObservations.Contains(o.Id), Ct));
+            Assert.All(await after.Db.Observations.AsNoTracking().ToListAsync(Ct),
+                o => Assert.True(o.ReceivedAt >= _factory.Clock.GetUtcNow().AddDays(-90)));
+            var snapshots = await after.Db.Assessments.AsNoTracking().Where(a => oldAssessments.Contains(a.Id)).ToListAsync(Ct);
+            Assert.Equal(oldAssessments.Length, snapshots.Count);
+            Assert.All(snapshots,
                 a => Assert.Equal("expired", a.EvidenceAvailability));
             Assert.NotEqual(0, await after.Db.Findings.CountAsync(f => f.TechnicalState == "open", Ct));
         }
@@ -196,8 +205,8 @@ public sealed class LifecycleJobTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.True(summary.GetProperty("details").GetProperty("snapshotted").GetInt32() > 0);
         Assert.True(summary.GetProperty("details").GetProperty("deleted").GetProperty("observation").GetInt32() > 0);
         var assessments = await _admin.GetAsync($"/api/v1/organizations/{org}/assessments", "AssessmentPage");
-        Assert.All(assessments.Body.GetProperty("items").EnumerateArray(), a =>
-            Assert.Equal(JsonValueKind.Null, a.GetProperty("evidence").ValueKind));
+        Assert.All(assessments.Body.GetProperty("items").EnumerateArray().Where(a =>
+            oldAssessments.Contains(a.GetProperty("id").GetGuid())), a => Assert.Equal(JsonValueKind.Null, a.GetProperty("evidence").ValueKind));
     }
 
     [Fact]

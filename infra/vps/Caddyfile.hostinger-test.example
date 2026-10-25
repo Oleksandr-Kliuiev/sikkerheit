@@ -1,0 +1,45 @@
+# Prepared fragment only. Do not replace the shared Caddyfile with this file.
+# Enable Portal after Entra/WORM/readiness and DNS/TLS checks.
+# Enable Agent separately after P2 admission; keep AgentHosts disabled.invalid before that.
+sikkerheit.vardahei.tech {
+	log_skip
+	request_body {
+		max_size 1MB
+	}
+	@agent path_regexp portal_agent (?i)^/api/v1/agent
+	respond @agent 404
+	reverse_proxy 172.30.42.3:8080 {
+		header_up Host sikkerheit.vardahei.tech
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-For {http.request.remote.host}
+		header_up -X-Forwarded-Host
+	}
+}
+
+# Future P2 virtual host, not currently installed or published.
+agent.sikkerheit.vardahei.tech {
+	log_skip
+	request_body {
+		max_size 1MB
+	}
+	@agent path_regexp agent_api (?i)^/api/v1/agent/
+	handle @agent {
+		reverse_proxy 172.30.42.3:8080 {
+			header_up Host agent.sikkerheit.vardahei.tech
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-For {http.request.remote.host}
+			header_up -X-Forwarded-Host
+		}
+	}
+	handle /health {
+		reverse_proxy 172.30.42.3:8080 {
+			header_up Host agent.sikkerheit.vardahei.tech
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-For {http.request.remote.host}
+			header_up -X-Forwarded-Host
+		}
+	}
+	handle {
+		respond 404
+	}
+}

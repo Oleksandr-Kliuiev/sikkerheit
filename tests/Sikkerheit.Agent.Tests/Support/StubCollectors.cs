@@ -1,13 +1,13 @@
 using System.Text.Json.Nodes;
 using Sikkerheit.Agent.Collectors;
+using Sikkerheit.Contracts;
 
 namespace Sikkerheit.Agent.Tests;
 
 /// <summary>Evidence of the example development-package/examples/scan-batch.json for every check, as stub collectors.</summary>
 public static class StubCollectors
 {
-    public static readonly string[] CheckIds =
-        ["WIN-001", "WIN-002", "WIN-003", "WIN-004", "WIN-005", "WIN-006", "WIN-007", "WIN-008", "WIN-009", "WIN-010", "WIN-011"];
+    public static readonly string[] CheckIds = AgentPlatforms.Checks("windows").ToArray();
 
     public static JsonObject Evidence(string checkId) => checkId switch
     {
@@ -22,7 +22,10 @@ public static class StubCollectors
         "WIN-009" => (JsonObject)JsonNode.Parse("{\"enabled\": true, \"platform\": \"uefi\"}")!,
         "WIN-010" => (JsonObject)JsonNode.Parse("{\"joinType\": \"entra_joined\", \"tenantId\": \"22222222-2222-4222-8222-222222222222\", \"entraDeviceId\": \"33333333-3333-4333-8333-333333333333\"}")!,
         "WIN-011" => (JsonObject)JsonNode.Parse("{\"editionId\": \"Professional\", \"displayVersion\": \"25H2\", \"build\": 26200, \"ubr\": 9711, \"architecture\": \"x64\"}")!,
-        _ => throw new ArgumentException(checkId),
+        "WIN-012" => new JsonObject { ["present"] = true, ["enabled"] = true, ["activated"] = true, ["specVersion"] = "2.0" },
+        "WIN-013" => new JsonObject { ["rdpEnabled"] = true, ["nlaRequired"] = true },
+        "WIN-014" => new JsonObject { ["smb1ServerEnabled"] = false },
+        _ => new SecurityFactsExamples().Read(checkId),
     };
 
     public static List<ICollector> All() =>

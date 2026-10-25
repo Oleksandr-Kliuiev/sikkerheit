@@ -1,0 +1,5 @@
+[
+  {"name":"Google Chrome","publisher":"Google LLC","architecture":"any","vendor":"chrome","cpe":"cpe:2.3:a:google:chrome:*:*:*:*:*:*:*:*"},
+  {"name":"Microsoft Edge","publisher":"Microsoft Corporation","architecture":"any","vendor":"edge","cpe":"cpe:2.3:a:microsoft:edge:*:*:*:*:*:*:*:*"},
+  {"name":"Mozilla Firefox","publisher":"Mozilla","architecture":"any","vendor":"firefox","cpe":"cpe:2.3:a:mozilla:firefox:*:*:*:*:*:*:*:*"}
+]

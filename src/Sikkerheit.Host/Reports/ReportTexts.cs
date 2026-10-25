@@ -15,6 +15,22 @@ public static class ReportTexts
         ["generated"] = ("Generert", "Generert", "Generated"),
         ["policyVersions"] = ("Policyversjoner", "Policyversjonar", "Policy versions"),
         ["summary"] = ("Sammendrag", "Samandrag", "Summary"),
+        ["assessmentDisabled"] = ("Vurdering av Microsoft 365 er slått av", "Vurdering av Microsoft 365 er slått av", "Microsoft 365 assessment is disabled"),
+        ["assessmentDisabledNote"] = (
+            "De aktive Microsoft 365-kontrollene er kun til informasjon. Null problemer betyr ikke at sikkerheten er godkjent. Eventuelle tidligere funn vises fortsatt.",
+            "Dei aktive Microsoft 365-kontrollane er berre til informasjon. Null problem tyder ikkje at tryggleiken er godkjend. Eventuelle tidlegare funn vert framleis viste.",
+            "The active Microsoft 365 checks are informational only. Zero issues does not mean security has passed. Any earlier findings are still shown."),
+        ["informationalChecks"] = ("Kontroller til informasjon", "Kontrollar til informasjon", "Informational checks"),
+        ["information.M365-001"] = ("Registrering av MFA for brukere", "Registrering av MFA for brukarar", "User MFA registration"),
+        ["information.M365-002"] = ("Registrering av MFA for administratorer", "Registrering av MFA for administratorar", "Administrator MFA registration"),
+        ["information.M365-003"] = ("Krav om MFA ved pålogging", "Krav om MFA ved pålogging", "MFA sign-in requirements"),
+        ["information.M365-004"] = ("Blokkering av eldre autentisering", "Blokkering av eldre autentisering", "Legacy authentication blocking"),
+        ["information.M365-005"] = ("Antall globale administratorer", "Talet på globale administratorar", "Global administrator count"),
+        ["information.M365-006"] = ("Brukersamtykke til apper", "Brukarsamtykke til appar", "User consent to apps"),
+        ["informationalNote"] = (
+            "Dette er registrerte opplysninger og forklaringer ved periodens slutt, uten bestått/ikke bestått eller sikkerhetsscore. Tidspunktet viser når opplysningene ble samlet inn; de kan ha endret seg siden.",
+            "Dette er registrerte opplysningar og forklaringar ved slutten av perioden, utan bestått/ikkje bestått eller tryggleiksscore. Tidspunktet viser når opplysningane vart samla inn; dei kan ha endra seg sidan.",
+            "These are recorded facts and explanations at the end of the period, without pass/fail or a security score. The timestamp shows when the data was collected; it may have changed since."),
         ["openCritical"] = ("Åpne kritiske problemer", "Opne kritiske problem", "Open critical issues"),
         ["openWarning"] = ("Åpne advarsler", "Opne åtvaringar", "Open warnings"),
         ["connection"] = ("Tilkobling", "Tilkopling", "Connection"),
@@ -23,6 +39,8 @@ public static class ReportTexts
         ["connection.active"] = ("Aktiv", "Aktiv", "Active"),
         ["connection.disconnected"] = ("Frakoblet", "Fråkopla", "Disconnected"),
         ["tenant"] = ("Tenant", "Tenant", "Tenant"),
+        ["organization"] = ("Kunde", "Kunde", "Customer"),
+        ["module.application_governance"] = ("Applikasjonstilganger", "Applikasjonstilgangar", "Application governance"),
         ["wholeTenant"] = ("Hele tenanten", "Heile tenanten", "Whole tenant"),
         ["entraP1"] = ("Entra ID P1", "Entra ID P1", "Entra ID P1"),
         ["yes"] = ("Ja", "Ja", "Yes"),
@@ -80,9 +98,9 @@ public static class ReportTexts
             "Detaljar eldre enn 90 dagar er sletta etter lagringsreglane.",
             "Details older than 90 days have been deleted under the retention rules."),
         ["footer"] = (
-            "Rapporten er laget automatisk av Sikkerheit. Resultatene bygger på data hentet med lesetilgang fra Microsoft 365.",
-            "Rapporten er laga automatisk av Sikkerheit. Resultata byggjer på data henta med lesetilgang frå Microsoft 365.",
-            "This report was generated automatically by Sikkerheit. Results are based on data read from Microsoft 365 with read-only access."),
+            "Rapporten er laget automatisk av Sikkerheit fra lagrede opplysninger og forklaringer. Datakildene er oppgitt under datadekning.",
+            "Rapporten er laga automatisk av Sikkerheit frå lagra opplysningar og forklaringar. Datakjeldene er oppgitt under datadekning.",
+            "This report was generated automatically by Sikkerheit from saved facts and explanations. Data sources are listed under coverage."),
         ["col.check"] = ("Kontroll", "Kontroll", "Check"),
         ["col.subject"] = ("Gjelder", "Gjeld", "Applies to"),
         ["col.severity"] = ("Alvorlighet", "Alvorsgrad", "Severity"),
@@ -131,6 +149,9 @@ public static class ReportTexts
         ["module.authorization_policy"] = ("Autorisasjonspolicy", "Autorisasjonspolicy", "Authorization policy"),
         ["module.sign_in_activity"] = ("Påloggingsaktivitet", "Påloggingsaktivitet", "Sign-in activity"),
         ["module.per_user_mfa"] = ("MFA per bruker", "MFA per brukar", "Per-user MFA"),
+        ["module.intune_devices"] = ("Intune-enheter", "Intune-einingar", "Intune devices"),
+        ["module.defender_endpoint"] = ("Defender for Endpoint", "Defender for Endpoint", "Defender for Endpoint"),
+        ["module.secure_score"] = ("Secure Score", "Secure Score", "Secure Score"),
         ["capability.available"] = ("Tilgjengelig", "Tilgjengeleg", "Available"),
         ["capability.skipped"] = ("Ikke samlet inn", "Ikkje samla inn", "Not collected"),
         ["capability.permission_missing"] = ("Mangler tillatelse", "Manglar løyve", "Permission missing"),
@@ -162,6 +183,12 @@ public static class ReportTexts
             "Enforcement cannot be confirmed"),
         ["reason.none"] = ("Ikke vurdert ennå", "Ikkje vurdert enno", "Not assessed yet"),
     };
+
+    static ReportTexts()
+    {
+        foreach (var (key, text) in NativeReportTexts.Labels) Labels.Add(key, text);
+        foreach (var (key, text) in LinuxReportTexts.Labels()) Labels.Add(key, text);
+    }
 
     public static string Get(string key, string language) =>
         Labels.TryGetValue(key, out var text)

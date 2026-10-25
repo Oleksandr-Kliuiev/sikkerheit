@@ -17,5 +17,12 @@ public sealed class M365Options
 
     public string? CertificateName { get; set; }
 
+    public string? CertificateFile { get; set; }
+    public string? CertificatePasswordFile { get; set; }
+
     public bool PerUserMfa { get; set; } = true;
+    public bool IntuneEnabled { get; set; }
+    public bool DefenderEndpointEnabled { get; set; }
+    public bool SecureScoreEnabled { get; set; }
+    public bool ApplicationGovernanceEnabled { get; set; }
 }

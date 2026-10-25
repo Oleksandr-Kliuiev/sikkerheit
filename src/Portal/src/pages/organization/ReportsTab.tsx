@@ -13,7 +13,9 @@ import { useOrganizationId } from './OrganizationLayout';
 
 export function ReportsTab() {
   const { t, locale } = useI18n();
-  const { canWork } = useAuth();
+  const { canWork, staff } = useAuth();
+  const automation = staff.reportAutomation;
+  const processing = automation?.processingEnabled === true;
   const id = useOrganizationId();
   const organization = useOutletContext<Organization>();
   const client = useQueryClient();
@@ -35,6 +37,9 @@ export function ReportsTab() {
   return (
     <Section title={t('reports.title')} id="reports-title">
       <p className="muted">{t('reports.lead')}</p>
+      <Notice>{t(!automation ? 'reports.automationUnknown' : automation.scheduledReportsEnabled
+        ? 'reports.automationScheduled' : 'reports.automationManual')}</Notice>
+      {automation && !processing && <Notice>{t('reports.processingPaused')}</Notice>}
       {canWork && organization.status === 'active' && (
         <div className="form-row align-end">
           <Field label={t('reports.week')}>
@@ -48,7 +53,7 @@ export function ReportsTab() {
               </select>
             )}
           </Field>
-          <Button variant="primary" busy={create.isPending} onClick={() => create.mutate()}>
+          <Button variant="primary" disabled={!processing} busy={create.isPending} onClick={() => create.mutate()}>
             {t('reports.create')}
           </Button>
         </div>

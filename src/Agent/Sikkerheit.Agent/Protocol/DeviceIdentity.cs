@@ -24,8 +24,12 @@ public static class SignedStrings
     public const string SessionPrefix = "sikkerheit-session-v1";
 
     public static byte[] Enroll(
-        string nonce, string registrationRequestId, string installationId, string machineFingerprint, string keyProtection, PublicKeyJwk key) =>
-        Encoding.UTF8.GetBytes(string.Join('\n', EnrollPrefix, nonce, registrationRequestId, installationId, machineFingerprint, keyProtection, key.Thumbprint()));
+        string nonce, string registrationRequestId, string installationId, string machineFingerprint, string keyProtection, PublicKeyJwk key,
+        string platform = "windows") =>
+        Encoding.UTF8.GetBytes(string.Join('\n', platform switch { "windows" => EnrollPrefix,
+                "macos" => "sikkerheit-macos-enroll-v1", "linux" => "sikkerheit-linux-enroll-v1",
+                _ => throw new ArgumentOutOfRangeException(nameof(platform)) },
+            nonce, registrationRequestId, installationId, machineFingerprint, keyProtection, key.Thumbprint()));
 
     public static byte[] Session(string nonce, string deviceId) =>
         Encoding.UTF8.GetBytes(string.Join('\n', SessionPrefix, nonce, deviceId));

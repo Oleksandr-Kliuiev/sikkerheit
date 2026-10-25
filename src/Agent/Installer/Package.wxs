@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  MSI of the Sikkerheit agent (WP-11; 06 «Распространение агента через RMM»). WiX v4-v7 schema (the license, EULA and the fee of v7
-  are question 8 of 08; SP-05 fixes the choice). Not built in this repository yet: build.ps1 builds on Windows, tools/rmm/check_installer.py
-  checks the rules below statically (CI), docs/dev/rmm-windows-verification.md lists what only a Windows PC can confirm.
+  HISTORICAL LAB AUTHORING ONLY. Active build.ps1 uses Native/Build-Msi.ps1.
+  Retained to guard migration compatibility with the earlier WiX 5 lab MSI.
+  WiX 5 is outside community security support; see docs/dev/rmm-windows-verification.md for the release limitation.
+  Static invariants: tools/rmm/check_installer.py. Real lifecycle verification runs on native Windows.
 
   Variables of the build (wix build -d ...): Version (three fields, equal to the version of the agent), Manufacturer,
-  ServerUrl (https hostname of the agent), PublishDir (output of dotnet publish for win-x64, self-contained).
+  ServerUrl (https hostname of the agent), PublishDir (output of dotnet publish for win-x64 or win-arm64, self-contained).
   The agent is self-contained, so no .NET condition exists: the runtime is part of PublishDir.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
@@ -15,26 +16,42 @@
     <SummaryInformation Description="Sikkerheit Agent" />
     <Media Id="1" Cabinet="agent.cab" EmbedCab="yes" />
 
-    <!-- Rollback to a previously approved version is a MajorUpgrade to a lower version (06, «Откат»). The new product is installed
-         first and the old one is removed after InstallExecute, so the components shared by both versions (the data directory)
-         are not uninstalled by an upgrade or a rollback: the identity, the device key, the SQLite buffer, the sequence and the
-         registration key stay. -->
-    <MajorUpgrade AllowDowngrades="yes" Schedule="afterInstallExecute" />
+    <!-- Remove the previous service/files inside the transaction before installing the replacement.
+         This also copies lower file versions on an approved downgrade. A failed install restores the old product.
+         RemoveFolderEx explicitly excludes UPGRADINGPRODUCTCODE, preserving identity, keys and SQLite state. -->
+    <MajorUpgrade AllowDowngrades="yes" Schedule="afterInstallInitialize" />
+    <Property Id="REINSTALLMODE" Value="amus" />
 
-    <!-- Conditions of installation (06): client OS, native x64 (not ARM64 under emulation), Windows build 17763 or newer.
+
+    <!-- Conditions of installation (06): client OS, matching native x64 or ARM64; Windows 10 1809+ x64 or Windows 11 ARM64.
          MsiNTProductType 1 = workstation. NATIVEARCH is the architecture of the machine, not of the process. -->
     <Property Id="NATIVEARCH">
       <RegistrySearch Id="NativeArchitecture" Root="HKLM" Key="SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
                       Name="PROCESSOR_ARCHITECTURE" Type="raw" Bitness="always64" />
     </Property>
+    <!-- MSI WindowsBuild reports compatibility build 9600 on modern Windows. Read the native registry build. -->
+    <Property Id="NATIVEWINDOWSBUILD">
+      <RegistrySearch Id="NativeWindowsBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+                      Name="CurrentBuildNumber" Type="raw" Bitness="always64" />
+    </Property>
     <Launch Condition="MsiNTProductType = 1" Message="Sikkerheit Agent installs on a client edition of Windows only." />
     <Launch Condition="VersionNT64" Message="Sikkerheit Agent needs a 64-bit Windows." />
-    <Launch Condition="NATIVEARCH = &quot;AMD64&quot;" Message="Sikkerheit Agent does not support ARM64." />
-    <Launch Condition="WindowsBuild &gt;= 17763" Message="Sikkerheit Agent needs Windows 10 version 1809 (build 17763) or newer." />
+    <Launch Condition="(&quot;$(sys.BUILDARCH)&quot; = &quot;x64&quot; AND NATIVEARCH = &quot;AMD64&quot;) OR (&quot;$(sys.BUILDARCH)&quot; = &quot;arm64&quot; AND NATIVEARCH = &quot;ARM64&quot;)"
+            Message="Use the Sikkerheit Agent MSI matching the native architecture of this PC." />
+    <Launch Condition="NATIVEWINDOWSBUILD &gt;= 17763 AND (&quot;$(sys.BUILDARCH)&quot; &lt;&gt; &quot;arm64&quot; OR NATIVEWINDOWSBUILD &gt;= 22000)"
+            Message="Sikkerheit Agent needs Windows 10 version 1809+ x64 or Windows 11 ARM64." />
     <!-- A proxy with credentials is refused: the command line of msiexec is logged by the audit of processes (4688). -->
-    <Property Id="PROXY" Secure="yes" />
+    <Property Id="PROXY" Secure="yes" Hidden="yes" />
+    <Property Id="ProxyQuote" Value="&quot;" />
+    <Property Id="ProxyBackslash" Value="\" />
+    <Launch Condition="NOT PROXY OR (NOT (PROXY &gt;&lt; ProxyQuote) AND NOT (PROXY &gt;&lt; ProxyBackslash))"
+            Message="PROXY must not contain quotes or backslashes." />
     <Launch Condition="NOT PROXY OR NOT (PROXY &gt;&lt; &quot;@&quot;)" Message="PROXY must not contain credentials." />
-    <Property Id="MsiHiddenProperties" Value="PROXY" />
+    <!-- RemoveFolderEx runs before CostInitialize, before Directory ids resolve. Remember the installed path. -->
+    <Property Id="AGENTDATAPATHFORCLEANUP">
+      <RegistrySearch Id="InstalledAgentDataPath" Root="HKLM" Key="SOFTWARE\Sikkerheit\Agent"
+                      Name="DataDirectory" Type="raw" Bitness="always64" />
+    </Property>
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="SIKKERHEITDIR" Name="Sikkerheit">
@@ -50,8 +67,6 @@
     <Feature Id="Main" Title="Sikkerheit Agent" Level="1">
       <ComponentGroupRef Id="AgentFiles" />
       <ComponentRef Id="AgentService" />
-      <ComponentRef Id="ServiceEnvironment" />
-      <ComponentRef Id="ServiceEnvironmentWithProxy" />
       <ComponentRef Id="DataDirectory" />
     </Feature>
 
@@ -69,34 +84,30 @@
       <File Id="AgentExe" Source="$(PublishDir)\Sikkerheit.Agent.exe" KeyPath="yes" />
       <ServiceInstall Id="AgentServiceInstall" Name="Sikkerheit.Agent" DisplayName="Sikkerheit Agent"
                       Description="Security checks of this PC for the IT company (Sikkerheit)." Type="ownProcess" Start="auto"
-                      ErrorControl="normal" Account="LocalSystem">
+                      ErrorControl="normal" Account="LocalSystem"
+                      Arguments="&quot;--Agent:ServerUrl=$(ServerUrl)&quot; &quot;--Agent:Proxy=[PROXY]&quot;">
         <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="restart"
-                            RestartServiceDelayInSeconds="60" ResetPeriodInDays="1"
-                            FailureActionsWhen="failedToStopOrReturnedError" />
+                            RestartServiceDelayInSeconds="60" ResetPeriodInDays="1" />
+        <ServiceConfig FailureActionsWhen="failedToStopOrReturnedError" OnInstall="yes" OnReinstall="yes" />
       </ServiceInstall>
       <ServiceControl Id="AgentServiceControl" Name="Sikkerheit.Agent" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
     </Component>
 
-    <!-- Settings of the service: environment variables of THIS service only (REG_MULTI_SZ Environment of its key), not of the
-         machine. Agent__ServerUrl is the hostname of the agent, Agent__Proxy is the property PROXY (without it the system
-         proxy of WinHTTP or a direct connection). The registration key is not among them. -->
-    <Component Id="ServiceEnvironment" Directory="INSTALLFOLDER" Guid="b4c8e1d2-6a07-4e9b-9f13-7c5d2a8e0b64" Condition="NOT PROXY">
-      <RegistryValue Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\Sikkerheit.Agent" Name="Environment" Type="multiString"
-                     Value="Agent__ServerUrl=$(ServerUrl)" KeyPath="yes" />
-    </Component>
-    <Component Id="ServiceEnvironmentWithProxy" Directory="INSTALLFOLDER" Guid="9e7f3b15-2d68-4c0a-b8e4-1a6d5c3f7e92" Condition="PROXY">
-      <RegistryValue Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\Sikkerheit.Agent" Name="Environment" Type="multiString"
-                     Value="Agent__ServerUrl=$(ServerUrl)[~]Agent__Proxy=[PROXY]" KeyPath="yes" />
-    </Component>
+    <!-- Public origin and credential-free proxy live in the service ImagePath arguments. SCM deletes arbitrary
+         Environment values before MSI can back them up on uninstall; ImagePath is restored atomically on rollback.
+         Enrollment credentials never appear in arguments. Empty proxy selects the system configuration. -->
 
     <!-- Data directory %ProgramData%\Sikkerheit\Agent: SYSTEM only (the agent removes inheritance at start as well). Removed on
          uninstall together with its content (06, «Удаление агента»); an upgrade does not touch it (see MajorUpgrade). The
          file enrollment.key written by the RMM script lands here. -->
     <Component Id="DataDirectory" Directory="DATADIR" Guid="5a0d9c4b-7e31-4b82-a6f9-0c2e8d1b3f57">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Sikkerheit\Agent" Name="DataDirectory" Type="string"
+                     Value="[DATADIR]" KeyPath="yes" />
       <CreateFolder>
         <util:PermissionEx User="SYSTEM" GenericAll="yes" />
       </CreateFolder>
-      <util:RemoveFolderEx On="uninstall" Property="DATADIR" />
+      <util:RemoveFolderEx On="uninstall" Property="AGENTDATAPATHFORCLEANUP"
+                           Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </Component>
   </Package>
 </Wix>

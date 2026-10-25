@@ -26,6 +26,7 @@ public sealed partial class ModuleBoundaryTests
         ["tenant_connection"] = "M365", ["collection_run"] = "M365", ["graph_rate_window"] = "M365",
         ["subject"] = "Assessment", ["observation"] = "Assessment", ["assessment"] = "Assessment", ["finding"] = "Assessment",
         ["finding_event"] = "Assessment", ["risk_decision"] = "Assessment",
+        ["atera_ticket_delivery"] = "Assessment",
         ["report"] = "Reports", ["teams_digest"] = "Reports",
         ["organization_export"] = "Exports",
         ["job"] = "Jobs", ["organization_tombstone"] = "Jobs",

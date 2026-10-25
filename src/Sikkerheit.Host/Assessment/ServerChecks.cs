@@ -62,7 +62,7 @@ public static class ServerChecks
         });
         Write(scope, assessor, deviceSubject, "SYS-001", freshness, null, now, checks, previous, onlyIfChanged, now, policy.Version, deriveCause);
 
-        if (freshnessOnly)
+        if (freshnessOnly || device.Platform != "windows")
         {
             await scope.Db.SaveChangesAsync(ct);
             return;

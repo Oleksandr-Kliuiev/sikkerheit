@@ -126,6 +126,25 @@ public static class Texts
 
     static Texts()
     {
+        foreach (var (key, value) in AssuranceTexts.Titles) Titles[key] = value;
+        foreach (var (key, value) in AssuranceTexts.Recommendations) Recommendations[key] = value;
+        foreach (var (key, value) in AssuranceTexts.Explanations) Explanations[key] = value;
+        foreach (var (key, value) in SecurityExpansionTexts.Titles) { Titles[key] = value; }
+        foreach (var (key, value) in SecurityExpansionTexts.Recommendations) { Recommendations[key] = value; }
+        foreach (var (key, value) in SecurityExpansionTexts.Explanations) { Explanations[key] = value; }
+        foreach (var (key, value) in ExtendedWindowsTexts.Titles) { Titles[key] = value; }
+        foreach (var (key, value) in ExtendedWindowsTexts.Recommendations) { Recommendations[key] = value; }
+        foreach (var (key, value) in ExtendedWindowsTexts.Explanations) { Explanations[key] = value; }
+        foreach (var (key, value) in MacTexts.Titles) { Titles[key] = value; }
+        foreach (var (key, value) in MacTexts.Recommendations) { Recommendations[key] = value; }
+        foreach (var (key, value) in MacTexts.Explanations) { Explanations[key] = value; }
+        foreach (var (key, value) in LinuxTexts.Titles) { Titles[key] = value; }
+        foreach (var (key, value) in LinuxTexts.Recommendations) { Recommendations[key] = value; }
+        foreach (var (key, value) in LinuxTexts.Explanations) { Explanations[key] = value; }
+        foreach (var (key, value) in MfaExpansionTexts.Explanations) { Explanations[key] = value; }
+        foreach (var (key, value) in PilotExpansionTexts.Titles) { Titles[key] = value; }
+        foreach (var (key, value) in PilotExpansionTexts.Recommendations) { Recommendations[key] = value; }
+        foreach (var (key, value) in PilotExpansionTexts.Explanations) { Explanations[key] = value; }
         // The texts of the Windows and server rules (P2) sit beside the Microsoft 365 ones.
         foreach (var (key, value) in WindowsTexts.Titles) { Titles[key] = value; }
         foreach (var (key, value) in WindowsTexts.Recommendations) { Recommendations[key] = value; }

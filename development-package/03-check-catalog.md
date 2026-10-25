@@ -2,13 +2,40 @@
 
 Каталог определяет измеряемые факты, условия вывода и границы интерпретации. Пороговые значения ниже — параметры политики v1, которую сервер создаёт вместе с организацией; любое изменение даёт новую неизменяемую ревизию политики и запись в аудите. `checkId` хранится в наблюдении и совпадает с машинным каталогом `specs/check-catalog.json`.
 
-Каталог содержит 21 проверку. Семь проверок Microsoft 365 (M365-*) относятся к P1; M365-007 отложена вместе с правом `AuditLog.Read.All` (правило M365-007 ниже), поэтому в P1 собираются шесть. Одиннадцать проверок агента Windows (WIN-*) и три серверные проверки (SYS-*) — в P2. Для каждой проверки каталог задаёт:
+Проверки Microsoft 365 (M365-*) относятся к P1; M365-007 отложена вместе с правом `AuditLog.Read.All`. Базовый сбор охватывает M365-001…006; M365-008…010 включаются отдельно с дополнительными правами. Проверки агентов Windows (WIN-*) и macOS (MAC-*), а также серверные проверки (SYS-*) относятся к P2. Полный перечень и количества задаёт машинный каталог. Для каждой проверки каталог задаёт:
 
 - `defaultAssessmentMode` — `assessed` или `informational`;
 - `source` — `graph`, `agent` или `server`;
 - `subjectType` — тип объекта.
 
 Колонки «Объект» и «Режим по умолчанию» в таблицах ниже совпадают с этими полями каталога.
+
+## Охват, резервные копии, приложения и почта
+
+Организационные SYS-004…009 относятся к серверной части P1 и имеют subjectType=organization: они не требуют регистрации каждого ПК или агента Windows. Объект организации отделён от tenant, поэтому отсутствие регистрации устройства или подключения M365 не скрывает проблему охвата. Новые настройки optional для старых политик и informational по умолчанию. SYS-* вычисляются сервером, без activeCheckIds; M365-011/012 включаются отдельно.
+
+| ID | Проверка и данные | Объект | Режим по умолчанию | Условие оценки | Severity при fail | Ограничения |
+| --- | --- | --- | --- | --- | --- | --- |
+| SYS-004 | Полнота охвата Atera → Sikkerheit/Intune/Defender | organization | informational | Полные свежие источники, все ожидаемые привязки присутствуют и актуальны | warning | Только явные CustomerID/AgentID/deviceId/Entra ID; неоднозначность — unknown |
+| SYS-005 | SLA резервных копий, retention и immutability | organization | informational | Заданные workload IDs, свежий успешный backup, нет последующего failed attempt, retention и обязательная immutable policy подтверждены | warning | Не доказывает восстановление; без provider data/ожидаемого списка — unknown |
+| SYS-006 | Проверка восстановления | organization | informational | У ожидаемых workloads документирован успешный restore test не старше maxRestoreTestAgeDays | warning | Успешный backup без restore record не даёт pass |
+| SYS-007 | Внешняя переадресация и inbox rules | organization | informational | Нет неразрешённого внешнего forwarding/redirect; нет эвристики delete+markAsRead | warning | Только метаданные; эвристика требует проверки человеком и не доказывает компрометацию |
+| SYS-008 | SMTP AUTH | organization | informational | Организационная SMTP AUTH отключена, нет неподтверждённых mailbox overrides вне исключений | warning | null mailbox наследует известный tenant setting; неизвестный tenant — unknown |
+| SYS-009 | SPF/DKIM/DMARC ожидаемых доменов | organization | informational | Явные DNS records соответствуют поддерживаемой строгой политике | warning | Это проверка конфигурации, не delivery simulation или полный RFC validator |
+| M365-011 | Фактически выданные application/delegated grants | tenant | informational | Нет riskyPermissions у приложений вне approved application IDs | warning | Permission квалифицирован resource appId:value; unknown mapping/неполнота не дают pass |
+| M365-012 | Владельцы и сроки credentials локальных приложений | tenant | informational | Есть ответственный owner и нет истёкших/скоро истекающих credentials | warning | Только metadata; внешние приложения не оцениваются по чужим credentials |
+
+SYS-004: Atera — ожидаемый парк, с дополнительной проверкой зарегистрированных Sikkerheit устройств без привязки Atera. Полный scoped inventory сопоставляется по явным bindings; hostname/UPN/serial не используются. Непривязанный Atera AgentID — известный пробел охвата, а не доказательство отсутствия установленной программы; stale agent/cloud heartbeat — пробел актуальности. Неоднозначный binding, неполная пагинация, пустой парк, будущий/stale snapshot дают unknown. Intune/MDE нужны только при requireIntune/requireDefender; облачные наблюдения должны принадлежать текущему подключённому tenant организации. maxSnapshotAgeHours default 24, agent/cloud heartbeat — серверная настройка 72 часа.
+
+SYS-005/006: expectedWorkloadIds обязательны для pass. Отсутствующий ожидаемый workload в полном свежем источнике — fail; отсутствующие времена/retention/обязательная immutability — unknown. Default backup age 48 часов, retention 30 дней, restore test 90 дней; requireImmutable=false. Последующий failed backup attempt даёт fail даже при недавнем успешном копировании. Нет выдуманного подтверждения restore из backup success. Источник backup — отдельный provider-adapter export, поставщик согласуется отдельно.
+
+SYS-007/008: expectedMailboxIds задаются Admin; отсутствие строки/неизвестные поля не равны безопасной настройке. allowedForwardingMailboxIds снимает только требование отсутствия forwarding, не эвристику скрытия. allowedSmtpMailboxIds разрешает override только конкретного mailbox, не включает SMTP AUTH всему tenant. Exchange metadata собирается отдельным read-only инструментом при единственном подключении к ожидаемому tenant; новый Graph reader consent не даёт автоматически прав Exchange.
+
+SYS-009: expectedDomains задаётся явно. SPF проверяется в поддерживаемом подмножестве с -all на корне, include loop/lookup budget до 10; a/mx/exists/ptr/redirect/macros требуют полной реализации и дают unknown. DMARC требует явный единственный record p=quarantine/reject, pct=100; организационное наследование не выводится. DKIM требует Enabled и два ожидаемых selector CNAME с опубликованными RSA public keys не менее 2048 bits; это не проверка подписи реального письма. DNS failure/неподдерживаемый формат дают unknown. DoH — только явный GET через фиксированный resolver; без --fetch запросов нет.
+
+M365-011/012: отдельный ApplicationGovernanceEnabled flag и activeCheckIds. Module application_governance читает /servicePrincipals, /applications, /oauth2PermissionGrants, appRoleAssignments и owners. Нужны отдельно Application.Read.All и DelegatedPermissionGrant.Read.All. Scope permission — resource application UUID плюс имя права; без fuzzy matching. Неизвестный grant/credential expiry, неполные owners/pages не превращаются в pass. Проверяются metadata keyId/kind/endDateTime, не secretText/hint/сертификаты/owner names. Disabled app всё ещё может иметь опасные grants. Для M365-012 при полном отсутствии locally managed apps — not_applicable; default owner обязателен, предупреждение за 30 дней до expiry.
+
+Согласованные исключения охвата задаются отдельно для Atera AgentID и Sikkerheit DeviceID, с обязательной причиной и expiresAt не более года вперёд. Применённые исключения сохраняются в evidence. После срока worker возвращает устройство в ожидаемый парк, а старый cached snapshot с истёкшим исключением даёт unknown. Пустой парк после исключений не даёт pass.
 
 ## Семантика результата
 
@@ -65,6 +92,9 @@ Informational-оценка всегда имеет `result=null`, `severity=null
 | M365-005 | Число включённых глобальных администраторов | tenant | assessed | fail вне [`minGlobalAdmins`, `maxGlobalAdmins`] (2…4) | warning | Активные назначения, прямые или через группу; отключённые учётные записи не считаются |
 | M365-006 | Согласие пользователей на приложения: `permissionGrantPolicies` | tenant | assessed | По правилу M365-006 ниже | warning | `Policy.Read.All` |
 | M365-007 | Неактивные учётные записи: последний успешный вход | user | informational | Инвентаризация; для assessed — `inactiveDays` (90) | warning | Отложена: `AuditLog.Read.All` не входит в первый consent. Требует Entra ID P1; лимит `signInActivity` — 10 запросов в минуту |
+| M365-008 | Соответствие и шифрование Intune | tenant | informational | В assessed: актуальный полный непустой парк без несоответствий | warning | Отдельный Intune consent и действующая лицензия; только устройства, видимые Intune |
+| M365-009 | Состояние и риск Defender for Endpoint | tenant | informational | В assessed: актуальные здоровые устройства, охвачены все ожидаемые Entra ID | critical | Отдельный API MDE и `Machine.Read.All`; без списка ожидаемых устройств — unknown |
+| M365-010 | Microsoft Secure Score | tenant | informational | В assessed: актуальный процент не ниже `minimumPercent` | warning | `SecurityEvents.Read.All`; индикатор внедрения контролей, не вероятность взлома |
 
 Все запросы — Graph v1.0, кроме модуля `per_user_mfa` (раздел «Возможности подключения»). Приложение имеет только права чтения и ничего не меняет в tenant. Объём сохраняемых данных ограничен allowlist-схемой: номера телефонов, адреса и названия методов не сохраняются. Наблюдение, не прошедшее схему, сохраняется как unavailable/`partial_data`, а его модуль получает `partial`. Строки из Graph с недопустимыми символами (управляющие, `<`, `>`) нормализуются заменой символа на U+FFFD, а не отклоняются.
 
@@ -269,6 +299,18 @@ Informational по умолчанию: число дней с последнег
 
 ## Возможности подключения
 
+### Дополнительные облачные проверки
+
+M365-008…010 по умолчанию неактивны и informational. Для запроса нужны одновременно activeCheckIds и соответствующий серверный флаг `M365:IntuneEnabled`, `DefenderEndpointEnabled` или `SecureScoreEnabled`. Без флага наблюдение unavailable/partial_data, модуль skipped; сетевых запросов расширения нет. Новые права не добавляются в базовые шесть автоматически. 403 означает permission_missing, а не отсутствие лицензии; 404 и неизвестная форма — partial_data, таймаут — temporary_error.
+
+Intune читает `/v1.0/deviceManagement/managedDevices`, сохраняет только ID, Entra device ID, lastSyncDateTime, complianceState и isEncrypted. `noncompliant`, `error`, `conflict` дают fail; неизвестное состояние, неполная пагинация, пустой парк или синхронизация старше `maxSyncAgeHours` (72) — unknown. При `requireEncryption=true` явно false даёт fail, null — unknown. Это агрегат видимой Intune выборки, без доказательства охвата всех ПК клиента.
+
+MDE читает `https://api.security.microsoft.com/api/machines`, отдельный token audience `https://api.securitycenter.microsoft.com/.default`. Права Graph не используются как права MDE. Health inactive/impaired, onboarding=false, high risk и, по политике, medium risk дают fail. Unknown/null, давность lastSeen свыше 72 часов или неполный ответ не дают pass. Для pass требуется непустой, заданный Admin `expectedEntraDeviceIds` и наличие каждого ID; имена, IP и UPN для сопоставления не используются. Возвращаемые MDE машины ограничены сроками хранения провайдера.
+
+Secure Score читает Graph `/v1.0/security/secureScores?$top=1`. Pass возможен только при `maxScore>0`, `0<=currentScore<=maxScore`, не будущем createdAt, давности не более 72 часов и проценте не ниже `minimumPercent` (70). Остальное — unknown либо fail при известном недостаточном проценте. Только числа и время, без пользователей и названий контролей.
+
+Intune/MDE ограничены 2000 устройствами; превышение лимита и непрочитанные страницы явно неполны. MDE использует общий limiter с отдельной квотой (1 запрос/с, 1000/час), ограниченные повторы 429 и allowlist host/path для продолжения страниц. Все три источника требуют реальной квалификации лицензий и разрешений перед рабочим включением.
+
 Каждый модуль запуска сбора получает статус:
 
 - `available` — данные получены полностью;
@@ -290,6 +332,9 @@ Informational по умолчанию: число дней с последнег
 | authorization_policy | `/policies/authorizationPolicy` | `Policy.Read.All` | — |
 | sign_in_activity | `/users` с `signInActivity`; отложен вместе с M365-007, в P1 всегда `skipped` | `User.Read.All`, `AuditLog.Read.All` | Entra ID P1 |
 | per_user_mfa | `/beta/users/{id}/authentication/requirements` | `Policy.Read.All` | — |
+| intune_devices | Graph `/deviceManagement/managedDevices` | `DeviceManagementManagedDevices.Read.All`, отдельно | Intune |
+| defender_endpoint | MDE `/api/machines` | `Machine.Read.All`, отдельно от Graph | Defender for Endpoint |
+| secure_score | Graph `/security/secureScores` | `SecurityEvents.Read.All`, отдельно | Возможности tenant |
 
 Проверка → модули. Сбой обязательного модуля делает наблюдение проверки `unavailable` с причиной, перенесённой из статуса модуля. Условный модуль со статусом `license_missing` отражается в evidence, а не в причине.
 
@@ -302,6 +347,9 @@ Informational по умолчанию: число дней с последнег
 | M365-005 | roles | — |
 | M365-006 | authorization_policy | — |
 | M365-007 | users, roles | sign_in_activity — после ввода проверки; без P1 — `license_missing` в оценке |
+| M365-008 | intune_devices | — |
+| M365-009 | defender_endpoint | — |
+| M365-010 | secure_score | — |
 
 Как модули влияют на сбор и оценку:
 
@@ -329,6 +377,19 @@ Informational по умолчанию: число дней с последнег
 | WIN-009 | Secure Boot: `enabled`, `platform` | device | assessed | При `secureBootRequired=true` выключенный Secure Boot или `legacy_bios` — fail | critical | Нет доступа — unknown/`permission_denied` |
 | WIN-010 | Присоединение устройства: `joinType`, `tenantId`, `entraDeviceId` | device | informational | По правилу WIN-010 ниже; для assessed нужен `expectedTenantId` | warning | Регистрация уровня пользователя (workplace join) не наблюдается |
 | WIN-011 | OS-инвентарь: `editionId`, `displayVersion` (у старых сборок — `ReleaseId`), `build`, `ubr`, `architecture` | device | informational | Всегда informational; вход SYS-002, SYS-003 и применимости WIN-002 | — | Обязательна в `activeCheckIds` |
+| WIN-012 | TPM: `present`, `enabled`, `activated`, `specVersion` | device | informational | В assessed pass только для присутствующего, включённого и активированного TPM 2.0; отсутствие, отключение, деактивация или 1.2 — fail; неполные данные — unknown | warning | Не доказывает attestation, использование TPM ключом агента или защитником BitLocker |
+| WIN-013 | RDP: `rdpEnabled`, `nlaRequired` | device | informational | В assessed pass при отключённом RDP либо обязательной NLA; включённый RDP без NLA — fail, неизвестная NLA — unknown | critical | Эффективная конфигурация стандартного слушателя RDP-Tcp; доступность порта и внешняя экспозиция не проверяются |
+| WIN-014 | SMBv1 server: `smb1ServerEnabled` | device | informational | В assessed pass только при явно выключенном SMBv1 server; включённый — fail | critical | Серверная конфигурация; SMB-клиент, optional features и протокол сеансов не проверяются |
+| WIN-015 | Инвентаризация приложений: name/publisher/version/architecture/scope | device | informational | Только инвентаризация, без finding | — | Uninstall registry машины и загруженных пользователей; до 500, без путей и Win32_Product |
+| WIN-016 | Известные CVE и устаревшие версии программ | device | informational | В assessed: CVE — critical, доступная новая версия — warning, неполные данные — unknown | по факту | Точное сопоставление WIN-015 и проверенного каталога; не сканер всех программ |
+| WIN-017 | Усиленные настройки Defender | device | informational | В assessed: обязательные Tamper/Cloud/BAFS/PUA, лимит исключений и заданные ASR в block | critical | Только локальные свойства, без содержимого исключений; неизвестное не включено |
+| WIN-018 | Машинная блокировка, UAC и политика локальных паролей | device | informational | В assessed: inactivity до 900 с, UAC, длина от 14, lockout 1…10 | warning | Не доказывает доменную/пользовательскую/Windows Hello политику |
+| WIN-019 | Расширенный системный аудит | device | informational | В assessed: все заданные GUID success/failure включены | warning | Audit API, без чтения событий и per-user override; отсутствие подкатегории — unknown |
+| WIN-020 | Гигиена локальных учётных записей | device | informational | В assessed: Guest выключен, включённые аккаунты требуют пароль | warning | SID и флаги; не проверяет содержимое, сложность или возраст пароля |
+| WIN-021 | Windows LAPS | device | informational | В assessed: backup destination, срок политики и свежий успешный event | warning | Без чтения LAPS password; legacy AdmPwd — unknown |
+| WIN-022 | VBS, HVCI и Credential Guard | device | informational | В assessed: заданные защиты действительно running | critical | Win32_DeviceGuard; configured не считается running |
+| WIN-023 | SMBv1 client и устаревшие службы | device | informational | В assessed: SMBv1 client выключен; заданные RemoteRegistry/TlntSvr/SNMP отсутствуют либо disabled и stopped | warning | Фиксированный allowlist; без сканирования портов и смены конфигурации |
+| WIN-024 | Широкие сетевые условия активных разрешающих правил Windows Firewall для административных TCP-портов | device | informational | В assessed: нет кандидатов для Public/Any, полный ActiveStore и разобранные фильтры; иначе warning либо unknown | warning | Порты 445/3389/5985/5986; без сканирования, адресов, имён правил и обещания внешней доступности |
 | SYS-001 | Свежий полный сбор: `lastFullScanAt`, `lastSeenAt` | device | informational | Всегда informational: истинно, если последний полный сбор не старше окна свежести SYS-001 | — | Вычисляется сервером; выключенный ПК не получает fail |
 | SYS-002 | Версия ОС на обслуживании Microsoft | device | assessed | По подразделу «Жизненный цикл ОС» | critical | Вычисляется сервером по последнему collected WIN-011 в окне свежести; ОС вне матрицы агента даёт unknown, а не fail |
 | SYS-003 | Уровень установленных исправлений ОС | device | assessed | По подразделу «Правило SYS-003 и каталог выпусков» | по отставанию | Вычисляется сервером по WIN-011 и сверенным месяцам каталога выпусков |
@@ -435,6 +496,32 @@ Evidence — время последнего успешного поиска и 
 
 Поведение `LastBootUpTime` при Fast Startup, после синхронизации времени и после гибернации проверяет SP-04. Если источник окажется ненадёжным, WIN-007 переводится в informational «требование перезагрузки обнаружено» без длительности.
 
+### Правила WIN-012…WIN-014
+
+WIN-012 читает `Win32_Tpm` в `root\CIMV2\Security\MicrosoftTpm`: `IsEnabled_InitialValue`, `IsActivated_InitialValue`, `SpecVersion`. Отсутствующий namespace/class — unavailable/`unsupported`; только успешный запрос без экземпляров означает `present=false`. Версия — первое поле до запятой, строго `1.2` или `2.0`; другие строки и отсутствующая версия становятся `unknown`. При `present=false` остальные поля null. В assessed отсутствие TPM — fail warning; известное отключение, деактивация или версия 1.2 — fail warning; остальные неполные состояния дают unknown/`unmapped_state`. Pass требует enabled=true, activated=true, specVersion=2.0.
+
+WIN-013 читает `AllowTSConnections` из `Win32_TerminalServiceSetting`, а при включённом RDP — `UserAuthenticationRequired` стандартного RDP-Tcp из `Win32_TSGeneralSetting`. Namespace `root\CIMV2\TerminalServices` открывается с PacketPrivacy. Значения принимаются только как 0/1; неизвестное состояние RDP делает сбор недоступным, неизвестное состояние NLA сохраняется как null. При отключённом RDP `nlaRequired=null`, результат assessed — pass. При включённом RDP: NLA=true — pass; false — fail critical; null — unknown/`unmapped_state`. Это не проверка TLS, сертификата, MFA, нестандартных слушателей или достижимости по сети.
+
+WIN-014 читает `Output.EnableSMB1Protocol` через статический getter `MSFT_SmbServerConfiguration.GetConfiguration` в `root\Microsoft\Windows\SMB`. Используется тот же getter, что и в `Get-SmbServerConfiguration`; перечисление экземпляров класса не требуется. Факт принимается только при `ReturnValue=0` и явно полученном boolean. Пустой ответ, отсутствующий провайдер/getter и нераспознанное значение не заменяются false: сбор unavailable/`unsupported`, результат assessed — unknown. Только явно полученный false даёт pass; true — fail critical. Отсутствие доступа даёт unknown/`permission_denied` для всех трёх проверок. Изменение конфигурации ОС не выполняется.
+
+Новые проверки информационные до явного выбора assessed. Старые политики и шаблоны могут не содержать WIN-012…014; расширение включается новой ревизией политики. Для выпуска требуется реальная приёмка новых WMI-провайдеров под LocalSystem на x64 и ARM64.
+
+### Правила WIN-015…WIN-023
+
+Новые проверки необязательны для старых политик и шаблонов; новые политики включают Windows-проверки в informational. WIN-015 всегда informational; WIN-016 требует WIN-015 в том же пакете. Новые сборщики ничего не исправляют в Windows. Неизвестное обязательное свойство даёт unknown/unmapped_state; известный отрицательный факт может дать fail даже при неполноте остальных фактов.
+
+WIN-015 читает uninstall registry в 64/32-bit views HKLM и загруженных HKU SID. Не загружает чужие hive, не запускает Win32_Product, не собирает пути, имена пользователей и install command. Полнота относится только к этой области: portable/MSIX и незагруженные профили не покрыты. У 64-bit view architecture=unknown, если точная архитектура не доказана; x86 view помечается x86. Отсечение на 500 продуктах и ошибка чтения дают complete=false.
+
+WIN-016 использует локально проверенный снимок каталога политики: revision, publishedAt, точные name/publisher/architecture, latestVersion, CPE и CVE с числовыми диапазонами. Неполный каталог, неоднозначное/отсутствующее сопоставление, неизвестный формат версии и каталог старше `maxCatalogAgeDays` (7) дают unknown/partial_data. Сравнение числовых компонентов, не строк; границы inclusive/exclusive различаются. Противоречивые границы отклоняются при сохранении политики и не дают pass при оценке. Известная CVE даёт critical, новая стабильная версия — warning; это сравнение версии, без утверждения о доступности обновления через RMM. Каталог CVE не является доказательством отсутствия всех уязвимостей.
+
+WIN-017 читает только локальные настройки Defender через WMI: Tamper Protection, MAPS, DisableBlockAtFirstSeen, PUA, число исключений и ASR GUID/action. PUA audit и ASR audit/warn не равны block. Содержимое исключений не передаётся. При отсутствии провайдера/свойства неизвестное не заменяется безопасным значением; requiredAsrRuleIds задаётся явно.
+
+WIN-018 читает машинные InactivityTimeoutSecs/UAC и NetUserModalsGet для локальных min length/lockout; это не результирующая политика домена, конкретного пользователя, Windows Hello или screen saver. WIN-019 читает системную Audit Policy API по GUID; default требует success/failure Logon `0cce9215-69ae-11d9-bed3-505054503030`. Per-user override не подтверждён. WIN-020 ограничен 200 локальными SID и флагами enabled/passwordRequired/passwordExpires; default проверяет Guest RID 501 и passwordRequired, но не passwordExpires и не пароль.
+
+WIN-021 выбирает первый непустой источник Windows LAPS в порядке CSP → GPO → local → legacy. BackupDirectory 0 — fail, 1=AD, 2=Entra. Требует успешный matching event 10018 (AD) либо 10029 (Entra) в `Microsoft-Windows-LAPS/Operational`, не старше maxBackupAgeDays (35), и PasswordAgeDays до 30. Будущий event — unknown/evidence_time_invalid; отсутствие события или legacy — unknown, а не доказательство отсутствия ротации. Текущий пароль и event payload не читаются в evidence, только System time/provider/id. Политика плюс исторический event не доказывают доступность пароля в каталоге сейчас.
+
+WIN-022 использует Win32_DeviceGuard: VBS running, SecurityServicesRunning HVCI/Credential Guard; настроенная, но не запущенная защита не проходит. WIN-023 проверяет драйвер SMBv1 клиента mrxsmb10 и фиксированные службы; служба должна отсутствовать либо быть stopped и disabled. WIN-009 остаётся проверкой флага Secure Boot, WIN-012 — TPM; новые факты VBS не доказывают measured boot/attestation или актуальность сертификатов Secure Boot.
+
 ### Эталонный отрицательный тест BitLocker
 
 В синтетическом примере `examples/scan-batch.json` у WIN-002 записаны `volumeStatus=fully_encrypted`, `protectionStatus=off` и `encryptionPercentage=100`. При `encryptionRequired=true` ожидается fail, а не pass: защита приостановлена, хотя том полностью зашифрован. Случай закреплён в domain-тесте AT-14, в записи реестра инвариантов с ожидаемым результатом fail и в сборочной проверке, что пример его содержит.
@@ -467,10 +554,10 @@ SYS-001…SYS-003 вычисляет сервер; их наблюдения и�
 
 | Продукт | Версии | Семейства | Архитектура |
 | --- | --- | --- | --- |
-| Windows 11 | 21H2 (22000) и новее | home_pro, enterprise_education, ltsc, iot_ltsc | x64 |
+| Windows 11 | 21H2 (22000) и новее | home_pro, enterprise_education, ltsc, iot_ltsc | x64, arm64 |
 | Windows 10 | LTSC 2019 (1809, 17763) и новее | home_pro, enterprise_education, ltsc, iot_ltsc | x64 |
 
-MSI устанавливается только на клиентскую ОС (`MsiNTProductType=1`) с нативной архитектурой x64 (`06`, «Распространение агента через RMM»). ARM64 и серверы — P3: если агент всё же работает на такой ОС, WIN-011 сообщает фактическую архитектуру и редакцию, а SYS-002 даёт unknown/`os_version_unknown`, а не fail, потому что Microsoft такую ОС может поддерживать. Windows 10 22H2 и старые версии Windows 11 включены, чтобы клиент видел устаревшую ОС: SYS-002 даёт для них fail. Оплаченный ESU (только 22H2) оформляется решением `risk_accepted` по SYS-002 со сроком пересмотра не позже окончания оплаченного года ESU. Windows 11 26H1 выпускается для новых устройств на отдельных новых процессорах, обновление на неё с других версий не предлагается. В лаборатории SP-04 испытываются версии с действующим обслуживанием и Windows 10 22H2, а LTSC, IoT LTSC и Education — если они есть у клиентов (вопрос 3 в `08`).
+MSI устанавливается только на клиентскую ОС (`MsiNTProductType=1`) с соответствующей пакету нативной архитектурой x64 или ARM64; ARM64 — только Windows 11 (`06`, «Распространение агента через RMM»). Windows 10 ARM64 и серверы вне матрицы: если агент всё же работает на такой ОС, WIN-011 сообщает фактическую архитектуру и редакцию, а SYS-002 даёт unknown/`os_version_unknown`, а не fail, потому что Microsoft такую ОС может поддерживать. Windows 10 22H2 и старые версии Windows 11 включены, чтобы клиент видел устаревшую ОС: SYS-002 даёт для них fail. Оплаченный ESU (только 22H2) оформляется решением `risk_accepted` по SYS-002 со сроком пересмотра не позже окончания оплаченного года ESU. Windows 11 26H1 выпускается для новых устройств на отдельных новых процессорах, обновление на неё с других версий не предлагается. В лаборатории SP-04 испытываются версии с действующим обслуживанием и Windows 10 22H2, а LTSC, IoT LTSC и Education — если они есть у клиентов (вопрос 3 в `08`).
 
 ### Жизненный цикл ОС
 
@@ -517,7 +604,7 @@ MSI устанавливается только на клиентскую ОС (
 Правило SYS-002 на время оценки t:
 
 1. Нет collected WIN-011 в окне свежести — unknown/`os_inventory_missing`.
-2. Архитектура не x64 или `editionId` вне таблицы семейств (например, серверная редакция) — unknown/`os_version_unknown`: ОС вне матрицы агента.
+2. Архитектура не x64/arm64, Windows 10 на arm64 или `editionId` вне таблицы семейств (например, серверная редакция) — unknown/`os_version_unknown`: ОС вне матрицы агента.
 3. Есть строка с тем же семейством и `build`: t ≥ `servicingEndsAt` — fail, иначе — pass.
 4. Строки нет:
    - `build` ниже 19045 у home_pro и enterprise_education или ниже наименьшего `build` своего семейства у ltsc и iot_ltsc — fail: обслуживание всех таких версий закончено;
@@ -563,14 +650,70 @@ SYS-003 сравнивает установленный уровень испр�
 
 - **Microsoft 365:**
   - сопоставление устройств Intune по подтверждённому `entraDeviceId` (без сопоставления по имени и UPN);
-  - соответствие Intune;
-  - инциденты и состояние Defender;
-  - Secure Score — как индикатор внедрения контролей, а не вероятности взлома;
+  - расширение Intune/MDE за пределы реализованных M365-008…010, включая инциденты Defender;
   - назначения eligible в PIM;
   - журналы входов.
 - **Windows:**
-  - каталог приложений vendor/version и сторонние обновления; WinGet — дополнительный источник, неизвестная версия хранится явно;
+  - расширение источников WIN-015/016 на другие продукты, каналы и форматы версий; WinGet пока не используется;
   - блокировка экрана и Windows Hello — нужен пользовательский контекст измерения;
   - резервное копирование — нужна интеграция с поставщиком и подтверждение восстановления;
-  - ARM64 и серверы;
+  - Windows 10 ARM64 и серверы;
   - сертификаты Secure Boot 2023: сертификаты Microsoft 2011 для Secure Boot истекают в 2026 году, а WIN-009 видит только, включён ли Secure Boot.
+
+## Проверки macOS
+
+P2 расширена macOS 14+ (нативные arm64 и x64). Это отдельная платформа, не эмуляция Windows. Для всех MAC-* объект — устройство; Windows volume GUID, SID, BitLocker, Defender, SYS-002 и SYS-003 к Mac не применяются. SYS-001 отражает свежесть полного Mac-скана. Отсутствие доступа, неизвестный/переходный вывод команды и таймаут дают unavailable, не pass.
+
+| ID | Проверка | Объект | Режим по умолчанию |
+| --- | --- | --- | --- |
+| MAC-001 | Свободное место на загрузочном APFS | device | assessed |
+| MAC-002 | FileVault | device | assessed |
+| MAC-003 | macOS Application Firewall | device | assessed |
+| MAC-004 | Gatekeeper | device | assessed |
+| MAC-005 | System Integrity Protection | device | assessed |
+| MAC-006 | Локальные настройки обновлений | device | informational |
+| MAC-007 | Число прямых членов локальной группы admin | device | informational |
+| MAC-008 | Версия macOS, build и архитектура | device | informational |
+| MAC-009 | Настройки блокировки подтверждённого консольного пользователя | device | informational |
+| MAC-010 | Метаданные установленных XProtect receipts и фоновых обновлений | device | informational |
+
+MAC-001: freeBytes <= totalBytes; ниже criticalFreeBytes — fail critical, ниже warnFreeBytes — fail warning; иначе pass. Default critical=2 GiB, warning=10 GiB; warning >= critical. MAC-002…MAC-005: при required=true только положительно прочитанное enabled=true даёт pass, enabled=false — fail critical; required=false — not_applicable. Неизвестное состояние даёт unknown, включая переходное шифрование и custom SIP. Отсутствие прав не свидетельствует об отключении защиты.
+
+MAC-006…MAC-008 всегда informational и не дают pass/fail. Настройки обновлений не подтверждают установленный патч или отсутствие доступных обновлений. Прямые члены admin не равны транзитивным/делегированным привилегиям; передаётся только число, без имён. FileVault recovery key, пароли, серийные номера и сырой hardware UUID не собираются. Каталог жизненного цикла macOS и полноценная MDM/EDR проверка не реализованы.
+
+Если MAC-проверки включены, MAC-008 обязательна. Старые политики без MAC entries сохраняются без изменения истории; для Mac нужна новая явно включающая MAC-* ревизия. Новые defaults включают MAC-проверки. Каждому устройству сервер выдаёт только проверки платформы, закреплённой при регистрации.
+
+### Дополнения по результатам пилота
+
+M365-002 допускает необязательный параметр `phishingResistantRegistrationRequired` (default false). При true принимаются наблюдаемые зарегистрированные `fido2`, `windows_hello_for_business`, `platform_credential`; другие известные методы не удовлетворяют этому требованию, `other`/непрочитанные методы дают unknown. Это проверка регистрации, а не разрешённости метода tenant policy или фактического требования при входе. Неизвестные CBA/внешние механизмы исследуются отдельно; гостевой/отключённый статус и снятая роль сохраняют прежнюю семантику.
+
+M365-003 сохраняет необязательный `scopeDiagnostics` у включённых MFA CA policies: исключённые привилегированные role template IDs, число включённых групп, число полностью прочитанных пустых групп и число неразрешённых групп. Не более 100 дополнительных уникальных group reads за run, одна страница на группу и общий deadline; неполный/скрытый/ошибочный ответ не означает пустую группу. Новых Graph grants нет. Счётчики объясняют `unknown/enforcement_unconfirmed`; они не являются полноценной симуляцией Conditional Access и не доказывают, что определённый пользователь входит без MFA. Ранее сохранённые evidence без диагностики валидны.
+
+WIN-024 читает ActiveStore через встроенный Windows PowerShell/NetSecurity: enabled/inbound/allow, Public либо Any profile, TCP либо Any protocol, Any remote address и административный порт или включающий его диапазон. Сохраняются только счётчики, полнота и scope; условия приложений и приоритет block rules не интерпретируются. Неполные/динамические фильтры не дают pass, положительно найденный кандидат требует проверки даже при неполном списке. Лимит 2000 правил, 128 port/address entries на фильтр и 512 KiB вывода; переполнение не считается отсутствием правил.
+
+MAC-009 допускает assessed после квалификации источника. Параметры: maxLockSeconds=900 и maxPasswordDelaySeconds=60. Суммарное время известного запуска блокировки и запроса пароля ограничивается maxLockSeconds. Для display timeout учитываются все прочитанные power profiles; screensaver — альтернативный триггер. Отсутствующая preference не считается 0. Консольный UID должен быть пользовательским. Совпадающий UID читает настройки напрямую; root выполняет ровно два разрешённых чтения с понижением прав до текущего console UID через non-interactive sudo. Чужой непривилегированный SSH-сеанс даёт unavailable/unsupported; смена владельца консоли во время чтения отклоняется. Данные сеанса не доказывают настройки других пользователей. Root daemon требует отдельной нативной квалификации. Фактическое поведение, MDM override и новые версии ОС требуют отдельной сверки.
+
+MAC-010 всегда informational: версии и время двух известных XProtect package receipts и nullable сочетание CriticalUpdateInstall/ConfigDataInstall. Возраст receipt не доказывает устаревание движка; отсутствие receipt не доказывает отсутствие XProtect. Секреты, имена пользователей, пути исключений и сырой plist не передаются.
+
+## Проверки Linux
+
+Все LIN-проверки имеют subject=device и выполняют только чтение. Новые LIN-параметры опциональны в старой политике; Linux включается отдельным шаблоном. При любой активной LIN-проверке обязательна LIN-010.
+
+| ID | Проверка | Объект | Режим по умолчанию |
+|---|---|---|---|
+| LIN-001 | Свободное место на root-разделе | device | assessed |
+| LIN-002 | Шифрование block-backed root-раздела | device | assessed |
+| LIN-003 | Состояние UFW/firewalld | device | informational |
+| LIN-004 | Глобальные настройки sshd | device | informational |
+| LIN-005 | APT periodic и unattended upgrade timer | device | informational |
+| LIN-006 | AppArmor/SELinux | device | informational |
+| LIN-007 | Secure Boot из EFI variable | device | assessed |
+| LIN-008 | Подтверждённая синхронизация NTP | device | assessed |
+| LIN-009 | Фиксированные параметры защиты ядра | device | informational |
+| LIN-010 | Дистрибутив, версия, kernel и архитектура | device | informational |
+| LIN-011 | Прямые члены sudo/wheel | device | informational |
+| LIN-012 | Настройки хранения audit/journal | device | informational |
+
+LIN-001 использует byte thresholds: warnFreeBytes не меньше criticalFreeBytes. LIN-002/007/008 оценивают только известное enabled и required; required=false означает not_applicable. Остальные LIN-проверки всегда informational. Ошибка/отказ/неизвестный формат означают unavailable, а не enabled=false или безопасное состояние. Отсутствие EFI, overlay/network root или неизвестная topology означают unsupported. LIN-002 охватывает только root volume и не подтверждает защиту прочих дисков/boot. `dm_crypt` не выдаётся за подтверждённый LUKS.
+
+LIN-003 не охватывает произвольные nftables/iptables rules; LIN-004 не раскрывает пользовательские Match-блоки. LIN-005 не доказывает установку последних патчей; отсутствующие значения остаются null. LIN-006 считает профили без передачи имён/процессов. LIN-011 передаёт только count и признаки групп, без account names; sudoers, nested groups и эффективные права отдельно. LIN-012 описывает конфигурацию, не полноту/неизменность логов. Linux не выводит безопасное состояние из недоступного источника.

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Sikkerheit.WindowsSecurityProbe</AssemblyName>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(QualifiedAgentPayload)/Sikkerheit*.dll" />
+    <Reference Include="$(QualifiedAgentPayload)/Microsoft.Extensions.*.dll" />
+    <Reference Include="$(QualifiedAgentPayload)/Microsoft.Data.Sqlite.dll" />
+    <Reference Include="$(QualifiedAgentPayload)/SQLitePCLRaw.*.dll" />
+    <Reference Include="$(QualifiedAgentPayload)/System.Diagnostics.EventLog.dll" />
+    <Reference Include="$(QualifiedAgentPayload)/System.ServiceProcess.ServiceController.dll" />
+    <Reference Include="$(QualifiedAgentPayload)/System.Security.Cryptography.ProtectedData.dll" />
+    <Reference Include="$(QualifiedAgentPayload)/System.Management.dll" />
+    <Content Include="$(QualifiedAgentPayload)/e_sqlite3.dll" Link="e_sqlite3.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../../tests/Sikkerheit.Agent.Tests/Support/FakeServer.cs" Link="Support/FakeServer.cs" />
+    <Compile Include="../../../tests/Sikkerheit.Agent.Tests/Support/StubCollectors.cs" Link="Support/StubCollectors.cs" />
+    <Compile Include="../../../tests/Sikkerheit.Agent.Tests/Support/Doubles.cs" Link="Support/Doubles.cs" />
+    <Compile Include="../../../tests/Sikkerheit.Agent.Tests/Support/SecurityFactsExamples.cs" Link="Support/SecurityFactsExamples.cs" />
+  </ItemGroup>
+  <Target Name="RequireQualifiedPayload" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(QualifiedAgentPayload)/Sikkerheit.Agent.dll')" Text="An exact previously qualified agent payload is required." />
+  </Target>
+</Project>

@@ -1,0 +1,50 @@
+namespace Sikkerheit.Host.Assessment;
+
+internal static class SecurityExpansionTexts
+{
+    public static readonly Dictionary<string, (string Nb, string Nn, string En)> Titles = new()
+    {
+        ["WIN-015"] = ("Programvareinventar", "Programvareinventar", "Software inventory"),
+        ["WIN-016"] = ("Utdatert eller sårbar programvare", "Utdatert eller sårbar programvare", "Outdated or vulnerable software"),
+        ["WIN-017"] = ("Defender-beskyttelsen trenger gjennomgang", "Defender-vernet treng gjennomgang", "Review Defender protection settings"),
+        ["WIN-018"] = ("Lokal påloggingspolicy trenger gjennomgang", "Lokal påloggingspolicy treng gjennomgang", "Review local sign-in policy"),
+        ["WIN-019"] = ("Påkrevd sikkerhetsrevisjon er ikke aktiv", "Påkravd tryggingsrevisjon er ikkje aktiv", "Required security auditing is not active"),
+        ["WIN-020"] = ("Lokale kontoer trenger gjennomgang", "Lokale kontoar treng gjennomgang", "Review local account security"),
+        ["WIN-021"] = ("LAPS-rotasjon er ikke bekreftet", "LAPS-rotasjon er ikkje stadfesta", "LAPS rotation is not confirmed"),
+        ["WIN-022"] = ("Virtualiseringsbasert sikkerhet trenger gjennomgang", "Virtualiseringsbasert tryggleik treng gjennomgang", "Review virtualization-based security"),
+        ["WIN-023"] = ("Eldre protokoller eller tjenester er aktive", "Eldre protokollar eller tenester er aktive", "Legacy protocols or services are enabled"),
+        ["M365-008"] = ("Intune-enheter trenger gjennomgang", "Intune-einingar treng gjennomgang", "Review Intune device compliance"),
+        ["M365-009"] = ("Defender-enheter trenger gjennomgang", "Defender-einingar treng gjennomgang", "Review Defender endpoint health and risk"),
+        ["M365-010"] = ("Microsoft Secure Score er under policygrensen", "Microsoft Secure Score er under policygrensa", "Microsoft Secure Score is below the policy threshold"),
+    };
+
+    public static readonly Dictionary<string, (string Nb, string Nn, string En)> Recommendations = new()
+    {
+        ["WIN-015"] = ("Gjennomgå programvare fra maskinen og innlastede brukerprofiler.", "Gå gjennom programvare frå maskina og innlasta brukarprofilar.", "Review software registered for the machine and loaded user profiles."),
+        ["WIN-016"] = ("Bekreft produktsamsvar og katalogens dato; oppdater berørte programmer.", "Stadfest produktsamsvar og datoen til katalogen; oppdater råka program.", "Confirm product mappings and catalog freshness, then update affected software."),
+        ["WIN-017"] = ("Kontroller skyvern, manipuleringsvern, PUA, ASR og unntak i Defender.", "Kontroller skyvern, manipuleringsvern, PUA, ASR og unntak i Defender.", "Review Defender cloud protection, tamper protection, PUA, ASR and exclusions."),
+        ["WIN-018"] = ("Kontroller maskinens inaktivitetsgrense, UAC og policy for lokale passord og kontolåsing.", "Kontroller inaktivitetsgrensa, UAC og policy for lokale passord og kontolåsing.", "Review machine inactivity lock, UAC, local password length and account lockout policy."),
+        ["WIN-019"] = ("Aktiver påkrevde underkategorier for sikkerhetsrevisjon.", "Aktiver påkravde underkategoriar for tryggingsrevisjon.", "Enable the required security audit subcategories."),
+        ["WIN-020"] = ("Deaktiver ubrukt gjestekonto og krev passord for aktive lokale kontoer.", "Deaktiver ubrukt gjestekonto og krev passord for aktive lokale kontoar.", "Disable unused Guest access and require passwords for active local accounts."),
+        ["WIN-021"] = ("Kontroller effektiv LAPS-policy og fersk vellykket sikkerhetskopiering av passordet.", "Kontroller effektiv LAPS-policy og fersk vellukka tryggingskopiering av passordet.", "Review effective LAPS policy and a recent successful password backup event."),
+        ["WIN-022"] = ("Kontroller maskinvarestøtte og policy før VBS, minneintegritet eller Credential Guard aktiveres.", "Kontroller maskinvarestøtte og policy før VBS, minneintegritet eller Credential Guard blir aktiverte.", "Review hardware support and policy before enabling VBS, memory integrity or Credential Guard."),
+        ["WIN-023"] = ("Kartlegg avhengigheter før SMBv1-klient og unødvendige eldre tjenester deaktiveres.", "Kartlegg avhengigheiter før SMBv1-klient og unødvendige eldre tenester blir deaktiverte.", "Review dependencies before disabling the SMBv1 client and unnecessary legacy services."),
+        ["M365-008"] = ("Gjennomgå enhetenes samsvar, kryptering og siste Intune-synkronisering.", "Gå gjennom samsvar, kryptering og siste Intune-synkronisering for einingane.", "Review device compliance, encryption and last Intune synchronization."),
+        ["M365-009"] = ("Gjennomgå risiko, sensorhelse og registrering for forventede Entra-enheter.", "Gå gjennom risiko, sensorhelse og registrering for venta Entra-einingar.", "Review risk, sensor health and onboarding for the expected Entra devices."),
+        ["M365-010"] = ("Gjennomgå forbedringstiltakene i Microsoft Secure Score og avtal en realistisk terskel.", "Gå gjennom forbetringstiltaka i Microsoft Secure Score og avtal ei realistisk grense.", "Review Microsoft Secure Score improvement actions and agree an appropriate threshold."),
+    };
+
+    public static readonly Dictionary<string, (string Nb, string Nn, string En)> Explanations = new()
+    {
+        ["security.inventory"] = ("Avgrenset programvareinventar er samlet inn.", "Avgrensa programvareinventar er samla inn.", "The scoped software inventory was collected."),
+        ["security.pass"] = ("De målte innstillingene oppfyller policyen.", "Dei målte innstillingane oppfyller policyen.", "The measured settings meet the policy."),
+        ["security.fail"] = ("Minst én målt innstilling oppfyller ikke policyen.", "Minst éi målt innstilling oppfyller ikkje policyen.", "At least one measured setting does not meet the policy."),
+        ["security.unknown"] = ("Nødvendige fakta er ukjente eller ufullstendige.", "Naudsynte fakta er ukjende eller ufullstendige.", "Required facts are unknown or incomplete."),
+        ["software.pass"] = ("Alle kartlagte programmer er innenfor den ferske katalogen ({revision}).", "Alle kartlagde program er innanfor den ferske katalogen ({revision}).", "All mapped software meets the fresh catalog ({revision})."),
+        ["software.fail"] = ("Katalog {revision}: {updates} utdaterte produkter. Berørte CVE-er: {cves}.", "Katalog {revision}: {updates} utdaterte produkt. Råka CVE-ar: {cves}.", "Catalog {revision}: {updates} outdated products. Affected CVEs: {cves}."),
+        ["software.unknown"] = ("Programvare eller katalogdata kan ikke vurderes fullstendig.", "Programvare eller katalogdata kan ikkje vurderast fullstendig.", "Software or catalog data cannot be assessed completely."),
+        ["cloud.pass"] = ("De målte skytjenestedataene oppfyller policyen.", "Dei målte skytenestedataa oppfyller policyen.", "The measured cloud service data meets the policy."),
+        ["cloud.fail"] = ("Skytjenesten rapporterer avvik fra policyen.", "Skytenesta rapporterer avvik frå policyen.", "The cloud service reports deviations from the policy."),
+        ["cloud.unknown"] = ("Skytjenestedata eller forventet enhetsdekning er ufullstendig.", "Skytenestedata eller venta einingsdekning er ufullstendig.", "Cloud data or expected device coverage is incomplete."),
+    };
+}

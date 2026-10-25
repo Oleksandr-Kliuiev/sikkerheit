@@ -25,6 +25,8 @@ public sealed class EntraOptions
     public string? KeyVaultUri { get; set; }
     public string? CertificateName { get; set; }
     public string? ClientSecret { get; set; }
+    public string? CertificateFile { get; set; }
+    public string? CertificatePasswordFile { get; set; }
 
     /// <summary>Fallback proof of MFA: a Conditional Access authentication context id in the acrs claim (e.g. c1).</summary>
     public string? AuthenticationContext { get; set; }
@@ -60,6 +62,7 @@ public sealed class EntraStaffIdentityProvider(EntraOptions options, TimeProvide
     private readonly IClientAssertion? _assertion = options.Credential switch
     {
         "ManagedIdentity" => new ManagedIdentityAssertion(options.ManagedIdentityClientId),
+        "FileCertificate" => new FileClientAssertion(options.ClientId!, options.CertificateFile!, options.CertificatePasswordFile!, clock),
         "Certificate" => new KeyVaultClientAssertion(options.ClientId!, new Uri(options.KeyVaultUri!), options.CertificateName!, clock),
         _ => null,
     };

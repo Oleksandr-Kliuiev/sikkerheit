@@ -819,6 +819,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/policy-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Оценить изменения политики на сохранённых текущих фактах без записи
+         * @description Один согласованный снимок, максимум 5000 субъектов и 100000 пар; при превышении 422. Сравнение обеих политик одним правилом и временем; stalePairs отмечает устаревшие или отсутствующие факты. Не является новым сбором или гарантией будущего пересчёта.
+         */
+        post: operations["previewPolicyImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/collection-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Качество текущих данных, совместимость агентов и матрица квалификации */
+        get: operations["getCollectionQuality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -855,7 +892,7 @@ export interface components {
          */
         Observation: ({
             /** @enum {string} */
-            checkId: "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011";
+            checkId: "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012";
             collectorVersion: string;
             /** @description Форма объекта задаётся по checkId (allOf). */
             subject: Record<string, never>;
@@ -866,7 +903,7 @@ export interface components {
             evidence?: Record<string, never>;
             /** @enum {string} */
             reasonCode?: "permission_denied" | "unsupported" | "collector_timeout" | "temporary_error";
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown)) & ({
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown)) & ({
             /** @constant */
             collectionStatus?: "collected";
         } | {
@@ -886,7 +923,7 @@ export interface components {
         };
         Capability: {
             /** @enum {string} */
-            module: "tenant" | "licenses" | "users" | "auth_methods" | "roles" | "security_defaults" | "conditional_access" | "authorization_policy" | "sign_in_activity" | "per_user_mfa";
+            module: "tenant" | "licenses" | "users" | "auth_methods" | "roles" | "security_defaults" | "conditional_access" | "authorization_policy" | "sign_in_activity" | "per_user_mfa" | "intune_devices" | "defender_endpoint" | "secure_score" | "application_governance";
             /** @enum {string} */
             status: "available" | "skipped" | "permission_missing" | "license_missing" | "partial" | "temporary_error";
         };
@@ -910,7 +947,7 @@ export interface components {
             x: string;
             y: string;
         };
-        /** @description signature — подпись ключом publicKey строки "sikkerheit-enroll-v1\n<nonce>\n<registrationRequestId>\n<installationId>\n<machineFingerprint>\n<keyProtection>\n<JWK thumbprint RFC 7638>" в UTF-8. previousKeySignature — подпись той же строки текущим ключом устройства на сервере, когда агент меняет ключ, который у него ещё есть; без неё замена ключа идёт через разбор конфликта идентичности. keyProtection — заявление агента, для решений доверия не используется. */
+        /** @description signature — подпись ключом publicKey строки "sikkerheit-enroll-v1\n<nonce>\n<registrationRequestId>\n<installationId>\n<machineFingerprint>\n<keyProtection>\n<JWK thumbprint RFC 7638>" в UTF-8. previousKeySignature — подпись той же строки текущим ключом устройства на сервере, когда агент меняет ключ, который у него ещё есть; без неё замена ключа идёт через разбор конфликта идентичности. keyProtection — заявление агента, для решений доверия не используется; platform=macos меняет prefix на sikkerheit-macos-enroll-v1. */
         EnrollmentRequest: {
             /** Format: uuid */
             registrationRequestId: string;
@@ -919,6 +956,8 @@ export interface components {
             displayName: string;
             machineFingerprint: string;
             publicKey: components["schemas"]["PublicKeyJwk"];
+            /** @enum {string} */
+            platform?: "windows" | "macos" | "linux";
             /** @enum {string} */
             keyProtection: "tpm" | "software";
             /** @description 32 байта в base64url без дополнения: 12 случайных, 4 байта срока и 16 байт HMAC сервера; одноразовый, 5 минут (05, «Регистрация и сессия»). */
@@ -967,12 +1006,12 @@ export interface components {
             workingSetMb: number;
             cpuSeconds: number;
             abandonedCollectors: number;
-        };
+            supportedCheckIds?: string[];
+        } & unknown;
         Configuration: {
-            /** @description Версия схемы, которую агент указал в CheckIn. */
             configSchemaVersion: number;
             policyVersion: number;
-            activeCheckIds: ("WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011")[];
+            activeCheckIds: ("WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012")[];
             scanIntervalHours: number;
             checkInIntervalHours: number;
             scanJitterMinutes: number;
@@ -987,7 +1026,8 @@ export interface components {
             pendingScanRequestId: string | null;
             /** Format: date-time */
             serverTime: string;
-        };
+            unsupportedCheckIds?: ("WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012")[];
+        } & unknown;
         ScanReceipt: {
             /** Format: uuid */
             scanId: string;
@@ -1140,6 +1180,10 @@ export interface components {
             roles: ("Admin" | "Technician" | "Reader")[];
             /** @description Значение заголовка X-CSRF-Token для изменений. */
             csrfToken: string;
+            reportAutomation: {
+                processingEnabled: boolean;
+                scheduledReportsEnabled: boolean;
+            };
         };
         /** @description Закрытая конфигурация policy_revision. WIN-011 обязательна в activeCheckIds; assessed без входных настроек или для отложенной M365-007, отсутствие WIN-011 и активная WIN-004 без WIN-003 дают 422 policy_inputs_missing. maxBatchAgeDays >= maxBufferDays + 1, minGlobalAdmins <= maxGlobalAdmins, пороги warning WIN-001 не ниже critical и WIN-004 warnDays <= criticalDays, иначе 422 validation_failed. У каждого обязательного поля-значения есть default; политика v1 по умолчанию — значения default этой схемы. */
         PolicyConfiguration: {
@@ -1162,10 +1206,33 @@ export interface components {
              *       "WIN-008",
              *       "WIN-009",
              *       "WIN-010",
-             *       "WIN-011"
+             *       "WIN-011",
+             *       "WIN-012",
+             *       "WIN-013",
+             *       "WIN-014",
+             *       "WIN-015",
+             *       "WIN-016",
+             *       "WIN-017",
+             *       "WIN-018",
+             *       "WIN-019",
+             *       "WIN-020",
+             *       "WIN-021",
+             *       "WIN-022",
+             *       "WIN-023",
+             *       "WIN-024",
+             *       "MAC-001",
+             *       "MAC-002",
+             *       "MAC-003",
+             *       "MAC-004",
+             *       "MAC-005",
+             *       "MAC-006",
+             *       "MAC-007",
+             *       "MAC-008",
+             *       "MAC-009",
+             *       "MAC-010"
              *     ]
              */
-            activeCheckIds: ("M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011")[];
+            activeCheckIds: ("M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012")[];
             m365: {
                 /** @default 3 */
                 collectionHourLocal: number;
@@ -1233,6 +1300,8 @@ export interface components {
                          *     ]
                          */
                         privilegedRoleTemplateIds: string[];
+                        /** @default false */
+                        phishingResistantRegistrationRequired?: boolean;
                     };
                 };
                 "M365-003": {
@@ -1309,6 +1378,166 @@ export interface components {
                     parameters: {
                         /** @default 90 */
                         inactiveDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "maxSyncAgeHours": 72,
+                 *         "requireEncryption": true
+                 *       }
+                 *     }
+                 */
+                "M365-008": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 72 */
+                        maxSyncAgeHours: number;
+                        /** @default true */
+                        requireEncryption: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "maxSeenAgeHours": 72,
+                 *         "expectedEntraDeviceIds": [],
+                 *         "failOnMediumRisk": true
+                 *       }
+                 *     }
+                 */
+                "M365-009": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 72 */
+                        maxSeenAgeHours: number;
+                        /** @default [] */
+                        expectedEntraDeviceIds: string[];
+                        /** @default true */
+                        failOnMediumRisk: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "minimumPercent": 70,
+                 *         "maxScoreAgeHours": 72
+                 *       }
+                 *     }
+                 */
+                "M365-010": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 70 */
+                        minimumPercent: number;
+                        /** @default 72 */
+                        maxScoreAgeHours: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "allowedApplicationIds": [],
+                 *         "riskyPermissions": [
+                 *           "00000003-0000-0000-c000-000000000000:Mail.Read",
+                 *           "00000003-0000-0000-c000-000000000000:Mail.ReadWrite",
+                 *           "00000003-0000-0000-c000-000000000000:Mail.Send",
+                 *           "00000003-0000-0000-c000-000000000000:Files.Read.All",
+                 *           "00000003-0000-0000-c000-000000000000:Files.ReadWrite.All",
+                 *           "00000003-0000-0000-c000-000000000000:Sites.Read.All",
+                 *           "00000003-0000-0000-c000-000000000000:Sites.ReadWrite.All",
+                 *           "00000003-0000-0000-c000-000000000000:Directory.ReadWrite.All",
+                 *           "00000003-0000-0000-c000-000000000000:RoleManagement.ReadWrite.Directory",
+                 *           "00000003-0000-0000-c000-000000000000:AppRoleAssignment.ReadWrite.All",
+                 *           "00000003-0000-0000-c000-000000000000:DelegatedPermissionGrant.ReadWrite.All"
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "M365-011": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /** @default [] */
+                        allowedApplicationIds: string[];
+                        /**
+                         * @default [
+                         *       "00000003-0000-0000-c000-000000000000:Mail.Read",
+                         *       "00000003-0000-0000-c000-000000000000:Mail.ReadWrite",
+                         *       "00000003-0000-0000-c000-000000000000:Mail.Send",
+                         *       "00000003-0000-0000-c000-000000000000:Files.Read.All",
+                         *       "00000003-0000-0000-c000-000000000000:Files.ReadWrite.All",
+                         *       "00000003-0000-0000-c000-000000000000:Sites.Read.All",
+                         *       "00000003-0000-0000-c000-000000000000:Sites.ReadWrite.All",
+                         *       "00000003-0000-0000-c000-000000000000:Directory.ReadWrite.All",
+                         *       "00000003-0000-0000-c000-000000000000:RoleManagement.ReadWrite.Directory",
+                         *       "00000003-0000-0000-c000-000000000000:AppRoleAssignment.ReadWrite.All",
+                         *       "00000003-0000-0000-c000-000000000000:DelegatedPermissionGrant.ReadWrite.All"
+                         *     ]
+                         */
+                        riskyPermissions: string[];
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "requireOwner": true,
+                 *         "warnCredentialDays": 30
+                 *       }
+                 *     }
+                 */
+                "M365-012": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /** @default true */
+                        requireOwner: boolean;
+                        /** @default 30 */
+                        warnCredentialDays: number;
                     };
                 };
                 "WIN-001": {
@@ -1511,6 +1740,827 @@ export interface components {
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {},
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-012": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {},
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-013": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {},
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-014": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {},
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-015": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "catalog": null,
+                 *         "maxCatalogAgeDays": 7
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-016": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default null */
+                        catalog: {
+                            revision: string;
+                            /** Format: date-time */
+                            publishedAt: string;
+                            products: {
+                                name: string;
+                                publisher: string;
+                                /** @enum {string} */
+                                architecture: "x64" | "x86" | "arm64" | "any";
+                                latestVersion: string | null;
+                                cpe: string | null;
+                                advisoriesComplete: boolean;
+                                advisories: {
+                                    id: string;
+                                    startIncluding: string | null;
+                                    startExcluding: string | null;
+                                    endIncluding: string | null;
+                                    endExcluding: string | null;
+                                    exactVersion: string | null;
+                                }[];
+                            }[];
+                        } | null;
+                        /** @default 7 */
+                        maxCatalogAgeDays: number;
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "requireTamperProtection": true,
+                 *         "requireCloudProtection": true,
+                 *         "requireBlockAtFirstSeen": true,
+                 *         "requirePuaProtection": true,
+                 *         "maxExclusions": 0,
+                 *         "requiredAsrRuleIds": []
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-017": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        requireTamperProtection: boolean;
+                        /** @default true */
+                        requireCloudProtection: boolean;
+                        /** @default true */
+                        requireBlockAtFirstSeen: boolean;
+                        /** @default true */
+                        requirePuaProtection: boolean;
+                        /** @default 0 */
+                        maxExclusions: number;
+                        /** @default [] */
+                        requiredAsrRuleIds: string[];
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxInactivitySeconds": 900,
+                 *         "minimumPasswordLength": 14,
+                 *         "maxLockoutThreshold": 10,
+                 *         "requireUac": true
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-018": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 900 */
+                        maxInactivitySeconds: number;
+                        /** @default 14 */
+                        minimumPasswordLength: number;
+                        /** @default 10 */
+                        maxLockoutThreshold: number;
+                        /** @default true */
+                        requireUac: boolean;
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "requiredSuccessIds": [
+                 *           "0cce9215-69ae-11d9-bed3-505054503030"
+                 *         ],
+                 *         "requiredFailureIds": [
+                 *           "0cce9215-69ae-11d9-bed3-505054503030"
+                 *         ]
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-019": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /**
+                         * @default [
+                         *       "0cce9215-69ae-11d9-bed3-505054503030"
+                         *     ]
+                         */
+                        requiredSuccessIds: string[];
+                        /**
+                         * @default [
+                         *       "0cce9215-69ae-11d9-bed3-505054503030"
+                         *     ]
+                         */
+                        requiredFailureIds: string[];
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "allowGuest": false,
+                 *         "requirePasswords": true
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-020": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default false */
+                        allowGuest: boolean;
+                        /** @default true */
+                        requirePasswords: boolean;
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxBackupAgeDays": 35,
+                 *         "maxPasswordAgeDays": 30
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-021": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 35 */
+                        maxBackupAgeDays: number;
+                        /** @default 30 */
+                        maxPasswordAgeDays: number;
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "requireVbs": true,
+                 *         "requireHvci": true,
+                 *         "requireCredentialGuard": false
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-022": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        requireVbs: boolean;
+                        /** @default true */
+                        requireHvci: boolean;
+                        /** @default false */
+                        requireCredentialGuard: boolean;
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "disabledServices": [
+                 *           "RemoteRegistry",
+                 *           "TlntSvr",
+                 *           "SNMP"
+                 *         ],
+                 *         "requireSmb1ClientDisabled": true
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-023": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /**
+                         * @default [
+                         *       "RemoteRegistry",
+                         *       "TlntSvr",
+                         *       "SNMP"
+                         *     ]
+                         */
+                        disabledServices: ("RemoteRegistry" | "TlntSvr" | "SNMP")[];
+                        /** @default true */
+                        requireSmb1ClientDisabled: boolean;
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {},
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-024": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "warnFreeBytes": 10737418240,
+                 *         "criticalFreeBytes": 2147483648
+                 *       }
+                 *     }
+                 */
+                "MAC-001": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 10737418240 */
+                        warnFreeBytes: number;
+                        /** @default 2147483648 */
+                        criticalFreeBytes: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "MAC-002": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "MAC-003": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "MAC-004": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "MAC-005": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-006": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-007": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-008": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxLockSeconds": 900,
+                 *         "maxPasswordDelaySeconds": 60
+                 *       }
+                 *     }
+                 */
+                "MAC-009": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 900 */
+                        maxLockSeconds: number;
+                        /** @default 60 */
+                        maxPasswordDelaySeconds: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-010": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "warnFreeBytes": 10737418240,
+                 *         "criticalFreeBytes": 2147483648
+                 *       }
+                 *     }
+                 */
+                "LIN-001": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 10737418240 */
+                        warnFreeBytes: number;
+                        /** @default 2147483648 */
+                        criticalFreeBytes: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "LIN-002": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-003": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-004": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-005": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-006": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "LIN-007": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "LIN-008": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-009": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-010": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-011": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-012": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
                 "SYS-001": {
                     /**
                      * @default informational
@@ -1548,6 +2598,195 @@ export interface components {
                         graceDays: number;
                         /** @default 2 */
                         criticalBehindMonths: number;
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "requireIntune": false,
+                 *         "requireDefender": false
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "SYS-004": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /** @default false */
+                        requireIntune: boolean;
+                        /** @default false */
+                        requireDefender: boolean;
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "expectedWorkloadIds": [],
+                 *         "maxBackupAgeHours": 48,
+                 *         "minimumRetentionDays": 30,
+                 *         "requireImmutable": false
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "SYS-005": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /** @default [] */
+                        expectedWorkloadIds: string[];
+                        /** @default 48 */
+                        maxBackupAgeHours: number;
+                        /** @default 30 */
+                        minimumRetentionDays: number;
+                        /** @default false */
+                        requireImmutable: boolean;
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "expectedWorkloadIds": [],
+                 *         "maxRestoreTestAgeDays": 90
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "SYS-006": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /** @default [] */
+                        expectedWorkloadIds: string[];
+                        /** @default 90 */
+                        maxRestoreTestAgeDays: number;
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "expectedMailboxIds": [],
+                 *         "allowedForwardingMailboxIds": []
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "SYS-007": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /** @default [] */
+                        expectedMailboxIds: string[];
+                        /** @default [] */
+                        allowedForwardingMailboxIds: string[];
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "expectedMailboxIds": [],
+                 *         "allowedSmtpMailboxIds": []
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "SYS-008": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /** @default [] */
+                        expectedMailboxIds: string[];
+                        /** @default [] */
+                        allowedSmtpMailboxIds: string[];
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "expectedDomains": []
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "SYS-009": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /** @default [] */
+                        expectedDomains: string[];
                     };
                     /** @default [] */
                     notApplicableEditionIds: string[];
@@ -1630,7 +2869,7 @@ export interface components {
         };
         Subject: {
             /** @enum {string} */
-            type: "tenant" | "user" | "device" | "volume";
+            type: "tenant" | "user" | "device" | "volume" | "organization";
             key: string;
             displayName: string | null;
             /** Format: uuid */
@@ -1642,7 +2881,7 @@ export interface components {
             id: string;
             subject: components["schemas"]["Subject"];
             /** @enum {string} */
-            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "SYS-001" | "SYS-002" | "SYS-003";
+            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009";
             ruleId: string;
             ruleVersion: string;
             sourcePolicyVersion: number;
@@ -1674,7 +2913,7 @@ export interface components {
             /** Format: uuid */
             organizationId: string;
             /** @enum {string} */
-            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "SYS-001" | "SYS-002" | "SYS-003";
+            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009";
             subject: components["schemas"]["Subject"];
             /** @enum {string} */
             technicalState: "open" | "resolved";
@@ -1820,6 +3059,8 @@ export interface components {
                 reportedDisplayName: string | null;
             } | null;
             /** @enum {string} */
+            platform: "windows" | "macos" | "linux";
+            /** @enum {string} */
             clockStatus: "ok" | "inconsistent";
             /** @enum {string} */
             keyProtection: "tpm" | "software";
@@ -1910,7 +3151,7 @@ export interface components {
         PolicyTemplateContent: {
             /** @constant */
             scope: "m365";
-            activeCheckIds: ("M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006")[];
+            activeCheckIds: ("M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012")[];
             checks: {
                 "M365-001": {
                     /**
@@ -1933,7 +3174,10 @@ export interface components {
                     assessmentMode: "assessed" | "informational";
                     /** @default 48 */
                     freshnessWindowHours: number;
-                    parameters: Record<string, never>;
+                    parameters: {
+                        /** @default false */
+                        phishingResistantRegistrationRequired?: boolean;
+                    };
                 };
                 "M365-003": {
                     /**
@@ -1990,12 +3234,166 @@ export interface components {
                     /** @default 48 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "maxSyncAgeHours": 72,
+                 *         "requireEncryption": true
+                 *       }
+                 *     }
+                 */
+                "M365-008": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 72 */
+                        maxSyncAgeHours: number;
+                        /** @default true */
+                        requireEncryption: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "maxSeenAgeHours": 72,
+                 *         "failOnMediumRisk": true
+                 *       }
+                 *     }
+                 */
+                "M365-009": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 72 */
+                        maxSeenAgeHours: number;
+                        /** @default true */
+                        failOnMediumRisk: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "minimumPercent": 70,
+                 *         "maxScoreAgeHours": 72
+                 *       }
+                 *     }
+                 */
+                "M365-010": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 70 */
+                        minimumPercent: number;
+                        /** @default 72 */
+                        maxScoreAgeHours: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "riskyPermissions": [
+                 *           "00000003-0000-0000-c000-000000000000:Mail.Read",
+                 *           "00000003-0000-0000-c000-000000000000:Mail.ReadWrite",
+                 *           "00000003-0000-0000-c000-000000000000:Mail.Send",
+                 *           "00000003-0000-0000-c000-000000000000:Files.Read.All",
+                 *           "00000003-0000-0000-c000-000000000000:Files.ReadWrite.All",
+                 *           "00000003-0000-0000-c000-000000000000:Sites.Read.All",
+                 *           "00000003-0000-0000-c000-000000000000:Sites.ReadWrite.All",
+                 *           "00000003-0000-0000-c000-000000000000:Directory.ReadWrite.All",
+                 *           "00000003-0000-0000-c000-000000000000:RoleManagement.ReadWrite.Directory",
+                 *           "00000003-0000-0000-c000-000000000000:AppRoleAssignment.ReadWrite.All",
+                 *           "00000003-0000-0000-c000-000000000000:DelegatedPermissionGrant.ReadWrite.All"
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "M365-011": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /**
+                         * @default [
+                         *       "00000003-0000-0000-c000-000000000000:Mail.Read",
+                         *       "00000003-0000-0000-c000-000000000000:Mail.ReadWrite",
+                         *       "00000003-0000-0000-c000-000000000000:Mail.Send",
+                         *       "00000003-0000-0000-c000-000000000000:Files.Read.All",
+                         *       "00000003-0000-0000-c000-000000000000:Files.ReadWrite.All",
+                         *       "00000003-0000-0000-c000-000000000000:Sites.Read.All",
+                         *       "00000003-0000-0000-c000-000000000000:Sites.ReadWrite.All",
+                         *       "00000003-0000-0000-c000-000000000000:Directory.ReadWrite.All",
+                         *       "00000003-0000-0000-c000-000000000000:RoleManagement.ReadWrite.Directory",
+                         *       "00000003-0000-0000-c000-000000000000:AppRoleAssignment.ReadWrite.All",
+                         *       "00000003-0000-0000-c000-000000000000:DelegatedPermissionGrant.ReadWrite.All"
+                         *     ]
+                         */
+                        riskyPermissions: string[];
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "requireOwner": true,
+                 *         "warnCredentialDays": 30
+                 *       }
+                 *     }
+                 */
+                "M365-012": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /** @default true */
+                        requireOwner: boolean;
+                        /** @default 30 */
+                        warnCredentialDays: number;
+                    };
                 };
             };
         } | {
             /** @constant */
             scope: "windows";
-            activeCheckIds: ("WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-011")[];
+            activeCheckIds: ("WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024")[];
             checks: {
                 "WIN-001": {
                     /**
@@ -2137,6 +3535,331 @@ export interface components {
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
                 };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-012": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-013": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-014": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-015": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxCatalogAgeDays": 7
+                 *       }
+                 *     }
+                 */
+                "WIN-016": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 7 */
+                        maxCatalogAgeDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "requireTamperProtection": true,
+                 *         "requireCloudProtection": true,
+                 *         "requireBlockAtFirstSeen": true,
+                 *         "requirePuaProtection": true,
+                 *         "maxExclusions": 0,
+                 *         "requiredAsrRuleIds": []
+                 *       }
+                 *     }
+                 */
+                "WIN-017": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        requireTamperProtection: boolean;
+                        /** @default true */
+                        requireCloudProtection: boolean;
+                        /** @default true */
+                        requireBlockAtFirstSeen: boolean;
+                        /** @default true */
+                        requirePuaProtection: boolean;
+                        /** @default 0 */
+                        maxExclusions: number;
+                        /** @default [] */
+                        requiredAsrRuleIds: string[];
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxInactivitySeconds": 900,
+                 *         "minimumPasswordLength": 14,
+                 *         "maxLockoutThreshold": 10,
+                 *         "requireUac": true
+                 *       }
+                 *     }
+                 */
+                "WIN-018": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 900 */
+                        maxInactivitySeconds: number;
+                        /** @default 14 */
+                        minimumPasswordLength: number;
+                        /** @default 10 */
+                        maxLockoutThreshold: number;
+                        /** @default true */
+                        requireUac: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "requiredSuccessIds": [
+                 *           "0cce9215-69ae-11d9-bed3-505054503030"
+                 *         ],
+                 *         "requiredFailureIds": [
+                 *           "0cce9215-69ae-11d9-bed3-505054503030"
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "WIN-019": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /**
+                         * @default [
+                         *       "0cce9215-69ae-11d9-bed3-505054503030"
+                         *     ]
+                         */
+                        requiredSuccessIds: string[];
+                        /**
+                         * @default [
+                         *       "0cce9215-69ae-11d9-bed3-505054503030"
+                         *     ]
+                         */
+                        requiredFailureIds: string[];
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "allowGuest": false,
+                 *         "requirePasswords": true
+                 *       }
+                 *     }
+                 */
+                "WIN-020": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default false */
+                        allowGuest: boolean;
+                        /** @default true */
+                        requirePasswords: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxBackupAgeDays": 35,
+                 *         "maxPasswordAgeDays": 30
+                 *       }
+                 *     }
+                 */
+                "WIN-021": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 35 */
+                        maxBackupAgeDays: number;
+                        /** @default 30 */
+                        maxPasswordAgeDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "requireVbs": true,
+                 *         "requireHvci": true,
+                 *         "requireCredentialGuard": false
+                 *       }
+                 *     }
+                 */
+                "WIN-022": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        requireVbs: boolean;
+                        /** @default true */
+                        requireHvci: boolean;
+                        /** @default false */
+                        requireCredentialGuard: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "disabledServices": [
+                 *           "RemoteRegistry",
+                 *           "TlntSvr",
+                 *           "SNMP"
+                 *         ],
+                 *         "requireSmb1ClientDisabled": true
+                 *       }
+                 *     }
+                 */
+                "WIN-023": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /**
+                         * @default [
+                         *       "RemoteRegistry",
+                         *       "TlntSvr",
+                         *       "SNMP"
+                         *     ]
+                         */
+                        disabledServices: ("RemoteRegistry" | "TlntSvr" | "SNMP")[];
+                        /** @default true */
+                        requireSmb1ClientDisabled: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-024": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
                 "SYS-001": {
                     /**
                      * @default informational
@@ -2175,8 +3898,453 @@ export interface components {
             };
         } | {
             /** @constant */
+            scope: "macos";
+            activeCheckIds: ("MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010")[];
+            checks: {
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "warnFreeBytes": 10737418240,
+                 *         "criticalFreeBytes": 2147483648
+                 *       }
+                 *     }
+                 */
+                "MAC-001": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 10737418240 */
+                        warnFreeBytes: number;
+                        /** @default 2147483648 */
+                        criticalFreeBytes: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "MAC-002": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "MAC-003": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "MAC-004": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "MAC-005": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-006": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-007": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-008": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxLockSeconds": 900,
+                 *         "maxPasswordDelaySeconds": 60
+                 *       }
+                 *     }
+                 */
+                "MAC-009": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 900 */
+                        maxLockSeconds: number;
+                        /** @default 60 */
+                        maxPasswordDelaySeconds: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-010": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+            };
+        } | {
+            /** @constant */
+            scope: "linux";
+            activeCheckIds: ("LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012")[];
+            checks: {
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "warnFreeBytes": 10737418240,
+                 *         "criticalFreeBytes": 2147483648
+                 *       }
+                 *     }
+                 */
+                "LIN-001": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 10737418240 */
+                        warnFreeBytes: number;
+                        /** @default 2147483648 */
+                        criticalFreeBytes: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "LIN-002": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-003": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-004": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-005": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-006": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "LIN-007": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "LIN-008": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-009": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-010": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-011": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-012": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+            };
+        } | {
+            /** @constant */
             scope: "all";
-            activeCheckIds: ("M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-011")[];
+            activeCheckIds: ("M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012")[];
             checks: {
                 "M365-001": {
                     /**
@@ -2199,7 +4367,10 @@ export interface components {
                     assessmentMode: "assessed" | "informational";
                     /** @default 48 */
                     freshnessWindowHours: number;
-                    parameters: Record<string, never>;
+                    parameters: {
+                        /** @default false */
+                        phishingResistantRegistrationRequired?: boolean;
+                    };
                 };
                 "M365-003": {
                     /**
@@ -2257,6 +4428,160 @@ export interface components {
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
                 };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "maxSyncAgeHours": 72,
+                 *         "requireEncryption": true
+                 *       }
+                 *     }
+                 */
+                "M365-008": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 72 */
+                        maxSyncAgeHours: number;
+                        /** @default true */
+                        requireEncryption: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "maxSeenAgeHours": 72,
+                 *         "failOnMediumRisk": true
+                 *       }
+                 *     }
+                 */
+                "M365-009": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 72 */
+                        maxSeenAgeHours: number;
+                        /** @default true */
+                        failOnMediumRisk: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "minimumPercent": 70,
+                 *         "maxScoreAgeHours": 72
+                 *       }
+                 *     }
+                 */
+                "M365-010": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 70 */
+                        minimumPercent: number;
+                        /** @default 72 */
+                        maxScoreAgeHours: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "riskyPermissions": [
+                 *           "00000003-0000-0000-c000-000000000000:Mail.Read",
+                 *           "00000003-0000-0000-c000-000000000000:Mail.ReadWrite",
+                 *           "00000003-0000-0000-c000-000000000000:Mail.Send",
+                 *           "00000003-0000-0000-c000-000000000000:Files.Read.All",
+                 *           "00000003-0000-0000-c000-000000000000:Files.ReadWrite.All",
+                 *           "00000003-0000-0000-c000-000000000000:Sites.Read.All",
+                 *           "00000003-0000-0000-c000-000000000000:Sites.ReadWrite.All",
+                 *           "00000003-0000-0000-c000-000000000000:Directory.ReadWrite.All",
+                 *           "00000003-0000-0000-c000-000000000000:RoleManagement.ReadWrite.Directory",
+                 *           "00000003-0000-0000-c000-000000000000:AppRoleAssignment.ReadWrite.All",
+                 *           "00000003-0000-0000-c000-000000000000:DelegatedPermissionGrant.ReadWrite.All"
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "M365-011": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /**
+                         * @default [
+                         *       "00000003-0000-0000-c000-000000000000:Mail.Read",
+                         *       "00000003-0000-0000-c000-000000000000:Mail.ReadWrite",
+                         *       "00000003-0000-0000-c000-000000000000:Mail.Send",
+                         *       "00000003-0000-0000-c000-000000000000:Files.Read.All",
+                         *       "00000003-0000-0000-c000-000000000000:Files.ReadWrite.All",
+                         *       "00000003-0000-0000-c000-000000000000:Sites.Read.All",
+                         *       "00000003-0000-0000-c000-000000000000:Sites.ReadWrite.All",
+                         *       "00000003-0000-0000-c000-000000000000:Directory.ReadWrite.All",
+                         *       "00000003-0000-0000-c000-000000000000:RoleManagement.ReadWrite.Directory",
+                         *       "00000003-0000-0000-c000-000000000000:AppRoleAssignment.ReadWrite.All",
+                         *       "00000003-0000-0000-c000-000000000000:DelegatedPermissionGrant.ReadWrite.All"
+                         *     ]
+                         */
+                        riskyPermissions: string[];
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 48,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "requireOwner": true,
+                 *         "warnCredentialDays": 30
+                 *       }
+                 *     }
+                 */
+                "M365-012": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 48 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /** @default true */
+                        requireOwner: boolean;
+                        /** @default 30 */
+                        warnCredentialDays: number;
+                    };
+                };
                 "WIN-001": {
                     /**
                      * @default assessed
@@ -2397,6 +4722,331 @@ export interface components {
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
                 };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-012": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-013": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-014": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-015": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxCatalogAgeDays": 7
+                 *       }
+                 *     }
+                 */
+                "WIN-016": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 7 */
+                        maxCatalogAgeDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "requireTamperProtection": true,
+                 *         "requireCloudProtection": true,
+                 *         "requireBlockAtFirstSeen": true,
+                 *         "requirePuaProtection": true,
+                 *         "maxExclusions": 0,
+                 *         "requiredAsrRuleIds": []
+                 *       }
+                 *     }
+                 */
+                "WIN-017": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        requireTamperProtection: boolean;
+                        /** @default true */
+                        requireCloudProtection: boolean;
+                        /** @default true */
+                        requireBlockAtFirstSeen: boolean;
+                        /** @default true */
+                        requirePuaProtection: boolean;
+                        /** @default 0 */
+                        maxExclusions: number;
+                        /** @default [] */
+                        requiredAsrRuleIds: string[];
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxInactivitySeconds": 900,
+                 *         "minimumPasswordLength": 14,
+                 *         "maxLockoutThreshold": 10,
+                 *         "requireUac": true
+                 *       }
+                 *     }
+                 */
+                "WIN-018": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 900 */
+                        maxInactivitySeconds: number;
+                        /** @default 14 */
+                        minimumPasswordLength: number;
+                        /** @default 10 */
+                        maxLockoutThreshold: number;
+                        /** @default true */
+                        requireUac: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "requiredSuccessIds": [
+                 *           "0cce9215-69ae-11d9-bed3-505054503030"
+                 *         ],
+                 *         "requiredFailureIds": [
+                 *           "0cce9215-69ae-11d9-bed3-505054503030"
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "WIN-019": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /**
+                         * @default [
+                         *       "0cce9215-69ae-11d9-bed3-505054503030"
+                         *     ]
+                         */
+                        requiredSuccessIds: string[];
+                        /**
+                         * @default [
+                         *       "0cce9215-69ae-11d9-bed3-505054503030"
+                         *     ]
+                         */
+                        requiredFailureIds: string[];
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "allowGuest": false,
+                 *         "requirePasswords": true
+                 *       }
+                 *     }
+                 */
+                "WIN-020": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default false */
+                        allowGuest: boolean;
+                        /** @default true */
+                        requirePasswords: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxBackupAgeDays": 35,
+                 *         "maxPasswordAgeDays": 30
+                 *       }
+                 *     }
+                 */
+                "WIN-021": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 35 */
+                        maxBackupAgeDays: number;
+                        /** @default 30 */
+                        maxPasswordAgeDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "requireVbs": true,
+                 *         "requireHvci": true,
+                 *         "requireCredentialGuard": false
+                 *       }
+                 *     }
+                 */
+                "WIN-022": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        requireVbs: boolean;
+                        /** @default true */
+                        requireHvci: boolean;
+                        /** @default false */
+                        requireCredentialGuard: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "disabledServices": [
+                 *           "RemoteRegistry",
+                 *           "TlntSvr",
+                 *           "SNMP"
+                 *         ],
+                 *         "requireSmb1ClientDisabled": true
+                 *       }
+                 *     }
+                 */
+                "WIN-023": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /**
+                         * @default [
+                         *       "RemoteRegistry",
+                         *       "TlntSvr",
+                         *       "SNMP"
+                         *     ]
+                         */
+                        disabledServices: ("RemoteRegistry" | "TlntSvr" | "SNMP")[];
+                        /** @default true */
+                        requireSmb1ClientDisabled: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-024": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
                 "SYS-001": {
                     /**
                      * @default informational
@@ -2430,6 +5080,589 @@ export interface components {
                         graceDays: number;
                         /** @default 2 */
                         criticalBehindMonths: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "warnFreeBytes": 10737418240,
+                 *         "criticalFreeBytes": 2147483648
+                 *       }
+                 *     }
+                 */
+                "MAC-001": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 10737418240 */
+                        warnFreeBytes: number;
+                        /** @default 2147483648 */
+                        criticalFreeBytes: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "MAC-002": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "MAC-003": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "MAC-004": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "MAC-005": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-006": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-007": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-008": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxLockSeconds": 900,
+                 *         "maxPasswordDelaySeconds": 60
+                 *       }
+                 *     }
+                 */
+                "MAC-009": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 900 */
+                        maxLockSeconds: number;
+                        /** @default 60 */
+                        maxPasswordDelaySeconds: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-010": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "warnFreeBytes": 10737418240,
+                 *         "criticalFreeBytes": 2147483648
+                 *       }
+                 *     }
+                 */
+                "LIN-001": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 10737418240 */
+                        warnFreeBytes: number;
+                        /** @default 2147483648 */
+                        criticalFreeBytes: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "LIN-002": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-003": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-004": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-005": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-006": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "LIN-007": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "assessed",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "required": true
+                 *       }
+                 *     }
+                 */
+                "LIN-008": {
+                    /**
+                     * @default assessed
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default true */
+                        required: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-009": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-010": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-011": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "LIN-012": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "requireIntune": false,
+                 *         "requireDefender": false
+                 *       }
+                 *     }
+                 */
+                "SYS-004": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /** @default false */
+                        requireIntune: boolean;
+                        /** @default false */
+                        requireDefender: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "maxBackupAgeHours": 48,
+                 *         "minimumRetentionDays": 30,
+                 *         "requireImmutable": false
+                 *       }
+                 *     }
+                 */
+                "SYS-005": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /** @default 48 */
+                        maxBackupAgeHours: number;
+                        /** @default 30 */
+                        minimumRetentionDays: number;
+                        /** @default false */
+                        requireImmutable: boolean;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24,
+                 *         "maxRestoreTestAgeDays": 90
+                 *       }
+                 *     }
+                 */
+                "SYS-006": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                        /** @default 90 */
+                        maxRestoreTestAgeDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24
+                 *       }
+                 *     }
+                 */
+                "SYS-007": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24
+                 *       }
+                 *     }
+                 */
+                "SYS-008": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 24
+                 *       }
+                 *     }
+                 */
+                "SYS-009": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 24 */
+                        maxSnapshotAgeHours: number;
                     };
                 };
             };
@@ -2503,6 +5736,259 @@ export interface components {
             appliedAt: string;
             replayed: boolean;
         };
+        AssuranceSnapshot: {
+            /** @constant */
+            schemaVersion: "assurance-v1";
+            /** Format: uuid */
+            organizationId: string;
+            revision: string;
+            /** Format: date-time */
+            collectedAt: string;
+            backup: {
+                provider: string;
+                /** Format: date-time */
+                observedAt: string;
+                complete: boolean;
+                workloads: {
+                    id: string;
+                    /** Format: date-time */
+                    lastSuccessAt: string | null;
+                    /** Format: date-time */
+                    lastAttemptAt: string | null;
+                    /** @enum {string} */
+                    lastAttemptStatus: "success" | "failed" | "running" | "unknown";
+                    retentionDays: number | null;
+                    immutable: boolean | null;
+                    /** Format: date-time */
+                    lastRestoreTestAt: string | null;
+                    /** @enum {string} */
+                    lastRestoreTestResult: "success" | "failed" | "unknown";
+                }[];
+            } | null;
+            mail: {
+                tenantId: string;
+                /** Format: date-time */
+                observedAt: string;
+                complete: boolean;
+                smtpAuthDisabled: boolean | null;
+                mailboxes: {
+                    id: string;
+                    forwardingExternal: boolean | null;
+                    externalInboxRules: number | null;
+                    suspiciousInboxRules: number | null;
+                    smtpAuthDisabled: boolean | null;
+                }[];
+                domains: {
+                    name: string;
+                    /** @enum {string} */
+                    spf: "pass" | "fail" | "unknown";
+                    /** @enum {string} */
+                    dkim: "pass" | "fail" | "unknown";
+                    /** @enum {string} */
+                    dmarc: "pass" | "fail" | "unknown";
+                }[];
+            } | null;
+        };
+        SYS004Evidence: {
+            atera: {
+                /** Format: date-time */
+                observedAt: string | null;
+                complete: boolean;
+            };
+            agent: {
+                /** Format: date-time */
+                observedAt: string | null;
+                complete: boolean;
+            };
+            intune: {
+                /** Format: date-time */
+                observedAt: string | null;
+                complete: boolean;
+            };
+            defender: {
+                /** Format: date-time */
+                observedAt: string | null;
+                complete: boolean;
+            };
+            unmatchedAgentCount: number;
+            ambiguousBindings: number;
+            excludedDevices?: {
+                /** @enum {string} */
+                source: "atera" | "agent";
+                id: string;
+                reason: string;
+                /** Format: date-time */
+                expiresAt: string;
+            }[];
+            devices: {
+                ateraAgentId: string;
+                deviceId: string | null;
+                entraDeviceId: string | null;
+                /** @enum {string|null} */
+                agent: "present" | "missing" | "stale" | "unmapped" | "conflict" | null;
+                /** @enum {string|null} */
+                intune: "present" | "missing" | "stale" | "unmapped" | "conflict" | null;
+                /** @enum {string|null} */
+                defender: "present" | "missing" | "stale" | "unmapped" | "conflict" | null;
+            }[];
+        };
+        SYS005Evidence: {
+            provider: string;
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            workloads: {
+                id: string;
+                /** Format: date-time */
+                lastSuccessAt: string | null;
+                /** Format: date-time */
+                lastAttemptAt: string | null;
+                /** @enum {string} */
+                lastAttemptStatus: "success" | "failed" | "running" | "unknown";
+                retentionDays: number | null;
+                immutable: boolean | null;
+                /** Format: date-time */
+                lastRestoreTestAt: string | null;
+                /** @enum {string} */
+                lastRestoreTestResult: "success" | "failed" | "unknown";
+            }[];
+        };
+        SYS006Evidence: {
+            provider: string;
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            workloads: {
+                id: string;
+                /** Format: date-time */
+                lastSuccessAt: string | null;
+                /** Format: date-time */
+                lastAttemptAt: string | null;
+                /** @enum {string} */
+                lastAttemptStatus: "success" | "failed" | "running" | "unknown";
+                retentionDays: number | null;
+                immutable: boolean | null;
+                /** Format: date-time */
+                lastRestoreTestAt: string | null;
+                /** @enum {string} */
+                lastRestoreTestResult: "success" | "failed" | "unknown";
+            }[];
+        };
+        SYS007Evidence: {
+            tenantId: string;
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            smtpAuthDisabled: boolean | null;
+            mailboxes: {
+                id: string;
+                forwardingExternal: boolean | null;
+                externalInboxRules: number | null;
+                suspiciousInboxRules: number | null;
+                smtpAuthDisabled: boolean | null;
+            }[];
+            domains: {
+                name: string;
+                /** @enum {string} */
+                spf: "pass" | "fail" | "unknown";
+                /** @enum {string} */
+                dkim: "pass" | "fail" | "unknown";
+                /** @enum {string} */
+                dmarc: "pass" | "fail" | "unknown";
+            }[];
+        };
+        SYS008Evidence: {
+            tenantId: string;
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            smtpAuthDisabled: boolean | null;
+            mailboxes: {
+                id: string;
+                forwardingExternal: boolean | null;
+                externalInboxRules: number | null;
+                suspiciousInboxRules: number | null;
+                smtpAuthDisabled: boolean | null;
+            }[];
+            domains: {
+                name: string;
+                /** @enum {string} */
+                spf: "pass" | "fail" | "unknown";
+                /** @enum {string} */
+                dkim: "pass" | "fail" | "unknown";
+                /** @enum {string} */
+                dmarc: "pass" | "fail" | "unknown";
+            }[];
+        };
+        SYS009Evidence: {
+            tenantId: string;
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            smtpAuthDisabled: boolean | null;
+            mailboxes: {
+                id: string;
+                forwardingExternal: boolean | null;
+                externalInboxRules: number | null;
+                suspiciousInboxRules: number | null;
+                smtpAuthDisabled: boolean | null;
+            }[];
+            domains: {
+                name: string;
+                /** @enum {string} */
+                spf: "pass" | "fail" | "unknown";
+                /** @enum {string} */
+                dkim: "pass" | "fail" | "unknown";
+                /** @enum {string} */
+                dmarc: "pass" | "fail" | "unknown";
+            }[];
+        };
+        M365011Evidence: {
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            applications: {
+                id: string;
+                appId: string;
+                managedLocally: boolean;
+                enabled: boolean | null;
+                ownerCount: number | null;
+                applicationPermissions: string[];
+                delegatedPermissions: string[];
+                credentials: {
+                    id: string;
+                    /** @enum {string} */
+                    kind: "secret" | "certificate";
+                    /** Format: date-time */
+                    expiresAt: string | null;
+                }[];
+                credentialsComplete: boolean;
+                permissionsComplete: boolean;
+            }[];
+        };
+        M365012Evidence: {
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            applications: {
+                id: string;
+                appId: string;
+                managedLocally: boolean;
+                enabled: boolean | null;
+                ownerCount: number | null;
+                applicationPermissions: string[];
+                delegatedPermissions: string[];
+                credentials: {
+                    id: string;
+                    /** @enum {string} */
+                    kind: "secret" | "certificate";
+                    /** Format: date-time */
+                    expiresAt: string | null;
+                }[];
+                credentialsComplete: boolean;
+                permissionsComplete: boolean;
+            }[];
+        };
         OrganizationOverviewPage: {
             items: components["schemas"]["OrganizationOverview"][];
             nextCursor: string | null;
@@ -2554,6 +6040,95 @@ export interface components {
         PolicyTemplatePage: {
             items: components["schemas"]["PolicyTemplate"][];
             nextCursor: string | null;
+        };
+        ImpactTransition: {
+            checkId: string;
+            /** @enum {string} */
+            before: "critical" | "warning" | "unknown" | "pass" | "informational" | "not_applicable" | "inactive";
+            /** @enum {string} */
+            after: "critical" | "warning" | "unknown" | "pass" | "informational" | "not_applicable" | "inactive";
+            count: number;
+        };
+        PolicyImpact: {
+            policyVersion: number;
+            ruleVersion: string;
+            /** Format: date-time */
+            evaluatedAt: string;
+            subjects: number;
+            pairs: number;
+            stalePairs: number;
+            before: {
+                critical: number;
+                warning: number;
+                unknown: number;
+                pass: number;
+                informational: number;
+                notApplicable: number;
+                inactive: number;
+            };
+            after: {
+                critical: number;
+                warning: number;
+                unknown: number;
+                pass: number;
+                informational: number;
+                notApplicable: number;
+                inactive: number;
+            };
+            transitions: components["schemas"]["ImpactTransition"][];
+        };
+        QualityReason: {
+            reasonCode: string;
+            count: number;
+        };
+        CheckQuality: {
+            checkId: string;
+            subjects: number;
+            collected: number;
+            missing: number;
+            unavailable: number;
+            stale: number;
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            reasons: components["schemas"]["QualityReason"][];
+        };
+        DeviceCompatibility: {
+            /** Format: uuid */
+            deviceId: string;
+            displayName: string;
+            /** @enum {string} */
+            platform: "windows" | "macos" | "linux";
+            agentVersion: string | null;
+            configSchemaVersion: number | null;
+            /** Format: date-time */
+            lastSeenAt: string | null;
+            /** Format: date-time */
+            capabilitiesObservedAt: string | null;
+            capabilitiesDeclared: boolean;
+            unsupportedCheckIds: ("WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012")[];
+        };
+        CheckQualification: {
+            checkId: string;
+            source: string;
+            contexts: {
+                environment: string;
+                executionContext: string;
+                evidence: string;
+            }[];
+            /** @enum {string} */
+            positiveNativeCase: "recorded" | "not_recorded";
+            /** @enum {string} */
+            negativeNativeCase: "recorded" | "not_recorded";
+            /** @enum {string} */
+            missingNativeCase: "recorded" | "not_recorded";
+        };
+        CollectionQuality: {
+            /** Format: date-time */
+            asOf: string;
+            policyVersion: number;
+            checks: components["schemas"]["CheckQuality"][];
+            devices: components["schemas"]["DeviceCompatibility"][];
+            qualification: components["schemas"]["CheckQualification"][];
         };
     };
     responses: never;
@@ -4461,7 +8036,7 @@ export interface operations {
                 technicalState?: "open" | "resolved";
                 freshness?: "fresh" | "stale";
                 severity?: "critical" | "warning";
-                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "SYS-001" | "SYS-002" | "SYS-003";
+                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009";
                 /** @description Несколько значений через запятую, например workflowState=new,in_progress. Очередь по умолчанию — technicalState=open&workflowState=new,in_progress. */
                 workflowState?: ("new" | "in_progress" | "risk_accepted" | "suppressed")[];
                 /** @description Только задачи текущего сотрудника из серверной сессии. Включает только open, new/in_progress, действующие субъекты и активные организации; cursor связан с сотрудником. */
@@ -4555,9 +8130,9 @@ export interface operations {
                 /** @description Непрозрачный cursor, связанный с запросом и фильтром; иначе 400 invalid_cursor. */
                 cursor?: string;
                 limit?: number;
-                subjectType?: "tenant" | "user" | "device" | "volume";
+                subjectType?: "tenant" | "user" | "device" | "volume" | "organization";
                 subjectKey?: string;
-                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "SYS-001" | "SYS-002" | "SYS-003";
+                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009";
                 /** @description current (по умолчанию) — текущие проекции; all — вся история. */
                 scope?: "current" | "all";
             };
@@ -4652,7 +8227,7 @@ export interface operations {
                 technicalState?: "open" | "resolved";
                 freshness?: "fresh" | "stale";
                 severity?: "critical" | "warning";
-                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "SYS-001" | "SYS-002" | "SYS-003";
+                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009";
                 /** @description Несколько значений через запятую, например workflowState=new,in_progress. Очередь по умолчанию — technicalState=open&workflowState=new,in_progress. */
                 workflowState?: ("new" | "in_progress" | "risk_accepted" | "suppressed")[];
                 /** @description Только задачи текущего сотрудника из серверной сессии. Включает только open, new/in_progress, действующие субъекты и активные организации; cursor связан с сотрудником. */
@@ -7961,6 +11536,227 @@ export interface operations {
             };
             /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    previewPolicyImpact: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Текущая ревизия в кавычках. Устаревшая: 412 revision_mismatch; отсутствует: 428 if_match_required. */
+                "If-Match": string;
+            };
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyRevisionCreate"];
+            };
+        };
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyImpact"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCollectionQuality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionQuality"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

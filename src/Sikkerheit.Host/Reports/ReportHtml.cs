@@ -66,7 +66,8 @@ public sealed class ReportHtml
     }
 
     private string SubjectText(ReportSubject subject) =>
-        subject.Type == "tenant" ? T("wholeTenant") : subject.Name ?? subject.Key;
+        subject.Type == "tenant" ? T("wholeTenant") : !string.IsNullOrWhiteSpace(subject.Name) ? subject.Name
+            : subject.Type == "device" ? T("device") : subject.Type == "volume" ? T("systemVolume") : subject.Key;
 
     private string Severity(string severity) =>
         $"<span class=\"sev sev-{E(severity)}\">{E(T("severity." + severity))}</span>";
@@ -87,15 +88,39 @@ public sealed class ReportHtml
         Pair(T("generated"), Time(_s.GeneratedAt));
         Pair(T("policyVersions"), string.Join(", ", _s.PolicyVersions.Select(v => v.ToString(CultureInfo.InvariantCulture))));
         _html.Append("</dl>\n</header>\n<main>\n");
+        if (_s.M365AssessmentDisabled == true)
+        {
+            _html.Append("<aside class=\"assessment-notice\"><strong>").Append(E(T("assessmentDisabled")))
+                .Append("</strong><p>").Append(E(T("assessmentDisabledNote"))).Append("</p></aside>\n");
+        }
         Summary();
         _html.Append("<h2>Microsoft 365</h2>\n");
         Connection();
+        InformationalChecks("M365-");
+        _html.Append("<h2>").Append(E(T("windows"))).Append("</h2>\n");
+        InformationalChecks("WIN-");
+        if (!_s.Coverage.Rows.Any(r => r.CheckId.StartsWith("WIN-", StringComparison.Ordinal))
+            && !_s.CheckIds.Any(id => id.StartsWith("WIN-", StringComparison.Ordinal)))
+            _html.Append("<p>").Append(E(T("windowsNone"))).Append("</p>\n");
+        if (_s.Coverage.Rows.Any(r => r.CheckId.StartsWith("MAC-", StringComparison.Ordinal))
+            || _s.CheckIds.Any(id => id.StartsWith("MAC-", StringComparison.Ordinal)))
+        {
+            _html.Append("<h2>macOS</h2>\n");
+            InformationalChecks("MAC-");
+        }
+        if (_s.Coverage.Rows.Any(r => r.CheckId.StartsWith("LIN-", StringComparison.Ordinal))
+            || _s.CheckIds.Any(id => id.StartsWith("LIN-", StringComparison.Ordinal)))
+        {
+            _html.Append("<h2>Linux</h2>\n");
+            InformationalChecks("LIN-");
+        }
+        _html.Append("<h2>").Append(E(T("findingsAndCoverage"))).Append("</h2>\n");
         Findings();
         Decisions();
         OtherChanges();
         Unavailable();
         CoverageSection();
-        _html.Append("<h2>").Append(E(T("windows"))).Append("</h2>\n<p>").Append(E(T("windowsNone"))).Append("</p>\n</main>\n<footer>\n<p>")
+        _html.Append("</main>\n<footer>\n<p>")
             .Append(E(T("footer"))).Append("</p>\n");
         if (_s.DetailsExpired)
         {
@@ -114,7 +139,7 @@ public sealed class ReportHtml
         var fixedCount = _s.Events.Count(e => e.EventType == "resolved" && e.Cause == "source_change");
         _html.Append("<section class=\"summary\" aria-label=\"").Append(E(T("summary"))).Append("\">\n");
         Card(T("openCritical"), _s.OpenAtEnd.Count(o => o.Severity == "critical").ToString(CultureInfo.InvariantCulture),
-            _s.OpenAtEnd.Any(o => o.Severity == "critical") ? "bad" : "good");
+            _s.OpenAtEnd.Any(o => o.Severity == "critical") ? "bad" : "");
         Card(T("openWarning"), _s.OpenAtEnd.Count(o => o.Severity == "warning").ToString(CultureInfo.InvariantCulture), "");
         Card(T("newFindings"), newCount.ToString(CultureInfo.InvariantCulture), "");
         Card(T("fixed"), fixedCount.ToString(CultureInfo.InvariantCulture), "");
@@ -127,6 +152,36 @@ public sealed class ReportHtml
         _html.Append("<div class=\"card ").Append(tone).Append("\"><div class=\"value\">").Append(E(value))
             .Append("</div><div class=\"label\">").Append(E(label)).Append("</div></div>\n");
 
+    private void InformationalChecks(string prefix)
+    {
+        var rows = (_s.InformationalChecks ?? []).Where(r => r.CheckId.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+        if (rows.Count == 0) return;
+        _html.Append("<section class=\"informational-checks\"><h3>").Append(E(T("informationalChecks")))
+            .Append("</h3><p class=\"note\">").Append(E(T("informationalNote"))).Append("</p>\n");
+        foreach (var group in rows.GroupBy(r => r.CheckId).OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            var titleKey = "information." + group.Key;
+            var title = ReportTexts.Has(titleKey) ? T(titleKey) : T("col.check");
+            _html.Append("<h4>").Append(E(title)).Append(" <span class=\"id\">")
+                .Append(E(group.Key)).Append("</span></h4><ul class=\"information-list\">\n");
+            foreach (var row in group)
+            {
+                _html.Append("<li><p><strong>").Append(E(SubjectText(row.Subject))).Append("</strong></p><p class=\"note\">")
+                    .Append(E(T("measuredAt"))).Append(": ").Append(E(Time(row.ObservedAt)))
+                    .Append("</p><p>").Append(E(row.Explanation)).Append("</p>\n");
+                if (row.Facts is { Count: > 0 })
+                {
+                    _html.Append("<dl class=\"facts information-facts\">");
+                    foreach (var fact in row.Facts) Pair(fact.Label, fact.Value);
+                    _html.Append("</dl>\n");
+                }
+                _html.Append("</li>\n");
+            }
+            _html.Append("</ul>\n");
+        }
+        _html.Append("</section>\n");
+    }
+
     private void Connection()
     {
         var c = _s.Connection;
@@ -134,8 +189,8 @@ public sealed class ReportHtml
         Pair(T("connection"), T("connection." + c.Status));
         if (c.TenantId is not null)
         {
-            Pair(T("tenant"), string.Join(" · ", new[] { c.DisplayName, c.PrimaryDomain, c.TenantId.ToString() }
-                .Where(v => !string.IsNullOrEmpty(v))));
+            var name = string.Join(" · ", new[] { c.DisplayName, c.PrimaryDomain }.Where(v => !string.IsNullOrEmpty(v)));
+            Pair(T("tenant"), name.Length == 0 ? T("wholeTenant") : name);
         }
         Pair(T("entraP1"), c.EntraP1 switch { true => T("yes"), false => T("no"), null => T("unknownValue") });
         Pair(T("lastCollection"), Time(c.LastCollectedAt));
@@ -305,7 +360,10 @@ public sealed class ReportHtml
                 .Append("</th><th class=\"num\">").Append(E(T("col.count"))).Append("</th></tr></thead>\n<tbody>\n");
             foreach (var u in _s.Unavailable)
             {
-                _html.Append("<tr><td>").Append(E(Texts.Title(u.CheckId, _lang))).Append(" <span class=\"id\">").Append(E(u.CheckId))
+                var infoTitle = "information." + u.CheckId;
+                var title = _s.Coverage.Rows.Any(r => r.CheckId == u.CheckId && r.Category == "informational") && ReportTexts.Has(infoTitle)
+                    ? T(infoTitle) : Texts.Title(u.CheckId, _lang);
+                _html.Append("<tr><td>").Append(E(title)).Append(" <span class=\"id\">").Append(E(u.CheckId))
                     .Append("</span></td><td>").Append(E(T("reason." + (u.ReasonCode ?? "none")))).Append("</td><td class=\"num\">")
                     .Append(u.Count).Append("</td></tr>\n");
             }
@@ -347,7 +405,14 @@ public sealed class ReportHtml
         Pair(T("countNotApplicable"), c.NotApplicable.ToString(CultureInfo.InvariantCulture));
         Pair(T("countNotConfigured"), c.NotConfigured.ToString(CultureInfo.InvariantCulture));
         Pair(T("measuredAt"), Time(c.At));
-        Pair(T("source"), "Microsoft Graph");
+        var sources = new List<string>();
+        var ids = _s.Coverage.Rows.Select(r => r.CheckId).Concat(_s.CheckIds).ToArray();
+        if (_s.Connection.Status != "not_connected" || ids.Any(id => id.StartsWith("M365-", StringComparison.Ordinal))) sources.Add("Microsoft Graph");
+        if (ids.Any(id => id.StartsWith("WIN-", StringComparison.Ordinal))) sources.Add(T("source.windows"));
+        if (ids.Any(id => id.StartsWith("MAC-", StringComparison.Ordinal))) sources.Add(T("source.macos"));
+        if (ids.Any(id => id.StartsWith("LIN-", StringComparison.Ordinal))) sources.Add(T("source.linux"));
+        if (ids.Any(id => id.StartsWith("SYS-", StringComparison.Ordinal))) sources.Add(T("source.server"));
+        Pair(T("source"), sources.Count == 0 ? T("noData") : string.Join("; ", sources));
         _html.Append("</dl>\n<p class=\"note\">").Append(E(T("coverageNote"))).Append("</p>\n</section>\n");
     }
 
@@ -381,14 +446,27 @@ public sealed class ReportHtml
         td.num, th.num { text-align: right; white-space: nowrap; }
         td.text { white-space: pre-line; }
         tr.warn td { color: var(--warn); }
-        .id { color: var(--muted); font-size: 11px; white-space: nowrap; }
+        .id { color: var(--muted); font-size: 12px; white-space: nowrap; }
         .sev { font-weight: 600; white-space: nowrap; }
         .sev-critical { color: var(--bad); }
         .sev-warning { color: var(--warn); }
-        .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+        .tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+        .assessment-notice { padding: 16px; border: 1px solid var(--line); border-left: 4px solid var(--ink); background: var(--bg); }
+        .assessment-notice p { margin: 8px 0 0; }
+        .information-list { list-style: none; padding: 0; margin: 0 0 24px; }
+        .information-list li { border-bottom: 1px solid var(--line); padding: 12px 0; break-inside: avoid; }
+        .information-list p { margin: 0 0 4px; overflow-wrap: anywhere; }
+        dl.information-facts { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 4px 16px; margin-top: 8px; }
         .none, .note { color: var(--muted); margin: 2px 0 8px; }
         footer { margin-top: 36px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
         @page { size: A4; margin: 15mm; }
+        @media (max-width: 600px) {
+          dl.meta, dl.facts, dl.information-facts { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+          dd { margin-bottom: 8px; }
+          table { table-layout: fixed; }
+          th, td { padding: 4px; }
+          .id, .sev { white-space: normal; }
+        }
         @media print {
           body { max-width: none; padding: 0; font-size: 10pt; }
           .card { background: none; }

@@ -1,0 +1,22 @@
+[Unit]
+Description=Sikkerheit Hostinger test consistent encrypted backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+WorkingDirectory=/opt/sikkerheit
+Environment=SIKKERHEIT_IMAGE=sikkerheit-vps:hostinger-test-20261018
+Environment=SIKKERHEIT_COMPOSE_OVERRIDE=/opt/sikkerheit/infra/vps/compose.hostinger-test.yml
+Environment=GOMAXPROCS=1
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=75%
+MemoryMax=768M
+ExecStart=/usr/bin/python3 -I /opt/sikkerheit/tools/vps/backup.py --root /srv/sikkerheit-test --project sikkerheit-test --restic /opt/sikkerheit/bin/restic backup
+ExecStartPost=/usr/bin/python3 -I /opt/sikkerheit/tools/vps/check_backup.py --root /srv/sikkerheit-test
+TimeoutStartSec=2h
+StandardOutput=journal
+StandardError=journal

@@ -1,8 +1,36 @@
 # Разработка Sikkerheit
 
-Текущий комплект — 0.3.2. [Итоговое ревью и проверки](../reports/2026-10-17-release-0.3.2-review.md); [готовность к пилоту](pilot-readiness.md).
+Windows 10 x64: [отдельный обычный пользователь — 10/10 checks и 8/8 отказов](../reports/2026-10-24-windows10-standard-user-session.md), [runbook](windows-standard-user-session.md). Настоящий primary user process/Medium без impersonation/restricted token, независимый CIM Batch4/NTLM proof. Удалены temporary accounts/profiles/hives/tasks/keys/MSI, baseline/SSH/boot сохранены; reboot не выполнялся. Это batch logon, GUI/RDP остаются отдельным испытанием.
+
+Windows 10 x64: [17/17 access/log/native recovery checks](../reports/2026-10-24-windows10-security-lab.md), [runbook](windows-security-lab.md) — 8 реальных отказов под ограниченным thread token, три live audit канала без утечек canaries/SID, настоящий COM/WMI timeout → original worker exit1 → SCM61,69s. Без reboot; baseline/SSH/очистка семи staging и Mac ingress подтверждены. Отдельный непривилегированный logon и другие Windows этим результатом не квалифицируются.
+
+Windows x64: [3 сценария/19 checks passed](../reports/2026-10-24-windows-x64-vps-resilience.md), [runbook](windows-vps-resilience-lab.md) — непустая очередь/SCM64,46s, registered MSI upgrade0.3.3→synthetic0.3.4, post-commit потеря receipt/exact duplicate/FIFO retry. Три unique batches/72 observations; network revoke/cleanup без fallback, Windows baseline[], company/27neighbors preserved, own ingress закрыт. PS5.1 lab reader исправлен и проверен native; production code не менялся.
+
+Windows10Pro22H2/19045.6466 x64: [установленный LocalSystem агент → действующий VPS, 13/13](../reports/2026-10-24-windows-v2-vps-backend.md), [runbook](windows-vps-v2-lab.md). SCM сам восстановил службу после kill за64,09s; v2/24 capabilities, два пакета/48 observations, сетевой revoke и очистка подтверждены. Identity/ключи сохранены, Windows baseline совпал, компания/27 соседей VPS сохранены; временные установка и ingress удалены. [Матрица других Windows и границы квалификации](agent-windows-verification.md).
+
+Backend VPS обновлён до candidate05/schema0008; installed macOS v2/MAC-001…010 подтверждены: [протокол 11/11 +20/20 OS comparisons, два пакета/20 observations](../reports/2026-10-24-macos-v2-vps-backend.md), [runbook](macos-vps-v2-lab.md). SIGKILL/recovery, реальные capabilities и сетевой отзыв/очистка прошли; новый backend остаётся, временный ingress/mini установка удалены. Company hashes совпали; parallel neighbor drift описан в протоколе. Итоговый encrypted B2 backup `2e65b28f…` verified после отдельного разрешения владельца, company monitor issues=[]; независимое полное восстановление этой копии не повторялось.
+
+Регистрация и доставка из установленного macOS-агента на действующий VPS подтверждены: [протокол 11/11, 2 пакета/16 observations](../reports/2026-10-24-macos-mini-vps-backend.md), [runbook](macos-vps-backend-lab.md). Tailnet HTTPS, v1/MAC-001…008, SIGKILL/recovery и сетевой отзыв; temporary ingress и mini установка удалены, компания/27 соседей сохранены. VPS v2/MAC-009/010 и public ingress остаются отдельными gates.
+
+Регистрация и доставка из установленного macOS launchd-агента на изолированный HTTPS API/PostgreSQL — [инструкция](macos-installed-backend-lab.md), [протокол 16/16 + backend 1/1](../reports/2026-10-23-macos-mini-backend.md). Потерянный ответ/SIGKILL/retry, два native скана и сетевой отзыв подтверждены; production/MDM/signing/soak остаются отдельными gates.
+
+Предпросмотр влияния политики, качество сбора, capabilities v2/v1 и расширенные короткие тесты — [advanced-expansion.md](advanced-expansion.md), [протокол 2026-10-23](../reports/2026-10-23-advanced-expansion.md). Нативные доказательства привязаны к frozen payload/SHA; installed-service/MDM gates перечислены отдельно.
+
+## Организационный пакет проверок
+
+Охват, резервные копии/restore, приложения и почта — [инструкция](organization-assurance.md), [протокол](../reports/2026-10-20-organization-assurance.md). Source snapshots привязаны к организации и остаются приватными. Выбран Acronis через Atera: [подготовка read-only API](acronis-readonly.md), [статус](../reports/2026-10-20-acronis-readonly.md); подписка и подключение пока не активированы.
+
+## Дополнительные проверки и Atera PSA
+
+[12 направлений, источники, настройки, допуск и откат](security-expansion.md). Рабочие контракты добавляют WIN-015…023/M365-008…010 и организационный PSA outbox. [Локальные результаты](../reports/2026-10-20-security-expansion.md). Нативная Windows/API квалификация остаётся отдельной, новые consent/реальные заявки не выполнялись.
+
+Расширение Windows-проверок в рабочих 0.3.3: WIN-012…014 (TPM 2.0, RDP/NLA, SMBv1 server), [включение, совместимость и нативная приёмка](windows-check-extension.md). Сборщики — `ExtendedWindowsCollectors.cs` / `Windows/ExtendedWindowsReaders.cs`, правила — `ExtendedWindowsRules.cs`; информационный режим по умолчанию.
+
+Выпущенный комплект — 0.3.2; рабочие исходники — 0.3.3 (нативная Windows 11 ARM64). [Лаборатория Fusion и отдельные проверки x64](windows-arm64-lab.md). [Итоговое ревью и проверки](../reports/2026-10-17-release-0.3.2-review.md); [готовность к пилоту](pilot-readiness.md).
 
 Код сервиса — в `src/`, тесты — в `tests/`, портал — в `src/Portal`, инфраструктура — в `infra/`, контракт — в `development-package/specs` (файлы встроены в сборку `Sikkerheit.Contracts`, типы портала генерируются из `openapi.json`).
+
+Для самостоятельного размещения подготовлен отдельный Production-профиль `Vps`: [развёртывание, защита и backup/restore](vps-deployment.md), [локальный протокол](../reports/2026-10-18-vps-preparation.md). Azure-профиль сохранён. Entra/Graph остаются нужны; software keys требуют явного принятия, журнал — независимого S3 Object Lock COMPLIANCE, backup — offsite и реальной проверки восстановления.
 
 ## Инструменты
 
@@ -140,3 +168,11 @@ Identity: в Azure (задан `SecurityLog:ContainerUri`) журнал безо
 - CI: задание `rmm` (ubuntu) и `rmm-windows` (windows-latest, не блокирует: те же тесты в Windows PowerShell 5.1).
 
 Общая библиотека политик, переносимые поля, выбор клиентов и безопасное повторное применение — [shared-policy-templates.md](shared-policy-templates.md). Новая миграция 0004; ключи и production-зависимости не добавляются.
+
+Дополнительная подготовка после 0.3.2: [обновление базы, сквозная репетиция, SBOM и кандидат сервиса](offline-pilot-completion.md).
+
+Выпуск агента без платного упаковщика: [agent-release.md](agent-release.md). Реальные семь суток автономной работы: [agent-seven-day-soak.md](agent-seven-day-soak.md).
+
+## macOS
+
+[Нативный агент macOS](macos-agent.md): восемь MAC-checkIds, ARM64/Intel PKG, Keychain, launchd и самостоятельный гейт системной приёмки. `tools/macos/` содержит сборщик pkgbuild, safeguards tests и явно запускаемый владельцем root lifecycle lab. Базовый system lifecycle lab не регистрирует устройство; отдельные enrollment/VPS helpers и их результаты перечислены выше.

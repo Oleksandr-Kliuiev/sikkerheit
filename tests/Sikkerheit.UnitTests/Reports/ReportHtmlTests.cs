@@ -76,6 +76,58 @@ public sealed class ReportHtmlTests
         Assert.Equal(["M365-999"], ReportHtml.MissingTranslations(Snapshot("nn", checkId: "M365-999")));
     }
 
+    [Theory]
+    [InlineData("nb", "Vurdering av Microsoft 365 er slått av")]
+    [InlineData("nn", "Vurdering av Microsoft 365 er slått av")]
+    [InlineData("en", "Microsoft 365 assessment is disabled")]
+    public void Informational_details_are_visible_without_turning_facts_into_results(string language, string notice)
+    {
+        var snapshot = Snapshot(language) with {
+            M365AssessmentDisabled = true,
+            InformationalChecks = Enumerable.Range(1, 6).Select(n => new ReportInformation($"M365-00{n}",
+                new ReportSubject("user", "internal-key", "<script>test</script>\u202E"), End.AddHours(-3),
+                "Recorded <b>fact</b>, no assessment")).ToList(),
+        };
+        var html = ReportHtml.Render(snapshot);
+        Assert.Contains(notice, html, StringComparison.Ordinal);
+        Assert.All(snapshot.InformationalChecks, row => Assert.Contains(row.CheckId, html, StringComparison.Ordinal));
+        Assert.Contains("Recorded &lt;b&gt;fact&lt;/b&gt;, no assessment", html, StringComparison.Ordinal);
+        var informationalSection = html.Split("<section class=\"informational-checks\">")[1].Split("</section>")[0];
+        Assert.Contains(ReportTexts.Get("information.M365-004", language), informationalSection, StringComparison.Ordinal);
+        Assert.DoesNotContain("Eldre autentisering er ikke blokkert", informationalSection, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("\u202E", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("class=\"card good\"", html, StringComparison.Ordinal);
+        Assert.Contains("sev-critical", html, StringComparison.Ordinal); // Earlier findings remain visible.
+        Assert.Empty(ReportHtml.MissingTranslations(snapshot));
+        Assert.Equal(2, ReportSnapshot.CurrentVersion);
+        var output = Environment.GetEnvironmentVariable("SIKKERHEIT_INFORMATIONAL_REPORT_ROOT");
+        if (output is not null) File.WriteAllText(Path.Combine(output, "m365-" + language + ".html"), html);
+    }
+
+    [Fact]
+    public void Old_snapshots_and_mixed_assessment_do_not_claim_assessment_is_disabled()
+    {
+        foreach (var disabled in new bool?[] { null, false })
+        {
+            var snapshot = Snapshot("en") with { SnapshotVersion = 1, M365AssessmentDisabled = disabled };
+            Assert.DoesNotContain("Microsoft 365 assessment is disabled", ReportHtml.Render(snapshot), StringComparison.Ordinal);
+        }
+        var information = new ReportInformation("M365-999", new ReportSubject("tenant", "id", null), End, "Unknown");
+        Assert.Equal(["M365-999"], ReportHtml.MissingTranslations(Snapshot("en") with { InformationalChecks = [information] }));
+    }
+
+    [Fact]
+    public void Stored_version_one_snapshot_without_the_new_fields_still_renders()
+    {
+        var node = System.Text.Json.JsonSerializer.SerializeToNode(Snapshot("en") with { SnapshotVersion = 1 })!.AsObject();
+        node.Remove("InformationalChecks"); node.Remove("M365AssessmentDisabled");
+        var old = System.Text.Json.JsonSerializer.Deserialize<ReportSnapshot>(node.ToJsonString())!;
+        Assert.Null(old.InformationalChecks);
+        Assert.Null(old.M365AssessmentDisabled);
+        Assert.Contains("Security report", ReportHtml.Render(old), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Labels_cover_every_closed_value_the_report_shows()
     {

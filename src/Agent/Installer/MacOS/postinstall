@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+[ "${3:-/}" = / ] && [ "$(id -u)" = 0 ] || exit 1
+base='/Library/Application Support/Sikkerheit/Agent'
+expected=$(/bin/cat "$base/bin/candidate-architecture")
+arm=$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null || /usr/bin/printf 0)
+if [ "$arm" = 1 ]; then [ "$expected" = osx-arm64 ]; else [ "$expected" = osx-x64 ]; fi
+[ ! -L "$base/data" ] || exit 1
+/bin/mkdir -p "$base/data"
+/usr/sbin/chown root:wheel "$base" "$base/bin" "$base/data"
+/bin/chmod 755 "$base" "$base/bin"
+/bin/chmod 700 "$base/data"
+/usr/sbin/chown root:wheel /Library/LaunchDaemons/no.vardahei.sikkerheit.agent.plist
+/bin/chmod 644 /Library/LaunchDaemons/no.vardahei.sikkerheit.agent.plist
+/bin/launchctl bootstrap system /Library/LaunchDaemons/no.vardahei.sikkerheit.agent.plist
+/bin/launchctl print system/no.vardahei.sikkerheit.agent >/dev/null

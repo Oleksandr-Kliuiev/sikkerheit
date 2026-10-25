@@ -80,7 +80,7 @@ function DevicesCard({ organization }: { organization: Organization }) {
                   <th scope="row" className="wrap">
                     <button type="button" className="link-button" onClick={() => setSelected(device.id)}>
                       {device.displayName}
-                    </button>
+                    </button> <span className="muted">{device.platform === 'macos' ? 'macOS' : device.platform === 'linux' ? 'Linux' : 'Windows'}</span>
                   </th>
                   <td>
                     <Badge tone={deviceTone(device)}>{t(`deviceStatus.${device.status}`)}</Badge>
@@ -150,7 +150,7 @@ function DeviceDialog({ device, organization, onClose }: { device: Device; organ
   const active = device.status === 'active';
   const decisions = decisionsFor(device.identityConflict);
   return (
-    <Dialog open onClose={onClose} wide title={device.displayName}
+    <Dialog open onClose={onClose} wide title={`${device.displayName} · ${device.platform === 'macos' ? 'macOS' : device.platform === 'linux' ? 'Linux' : 'Windows'}`}
       footer={<Button onClick={onClose}>{t('common.close')}</Button>}>
       <Facts
         items={[

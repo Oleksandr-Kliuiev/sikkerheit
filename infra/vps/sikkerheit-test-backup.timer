@@ -1,0 +1,10 @@
+[Unit]
+Description=Sikkerheit Hostinger test daily backup (enable after offsite acceptance)
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 UTC
+Persistent=true
+Unit=sikkerheit-test-backup.service
+
+[Install]
+WantedBy=timers.target

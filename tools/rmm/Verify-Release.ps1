@@ -4,10 +4,14 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [Parameter(Mandatory)][string]$PublisherCommonName,
     [Parameter(Mandatory)][string]$PublisherOrganization,
-    [string]$Directory = (Join-Path $PSScriptRoot '..\..\src\Agent\Installer\out')
+    [ValidateSet('x64', 'arm64')][string]$Architecture = 'x64',
+    [string]$Directory
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
+if (-not $Directory) { $Directory = Join-Path $PSScriptRoot ('..\..\src\Agent\Installer\out\' + $Architecture) }
+. (Join-Path $PSScriptRoot '..\..\src\Agent\Installer\Test-Payload.ps1')
+Assert-AgentPayload -Directory (Join-Path $Directory 'publish') -Architecture $Architecture
 
 # The standalone RMM uses the same DN rules: quoted/escaped commas, exactly one CN and one O, case-sensitive values.
 function Read-Subject([string]$Subject) {
@@ -45,6 +49,15 @@ foreach ($file in @($msi) + @($payload.FullName)) {
     }
     Read-Subject $signature.SignerCertificate.Subject
 }
+& (Join-Path $PSScriptRoot '..\..\src\Agent\Installer\Native\Test-Msi.ps1') -Path $msi -Architecture $Architecture -Version $Version
+$build = Get-Content ($msi + '.build.json') -Raw | ConvertFrom-Json
+if ($build.builder -ne 'sikkerheit-native-msi-v1' -or $build.architecture -ne $Architecture -or $build.version -ne $Version) { throw 'Native build provenance mismatch' }
+# The MSI hash changes when signed; retain the unsigned build hash and record the final signed hash below.
+foreach ($entry in $build.files) {
+    $full = [IO.Path]::GetFullPath((Join-Path (Join-Path $Directory 'publish') $entry.path))
+    $root = [IO.Path]::GetFullPath((Join-Path $Directory 'publish')) + [IO.Path]::DirectorySeparatorChar
+    if (-not $full.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -or (Get-FileHash $full).Hash.ToLowerInvariant() -ne $entry.sha256) { throw 'Packaged payload provenance mismatch' }
+}
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $database = $installer.OpenDatabase((Resolve-Path $msi).Path, 0)
 $view = $database.OpenView("SELECT Value FROM Property WHERE Property='ProductVersion'")
@@ -52,13 +65,21 @@ $view.Execute()
 $record = $view.Fetch()
 if ($record.StringData(1) -cne $Version) { throw 'MSI version does not match the approved candidate' }
 $view.Close()
+$template = [string]$database.SummaryInformation(0).Property(7)
+if ($template.Split(';')[0].ToLowerInvariant() -ne $Architecture) { throw 'MSI architecture does not match the approved candidate' }
+$dirty = @(git status --porcelain --untracked-files=normal -- src/Agent src/Sikkerheit.Contracts tools/rmm tools/release tools/windows-lab .github/workflows/agent-release.yml .github/workflows/agent-candidate.yml Directory.Build.props Directory.Packages.props global.json)
+if ($LASTEXITCODE -ne 0 -or $dirty.Count) { throw 'Commit the verified release inputs before signing a release candidate' }
 $commit = git rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot identify the source commit' }
 $manifest = [ordered]@{
     version = $Version
+    architecture = $Architecture
+    runtimeIdentifier = "win-$Architecture"
     sha256 = (Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash.ToLowerInvariant()
     publisherCommonName = $PublisherCommonName
     publisherOrganization = $PublisherOrganization
+    builder = $build.builder
+    unsignedMsiSha256 = $build.msiSha256
     sourceCommit = $commit
     createdAt = [DateTime]::UtcNow.ToString('o')
     status = 'candidate_requires_SP04_SP05_and_pilot_acceptance'

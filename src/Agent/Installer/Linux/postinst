@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+case "$1" in
+ configure|abort-upgrade)
+  umask 077
+  install -d -o root -g root -m 0700 /var/lib/sikkerheit-agent
+  if [ ! -e /var/lib/sikkerheit-agent/.package-owned ]; then
+   printf '%s\n' no.vardahei.sikkerheit.linux-agent > /var/lib/sikkerheit-agent/.package-owned
+  fi
+  systemctl daemon-reload
+  if [ -z "${2-}" ]; then
+   systemctl enable sikkerheit-agent.service
+   systemctl start sikkerheit-agent.service
+  elif [ -f /var/lib/sikkerheit-agent/.upgrade-running ] && [ ! -L /var/lib/sikkerheit-agent/.upgrade-running ]; then
+   running=$(cat /var/lib/sikkerheit-agent/.upgrade-running)
+   case "$running" in 0|1) ;; *) exit 1;; esac
+   rm -- /var/lib/sikkerheit-agent/.upgrade-running
+   if [ "$running" = 1 ]; then systemctl start sikkerheit-agent.service; fi
+  fi
+ ;;
+esac

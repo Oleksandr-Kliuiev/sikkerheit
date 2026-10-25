@@ -1,0 +1,187 @@
+{
+  "schemaVersion": "2.0",
+  "scanId": "11111111-1111-4111-8111-111111111111",
+  "sequence": 1,
+  "agentVersion": "0.1.0",
+  "policyVersion": 1,
+  "machineFingerprint": "9f2c4e6a8b0d1f3e5a7c9b1d3f5e7a9c0b2d4f6e8a1c3e5b7d9f0a2c4e6b8d0f",
+  "startedAt": "2026-10-14T10:00:00Z",
+  "completedAt": "2026-10-14T10:01:30Z",
+  "observations": [
+    {
+      "checkId": "LIN-001",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "totalBytes": 256000000000,
+        "freeBytes": 18000000000
+      }
+    },
+    {
+      "checkId": "LIN-002",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "enabled": true,
+        "coverage": "root_volume_only",
+        "technology": "luks"
+      }
+    },
+    {
+      "checkId": "LIN-003",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "ufwEnabled": true,
+        "firewalldRunning": null,
+        "coverage": "managed_services_only"
+      }
+    },
+    {
+      "checkId": "LIN-004",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "permitRootLogin": "prohibit-password",
+        "passwordAuthentication": false,
+        "publicKeyAuthentication": true,
+        "permitEmptyPasswords": false,
+        "maxAuthenticationTries": 6,
+        "coverage": "global_defaults_only"
+      }
+    },
+    {
+      "checkId": "LIN-005",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "periodicEnabled": true,
+        "updatePackageListsDays": 1,
+        "unattendedUpgradeDays": 1,
+        "upgradeTimerActive": true,
+        "upgradeTimerEnabled": true
+      }
+    },
+    {
+      "checkId": "LIN-006",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "apparmorEnabled": true,
+        "apparmorEnforcingProfiles": 10,
+        "selinuxMode": "disabled"
+      }
+    },
+    {
+      "checkId": "LIN-007",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "enabled": true,
+        "source": "efi_variable"
+      }
+    },
+    {
+      "checkId": "LIN-008",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "enabled": true,
+        "source": "timedatectl_ntp_synchronized"
+      }
+    },
+    {
+      "checkId": "LIN-009",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "kernelPointerRestriction": 2,
+        "dmesgRestricted": true,
+        "ptraceScope": 1,
+        "protectedHardlinks": true,
+        "protectedSymlinks": true
+      }
+    },
+    {
+      "checkId": "LIN-010",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "distributionId": "ubuntu",
+        "versionId": "24.04",
+        "kernelRelease": "6.8.0-generic",
+        "architecture": "x64"
+      }
+    },
+    {
+      "checkId": "LIN-011",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "count": 1,
+        "membershipScope": "direct_sudo_wheel_members",
+        "sudoGroupPresent": true,
+        "wheelGroupPresent": false
+      }
+    },
+    {
+      "checkId": "LIN-012",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "auditdRunning": null,
+        "journalStorage": "auto",
+        "persistentJournalDirectory": true,
+        "coverage": "service_configuration"
+      }
+    }
+  ]
+}

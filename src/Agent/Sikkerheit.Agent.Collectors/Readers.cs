@@ -130,4 +130,8 @@ public sealed record WindowsReaders(
     IJoinReader Join,
     IOsInventoryReader OsInventory,
     IMachineIdentityReader MachineIdentity,
-    IOsVolumeResolver OsVolume);
+    IOsVolumeResolver OsVolume,
+    ITpmReader Tpm,
+    IRdpSecurityReader RdpSecurity,
+    ISmb1ServerReader Smb1Server,
+    IWindowsSecurityFactsReader SecurityFacts);

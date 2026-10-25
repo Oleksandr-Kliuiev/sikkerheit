@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { post } from '../api/client';
 import { useOrganizations } from '../api/hooks';
 import type { Organization } from '../api/types';
-import { Badge, Button, Dialog, Empty, ErrorMessage, Field, Loading } from '../components/ui';
+import { Badge, Button, Dialog, Empty, ErrorMessage, Field, Loading, Notice } from '../components/ui';
 import { useI18n, type Language } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
 import { formatDateTime, formatPercent } from '../lib/format';
@@ -37,6 +37,9 @@ export function OrganizationsPage() {
       {organizations.isPending && <Loading />}
       <ErrorMessage error={organizations.error} onRetry={() => void organizations.refetch()} />
       {organizations.data && items.length === 0 && <Empty>{t('orgs.empty')}</Empty>}
+      {items.length > 0 && (
+        <Notice>{t('orgs.assessmentHelp')}</Notice>
+      )}
       {items.length > 0 && (
         <div className="table-wrap">
           <table className="table">

@@ -29,7 +29,7 @@ def main():
     checks = api['components']['schemas']['PolicyConfiguration']['properties']['checks']['properties']
     constraints = {cid: {'modes': ['informational'] if cid in DEFERRED_IDS else check['properties']['assessmentMode'].get('enum',
                          [check['properties']['assessmentMode'].get('const')]),
-                        'parameters': {name: {key: value[key] for key in ['minimum', 'maximum'] if key in value}
+                        'parameters': {name: {key: value[key] for key in ['minimum', 'maximum', 'maxItems', 'items'] if key in value}
                                        for name, value in check['properties']['parameters']['properties'].items()}}
                    for cid, check in checks.items()}
     metadata = json.dumps({'scopes': SCOPES, 'protectedParameters': PROTECTED, 'constraints': constraints}, indent=2) + '\n'

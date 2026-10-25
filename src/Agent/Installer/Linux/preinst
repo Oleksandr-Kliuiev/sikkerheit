@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+[ "$(id -u)" = 0 ] || exit 1
+[ "$(dpkg --print-architecture)" = '@ARCH@' ] || { echo 'Use the native Linux package' >&2; exit 1; }
+for path in /opt /var/lib /usr/lib/systemd/system; do
+ [ -d "$path" ] && [ ! -L "$path" ] && [ "$(stat -c %u "$path")" = 0 ] || exit 1
+ [ -z "$(find "$path" -maxdepth 0 -perm /022 -print)" ] || exit 1
+done
+for path in /opt/sikkerheit /opt/sikkerheit/agent /var/lib/sikkerheit-agent; do
+ [ ! -L "$path" ] || exit 1
+ if [ -e "$path" ]; then
+  [ -d "$path" ] && [ "$(stat -c %u "$path")" = 0 ] || exit 1
+  [ -z "$(find "$path" -maxdepth 0 -perm /022 -print)" ] || exit 1
+ fi
+done
+if [ -d /var/lib/sikkerheit-agent ]; then
+ [ -f /var/lib/sikkerheit-agent/.package-owned ] && [ ! -L /var/lib/sikkerheit-agent/.package-owned ] || exit 1
+ [ "$(cat /var/lib/sikkerheit-agent/.package-owned)" = no.vardahei.sikkerheit.linux-agent ] || exit 1
+fi
+if [ -e /opt/sikkerheit/agent ] || [ -e /usr/lib/systemd/system/sikkerheit-agent.service ]; then
+ [ -f /var/lib/sikkerheit-agent/.package-owned ] || exit 1
+fi
+case "$1" in
+ upgrade)
+  umask 077
+  if [ ! -e /var/lib/sikkerheit-agent/.upgrade-running ]; then
+   if systemctl is-active --quiet sikkerheit-agent.service; then
+    printf '1\n' > /var/lib/sikkerheit-agent/.upgrade-running
+    systemctl stop sikkerheit-agent.service
+   else printf '0\n' > /var/lib/sikkerheit-agent/.upgrade-running
+   fi
+  fi
+ ;;
+esac

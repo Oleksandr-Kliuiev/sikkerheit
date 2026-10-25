@@ -5,7 +5,12 @@ checks, Graph permissions, Problem.code with agent actions, Assessment.reasonCod
 agent states and portal role sets. Counts are never hard-coded elsewhere.
 """
 
-CATALOG_VERSION = '0.3.2'
+CATALOG_VERSION = '0.3.3'
+from contract_security_expansion import CLOUD_CHECKS, CLOUD_IDS, WINDOWS_CHECKS, WINDOWS_IDS as SECURITY_WINDOWS_IDS, MODULES
+from contract_assurance import APP_CHECKS, APP_IDS, ORG_CHECKS, ORG_IDS
+from contract_pilot_expansion import WINDOWS_CHECK, MAC_CHECKS, IDS as PILOT_IDS
+from contract_linux import CHECKS as LINUX_CHECKS, IDS as LINUX_IDS, INFORMATIONAL as LINUX_INFORMATIONAL
+CLOUD_IDS = CLOUD_IDS + APP_IDS
 
 # checkId, name, phase, defaultAssessmentMode, source, subjectType
 CHECKS = [
@@ -16,6 +21,8 @@ CHECKS = [
     ('M365-005', 'global_admin_count', 'P1', 'assessed', 'graph', 'tenant'),
     ('M365-006', 'user_app_consent', 'P1', 'assessed', 'graph', 'tenant'),
     ('M365-007', 'inactive_accounts', 'P1', 'informational', 'graph', 'user'),
+    *CLOUD_CHECKS,
+    *APP_CHECKS,
     ('WIN-001', 'disk_space', 'P2', 'assessed', 'agent', 'volume'),
     ('WIN-002', 'bitlocker_protection', 'P2', 'assessed', 'agent', 'volume'),
     ('WIN-003', 'antivirus_state', 'P2', 'informational', 'agent', 'device'),
@@ -27,19 +34,38 @@ CHECKS = [
     ('WIN-009', 'secure_boot', 'P2', 'assessed', 'agent', 'device'),
     ('WIN-010', 'entra_device_join', 'P2', 'informational', 'agent', 'device'),
     ('WIN-011', 'os_inventory', 'P2', 'informational', 'agent', 'device'),
+    ('WIN-012', 'tpm_state', 'P2', 'informational', 'agent', 'device'),
+    ('WIN-013', 'rdp_network_authentication', 'P2', 'informational', 'agent', 'device'),
+    ('WIN-014', 'smb1_server', 'P2', 'informational', 'agent', 'device'),
+    *WINDOWS_CHECKS,
+    WINDOWS_CHECK,
+    ('MAC-001', 'mac_disk_space', 'P2', 'assessed', 'agent', 'device'),
+    ('MAC-002', 'filevault_protection', 'P2', 'assessed', 'agent', 'device'),
+    ('MAC-003', 'mac_firewall', 'P2', 'assessed', 'agent', 'device'),
+    ('MAC-004', 'gatekeeper', 'P2', 'assessed', 'agent', 'device'),
+    ('MAC-005', 'system_integrity_protection', 'P2', 'assessed', 'agent', 'device'),
+    ('MAC-006', 'mac_update_settings', 'P2', 'informational', 'agent', 'device'),
+    ('MAC-007', 'mac_local_admin_count', 'P2', 'informational', 'agent', 'device'),
+    ('MAC-008', 'mac_os_inventory', 'P2', 'informational', 'agent', 'device'),
+    *MAC_CHECKS,
+    *LINUX_CHECKS,
     ('SYS-001', 'agent_freshness', 'P2', 'informational', 'server', 'device'),
     ('SYS-002', 'os_support_status', 'P2', 'assessed', 'server', 'device'),
     ('SYS-003', 'os_patch_level', 'P2', 'assessed', 'server', 'device'),
+    *ORG_CHECKS,
 ]
 CHECK_IDS = [c[0] for c in CHECKS]
 GRAPH_IDS = [c[0] for c in CHECKS if c[4] == 'graph']
 AGENT_IDS = [c[0] for c in CHECKS if c[4] == 'agent']
 SERVER_IDS = [c[0] for c in CHECKS if c[4] == 'server']
-WINDOWS_IDS = AGENT_IDS + SERVER_IDS
-SUBJECT_TYPES = ['tenant', 'user', 'device', 'volume']
+MAC_IDS = [cid for cid in AGENT_IDS if cid.startswith('MAC-')]
+WINDOWS_IDS = [cid for cid in AGENT_IDS if cid.startswith('WIN-')] + [cid for cid in SERVER_IDS if cid not in ORG_IDS]
+SUBJECT_TYPES = ['tenant', 'user', 'device', 'volume', 'organization']
 VOLUME_IDS = [c[0] for c in CHECKS if c[5] == 'volume' and c[4] == 'agent']
 GRAPH_SUBJECTS = {c[0]: c[5] for c in CHECKS if c[4] == 'graph'}
-ALWAYS_INFORMATIONAL = ['WIN-011', 'SYS-001']
+ALWAYS_INFORMATIONAL = ['WIN-011', 'WIN-015', 'SYS-001', 'MAC-006', 'MAC-007', 'MAC-008', 'MAC-010'] + LINUX_INFORMATIONAL
+EXTENDED_WINDOWS_IDS = ['WIN-012', 'WIN-013', 'WIN-014'] + SECURITY_WINDOWS_IDS + ['WIN-024']
+OPTIONAL_CHECK_IDS = EXTENDED_WINDOWS_IDS + CLOUD_IDS + ORG_IDS + ['MAC-009', 'MAC-010'] + LINUX_IDS
 
 # Application permissions of the multi-tenant Graph app (04 «Права Graph»): read-only, the first consent of P1.
 # AuditLog.Read.All (sign_in_activity, M365-007) is deferred: it comes only with a new rule version and re-consent.
@@ -82,7 +108,7 @@ MFA_METHOD_KINDS = ['microsoft_authenticator', 'fido2', 'windows_hello_for_busin
                     'software_oath', 'hardware_oath', 'phone', 'external']
 # Modules of an M365 collection run and their capability statuses (03 «Возможности подключения»).
 GRAPH_MODULES = ['tenant', 'licenses', 'users', 'auth_methods', 'roles', 'security_defaults',
-                 'conditional_access', 'authorization_policy', 'sign_in_activity', 'per_user_mfa']
+                 'conditional_access', 'authorization_policy', 'sign_in_activity', 'per_user_mfa'] + MODULES + ['application_governance']
 # Checks of the catalog that are not collected yet and their modules (03 «Правило M365-007»): the module is always
 # skipped and a run has no observations of the check. M365-007 waits for AuditLog.Read.All and re-consent.
 DEFERRED_IDS = ['M365-007']

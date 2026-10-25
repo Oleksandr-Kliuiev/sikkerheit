@@ -18,11 +18,12 @@ public sealed record FailedRunCount(Guid OrganizationId, string? FailureCode, in
 public static class CollectionRuns
 {
     /// <summary>The completed and partial runs of the scope's organization.</summary>
-    public static async Task<IReadOnlyList<ProjectionRun>> ProjectionRunsAsync(DbScope scope, CancellationToken ct)
+    public static async Task<IReadOnlyList<ProjectionRun>> ProjectionRunsAsync(DbScope scope, CancellationToken ct, int take = int.MaxValue)
     {
         var org = scope.OrganizationId!.Value;
         return await scope.Db.CollectionRuns.AsNoTracking()
             .Where(r => r.OrganizationId == org && (r.State == "completed" || r.State == "partial"))
+            .OrderByDescending(r => r.CompletedAt).Take(take)
             .Select(r => new ProjectionRun(r.Id, r.CompletedAt, r.PolicyVersion)).ToListAsync(ct);
     }
 

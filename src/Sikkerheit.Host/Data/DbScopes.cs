@@ -63,6 +63,9 @@ public sealed class DbScopes(NpgsqlDataSource dataSource)
     public Task<DbScope> OrganizationSnapshotAsync(Guid organizationId, CancellationToken ct) =>
         OpenAsync(organizationId, readOnlyAll: false, ct, IsolationLevel.RepeatableRead);
 
+    public Task<DbScope> OrganizationReadSnapshotAsync(Guid organizationId, CancellationToken ct) =>
+        OpenAsync(organizationId, readOnlyAll: false, ct, IsolationLevel.RepeatableRead, readOnly: true);
+
     /// <summary>Read-all scope for the closed list of components in 02; the transaction is READ ONLY.</summary>
     public Task<DbScope> ReadAllAsync(CancellationToken ct) => OpenAsync(null, readOnlyAll: true, ct);
 
@@ -70,16 +73,21 @@ public sealed class DbScopes(NpgsqlDataSource dataSource)
     public Task<DbScope> PlatformAsync(CancellationToken ct) => OpenAsync(null, readOnlyAll: false, ct);
 
     private async Task<DbScope> OpenAsync(Guid? organizationId, bool readOnlyAll, CancellationToken ct,
-        IsolationLevel isolation = IsolationLevel.ReadCommitted)
+        IsolationLevel isolation = IsolationLevel.ReadCommitted, bool readOnly = false)
     {
         var connection = await dataSource.OpenConnectionAsync(ct);
         try
         {
             var transaction = await connection.BeginTransactionAsync(isolation, ct);
+            if (readOnly)
+            {
+                await using var command = new NpgsqlCommand("set transaction read only", connection, transaction);
+                await command.ExecuteNonQueryAsync(ct);
+            }
             if (readOnlyAll)
             {
-                await using var readOnly = new NpgsqlCommand("set transaction read only", connection, transaction);
-                await readOnly.ExecuteNonQueryAsync(ct);
+                await using var readAllCommand = new NpgsqlCommand("set transaction read only", connection, transaction);
+                await readAllCommand.ExecuteNonQueryAsync(ct);
                 await using var all = new NpgsqlCommand("select app.set_scope_all()", connection, transaction);
                 await all.ExecuteNonQueryAsync(ct);
             }

@@ -18,5 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <EmbeddedResource Include="../../tools/windows-lab/synthetic/windows-scenarios.json" LogicalName="SyntheticWindowsDataset.json" />
+    <EmbeddedResource Include="../../development-package/examples/scan-batch-macos.json" LogicalName="MacReportExample.json" />
   </ItemGroup>
 </Project>

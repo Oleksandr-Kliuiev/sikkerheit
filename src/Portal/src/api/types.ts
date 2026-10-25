@@ -1,6 +1,8 @@
 import type { components } from './schema';
 
 type Schemas = components['schemas'];
+export type PolicyImpact = Schemas['PolicyImpact'];
+export type CollectionQuality = Schemas['CollectionQuality'];
 
 export type Organization = Schemas['Organization'];
 export type OrganizationOverview = Schemas['OrganizationOverview'];

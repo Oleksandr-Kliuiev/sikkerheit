@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+if [ "$1" = purge ] && [ -e /var/lib/sikkerheit-agent ]; then
+ d=/var/lib/sikkerheit-agent
+ [ -d "$d" ] && [ ! -L "$d" ] && [ "$(stat -c %u "$d")" = 0 ] && [ "$(stat -c %a "$d")" = 700 ] || exit 1
+ [ -f "$d/.package-owned" ] && [ ! -L "$d/.package-owned" ] || exit 1
+ [ "$(cat "$d/.package-owned")" = no.vardahei.sikkerheit.linux-agent ] || exit 1
+ # Validate the entire directory before deleting any entry. Unknown data is preserved for inspection.
+ for f in "$d"/* "$d"/.[!.]* "$d"/..?*; do
+  [ -e "$f" ] || [ -L "$f" ] || continue
+  [ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c %u "$f")" = 0 ] || exit 1
+  case "$(basename "$f")" in
+   agent.db|agent.db-wal|agent.db-shm|agent.db-journal|installation.id|enrollment.key|enrollment.key.linux|enrollment.key.linux.tmp|device-key.pkcs8|enrollment-aes.key|.service.lock|.package-owned|.upgrade-running) ;;
+   *) echo 'Unknown agent data preserved' >&2; exit 1;;
+  esac
+ done
+ for f in "$d"/* "$d"/.[!.]* "$d"/..?*; do
+  [ -e "$f" ] || continue
+  rm -- "$f"
+ done
+ rmdir -- "$d"
+fi
+case "$1" in remove|purge|disappear) systemctl daemon-reload;; esac

@@ -6,6 +6,7 @@ public enum GraphLimit
     AuthMethods,
     ConditionalAccess,
     SignInActivity,
+    DefenderEndpoint,
 }
 
 /// <summary>Atomic quota reservations and server cooldowns, shared by all service instances.</summary>
@@ -25,6 +26,8 @@ internal sealed record GraphRateRule(string Key, int Capacity, TimeSpan Window)
             GraphLimit.AuthMethods => [new($"am:{tenant:N}", 5, TimeSpan.FromSeconds(10)), new("am:all", 122, TimeSpan.FromSeconds(10))],
             GraphLimit.ConditionalAccess => [new($"ca:{tenant:N}", 1, TimeSpan.FromSeconds(1))],
             GraphLimit.SignInActivity => [new("si:all", 10, TimeSpan.FromMinutes(1))],
+            GraphLimit.DefenderEndpoint => [new($"mde:{tenant:N}", 1, TimeSpan.FromSeconds(1)),
+                new($"mde-hour:{tenant:N}", 1000, TimeSpan.FromHours(1))],
             _ => Array.Empty<GraphRateRule>(),
         });
         return rules;

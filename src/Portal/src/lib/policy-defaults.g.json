@@ -17,7 +17,30 @@
     "WIN-008",
     "WIN-009",
     "WIN-010",
-    "WIN-011"
+    "WIN-011",
+    "WIN-012",
+    "WIN-013",
+    "WIN-014",
+    "WIN-015",
+    "WIN-016",
+    "WIN-017",
+    "WIN-018",
+    "WIN-019",
+    "WIN-020",
+    "WIN-021",
+    "WIN-022",
+    "WIN-023",
+    "WIN-024",
+    "MAC-001",
+    "MAC-002",
+    "MAC-003",
+    "MAC-004",
+    "MAC-005",
+    "MAC-006",
+    "MAC-007",
+    "MAC-008",
+    "MAC-009",
+    "MAC-010"
   ],
   "m365": {
     "collectionHourLocal": 3,
@@ -61,7 +84,8 @@
           "966707d0-3269-4727-9be2-8c3a10f19b9d",
           "9360feb5-f418-4baa-8175-e2a00bac4301",
           "e00e864a-17c5-4a4b-9c06-f5b95a8d5bd8"
-        ]
+        ],
+        "phishingResistantRegistrationRequired": false
       }
     },
     "M365-003": {
@@ -99,6 +123,61 @@
       "freshnessWindowHours": 48,
       "parameters": {
         "inactiveDays": 90
+      }
+    },
+    "M365-008": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 48,
+      "parameters": {
+        "maxSyncAgeHours": 72,
+        "requireEncryption": true
+      }
+    },
+    "M365-009": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 48,
+      "parameters": {
+        "maxSeenAgeHours": 72,
+        "expectedEntraDeviceIds": [],
+        "failOnMediumRisk": true
+      }
+    },
+    "M365-010": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 48,
+      "parameters": {
+        "minimumPercent": 70,
+        "maxScoreAgeHours": 72
+      }
+    },
+    "M365-011": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 48,
+      "parameters": {
+        "maxSnapshotAgeHours": 24,
+        "allowedApplicationIds": [],
+        "riskyPermissions": [
+          "00000003-0000-0000-c000-000000000000:Mail.Read",
+          "00000003-0000-0000-c000-000000000000:Mail.ReadWrite",
+          "00000003-0000-0000-c000-000000000000:Mail.Send",
+          "00000003-0000-0000-c000-000000000000:Files.Read.All",
+          "00000003-0000-0000-c000-000000000000:Files.ReadWrite.All",
+          "00000003-0000-0000-c000-000000000000:Sites.Read.All",
+          "00000003-0000-0000-c000-000000000000:Sites.ReadWrite.All",
+          "00000003-0000-0000-c000-000000000000:Directory.ReadWrite.All",
+          "00000003-0000-0000-c000-000000000000:RoleManagement.ReadWrite.Directory",
+          "00000003-0000-0000-c000-000000000000:AppRoleAssignment.ReadWrite.All",
+          "00000003-0000-0000-c000-000000000000:DelegatedPermissionGrant.ReadWrite.All"
+        ]
+      }
+    },
+    "M365-012": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 48,
+      "parameters": {
+        "maxSnapshotAgeHours": 24,
+        "requireOwner": true,
+        "warnCredentialDays": 30
       }
     },
     "WIN-001": {
@@ -207,6 +286,256 @@
       "parameters": {},
       "notApplicableEditionIds": []
     },
+    "WIN-012": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {},
+      "notApplicableEditionIds": []
+    },
+    "WIN-013": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {},
+      "notApplicableEditionIds": []
+    },
+    "WIN-014": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {},
+      "notApplicableEditionIds": []
+    },
+    "WIN-015": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {},
+      "notApplicableEditionIds": []
+    },
+    "WIN-016": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "catalog": null,
+        "maxCatalogAgeDays": 7
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-017": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "requireTamperProtection": true,
+        "requireCloudProtection": true,
+        "requireBlockAtFirstSeen": true,
+        "requirePuaProtection": true,
+        "maxExclusions": 0,
+        "requiredAsrRuleIds": []
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-018": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxInactivitySeconds": 900,
+        "minimumPasswordLength": 14,
+        "maxLockoutThreshold": 10,
+        "requireUac": true
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-019": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "requiredSuccessIds": [
+          "0cce9215-69ae-11d9-bed3-505054503030"
+        ],
+        "requiredFailureIds": [
+          "0cce9215-69ae-11d9-bed3-505054503030"
+        ]
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-020": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "allowGuest": false,
+        "requirePasswords": true
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-021": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxBackupAgeDays": 35,
+        "maxPasswordAgeDays": 30
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-022": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "requireVbs": true,
+        "requireHvci": true,
+        "requireCredentialGuard": false
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-023": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "disabledServices": [
+          "RemoteRegistry",
+          "TlntSvr",
+          "SNMP"
+        ],
+        "requireSmb1ClientDisabled": true
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-024": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {},
+      "notApplicableEditionIds": []
+    },
+    "MAC-001": {
+      "assessmentMode": "assessed",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "warnFreeBytes": 10737418240,
+        "criticalFreeBytes": 2147483648
+      }
+    },
+    "MAC-002": {
+      "assessmentMode": "assessed",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "required": true
+      }
+    },
+    "MAC-003": {
+      "assessmentMode": "assessed",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "required": true
+      }
+    },
+    "MAC-004": {
+      "assessmentMode": "assessed",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "required": true
+      }
+    },
+    "MAC-005": {
+      "assessmentMode": "assessed",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "required": true
+      }
+    },
+    "MAC-006": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "MAC-007": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "MAC-008": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "MAC-009": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxLockSeconds": 900,
+        "maxPasswordDelaySeconds": 60
+      }
+    },
+    "MAC-010": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "LIN-001": {
+      "assessmentMode": "assessed",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "warnFreeBytes": 10737418240,
+        "criticalFreeBytes": 2147483648
+      }
+    },
+    "LIN-002": {
+      "assessmentMode": "assessed",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "required": true
+      }
+    },
+    "LIN-003": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "LIN-004": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "LIN-005": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "LIN-006": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "LIN-007": {
+      "assessmentMode": "assessed",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "required": true
+      }
+    },
+    "LIN-008": {
+      "assessmentMode": "assessed",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "required": true
+      }
+    },
+    "LIN-009": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "LIN-010": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "LIN-011": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "LIN-012": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
     "SYS-001": {
       "assessmentMode": "informational",
       "freshnessWindowHours": 72,
@@ -225,6 +554,67 @@
       "parameters": {
         "graceDays": 14,
         "criticalBehindMonths": 2
+      },
+      "notApplicableEditionIds": []
+    },
+    "SYS-004": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxSnapshotAgeHours": 24,
+        "requireIntune": false,
+        "requireDefender": false
+      },
+      "notApplicableEditionIds": []
+    },
+    "SYS-005": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxSnapshotAgeHours": 24,
+        "expectedWorkloadIds": [],
+        "maxBackupAgeHours": 48,
+        "minimumRetentionDays": 30,
+        "requireImmutable": false
+      },
+      "notApplicableEditionIds": []
+    },
+    "SYS-006": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxSnapshotAgeHours": 24,
+        "expectedWorkloadIds": [],
+        "maxRestoreTestAgeDays": 90
+      },
+      "notApplicableEditionIds": []
+    },
+    "SYS-007": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxSnapshotAgeHours": 24,
+        "expectedMailboxIds": [],
+        "allowedForwardingMailboxIds": []
+      },
+      "notApplicableEditionIds": []
+    },
+    "SYS-008": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxSnapshotAgeHours": 24,
+        "expectedMailboxIds": [],
+        "allowedSmtpMailboxIds": []
+      },
+      "notApplicableEditionIds": []
+    },
+    "SYS-009": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxSnapshotAgeHours": 24,
+        "expectedDomains": []
       },
       "notApplicableEditionIds": []
     }

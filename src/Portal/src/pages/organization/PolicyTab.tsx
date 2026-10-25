@@ -9,8 +9,11 @@ import { useAuth } from '../../lib/auth';
 import { formatDateTime } from '../../lib/format';
 import { useOrganizationId } from './OrganizationLayout';
 import { WindowsPolicyFields } from './WindowsPolicyFields';
+import { SecurityExpansionFields } from './SecurityExpansionFields';
+import { AssuranceFields } from './AssuranceFields';
 import { PolicyReview } from './PolicyReview';
 import { PolicyTemplates } from './PolicyTemplates';
+import { TemplateFields } from '../policy-templates/TemplateFields';
 import policyFields from '../../lib/policy-template-fields.g.json';
 
 type Checks = PolicyConfiguration['checks'];
@@ -63,8 +66,8 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
     });
   }
 
-  function setCheck<K extends keyof Checks>(checkId: K, change: (check: Checks[K]) => void) {
-    update((draft) => change(draft.checks[checkId]));
+  function setCheck<K extends keyof Checks>(checkId: K, change: (check: NonNullable<Checks[K]>) => void) {
+    update((draft) => change(draft.checks[checkId]!));
   }
 
   const active = new Set<string>(config.activeCheckIds);
@@ -114,6 +117,12 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
         </Field>
         <div className="checks">
           <label className="check">
+            <input type="checkbox" aria-describedby="mfa-registration-help" checked={config.checks['M365-002'].parameters.phishingResistantRegistrationRequired ?? false}
+              onChange={(event) => setCheck('M365-002', (check) => { check.parameters.phishingResistantRegistrationRequired = event.target.checked; })} />
+            {t('policy.phishingResistantRegistration')}
+          </label>
+          <p id="mfa-registration-help" className="help">{t('policy.phishingResistantRegistrationHelp')}</p>
+          <label className="check">
             <input type="checkbox" checked={config.checks['M365-001'].parameters.phoneMethodsAccepted}
               onChange={(event) => setCheck('M365-001', (check) => { check.parameters.phoneMethodsAccepted = event.target.checked; })} />
             {t('policy.phoneAccepted')}
@@ -143,7 +152,7 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
               </tr>
             </thead>
             <tbody>
-              {(Object.keys(config.checks) as (keyof Checks)[]).map((checkId) => (
+              {(Object.keys(config.checks).filter(id => !id.startsWith('MAC-') && !id.startsWith('LIN-')) as (keyof Checks)[]).map((checkId) => (
                 <tr key={checkId}>
                   <th scope="row">
                     {t(`check.${checkId}`)} <span className="id">{checkId}</span>
@@ -158,7 +167,7 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
                       })} />}
                   </td>
                   <td>
-                    <select aria-label={`${t('policy.mode')} ${checkId}`} value={config.checks[checkId].assessmentMode}
+                    <select aria-label={`${t('policy.mode')} ${checkId}`} value={config.checks[checkId]!.assessmentMode}
                       disabled={policyFields.constraints[checkId].modes.length === 1}
                       onChange={(event) => setCheck(checkId, (check) => {
                         check.assessmentMode = event.target.value as 'assessed' | 'informational';
@@ -170,7 +179,7 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
                   </td>
                   <td>
                     <input type="number" min={1} max={720} aria-label={`${t('policy.freshness')} ${checkId}`}
-                      value={config.checks[checkId].freshnessWindowHours}
+                      value={config.checks[checkId]!.freshnessWindowHours}
                       onChange={(event) => setCheck(checkId, (check) => { check.freshnessWindowHours = Number(event.target.value); })} />
                   </td>
                 </tr>
@@ -180,7 +189,15 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
         </div>
         <p className="help">{t('policy.windowsNote')}</p>
       </fieldset>
+      <fieldset disabled={disabled}><legend>macOS</legend>
+        <TemplateFields configuration={config} scope="macos" onChange={setConfig} />
+      </fieldset>
+      <fieldset disabled={disabled}><legend>Linux</legend>
+        <TemplateFields configuration={config} scope="linux" onChange={setConfig} />
+      </fieldset>
       <WindowsPolicyFields configuration={config} disabled={disabled} update={update} />
+      <SecurityExpansionFields configuration={config} disabled={disabled} update={update} />
+      <AssuranceFields configuration={config} disabled={disabled} update={update} />
       {isAdmin && (
         <div className="button-row">
           <Button variant="primary" type="submit" busy={save.isPending}>
@@ -190,6 +207,7 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
       )}
       </form>
       {isAdmin && proposed && <PolicyReview before={revision.configuration} after={proposed} pending={save.isPending} error={save.error}
+        impact={{ organizationId: id, version: revision.version }}
         onClose={() => setProposed(null)} onConfirm={() => save.mutate(proposed)} />}
     </Section>
   );

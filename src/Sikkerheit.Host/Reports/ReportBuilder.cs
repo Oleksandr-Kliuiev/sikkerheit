@@ -29,6 +29,11 @@ public sealed record ReportRunCount(string State, string? FailureCode, int Count
 
 public sealed record ReportUnavailable(string CheckId, string? ReasonCode, int Count);
 
+public sealed record ReportFact(string Label, string Value);
+
+public sealed record ReportInformation(string CheckId, ReportSubject Subject, DateTimeOffset ObservedAt, string Explanation,
+    IReadOnlyList<ReportFact>? Facts = null);
+
 /// <summary>
 /// Immutable basis of a report (external review F08): pairs and results, events, decisions, policy versions and the
 /// connection state at generation. The HTML is rendered from it; a ready report is never rebuilt.
@@ -38,13 +43,15 @@ public sealed record ReportSnapshot(
     string IsoWeek, DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, DateTimeOffset GeneratedAt,
     IReadOnlyList<int> PolicyVersions, ReportConnection Connection, ReportLastRun? LastRun, IReadOnlyList<ReportRunCount> Runs,
     IReadOnlyList<ReportEvent> Events, IReadOnlyList<ReportOpenFinding> OpenAtEnd, IReadOnlyList<ReportDecision> Decisions,
-    IReadOnlyList<ReportUnavailable> Unavailable, CoverageResult Coverage, bool DetailsExpired)
+    IReadOnlyList<ReportUnavailable> Unavailable, CoverageResult Coverage, bool DetailsExpired,
+    IReadOnlyList<ReportInformation>? InformationalChecks = null, bool? M365AssessmentDisabled = null)
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
     public IEnumerable<string> CheckIds =>
         Events.Select(e => e.CheckId).Concat(OpenAtEnd.Select(o => o.CheckId)).Concat(Decisions.Select(d => d.CheckId))
-            .Concat(Unavailable.Select(u => u.CheckId)).Distinct(StringComparer.Ordinal);
+            .Concat(Unavailable.Select(u => u.CheckId)).Concat(InformationalChecks?.Select(i => i.CheckId) ?? [])
+            .Distinct(StringComparer.Ordinal);
 }
 
 /// <summary>Reads everything a weekly report needs for [periodStart, periodEnd) in the organization scope.</summary>
@@ -75,7 +82,9 @@ public static class ReportBuilder
             report.Language, ReportPeriod.Key(year, week), start, end, now,
             await PolicyVersionsAsync(scope, org, start, end, ct), connection, await LastRunAsync(scope, org, end, ct),
             await RunsAsync(scope, org, start, end, ct), events, open, decisions, unavailable, coverage,
-            now - end > EvidenceRetention);
+            now - end > EvidenceRetention,
+            await InformationalReportData.ReadAsync(scope, org, coverage, report.Language, ct),
+            await InformationalReportData.AssessmentDisabledAsync(scope, org, end, ct));
     }
 
     private static ReportSubject Subject(FindingSubject subject) => new(subject.Type, subject.Key, subject.Name);

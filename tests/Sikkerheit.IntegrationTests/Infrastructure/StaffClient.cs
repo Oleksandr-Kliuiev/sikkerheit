@@ -24,7 +24,7 @@ public sealed class StaffClient
 
     public static async Task<StaffClient> SignInAsync(ApiFactory factory, params string[] roles)
     {
-        var http = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
+        var http = factory.TransportClient(cookies: true);
         var id = Guid.NewGuid();
         var response = await http.PostAsJsonAsync("/auth/dev/login", new { entraUserId = id, displayName = "Test " + roles[0], roles });
         response.EnsureSuccessStatusCode();

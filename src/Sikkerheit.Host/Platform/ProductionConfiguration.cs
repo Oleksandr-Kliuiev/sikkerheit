@@ -18,15 +18,20 @@ public static class ProductionConfiguration
     {
         if (!environment.IsProduction())
         {
+            if (VpsHosting.Enabled(configuration)) throw new InvalidOperationException("Hosting:Profile=Vps requires the Production environment");
             return;
         }
-        var missing = RequiredSettings.Where(key => string.IsNullOrWhiteSpace(configuration[key])).ToArray();
+        var profile = configuration["Hosting:Profile"] ?? "Azure";
+        if (profile is not ("Azure" or "Vps")) throw new InvalidOperationException("Hosting:Profile must be Azure or Vps");
+        var required = VpsHosting.Enabled(configuration) ? VpsHosting.RequiredSettings : RequiredSettings;
+        var missing = required.Where(key => string.IsNullOrWhiteSpace(configuration[key])).ToArray();
         if (missing.Length > 0)
         {
             throw new InvalidOperationException("Required Production settings: " + string.Join(", ", missing));
         }
         _ = HmacKey(configuration, environment, "Cursors:Key");
         _ = HmacKey(configuration, environment, "Agents:NonceKey");
+        if (VpsHosting.Enabled(configuration)) VpsHosting.Validate(configuration);
         var version = configuration["Agents:MinimumAgentVersion"] ?? "0.1.0";
         if (!System.Text.RegularExpressions.Regex.IsMatch(version, @"^\d+\.\d+\.\d+$") || !Version.TryParse(version, out _))
         {

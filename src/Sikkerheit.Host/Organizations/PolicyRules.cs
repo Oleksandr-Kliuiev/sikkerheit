@@ -27,6 +27,12 @@ public sealed class PolicyRules
         var active = configuration.GetProperty("activeCheckIds").EnumerateArray().Select(e => e.GetString()!).ToHashSet();
         var checks = configuration.GetProperty("checks");
         var missing = new List<string>();
+        foreach (var id in active)
+            if (!checks.TryGetProperty(id, out _)) missing.Add(id + " needs a check configuration");
+        if (active.Any(id => id.StartsWith("MAC-", StringComparison.Ordinal)) && !active.Contains("MAC-008"))
+            missing.Add("MAC-008 must be active when macOS checks are enabled");
+        if (active.Any(id => id.StartsWith("LIN-", StringComparison.Ordinal)) && !active.Contains("LIN-010"))
+            missing.Add("LIN-010 must be active when Linux checks are enabled");
         if (!active.Contains("WIN-011"))
         {
             missing.Add("WIN-011 must be in activeCheckIds");
@@ -35,6 +41,8 @@ public sealed class PolicyRules
         {
             missing.Add("WIN-004 requires WIN-003");
         }
+        if (active.Contains("WIN-016") && !active.Contains("WIN-015"))
+            missing.Add("WIN-016 requires WIN-015 in the same scan");
         if (Mode(checks, "WIN-003") == "assessed")
         {
             var parameters = checks.GetProperty("WIN-003").GetProperty("parameters");
@@ -60,6 +68,12 @@ public sealed class PolicyRules
         }
 
         var invalid = new List<string>();
+        AssurancePolicyRules.Validate(checks, invalid);
+        if (checks.TryGetProperty("WIN-016", out var software)
+            && software.GetProperty("parameters").GetProperty("catalog") is { ValueKind: JsonValueKind.Object } catalog
+            && catalog.GetProperty("products").EnumerateArray().Any(product => product.GetProperty("advisories")
+                .EnumerateArray().Any(advisory => !Assessment.SoftwareVersionRules.ValidAdvisory(advisory))))
+            invalid.Add("WIN-016 catalog contains invalid or contradictory version bounds");
         var agent = configuration.GetProperty("agent");
         if (agent.GetProperty("maxBatchAgeDays").GetInt32() < agent.GetProperty("maxBufferDays").GetInt32() + 1)
         {
@@ -70,6 +84,14 @@ public sealed class PolicyRules
         {
             invalid.Add("minGlobalAdmins must not exceed maxGlobalAdmins");
         }
+        if (checks.TryGetProperty("MAC-001", out var macDisk)
+            && macDisk.GetProperty("parameters").GetProperty("warnFreeBytes").GetInt64()
+                < macDisk.GetProperty("parameters").GetProperty("criticalFreeBytes").GetInt64())
+            invalid.Add("MAC-001 warning threshold must not be stricter than critical");
+        if (checks.TryGetProperty("LIN-001", out var linuxDisk)
+            && linuxDisk.GetProperty("parameters").GetProperty("warnFreeBytes").GetInt64()
+                < linuxDisk.GetProperty("parameters").GetProperty("criticalFreeBytes").GetInt64())
+            invalid.Add("LIN-001 warning threshold must not be stricter than critical");
         var disk = checks.GetProperty("WIN-001").GetProperty("parameters");
         if (disk.GetProperty("warnFreePercent").GetInt32() < disk.GetProperty("criticalFreePercent").GetInt32()
             || disk.GetProperty("warnFreeBytes").GetInt64() < disk.GetProperty("criticalFreeBytes").GetInt64())

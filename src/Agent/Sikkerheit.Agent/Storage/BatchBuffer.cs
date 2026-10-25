@@ -34,16 +34,21 @@ public sealed class BatchBuffer(AgentDatabase database, AgentStateStore state)
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
             command.CommandText = """
-                INSERT INTO batch (scan_id, sequence, completed_at, body, bytes) VALUES ($id, $seq, $completed, $body, $bytes)
+                INSERT INTO batch (scan_id, sequence, completed_at, body, bytes) VALUES ($id, $seq, $completed, $body, $bytes);
+                INSERT INTO kv (key, value) VALUES ($sequenceKey, $sequenceValue)
+                ON CONFLICT(key) DO UPDATE SET value = CASE
+                    WHEN CAST(kv.value AS INTEGER) > CAST(excluded.value AS INTEGER) THEN kv.value
+                    ELSE excluded.value END;
                 """;
             command.Parameters.AddWithValue("$id", batch.ScanId);
             command.Parameters.AddWithValue("$seq", batch.Sequence);
             command.Parameters.AddWithValue("$completed", Format(batch.CompletedAt));
             command.Parameters.AddWithValue("$body", batch.Body);
             command.Parameters.AddWithValue("$bytes", batch.Body.Length);
+            command.Parameters.AddWithValue("$sequenceKey", StateKeys.LastAssignedSequence);
+            command.Parameters.AddWithValue("$sequenceValue", batch.Sequence.ToString(CultureInfo.InvariantCulture));
             command.ExecuteNonQuery();
         });
-        state.Set(StateKeys.LastAssignedSequence, batch.Sequence.ToString(CultureInfo.InvariantCulture));
         Trim(maxBufferBytes, maxBufferDays, now);
     }
 

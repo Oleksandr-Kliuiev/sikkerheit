@@ -64,7 +64,8 @@ public sealed class EngineHappyPathTests
         var checkIn = f.Server.Devices.Values.Single().LastCheckIn!;
 
         Assert.Equal("0.1.0", checkIn["agentVersion"]!.GetValue<string>());
-        Assert.Equal(1, checkIn["configSchemaVersion"]!.GetValue<int>());
+        Assert.Equal(2, checkIn["configSchemaVersion"]!.GetValue<int>());
+        Assert.Equal(24, checkIn["supportedCheckIds"]!.AsArray().Count);
         Assert.Equal(1, checkIn["serviceStarts"]!.GetValue<int>());
         Assert.Equal("PC-TEST-01", checkIn["reportedDisplayName"]!.GetValue<string>());
         Assert.Equal(64, checkIn["machineFingerprint"]!.GetValue<string>().Length);

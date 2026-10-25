@@ -11,7 +11,7 @@ import { DevicesTab } from './DevicesTab';
 const organization = { id: '11111111-1111-4111-8111-111111111111', name: 'Fjord AS', status: 'active', timezone: 'Europe/Oslo', reportLanguage: 'nb', deletionDueAt: null } as unknown as Organization;
 
 const device = (change: Partial<Device>): Device => ({
-  id: '22222222-2222-4222-8222-222222222222', displayName: 'PC-ANNE', status: 'active', dormant: false, identityState: 'ok', identityConflict: null,
+  id: '22222222-2222-4222-8222-222222222222', displayName: 'PC-ANNE', platform: 'windows', status: 'active', dormant: false, identityState: 'ok', identityConflict: null,
   clockStatus: 'ok', keyProtection: 'tpm', agentVersion: '0.1.0', enrolledAt: '2026-10-01T08:00:00Z', lastSeenAt: '2026-10-14T08:00:00Z',
   lastFullScanAt: '2026-10-14T07:00:00Z', enrollmentKeyId: null, ...change,
 });

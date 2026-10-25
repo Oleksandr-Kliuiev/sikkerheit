@@ -1,9 +1,16 @@
 """Agent and M365 observation schemas, policy configuration and API schemas (one dictionary source)."""
 import copy
+import contract_macos
+import contract_linux
+import contract_windows_extension
+import contract_assurance
+import contract_pilot_expansion
+import contract_advanced
+from contract_event_schemas import event_branches, audit_details_branches
 
-from contract_catalog import (AGENT_COLLECTOR_REASONS, AGENT_IDS, ALWAYS_INFORMATIONAL, AUDIT_DETAILS, CA_CONDITIONS,
+from contract_catalog import (AGENT_COLLECTOR_REASONS, AGENT_IDS, ALWAYS_INFORMATIONAL, CA_CONDITIONS,
                               CA_GRANT_CONTROLS, CHECKS, CAPABILITY_STATUSES, CHECK_IDS, EVENT_CAUSES, EVENT_TABLE,
-                              GRAPH_COLLECTOR_REASONS,
+                              GRAPH_COLLECTOR_REASONS, OPTIONAL_CHECK_IDS, CLOUD_IDS,
                               GRAPH_IDS, GRAPH_MODULES, GRAPH_SUBJECTS, INFORMATIONAL_REASONS, LANGUAGES,
                               LIFECYCLE_ACTIONS, LOCAL_ADMIN_KINDS, METHOD_KINDS, OS_FAMILIES, PROBLEM_CODES,
                               PRIVILEGED_ROLE_TEMPLATES, REASON_CODES, RELEASE_KINDS, RESULTS, SERVER_IDS,
@@ -85,26 +92,13 @@ def ref(name):
     return {'$ref': '#/components/schemas/' + name}
 
 
-def _products():
-    product = obj({'provider': safe_text(120),
-                   'productState': enum('on', 'off', 'snoozed', 'expired', 'unknown'),
-                   'statusSource': enum('windows_security_center', 'defender'),
-                   'rawState': {'type': ['integer', 'null']}},
-                  ['provider', 'productState', 'statusSource'])
-    product['allOf'] = [{'if': {'properties': {'productState': {'const': 'unknown'}},
-                                'required': ['productState']},
-                         'then': {'required': ['rawState'], 'properties': {'rawState': {'type': 'integer'}}}}]
-    return array(product, 10, description='Больше 10 продуктов: collectionStatus=unavailable, '
-                                          'reasonCode=unsupported; список не усекается.')
-
-
 EVIDENCE = {
     'WIN-001': obj({'totalBytes': integer(1), 'freeBytes': integer(0)}),
     'WIN-002': obj({'volumeStatus': enum('fully_encrypted', 'encrypting', 'decrypting', 'fully_decrypted',
                                          'encryption_paused', 'decryption_paused'),
                     'protectionStatus': enum('on', 'off', 'unknown'),
                     'encryptionPercentage': integer(0, maximum=100)}),
-    'WIN-003': obj({'products': _products(),
+    'WIN-003': obj({'products': contract_windows_extension.products(obj, safe_text, enum, array),
                     'defender': nullable(obj({
                         'amRunningMode': enum('normal', 'passive', 'edr_block', 'sxs_passive', 'not_running',
                                               'other'),
@@ -133,8 +127,12 @@ EVIDENCE = {
                         'DisplayVersion, у старых сборок — ReleaseId; null, если нет обоих.')},
                     'build': integer(1), 'ubr': integer(0), 'architecture': enum('x64', 'arm64')}),
 }
-assert list(EVIDENCE) == AGENT_IDS, 'Evidence must cover exactly the agent checks of the catalog'
-
+EVIDENCE.update(contract_windows_extension.evidence(obj, nullable, enum, BOOL, integer, string, array, TIME_UTC))
+EVIDENCE.update(contract_macos.evidence(obj, integer, enum, BOOL, string))
+EVIDENCE.update(contract_linux.evidence(obj, integer, enum, BOOL, nullable, string))
+EVIDENCE.update(contract_pilot_expansion.evidence(obj, integer, BOOL, nullable, enum, string, TIME_UTC))
+assert set(EVIDENCE) == set(AGENT_IDS), 'Evidence must cover exactly the agent checks of the catalog'
+EVIDENCE = {cid: EVIDENCE[cid] for cid in AGENT_IDS}
 
 def _methods():
     return {**nullable(array(enum(*METHOD_KINDS), len(METHOD_KINDS), unique=True)),
@@ -163,10 +161,16 @@ def _scope():
 
 
 def _ca_policy():
-    return obj({**_scope(), 'allClientAppTypes': BOOL, 'grantOperator': enum('AND', 'OR'),
+    properties = {**_scope(), 'allClientAppTypes': BOOL, 'grantOperator': enum('AND', 'OR'),
                 'grantControls': array(enum(*CA_GRANT_CONTROLS), len(CA_GRANT_CONTROLS), 1, unique=True),
                 'authStrengthRequiresMfa': {**nullable(BOOL), 'description': (
-                    'requirementsSatisfied = mfa у authentication strength политики; null — strength не задана.')}})
+                    'requirementsSatisfied = mfa у authentication strength политики; null — strength не задана.')}}
+    required = list(properties)
+    properties['scopeDiagnostics'] = obj({
+        'excludedPrivilegedRoleTemplateIds': array(UUID, 50, unique=True),
+        'includedGroupCount': integer(0, maximum=2000), 'emptyIncludedGroupCount': integer(0, maximum=100),
+        'unresolvedIncludedGroupCount': integer(0, maximum=2000)})
+    return obj(properties, required)
 
 
 def _legacy_policy():
@@ -215,6 +219,9 @@ GRAPH_EVIDENCE = {
                      'createdAt': {**nullable(TIME_UTC), 'description': 'null у части учётных записей, созданных до '
                                                                        'июня 2018 года.'}}),
 }
+GRAPH_EVIDENCE.update(contract_windows_extension.cloud_evidence(obj, integer, enum, BOOL, nullable, string, array, TIME_UTC))
+ASSURANCE_EVIDENCE = contract_assurance.facts(obj, string, integer, BOOL, nullable, array, enum, TIME_UTC)
+GRAPH_EVIDENCE.update({cid: ASSURANCE_EVIDENCE[cid] for cid in contract_assurance.APP_IDS})
 assert list(GRAPH_EVIDENCE) == GRAPH_IDS, 'Graph evidence must cover exactly the M365 checks of the catalog'
 
 VOLUME_SUBJECT = obj({'type': {'const': 'volume'},
@@ -327,22 +334,22 @@ SERVER_EVIDENCE = {
                     'expectedSecurityMonth': nullable(MONTH), 'monthsBehind': nullable(integer(0)),
                     'missingKb': nullable(KB), 'verifiedThroughMonth': nullable(MONTH)}),
 }
+SERVER_EVIDENCE.update({cid: ASSURANCE_EVIDENCE[cid] for cid in contract_assurance.ORG_IDS})
 assert list(SERVER_EVIDENCE) == SERVER_IDS, 'Server evidence must cover exactly the SYS checks of the catalog'
 DEFAULT_MODES = {c[0]: c[3] for c in CHECKS}
 # Starting notApplicableEditionIds that differ from the general default [] (05 «Политика клиента»).
 DEFAULT_EDITIONS = {'WIN-002': ['Core', 'CoreN', 'CoreSingleLanguage', 'CoreCountrySpecific']}
-
 
 def _check_policy(cid, parameters):
     mode = {'const': 'informational'} if cid in ALWAYS_INFORMATIONAL else enum('assessed', 'informational')
     properties = {'assessmentMode': {**mode, 'default': DEFAULT_MODES[cid]},
                   'freshnessWindowHours': integer(1, maximum=720, default=48 if cid in GRAPH_IDS else 72),
                   'parameters': parameters}
-    if cid not in GRAPH_IDS:
+    if cid not in GRAPH_IDS and not cid.startswith(('MAC-', 'LIN-')):
         properties['notApplicableEditionIds'] = array(EDITION_ID, 64, unique=True,
                                                       default=DEFAULT_EDITIONS.get(cid, []))
-    return obj(properties, ['assessmentMode', 'freshnessWindowHours', 'parameters'])
-
+    schema = obj(properties, ['assessmentMode', 'freshnessWindowHours', 'parameters'])
+    return contract_windows_extension.with_defaults(cid, contract_macos.with_defaults(cid, schema))
 
 def policy_configuration():
     parameters = {
@@ -352,7 +359,9 @@ def policy_configuration():
                          'trustedLocationsExclusionAccepted': {**BOOL, 'default': False, 'description': (
                              'Засчитывать политику, которая не требует MFA из доверенных расположений.')}}),
         'M365-002': obj({'privilegedRoleTemplateIds': array(UUID, 50, 1, unique=True,
-                                                            default=PRIVILEGED_ROLE_TEMPLATES)}),
+                                                            default=PRIVILEGED_ROLE_TEMPLATES),
+                          'phishingResistantRegistrationRequired': {**BOOL, 'default': False}},
+                         ['privilegedRoleTemplateIds']),
         'M365-005': obj({'minGlobalAdmins': integer(0, maximum=10, default=2),
                          'maxGlobalAdmins': integer(1, maximum=20, default=4)}),
         'M365-006': obj({'allowedPermissionGrantPolicies': array(
@@ -380,10 +389,15 @@ def policy_configuration():
         'SYS-003': obj({'graceDays': integer(0, maximum=60, default=14),
                         'criticalBehindMonths': integer(2, maximum=12, default=2)}),
     }
+    parameters.update(contract_macos.parameters(obj, integer, BOOL))
+    parameters.update(contract_linux.parameters(obj, integer, BOOL))
+    parameters.update(contract_pilot_expansion.parameters(obj, integer))
+    parameters.update(contract_windows_extension.parameters(obj, integer, BOOL, string, array, enum, nullable, TIME_UTC))
+    parameters.update(contract_assurance.parameters(obj, string, integer, BOOL, array))
     collected = GRAPH_IDS + AGENT_IDS
     return {
         **obj({'activeCheckIds': array({'type': 'string', 'enum': collected}, len(collected), 1, unique=True,
-                                       default=list(collected)),
+                                       default=[cid for cid in collected if cid not in CLOUD_IDS and not cid.startswith('LIN-')]),
                'm365': obj({'collectionHourLocal': integer(0, maximum=23, default=3),
                             'excludedUserIds': array(UUID, 50, unique=True, default=[], description=(
                                 'Учётные записи аварийного доступа и служебные; для них M365-001 и M365-007 '
@@ -394,7 +408,9 @@ def policy_configuration():
                              'scanJitterMinutes': integer(0, maximum=60, default=10),
                              'maxBufferDays': integer(1, maximum=30, default=7),
                              'maxBatchAgeDays': integer(2, maximum=32, default=9)}),
-               'checks': obj({cid: _check_policy(cid, parameters.get(cid, obj({}))) for cid in CHECK_IDS})}),
+               'checks': obj({cid: _check_policy(cid, parameters.get(cid, obj({}))) for cid in CHECK_IDS},
+                             [cid for cid in CHECK_IDS if not cid.startswith('MAC-')
+                              and cid not in OPTIONAL_CHECK_IDS])}),
         'description': 'Закрытая конфигурация policy_revision. WIN-011 обязательна в activeCheckIds; assessed без '
                        'входных настроек или для отложенной M365-007, отсутствие WIN-011 и активная WIN-004 без '
                        'WIN-003 дают 422 policy_inputs_missing. maxBatchAgeDays >= maxBufferDays + 1, minGlobalAdmins <= '
@@ -402,30 +418,6 @@ def policy_configuration():
                        'иначе 422 validation_failed. У каждого обязательного поля-значения есть default; политика v1 '
                        'по умолчанию — значения default этой схемы.',
     }
-
-
-def _event_branches():
-    branches = []
-    for event, (causes, assessment) in EVENT_TABLE.items():
-        then = {'properties': {'cause': {'enum': causes}}}
-        if assessment == 'required':
-            then['properties']['assessmentId'] = {'type': 'string'}
-        elif assessment == 'null':
-            then['properties']['assessmentId'] = {'type': 'null'}
-        branches.append({'if': {'properties': {'eventType': {'const': event}}, 'required': ['eventType']},
-                         'then': then})
-    branches.append({'if': {'properties': {'cause': {'const': 'manual_action'}}, 'required': ['cause']},
-                     'then': {'properties': {'actorId': {'type': 'string'}}},
-                     'else': {'properties': {'actorId': {'type': 'null'}}}})
-    return branches
-
-
-def _audit_details_branches():
-    branch = {'properties': {'details': {'type': 'null'}}}
-    for action, schema in reversed(list(AUDIT_DETAILS.items())):
-        branch = {'if': {'properties': {'action': {'const': action}}, 'required': ['action']},
-                  'then': {'properties': {'details': ref(schema)}}, 'else': branch}
-    return [branch]
 
 
 def _agent_schemas():
@@ -442,7 +434,7 @@ def _agent_schemas():
         'EnrollmentRequest': {
             **obj({'registrationRequestId': UUID, 'installationId': UUID, 'displayName': safe_text(120),
                    'machineFingerprint': FINGERPRINT, 'publicKey': ref('PublicKeyJwk'),
-                   'keyProtection': enum('tpm', 'software'), 'nonce': NONCE, 'signature': SIGNATURE,
+                   'platform': enum('windows', 'macos', 'linux'), 'keyProtection': enum('tpm', 'software'), 'nonce': NONCE, 'signature': SIGNATURE,
                    'previousKeySignature': SIGNATURE}, ['registrationRequestId', 'installationId', 'displayName',
                                                         'machineFingerprint', 'publicKey', 'keyProtection', 'nonce',
                                                         'signature']),
@@ -451,7 +443,7 @@ def _agent_schemas():
                            '<JWK thumbprint RFC 7638>" в UTF-8. previousKeySignature — подпись той же строки текущим '
                            'ключом устройства на сервере, когда агент меняет ключ, который у него ещё есть; без неё '
                            'замена ключа идёт через разбор конфликта идентичности. keyProtection — заявление агента, '
-                           'для решений доверия не используется.'},
+                           'для решений доверия не используется; platform=macos меняет prefix на sikkerheit-macos-enroll-v1.'},
         'Enrollment': obj({'deviceId': UUID, 'enrolledAt': TIME_UTC, 'reenrolled': BOOL}),
         'SessionRequest': {
             **obj({'deviceId': UUID, 'nonce': NONCE, 'signature': SIGNATURE}),
@@ -531,7 +523,7 @@ def _portal_schemas():
                    'targetType': string(40), 'targetId': string(100),
                    'outcome': enum('success', 'denied', 'failed'), 'correlationId': string(100),
                    'details': {'type': ['object', 'null']}}),
-            'allOf': _audit_details_branches()},
+            'allOf': audit_details_branches(ref)},
         'StaffUser': obj({'entraUserId': UUID, 'displayName': nullable(safe_text(120)),
                           'roles': array(enum(*ROLES), len(ROLES), 1, unique=True), 'lastSignInAt': nullable(TIME),
                           'active': {**BOOL, 'description': 'Вход за последние 30 дней и последнее обновление сессии '
@@ -539,7 +531,8 @@ def _portal_schemas():
                                                             'быть ответственным.'}}),
         'CurrentStaff': obj({'entraUserId': UUID, 'displayName': nullable(safe_text(120)),
                              'roles': array(enum(*ROLES), len(ROLES), 1, unique=True),
-                             'csrfToken': {**B64_32, 'description': 'Значение заголовка X-CSRF-Token для изменений.'}}),
+                             'csrfToken': {**B64_32, 'description': 'Значение заголовка X-CSRF-Token для изменений.'},
+                             'reportAutomation': obj({'processingEnabled': BOOL, 'scheduledReportsEnabled': BOOL})}),
         'PolicyConfiguration': policy_configuration(),
         'PolicyRevision': obj({'version': integer(1), 'effectiveFrom': TIME, 'createdAt': TIME,
                                'createdBy': nullable(UUID), 'configuration': ref('PolicyConfiguration')}),
@@ -604,7 +597,7 @@ def _portal_schemas():
             **obj({'id': UUID, 'occurredAt': TIME, 'eventType': enum(*EVENT_TABLE),
                    'cause': enum(*EVENT_CAUSES), 'assessmentId': nullable(UUID), 'actorId': nullable(UUID),
                    'fromWorkflowState': nullable(workflow), 'toWorkflowState': nullable(workflow)}),
-            'allOf': _event_branches()},
+            'allOf': event_branches()},
         'FindingPatch': {**obj({'workflowState': enum('new', 'in_progress'), 'assigneeId': ASSIGNEE,
                                 'dueAt': nullable(TIME)}, []), 'minProperties': 1},
         'RiskDecision': {
@@ -641,7 +634,7 @@ def _portal_schemas():
                        'identityConflict': nullable(obj({'at': TIME, 'kind': {**enum('fingerprint', 'key'), 'description': (
                            'fingerprint — не совпал признак машины; key — новый ключ без подписи прежним.')},
                                                          'reportedDisplayName': nullable(safe_text(120))})),
-                       'clockStatus': enum('ok', 'inconsistent'), 'keyProtection': enum('tpm', 'software'),
+                       'platform': enum('windows', 'macos', 'linux'), 'clockStatus': enum('ok', 'inconsistent'), 'keyProtection': enum('tpm', 'software'),
                        'agentVersion': nullable(VERSION),
                        'enrolledAt': TIME, 'lastSeenAt': nullable(TIME), 'lastFullScanAt': nullable(TIME),
                        'enrollmentKeyId': nullable(UUID)}),
@@ -689,6 +682,9 @@ def api_schemas(observation, batch):
     from contract_policy_templates import schemas as template_schemas
     schemas.update(template_schemas(policy_configuration(), obj, array, enum, integer, ref, string, nullable,
                                     safe_text, UUID, TIME, BOOL, [code for code, _, _ in PROBLEM_CODES]))
+    schemas['AssuranceSnapshot'] = contract_assurance.input_schema(obj, string, UUID, TIME_UTC, nullable, ASSURANCE_EVIDENCE)
+    schemas.update({cid.replace('-', '') + 'Evidence': value for cid, value in ASSURANCE_EVIDENCE.items()})
     for entity in [*PAGED, 'PolicyTemplate']:
         schemas[entity + 'Page'] = obj({'items': array(ref(entity), 100), 'nextCursor': nullable(string(2048))})
+    contract_advanced.extend(schemas, obj, array, integer, string, enum, nullable, ref, TIME, UUID, BOOL)
     return schemas

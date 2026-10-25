@@ -1,0 +1,30 @@
+{
+  "preparedAt": "2026-10-22",
+  "applied": false,
+  "files": [
+    {
+      "name": "Caddyfile.company-m365.fragment",
+      "sha256": "6d933cd4a7445b8ca3396957a86744edf808e20a16052584389e94fa65540b91"
+    },
+    {
+      "name": "Caddyfile.patch",
+      "sha256": "116a9465d8658c4719705ccb3f7d72f80a6e532100d0fbbc8af5b5511d24cced"
+    },
+    {
+      "name": "baseline-and-proposal.json",
+      "sha256": "835d696cab71b409b50f934c11e2fcbafa408d8b128118d935b267bfd9e6be7f"
+    },
+    {
+      "name": "compose.deployment.json",
+      "sha256": "4ef119b0bd1eec9e885c9a211c52db00f6e54fa6c02c010f28adee0b1c8b83b5"
+    },
+    {
+      "name": "deployment.env.example",
+      "sha256": "2e6ecfa6dbcb872e4d11a4f33f816c879995ade6685d53933452605c86d4eec6"
+    },
+    {
+      "name": "edge.compose.yaml.patch",
+      "sha256": "9bc25f3b0407448735c7483f309b1c0f49bb40c1b7f5e395e33a52273b37310b"
+    }
+  ]
+}

@@ -92,8 +92,8 @@ public static class ServerRules
             ["product"] = product, ["family"] = fam, ["displayVersion"] = version, ["build"] = build, ["architecture"] = architecture,
             ["servicingEndsAt"] = ends is null ? null : Platform.UtcTimeConverter.Format(ends.Value),
         };
-        // Outside the agent matrix (a server edition, ARM64): Microsoft may support it, so the answer is unknown, not fail.
-        if (family is null || architecture != "x64")
+        // Windows 11 runs natively on x64 and ARM64; Windows 10 remains x64 only.
+        if (family is null || !(architecture == "x64" || architecture == "arm64" && build >= 22000))
         {
             return new ServerOutcome(RuleOutcome.Unknown("os_version_unknown", "sys-002.unknown.matrix"), Evidence(family, null));
         }

@@ -25,6 +25,8 @@ public static class PolicyTemplateContent
         result["activeCheckIds"] = new JsonArray(active.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
         foreach (var check in checks.EnumerateObject())
         {
+            if (result["checks"]![check.Name] is null)
+                result["checks"]![check.Name] = JsonNode.Parse(new PolicyRules(schemas).DefaultConfiguration)!["checks"]![check.Name]!.DeepClone();
             var target = result["checks"]![check.Name]!.AsObject();
             target["assessmentMode"] = JsonNode.Parse(check.Value.GetProperty("assessmentMode").GetRawText());
             target["freshnessWindowHours"] = JsonNode.Parse(check.Value.GetProperty("freshnessWindowHours").GetRawText());

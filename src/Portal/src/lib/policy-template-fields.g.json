@@ -6,7 +6,12 @@
       "M365-003",
       "M365-004",
       "M365-005",
-      "M365-006"
+      "M365-006",
+      "M365-008",
+      "M365-009",
+      "M365-010",
+      "M365-011",
+      "M365-012"
     ],
     "windows": [
       "WIN-001",
@@ -19,9 +24,48 @@
       "WIN-008",
       "WIN-009",
       "WIN-011",
+      "WIN-012",
+      "WIN-013",
+      "WIN-014",
+      "WIN-015",
+      "WIN-016",
+      "WIN-017",
+      "WIN-018",
+      "WIN-019",
+      "WIN-020",
+      "WIN-021",
+      "WIN-022",
+      "WIN-023",
+      "WIN-024",
       "SYS-001",
       "SYS-002",
       "SYS-003"
+    ],
+    "macos": [
+      "MAC-001",
+      "MAC-002",
+      "MAC-003",
+      "MAC-004",
+      "MAC-005",
+      "MAC-006",
+      "MAC-007",
+      "MAC-008",
+      "MAC-009",
+      "MAC-010"
+    ],
+    "linux": [
+      "LIN-001",
+      "LIN-002",
+      "LIN-003",
+      "LIN-004",
+      "LIN-005",
+      "LIN-006",
+      "LIN-007",
+      "LIN-008",
+      "LIN-009",
+      "LIN-010",
+      "LIN-011",
+      "LIN-012"
     ],
     "all": [
       "M365-001",
@@ -30,6 +74,11 @@
       "M365-004",
       "M365-005",
       "M365-006",
+      "M365-008",
+      "M365-009",
+      "M365-010",
+      "M365-011",
+      "M365-012",
       "WIN-001",
       "WIN-002",
       "WIN-003",
@@ -40,9 +89,50 @@
       "WIN-008",
       "WIN-009",
       "WIN-011",
+      "WIN-012",
+      "WIN-013",
+      "WIN-014",
+      "WIN-015",
+      "WIN-016",
+      "WIN-017",
+      "WIN-018",
+      "WIN-019",
+      "WIN-020",
+      "WIN-021",
+      "WIN-022",
+      "WIN-023",
+      "WIN-024",
       "SYS-001",
       "SYS-002",
-      "SYS-003"
+      "SYS-003",
+      "MAC-001",
+      "MAC-002",
+      "MAC-003",
+      "MAC-004",
+      "MAC-005",
+      "MAC-006",
+      "MAC-007",
+      "MAC-008",
+      "MAC-009",
+      "MAC-010",
+      "LIN-001",
+      "LIN-002",
+      "LIN-003",
+      "LIN-004",
+      "LIN-005",
+      "LIN-006",
+      "LIN-007",
+      "LIN-008",
+      "LIN-009",
+      "LIN-010",
+      "LIN-011",
+      "LIN-012",
+      "SYS-004",
+      "SYS-005",
+      "SYS-006",
+      "SYS-007",
+      "SYS-008",
+      "SYS-009"
     ]
   },
   "protectedParameters": {
@@ -62,6 +152,32 @@
     "WIN-008": [
       "allowedDomainRids",
       "allowedSids"
+    ],
+    "M365-009": [
+      "expectedEntraDeviceIds"
+    ],
+    "WIN-016": [
+      "catalog"
+    ],
+    "SYS-005": [
+      "expectedWorkloadIds"
+    ],
+    "SYS-006": [
+      "expectedWorkloadIds"
+    ],
+    "SYS-007": [
+      "expectedMailboxIds",
+      "allowedForwardingMailboxIds"
+    ],
+    "SYS-008": [
+      "expectedMailboxIds",
+      "allowedSmtpMailboxIds"
+    ],
+    "SYS-009": [
+      "expectedDomains"
+    ],
+    "M365-011": [
+      "allowedApplicationIds"
     ]
   },
   "constraints": {
@@ -80,7 +196,17 @@
         "informational"
       ],
       "parameters": {
-        "privilegedRoleTemplateIds": {}
+        "privilegedRoleTemplateIds": {
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          }
+        },
+        "phishingResistantRegistrationRequired": {}
       }
     },
     "M365-003": {
@@ -122,7 +248,15 @@
         "informational"
       ],
       "parameters": {
-        "allowedPermissionGrantPolicies": {}
+        "allowedPermissionGrantPolicies": {
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^ManagePermissionGrantsForSelf\\.[A-Za-z0-9._-]+$"
+          }
+        }
       }
     },
     "M365-007": {
@@ -132,6 +266,103 @@
       "parameters": {
         "inactiveDays": {
           "minimum": 30,
+          "maximum": 365
+        }
+      }
+    },
+    "M365-008": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxSyncAgeHours": {
+          "minimum": 1,
+          "maximum": 720
+        },
+        "requireEncryption": {}
+      }
+    },
+    "M365-009": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxSeenAgeHours": {
+          "minimum": 1,
+          "maximum": 720
+        },
+        "expectedEntraDeviceIds": {
+          "maxItems": 2000,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[a-fA-F0-9-]{36}$"
+          }
+        },
+        "failOnMediumRisk": {}
+      }
+    },
+    "M365-010": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "minimumPercent": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "maxScoreAgeHours": {
+          "minimum": 1,
+          "maximum": 720
+        }
+      }
+    },
+    "M365-011": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxSnapshotAgeHours": {
+          "minimum": 1,
+          "maximum": 720
+        },
+        "allowedApplicationIds": {
+          "maxItems": 2000,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9_.:-]+$"
+          }
+        },
+        "riskyPermissions": {
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        }
+      }
+    },
+    "M365-012": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxSnapshotAgeHours": {
+          "minimum": 1,
+          "maximum": 720
+        },
+        "requireOwner": {},
+        "warnCredentialDays": {
+          "minimum": 1,
           "maximum": 365
         }
       }
@@ -173,7 +404,15 @@
         "informational"
       ],
       "parameters": {
-        "approvedProviders": {},
+        "approvedProviders": {
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]+$"
+          }
+        },
         "defenderApproved": {}
       }
     },
@@ -197,8 +436,26 @@
         "informational"
       ],
       "parameters": {
-        "requiredProfiles": {},
-        "approvedFirewallProviders": {}
+        "requiredProfiles": {
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "enum": [
+              "domain",
+              "private",
+              "public"
+            ]
+          }
+        },
+        "approvedFirewallProviders": {
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]+$"
+          }
+        }
       }
     },
     "WIN-006": {
@@ -232,8 +489,22 @@
       ],
       "parameters": {
         "allowBuiltinAdministrator": {},
-        "allowedDomainRids": {},
-        "allowedSids": {},
+        "allowedDomainRids": {
+          "maxItems": 20,
+          "items": {
+            "type": "integer",
+            "minimum": 500
+          }
+        },
+        "allowedSids": {
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 184,
+            "pattern": "^S-[0-9]+(?:-[0-9]+)+$"
+          }
+        },
         "maxOtherLocalAccounts": {
           "minimum": 0,
           "maximum": 10
@@ -259,6 +530,359 @@
       }
     },
     "WIN-011": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "WIN-012": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "WIN-013": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "WIN-014": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "WIN-015": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "WIN-016": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "catalog": {},
+        "maxCatalogAgeDays": {
+          "minimum": 1,
+          "maximum": 30
+        }
+      }
+    },
+    "WIN-017": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "requireTamperProtection": {},
+        "requireCloudProtection": {},
+        "requireBlockAtFirstSeen": {},
+        "requirePuaProtection": {},
+        "maxExclusions": {
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "requiredAsrRuleIds": {
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[a-f0-9-]{36}$"
+          }
+        }
+      }
+    },
+    "WIN-018": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxInactivitySeconds": {
+          "minimum": 60,
+          "maximum": 86400
+        },
+        "minimumPasswordLength": {
+          "minimum": 1,
+          "maximum": 128
+        },
+        "maxLockoutThreshold": {
+          "minimum": 1,
+          "maximum": 100
+        },
+        "requireUac": {}
+      }
+    },
+    "WIN-019": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "requiredSuccessIds": {
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36
+          }
+        },
+        "requiredFailureIds": {
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36
+          }
+        }
+      }
+    },
+    "WIN-020": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "allowGuest": {},
+        "requirePasswords": {}
+      }
+    },
+    "WIN-021": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxBackupAgeDays": {
+          "minimum": 1,
+          "maximum": 365
+        },
+        "maxPasswordAgeDays": {
+          "minimum": 1,
+          "maximum": 365
+        }
+      }
+    },
+    "WIN-022": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "requireVbs": {},
+        "requireHvci": {},
+        "requireCredentialGuard": {}
+      }
+    },
+    "WIN-023": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "disabledServices": {
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "enum": [
+              "RemoteRegistry",
+              "TlntSvr",
+              "SNMP"
+            ]
+          }
+        },
+        "requireSmb1ClientDisabled": {}
+      }
+    },
+    "WIN-024": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "MAC-001": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "warnFreeBytes": {
+          "minimum": 0
+        },
+        "criticalFreeBytes": {
+          "minimum": 0
+        }
+      }
+    },
+    "MAC-002": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "required": {}
+      }
+    },
+    "MAC-003": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "required": {}
+      }
+    },
+    "MAC-004": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "required": {}
+      }
+    },
+    "MAC-005": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "required": {}
+      }
+    },
+    "MAC-006": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "MAC-007": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "MAC-008": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "MAC-009": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxLockSeconds": {
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "maxPasswordDelaySeconds": {
+          "minimum": 0,
+          "maximum": 86400
+        }
+      }
+    },
+    "MAC-010": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "LIN-001": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "warnFreeBytes": {
+          "minimum": 0
+        },
+        "criticalFreeBytes": {
+          "minimum": 0
+        }
+      }
+    },
+    "LIN-002": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "required": {}
+      }
+    },
+    "LIN-003": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "LIN-004": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "LIN-005": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "LIN-006": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "LIN-007": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "required": {}
+      }
+    },
+    "LIN-008": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "required": {}
+      }
+    },
+    "LIN-009": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "LIN-010": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "LIN-011": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "LIN-012": {
       "modes": [
         "informational"
       ],
@@ -290,6 +914,156 @@
         "criticalBehindMonths": {
           "minimum": 2,
           "maximum": 12
+        }
+      }
+    },
+    "SYS-004": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxSnapshotAgeHours": {
+          "minimum": 1,
+          "maximum": 720
+        },
+        "requireIntune": {},
+        "requireDefender": {}
+      }
+    },
+    "SYS-005": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxSnapshotAgeHours": {
+          "minimum": 1,
+          "maximum": 720
+        },
+        "expectedWorkloadIds": {
+          "maxItems": 2000,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9_.:-]+$"
+          }
+        },
+        "maxBackupAgeHours": {
+          "minimum": 1,
+          "maximum": 8760
+        },
+        "minimumRetentionDays": {
+          "minimum": 1,
+          "maximum": 36500
+        },
+        "requireImmutable": {}
+      }
+    },
+    "SYS-006": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxSnapshotAgeHours": {
+          "minimum": 1,
+          "maximum": 720
+        },
+        "expectedWorkloadIds": {
+          "maxItems": 2000,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9_.:-]+$"
+          }
+        },
+        "maxRestoreTestAgeDays": {
+          "minimum": 1,
+          "maximum": 3650
+        }
+      }
+    },
+    "SYS-007": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxSnapshotAgeHours": {
+          "minimum": 1,
+          "maximum": 720
+        },
+        "expectedMailboxIds": {
+          "maxItems": 2000,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9_.:-]+$"
+          }
+        },
+        "allowedForwardingMailboxIds": {
+          "maxItems": 2000,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9_.:-]+$"
+          }
+        }
+      }
+    },
+    "SYS-008": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxSnapshotAgeHours": {
+          "minimum": 1,
+          "maximum": 720
+        },
+        "expectedMailboxIds": {
+          "maxItems": 2000,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9_.:-]+$"
+          }
+        },
+        "allowedSmtpMailboxIds": {
+          "maxItems": 2000,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9_.:-]+$"
+          }
+        }
+      }
+    },
+    "SYS-009": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxSnapshotAgeHours": {
+          "minimum": 1,
+          "maximum": 720
+        },
+        "expectedDomains": {
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253,
+            "pattern": "^[a-z0-9.-]+$"
+          }
         }
       }
     }

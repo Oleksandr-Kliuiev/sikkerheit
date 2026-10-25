@@ -15,11 +15,24 @@ using Sikkerheit.Agent.Storage;
 using Sikkerheit.Agent.Windows;
 using Sikkerheit.Contracts;
 
+if (OperatingSystem.IsMacOS()) return Sikkerheit.Agent.MacOS.MacAgentHost.Run(args);
+if (OperatingSystem.IsLinux()) return Sikkerheit.Agent.Linux.LinuxAgentHost.Run(args);
+
 if (!OperatingSystem.IsWindows())
 {
     Console.Error.WriteLine("Sikkerheit.Agent runs as a Windows service only.");
     return 2;
 }
+
+if (!AgentPlatform.IsSupported(System.Runtime.InteropServices.RuntimeInformation.OSArchitecture,
+    System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture, Environment.OSVersion.Version.Build))
+{
+    Console.Error.WriteLine("Use the native agent build: Windows 10 1809+ x64 or Windows 11 ARM64.");
+    return 2;
+}
+
+if (args.Length == 1 && args[0].StartsWith("--installer-", StringComparison.Ordinal))
+    return InstallerActions.Run(args[0]);
 
 return AgentHost.Run(args);
 

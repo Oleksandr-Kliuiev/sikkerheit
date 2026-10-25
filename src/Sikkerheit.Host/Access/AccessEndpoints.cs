@@ -7,7 +7,17 @@ using Sikkerheit.Host.Platform;
 
 namespace Sikkerheit.Host.Access;
 
-public sealed record CurrentStaffDto(Guid EntraUserId, string? DisplayName, IReadOnlyList<string> Roles, string CsrfToken);
+public sealed record ReportAutomationDto(bool ProcessingEnabled, bool ScheduledReportsEnabled)
+{
+    public static ReportAutomationDto From(IConfiguration configuration)
+    {
+        var processing = configuration.GetValue("Jobs:Enabled", false);
+        return new(processing, processing && configuration.GetValue("Jobs:SchedulerEnabled", true));
+    }
+}
+
+public sealed record CurrentStaffDto(Guid EntraUserId, string? DisplayName, IReadOnlyList<string> Roles, string CsrfToken,
+    ReportAutomationDto ReportAutomation);
 
 public sealed record StaffUserDto(Guid EntraUserId, string? DisplayName, IReadOnlyList<string> Roles,
     DateTimeOffset? LastSignInAt, bool Active);
@@ -36,12 +46,13 @@ public static class AccessEndpoints
             HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax, Path = "/", IsEssential = true,
         });
 
-    private static async Task<IResult> Me(HttpContext http, DbScopes scopes, CancellationToken ct)
+    private static async Task<IResult> Me(HttpContext http, DbScopes scopes, IConfiguration configuration, CancellationToken ct)
     {
         var actor = Actor.From(http.User);
         await using var scope = await scopes.PlatformAsync(ct);
         var staff = await scope.Db.StaffUsers.AsNoTracking().SingleAsync(s => s.EntraUserId == actor.EntraUserId, ct);
-        return Results.Json(new CurrentStaffDto(actor.EntraUserId, staff.DisplayName, actor.Roles, actor.CsrfToken), ApiJson.Options);
+        return Results.Json(new CurrentStaffDto(actor.EntraUserId, staff.DisplayName, actor.Roles, actor.CsrfToken,
+            ReportAutomationDto.From(configuration)), ApiJson.Options);
     }
 
     private static async Task<IResult> ListStaff(DbScopes scopes, Cursors cursors, TimeProvider clock, string? cursor,
@@ -80,7 +91,7 @@ public static class AccessEndpoints
     }
 
     /// <summary>Development and tests only: signs in a staff member without Entra (refused in Production).</summary>
-    private static async Task<IResult> DevelopmentLogin(HttpContext http, StaffSessions sessions, CancellationToken ct)
+    private static async Task<IResult> DevelopmentLogin(HttpContext http, StaffSessions sessions, IConfiguration configuration, CancellationToken ct)
     {
         var body = await http.Request.ReadFromJsonAsync<DevelopmentLoginBody>(ApiJson.Options, ct)
             ?? throw new ApiProblemException(ProblemCodes.InvalidJson);
@@ -90,7 +101,8 @@ public static class AccessEndpoints
         }
         var (sessionId, session) = await sessions.CreateAsync(body.EntraUserId, body.DisplayName, body.Roles, null, ct);
         WriteSessionCookie(http, sessionId);
-        return Results.Json(new CurrentStaffDto(body.EntraUserId, body.DisplayName, session.Roles, session.CsrfToken), ApiJson.Options);
+        return Results.Json(new CurrentStaffDto(body.EntraUserId, body.DisplayName, session.Roles, session.CsrfToken,
+            ReportAutomationDto.From(configuration)), ApiJson.Options);
     }
 
     internal static string Invariant(int value) => value.ToString(CultureInfo.InvariantCulture);

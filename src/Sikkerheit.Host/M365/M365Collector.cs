@@ -49,7 +49,8 @@ public sealed record CollectionOutcome(
 /// Collects one tenant (02 «Сбор данных Microsoft 365», 03 «Возможности подключения»): module statuses, observations
 /// by the allowlist schema, failed/partial/completed state. It reads only; it never changes the tenant.
 /// </summary>
-public sealed class M365Collector(GraphClient graph, ContractSchemas schemas, CollectorOptions options, TimeProvider clock)
+public sealed partial class M365Collector(GraphClient graph, ContractSchemas schemas, CollectorOptions options, TimeProvider clock,
+    CloudExtensionCollector? extensions = null)
 {
     private const string GlobalAdministrator = "62e90394-69f5-4237-9190-012177145e10";
     private const string P2Plan = "eec0eb4f-6444-4f95-aba0-50c24d67f998";
@@ -125,6 +126,25 @@ public sealed class M365Collector(GraphClient graph, ContractSchemas schemas, Co
         run.Modules.TryAdd("per_user_mfa", "skipped");
 
         var observations = BuildObservations(tenantId, policy, previouslyPrivileged, run);
+        try
+        {
+            if (extensions is not null)
+            {
+                var extra = await extensions.CollectAsync(tenantId, policy.ActiveCheckIds, deadline.Token);
+                observations.AddRange(extra.Observations);
+                foreach (var (module, status) in extra.Modules) run.Modules[module] = status;
+            }
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            foreach (var (id, module) in CloudExtensionCollector.Checks.Where(pair => policy.ActiveCheckIds.Contains(pair.Key)))
+            {
+                run.Modules[module] = "temporary_error";
+                observations.Add(Unavailable(id, new JsonObject { ["type"] = "tenant", ["key"] = tenantId.ToString() },
+                    UtcTimeConverterFormat(clock.GetUtcNow()), "temporary_error"));
+            }
+        }
+        foreach (var module in Catalog.GraphModules) run.Modules.TryAdd(module, "skipped");
         var complete = run.Modules.Values.All(s => s is "available" or "license_missing" or "skipped");
         return new CollectionOutcome(complete ? "completed" : "partial", null, run.EntraP1, run.UsersComplete,
             run.DisplayName, run.PrimaryDomain, run.Modules, observations,
@@ -167,6 +187,7 @@ public sealed class M365Collector(GraphClient graph, ContractSchemas schemas, Co
         public Dictionary<Guid, string> MethodFailures { get; } = [];
         public bool? SecurityDefaults { get; set; }
         public JsonArray MfaPolicies { get; } = [];
+        public Dictionary<Guid, bool?> IncludedGroupEmpty { get; } = [];
         public JsonArray LegacyPolicies { get; } = [];
         public JsonArray? GrantPolicies { get; set; }
         public JsonObject? PerUserMfa { get; set; }
@@ -463,254 +484,6 @@ public sealed class M365Collector(GraphClient graph, ContractSchemas schemas, Co
         }
     }
 
-    private async Task CollectConditionalAccessAsync(Guid tenantId, CollectorPolicy policy, RunState run, CancellationToken ct)
-    {
-        if (run.EntraP1 == false)
-        {
-            run.Modules["conditional_access"] = "license_missing";
-            return;
-        }
-        try
-        {
-            var pages = await graph.GetAllPagesAsync(tenantId, "v1.0/identity/conditionalAccess/policies",
-                GraphLimit.ConditionalAccess, ct);
-            var partial = !pages.Complete;
-            foreach (var item in pages.Items)
-            {
-                var summary = await SummarizePolicyAsync(tenantId, item, policy, run, ct);
-                if (summary is null)
-                {
-                    partial = true; // A condition or control outside the closed list is not normalized away.
-                    continue;
-                }
-                if (summary.Value.Mfa is { } mfa)
-                {
-                    run.MfaPolicies.Add(mfa);
-                }
-                if (summary.Value.Legacy is { } legacy)
-                {
-                    run.LegacyPolicies.Add(legacy);
-                }
-            }
-            run.Modules["conditional_access"] = partial ? "partial" : "available";
-        }
-        catch (GraphException error)
-        {
-            run.Modules["conditional_access"] = Status(error);
-        }
-    }
-
-    private async Task<(JsonObject? Mfa, JsonObject? Legacy)?> SummarizePolicyAsync(Guid tenantId, JsonElement item,
-        CollectorPolicy policy, RunState run, CancellationToken ct)
-    {
-        var state = item.GetProperty("state").GetString();
-        if (state is not ("enabled" or "enabledForReportingButNotEnforced" or "disabled"))
-        {
-            return null;
-        }
-        var conditions = item.GetProperty("conditions");
-        var users = conditions.GetProperty("users");
-        var applications = conditions.GetProperty("applications");
-        var clientAppTypes = conditions.TryGetProperty("clientAppTypes", out var cat) ? Strings(cat) : [];
-        var grant = item.TryGetProperty("grantControls", out var g) && g.ValueKind == JsonValueKind.Object ? g : default;
-        var builtIn = grant.ValueKind == JsonValueKind.Object && grant.TryGetProperty("builtInControls", out var b) ? Strings(b) : [];
-        var strength = grant.ValueKind == JsonValueKind.Object && grant.TryGetProperty("authenticationStrength", out var s)
-                       && s.ValueKind == JsonValueKind.Object ? s : default;
-        var requiresMfaControl = builtIn.Contains("mfa") || strength.ValueKind == JsonValueKind.Object;
-        var blocks = builtIn.Contains("block");
-        if (!requiresMfaControl && !blocks)
-        {
-            return (null, null);
-        }
-
-        var conditionKinds = Conditions(conditions);
-        if (conditionKinds is null)
-        {
-            return null;
-        }
-        var excluded = await ExclusionsAsync(tenantId, users, policy, run, ct);
-        var scope = new JsonObject
-        {
-            ["policyId"] = item.GetProperty("id").GetString(),
-            ["state"] = state,
-            ["allUsers"] = Strings(users.GetProperty("includeUsers")).Contains("All"),
-            ["allApplications"] = Strings(applications.GetProperty("includeApplications")).Contains("All"),
-            ["excludedApplications"] = applications.TryGetProperty("excludeApplications", out var ex) ? Strings(ex).Count : 0,
-            ["conditions"] = new JsonArray(conditionKinds.Select(c => (JsonNode)c).ToArray()),
-            ["excludedUsersOutsidePolicy"] = excluded.Outside,
-            ["unresolvedExclusions"] = excluded.Unresolved,
-        };
-        JsonObject? mfa = null;
-        JsonObject? legacy = null;
-        if (requiresMfaControl)
-        {
-            var controls = new List<string>();
-            foreach (var control in builtIn)
-            {
-                var mapped = control switch
-                {
-                    "mfa" => "mfa",
-                    "compliantDevice" => "compliant_device",
-                    "domainJoinedDevice" => "domain_joined_device",
-                    "approvedApplication" => "approved_application",
-                    "compliantApplication" => "compliant_application",
-                    "passwordChange" => "password_change",
-                    "block" => null,
-                    _ => "other",
-                };
-                if (mapped is not null && !controls.Contains(mapped))
-                {
-                    controls.Add(mapped);
-                }
-            }
-            if (grant.TryGetProperty("termsOfUse", out var terms) && Strings(terms).Count > 0)
-            {
-                controls.Add("terms_of_use");
-            }
-            if (grant.TryGetProperty("customAuthenticationFactors", out var custom) && Strings(custom).Count > 0 && !controls.Contains("other"))
-            {
-                controls.Add("other");
-            }
-            bool? strengthMfa = null;
-            if (strength.ValueKind == JsonValueKind.Object)
-            {
-                controls.Add("authentication_strength");
-                strengthMfa = strength.TryGetProperty("requirementsSatisfied", out var satisfied)
-                              && string.Equals(satisfied.GetString(), "mfa", StringComparison.OrdinalIgnoreCase);
-            }
-            mfa = new JsonObject
-            {
-                ["allClientAppTypes"] = clientAppTypes.Count == 0 || clientAppTypes.Contains("all"),
-                ["grantOperator"] = grant.TryGetProperty("operator", out var op) && op.GetString() == "AND" ? "AND" : "OR",
-                ["grantControls"] = new JsonArray(controls.Select(c => (JsonNode)c).ToArray()),
-                ["authStrengthRequiresMfa"] = strengthMfa,
-            };
-            foreach (var pair in scope)
-            {
-                mfa[pair.Key] = pair.Value?.DeepClone();
-            }
-        }
-        if (blocks && (clientAppTypes.Contains("exchangeActiveSync") || clientAppTypes.Contains("other")))
-        {
-            legacy = new JsonObject
-            {
-                ["coversExchangeActiveSync"] = clientAppTypes.Contains("exchangeActiveSync"),
-                ["coversOtherClients"] = clientAppTypes.Contains("other"),
-            };
-            foreach (var pair in scope)
-            {
-                legacy[pair.Key] = pair.Value?.DeepClone();
-            }
-        }
-        return (mfa, legacy);
-    }
-
-    /// <summary>Conditions that narrow a policy; null when a set condition is outside the closed list (F02 → unknown).</summary>
-    private static List<string>? Conditions(JsonElement conditions)
-    {
-        var kinds = new List<string>();
-        foreach (var (name, kind) in new[] { ("userRiskLevels", "user_risk"), ("signInRiskLevels", "sign_in_risk"), ("insiderRiskLevels", "insider_risk") })
-        {
-            switch (RiskLevels(conditions, name))
-            {
-                case null:
-                    return null;
-                case true:
-                    kinds.Add(kind);
-                    break;
-            }
-        }
-        if (conditions.TryGetProperty("locations", out var locations) && locations.ValueKind == JsonValueKind.Object)
-        {
-            var include = locations.TryGetProperty("includeLocations", out var il) ? Strings(il) : [];
-            var exclude = locations.TryGetProperty("excludeLocations", out var el) ? Strings(el) : [];
-            if (include.SequenceEqual(["All"]) && exclude.SequenceEqual(["AllTrusted"]))
-            {
-                kinds.Add("locations_trusted_excluded");
-            }
-            else if (include.Count > 0 || exclude.Count > 0)
-            {
-                kinds.Add("locations_other");
-            }
-        }
-        if (conditions.TryGetProperty("platforms", out var platforms) && platforms.ValueKind == JsonValueKind.Object) { kinds.Add("platforms"); }
-        if (conditions.TryGetProperty("devices", out var devices) && devices.ValueKind == JsonValueKind.Object) { kinds.Add("devices"); }
-        if (conditions.TryGetProperty("authenticationFlows", out var flows) && flows.ValueKind == JsonValueKind.Object) { kinds.Add("authentication_flows"); }
-        if (conditions.TryGetProperty("clientApplications", out var apps) && apps.ValueKind == JsonValueKind.Object) { kinds.Add("client_applications"); }
-        var known = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "users", "applications", "clientAppTypes", "userRiskLevels", "signInRiskLevels", "insiderRiskLevels",
-            "servicePrincipalRiskLevels", "locations", "platforms", "devices", "authenticationFlows", "clientApplications",
-            "times", "deviceStates",
-        };
-        foreach (var property in conditions.EnumerateObject())
-        {
-            if (property.Value.ValueKind is JsonValueKind.Null
-                || (property.Value.ValueKind == JsonValueKind.Array && property.Value.GetArrayLength() == 0)
-                || (property.Value.ValueKind == JsonValueKind.String && RiskLevels(conditions, property.Name) == false))
-            {
-                continue;
-            }
-            if (!known.Contains(property.Name) || property.Name is "servicePrincipalRiskLevels" or "times" or "deviceStates")
-            {
-                return null;
-            }
-        }
-        return kinds;
-    }
-
-    private async Task<(int Outside, int Unresolved)> ExclusionsAsync(Guid tenantId, JsonElement users, CollectorPolicy policy,
-        RunState run, CancellationToken ct)
-    {
-        var excluded = new HashSet<Guid>();
-        var unresolved = 0;
-        foreach (var id in users.TryGetProperty("excludeUsers", out var eu) ? Strings(eu) : [])
-        {
-            if (Guid.TryParse(id, out var user))
-            {
-                excluded.Add(user);
-            }
-        }
-        foreach (var group in users.TryGetProperty("excludeGroups", out var eg) ? Strings(eg) : [])
-        {
-            try
-            {
-                var members = await graph.GetAllPagesAsync(tenantId, $"v1.0/groups/{group}/transitiveMembers?$select=id",
-                    GraphLimit.Default, ct);
-                if (!members.Complete)
-                {
-                    unresolved++;
-                }
-                foreach (var member in members.Items)
-                {
-                    if (Guid.TryParse(member.GetProperty("id").GetString(), out var user))
-                    {
-                        excluded.Add(user);
-                    }
-                }
-            }
-            catch (GraphException)
-            {
-                unresolved++;
-            }
-        }
-        foreach (var role in users.TryGetProperty("excludeRoles", out var er) ? Strings(er) : [])
-        {
-            foreach (var (member, roles) in run.RoleMembers)
-            {
-                if (roles.Contains(role.ToLowerInvariant()))
-                {
-                    excluded.Add(member);
-                }
-            }
-        }
-        if (users.TryGetProperty("excludeGuestsOrExternalUsers", out var guests) && guests.ValueKind == JsonValueKind.Object)
-        {
-            // Excluding guests and external users does not matter: M365-001 does not assess them.
-        }
-        return (excluded.Count(u => !policy.ExcludedUserIds.Contains(u)), unresolved);
-    }
-
     private async Task CollectAuthorizationPolicyAsync(Guid tenantId, RunState run, CancellationToken ct)
     {
         try
@@ -812,219 +585,4 @@ public sealed class M365Collector(GraphClient graph, ContractSchemas schemas, Co
         user.AccountEnabled && (user.UserType ?? "Member") == "Member" && !policy.ExcludedUserIds.Contains(user.Id)
         && !run.SyncAccounts.Contains(user.Id);
 
-    private List<JsonObject> BuildObservations(Guid tenantId, CollectorPolicy policy, IReadOnlySet<Guid> previouslyPrivileged,
-        RunState run)
-    {
-        var observedAt = UtcTimeConverterFormat(clock.GetUtcNow());
-        var result = new List<JsonObject>();
-        var tenantSubject = new JsonObject { ["type"] = "tenant", ["key"] = tenantId.ToString() };
-        // Unresolved group members affect only M365-005; incomplete role assignments could hide admins and sync accounts.
-        var rolesStatus = run.Modules.GetValueOrDefault("roles");
-        var rolesFailure = rolesStatus == "partial" ? (run.RoleAssignmentsComplete ? null : "partial_data") : Reason(rolesStatus);
-
-        foreach (var user in run.Users.Values)
-        {
-            var subject = new JsonObject { ["type"] = "user", ["key"] = user.Id.ToString(), ["userPrincipalName"] = user.Upn };
-            if (policy.ActiveCheckIds.Contains("M365-001"))
-            {
-                var needs = NeedsMethods(user, policy, run);
-                var failure = rolesFailure ?? (needs ? MethodFailure(user.Id, run) : null);
-                result.Add(failure is not null
-                    ? Unavailable("M365-001", subject, observedAt, failure)
-                    : Collected("M365-001", subject, observedAt, new JsonObject
-                    {
-                        ["accountEnabled"] = user.AccountEnabled, ["userType"] = user.UserType,
-                        ["directorySyncAccount"] = run.SyncAccounts.Contains(user.Id),
-                        ["methodKinds"] = needs ? MethodArray(run.Methods[user.Id]) : null,
-                    }));
-            }
-            var privileged = run.Privileged.TryGetValue(user.Id, out var roles);
-            if (policy.ActiveCheckIds.Contains("M365-002") && (privileged || previouslyPrivileged.Contains(user.Id)))
-            {
-                // A role may hide in a group whose members could not be read: no false «role removed» (03).
-                var failure = rolesFailure ?? (!privileged && run.GroupMembersIncomplete ? "partial_data" : null)
-                              ?? MethodFailure(user.Id, run);
-                var evidence = new JsonObject
-                {
-                    ["accountEnabled"] = user.AccountEnabled, ["userType"] = user.UserType,
-                    ["roleTemplateIds"] = new JsonArray((privileged ? roles!.Roles.Order() : Enumerable.Empty<string>())
-                        .Select(r => (JsonNode)r).ToArray()),
-                    ["assignment"] = !privileged ? "none" : roles!.Direct && roles.Group ? "direct_and_group"
-                        : roles.Group ? "group" : "direct",
-                    ["methodKinds"] = failure is null ? MethodArray(run.Methods[user.Id]) : null,
-                };
-                // Without the field the activations were not told apart (no Entra ID P2 or unreadable activations).
-                if (run.EntraP2 == true && !run.ActivationsUnknown)
-                {
-                    evidence["temporaryRoleTemplateIds"] = new JsonArray((privileged ? roles!.Temporary.Order() : Enumerable.Empty<string>())
-                        .Select(r => (JsonNode)r).ToArray());
-                }
-                result.Add(failure is not null
-                    ? Unavailable("M365-002", subject, observedAt, failure)
-                    : Collected("M365-002", subject, observedAt, evidence));
-            }
-        }
-
-        var licensesFailure = Reason(run.Modules.GetValueOrDefault("licenses"));
-        var sdFailure = Reason(run.Modules.GetValueOrDefault("security_defaults"));
-        var caStatus = run.Modules.GetValueOrDefault("conditional_access");
-        var caFailure = caStatus == "license_missing" ? null : Reason(caStatus);
-        var conditionalAccess = caStatus == "license_missing" ? "license_missing" : "available";
-        if (policy.ActiveCheckIds.Contains("M365-003"))
-        {
-            var pumFailure = Reason(run.Modules.GetValueOrDefault("per_user_mfa"));
-            var failure = licensesFailure ?? sdFailure ?? caFailure ?? pumFailure;
-            result.Add(failure is not null
-                ? Unavailable("M365-003", tenantSubject, observedAt, failure)
-                : Collected("M365-003", tenantSubject, observedAt, new JsonObject
-                {
-                    ["securityDefaults"] = run.SecurityDefaults == true ? "enabled" : "disabled",
-                    ["conditionalAccess"] = conditionalAccess,
-                    ["mfaPolicies"] = (JsonArray)run.MfaPolicies.DeepClone(),
-                    ["perUserMfa"] = run.PerUserMfa?.DeepClone(),
-                }));
-        }
-        if (policy.ActiveCheckIds.Contains("M365-004"))
-        {
-            var failure = licensesFailure ?? sdFailure ?? caFailure;
-            result.Add(failure is not null
-                ? Unavailable("M365-004", tenantSubject, observedAt, failure)
-                : Collected("M365-004", tenantSubject, observedAt, new JsonObject
-                {
-                    ["securityDefaults"] = run.SecurityDefaults == true ? "enabled" : "disabled",
-                    ["conditionalAccess"] = conditionalAccess,
-                    ["legacyBlockPolicies"] = (JsonArray)run.LegacyPolicies.DeepClone(),
-                }));
-        }
-        if (policy.ActiveCheckIds.Contains("M365-005"))
-        {
-            var failure = rolesFailure ?? (run.ActivationsUnknown ? "partial_data" : null);
-            var enabledAdmins = run.GlobalAdmins.Where(id => run.Users.TryGetValue(id, out var u) && u.AccountEnabled).Order().ToList();
-            var disabledAdmins = run.GlobalAdmins.Where(id => run.Users.TryGetValue(id, out var u) && !u.AccountEnabled).Order().ToList();
-            // Roles of the catalog outside the policy, held by enabled users: shown, never counted (03 «Правило M365-005»).
-            var uncovered = run.RoleMembers.Where(m => run.Users.TryGetValue(m.Key, out var u) && u.AccountEnabled)
-                .SelectMany(m => m.Value).Where(r => !policy.PrivilegedRoleTemplateIds.Contains(r)).Distinct().Order().Take(200).ToList();
-            result.Add(failure is not null
-                ? Unavailable("M365-005", tenantSubject, observedAt, failure)
-                : Collected("M365-005", tenantSubject, observedAt, new JsonObject
-                {
-                    ["globalAdminUserIds"] = new JsonArray(enabledAdmins.Select(i => (JsonNode)i.ToString()).ToArray()),
-                    ["disabledGlobalAdminUserIds"] = new JsonArray(disabledAdmins.Select(i => (JsonNode)i.ToString()).ToArray()),
-                    ["unresolvedGroupAssignments"] = run.UnresolvedGroups,
-                    ["uncoveredRoleTemplateIds"] = new JsonArray(uncovered.Select(r => (JsonNode)r).ToArray()),
-                }));
-        }
-        if (policy.ActiveCheckIds.Contains("M365-006"))
-        {
-            var failure = Reason(run.Modules.GetValueOrDefault("authorization_policy"));
-            result.Add(failure is not null || run.GrantPolicies is null
-                ? Unavailable("M365-006", tenantSubject, observedAt, failure ?? "partial_data")
-                : Collected("M365-006", tenantSubject, observedAt, new JsonObject
-                {
-                    ["permissionGrantPolicies"] = (JsonArray)run.GrantPolicies.DeepClone(),
-                }));
-        }
-
-        // Every observation passes the allowlist schema; one outside it is kept as unavailable/partial_data.
-        for (var i = 0; i < result.Count; i++)
-        {
-            using var document = JsonDocument.Parse(result[i].ToJsonString());
-            if (schemas.ValidateStandalone("graph-observation.schema.json", document.RootElement).Count > 0)
-            {
-                var checkId = result[i]["checkId"]!.GetValue<string>();
-                result[i] = Unavailable(checkId, result[i]["subject"]!.DeepClone().AsObject(), observedAt, "partial_data");
-                run.Modules[ModuleOf(checkId)] = "partial";
-            }
-        }
-        return result;
-    }
-
-    private static string ModuleOf(string checkId) => checkId switch
-    {
-        "M365-001" or "M365-002" => "auth_methods",
-        "M365-003" or "M365-004" => "conditional_access",
-        "M365-005" => "roles",
-        _ => "authorization_policy",
-    };
-
-    private static string? MethodFailure(Guid user, RunState run) =>
-        run.MethodFailures.TryGetValue(user, out var failure) ? failure
-        : run.Methods.ContainsKey(user) ? null
-        : Reason(run.Modules.GetValueOrDefault("auth_methods")) ?? "temporary_error";
-
-    private static JsonArray MethodArray(List<string> kinds) => new(kinds.Select(k => (JsonNode)k).ToArray());
-
-    /// <summary>Module status → observation reason (03): permission_missing → permission_denied, partial → partial_data.</summary>
-    private static string? Reason(string? status) => status switch
-    {
-        null => "temporary_error",
-        "available" or "skipped" => null,
-        "permission_missing" => "permission_denied",
-        "license_missing" => "license_missing",
-        "partial" => "partial_data",
-        _ => "temporary_error",
-    };
-
-    private static string Status(GraphException error) => error.Failure switch
-    {
-        GraphFailure.Forbidden => "permission_missing",
-        _ => "temporary_error",
-    };
-
-    private static JsonObject Collected(string checkId, JsonObject subject, string observedAt, JsonObject evidence) => new()
-    {
-        ["checkId"] = checkId, ["collectorVersion"] = CollectorVersion, ["subject"] = subject.DeepClone(),
-        ["observedAt"] = observedAt, ["collectionStatus"] = "collected", ["evidence"] = evidence,
-    };
-
-    private static JsonObject Unavailable(string checkId, JsonObject subject, string observedAt, string reason) => new()
-    {
-        ["checkId"] = checkId, ["collectorVersion"] = CollectorVersion, ["subject"] = subject.DeepClone(),
-        ["observedAt"] = observedAt, ["collectionStatus"] = "unavailable", ["reasonCode"] = reason,
-    };
-
-    public const string CollectorVersion = "1.0.0";
-
-    private static string UtcTimeConverterFormat(DateTimeOffset value) =>
-        value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFF'Z'", CultureInfo.InvariantCulture);
-
-    /// <summary>
-    /// A risk condition is set when it is a non-empty array or, like insiderRiskLevels, a flags string other than «none»;
-    /// any other shape is unknown (null), so the policy cannot look unconditional (F02).
-    /// </summary>
-    private static bool? RiskLevels(JsonElement conditions, string name)
-    {
-        if (!conditions.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
-        {
-            return false;
-        }
-        return value.ValueKind switch
-        {
-            JsonValueKind.Array => value.GetArrayLength() > 0,
-            JsonValueKind.String => !string.IsNullOrWhiteSpace(value.GetString())
-                                    && !string.Equals(value.GetString(), "none", StringComparison.OrdinalIgnoreCase),
-            _ => null,
-        };
-    }
-
-    private static List<string> Strings(JsonElement array) =>
-        array.ValueKind == JsonValueKind.Array
-            ? array.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList()
-            : [];
-
-    /// <summary>Control characters, &lt; and &gt; in Graph strings are replaced by U+FFFD (03).</summary>
-    public static string? Clean(string? value)
-    {
-        if (value is null)
-        {
-            return null;
-        }
-        var builder = new StringBuilder(value.Length);
-        foreach (var c in value)
-        {
-            builder.Append(char.IsControl(c) || c is '<' or '>' || (c >= '\u200B' && c <= '\u200F')
-                           || (c >= '\u202A' && c <= '\u202E') || (c >= '\u2066' && c <= '\u2069') ? '\uFFFD' : c);
-        }
-        return builder.ToString();
-    }
 }

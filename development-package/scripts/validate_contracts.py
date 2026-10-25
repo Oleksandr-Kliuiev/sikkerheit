@@ -71,7 +71,7 @@ def check_catalog(report, ctx):
         report.check(item.get('defaultAssessmentMode') in ('assessed', 'informational'), 'contract',
                      f'{cid}: defaultAssessmentMode out of range')
         report.check(item.get('source') in ('agent', 'server', 'graph'), 'contract', f'{cid}: source out of range')
-        expected = 'P1' if item.get('source') == 'graph' else 'P2'
+        expected = 'P1' if item.get('source') == 'graph' or (item.get('source') == 'server' and item.get('subjectType') == 'organization') else 'P2'
         report.check(item.get('phase') == expected, 'contract', f'{cid}: phase must be {expected}')
     active = ctx['schemas']['Configuration']['properties']['activeCheckIds']
     report.check(active['maxItems'] == len(ctx['agent_ids']) and active['items']['enum'] == ctx['agent_ids'],
@@ -134,7 +134,7 @@ def semantic_errors(batch, ctx):
     keys, errors = set(), []
     for item in batch.get('observations', []):
         evidence = item.get('evidence', {})
-        if item.get('checkId') == 'WIN-001' and evidence.get('freeBytes', 0) > evidence.get('totalBytes', 0):
+        if item.get('checkId') in ('WIN-001', 'MAC-001', 'LIN-001') and evidence.get('freeBytes', 0) > evidence.get('totalBytes', 0):
             errors.append('WIN-001 freeBytes > totalBytes')
         subject = item.get('subject', {})
         key = (item.get('checkId'), subject.get('type'),
@@ -142,7 +142,10 @@ def semantic_errors(batch, ctx):
         if key in keys:
             errors.append(f'duplicate_observation {key}')
         keys.add(key)
-    for cid in ctx['agent_ids']:
+    prefix = 'MAC-' if any(k[0].startswith('MAC-') for k in keys) else 'LIN-' if any(k[0].startswith('LIN-') for k in keys) else 'WIN-'
+    if any(not k[0].startswith(prefix) for k in keys):
+        errors.append('mixed agent platforms')
+    for cid in (cid for cid in ctx['agent_ids'] if cid.startswith(prefix)):
         expected = 'volume' if cid in ctx['volume_ids'] else 'device'
         found = [k for k in keys if k[0] == cid]
         if len(found) != 1 or found[0][1] != expected:
@@ -193,8 +196,8 @@ def check_examples(report, ctx):
             report.fail('contract', f'examples/{name}: {error}')
         for error in semantic_errors(example, ctx):
             report.fail('contract', f'examples/{name}: {error}')
-        report.check(sorted(o['checkId'] for o in example['observations']) == sorted(ctx['agent_ids']),
-                     'contract', f'examples/{name} must contain exactly all WIN-* checks once')
+        report.check(sorted(o['checkId'] for o in example['observations']) == sorted(cid for cid in ctx['agent_ids'] if cid.startswith('MAC-' if 'macos' in name else 'LIN-' if 'linux' in name else 'WIN-')),
+                     'contract', f'examples/{name} must contain all checks of its platform once')
         size = len(json.dumps(example, ensure_ascii=False).encode('utf-8'))
         report.check(size < ctx['max_batch_bytes'], 'contract', f'examples/{name} exceeds maxBatchBytes')
     main = scans.get('scan-batch.json', {})
@@ -268,6 +271,12 @@ def _negatives(good, ctx):
         lambda b: b['observations'].append(copy.deepcopy(_by(b, 'WIN-005'))),
         lambda b: _by(b, 'WIN-010')['evidence'].update(joinType='registered'),
         lambda b: _by(b, 'WIN-011')['evidence'].update(displayVersion='25h2'),
+        lambda b: _by(b, 'WIN-012')['evidence'].update(specVersion='3.0'),
+        lambda b: _by(b, 'WIN-013')['evidence'].update(nlaRequired='enabled'),
+        lambda b: _by(b, 'WIN-014')['evidence'].update(smb1ServerEnabled=None),
+        lambda b: _by(b, 'WIN-017')['evidence'].update(exclusionPaths=['private-path-not-allowed']),
+        lambda b: _by(b, 'WIN-021')['evidence'].update(password='secret-not-allowed'),
+        lambda b: _by(b, 'WIN-022')['evidence'].update(hvciRunning='enabled'),
         lambda b: _by(b, 'WIN-008')['evidence']['members'][0].update(kind='administrator'),
         lambda b: _by(b, 'WIN-002')['evidence'].update(volumeStatus='paused'),
         lambda b: b.update(sentAt='2026-10-14T10:01:31Z'),

@@ -241,7 +241,7 @@ public sealed class OsInventoryCollector(IOsInventoryReader reader) : CollectorB
     }
 }
 
-/// <summary>The fixed set of collectors: WIN-001…WIN-011. A collector cannot be added at run time (ADR-08).</summary>
+/// <summary>The fixed set of collectors: WIN-001…WIN-014. A collector cannot be added at run time (ADR-08).</summary>
 public static class CollectorSet
 {
     public static IReadOnlyList<ICollector> Create(WindowsReaders readers) =>
@@ -257,5 +257,9 @@ public static class CollectorSet
         new SecureBootCollector(readers.SecureBoot),
         new JoinCollector(readers.Join),
         new OsInventoryCollector(readers.OsInventory),
+        new TpmCollector(readers.Tpm),
+        new RdpSecurityCollector(readers.RdpSecurity),
+        new Smb1ServerCollector(readers.Smb1Server),
+        .. SecurityFactsCollector.CheckIds.Select(id => new SecurityFactsCollector(id, readers.SecurityFacts)),
     ];
 }

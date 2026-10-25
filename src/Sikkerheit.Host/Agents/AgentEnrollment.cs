@@ -17,7 +17,7 @@ public sealed record PublicKeyBody(string Kty, string Crv, string X, string Y);
 
 public sealed record EnrollmentBody(
     Guid RegistrationRequestId, Guid InstallationId, string DisplayName, string MachineFingerprint, PublicKeyBody PublicKey,
-    string KeyProtection, string Nonce, string Signature, string? PreviousKeySignature);
+    string KeyProtection, string Nonce, string Signature, string? PreviousKeySignature, string Platform = "windows");
 
 public sealed record SessionBody(Guid DeviceId, string Nonce, string Signature);
 
@@ -127,7 +127,7 @@ public static class AgentEnrollment
         var thumbprint = AgentCrypto.Thumbprint(body.PublicKey.X, body.PublicKey.Y);
         // The agent signs the values as it sent them (the schema allows either case of the hex digits of a UUID).
         var signed = AgentCrypto.EnrollmentString(body.Nonce, request.Json.GetProperty("registrationRequestId").GetString()!,
-            request.Json.GetProperty("installationId").GetString()!, body.MachineFingerprint, body.KeyProtection, thumbprint);
+            request.Json.GetProperty("installationId").GetString()!, body.MachineFingerprint, body.KeyProtection, thumbprint, body.Platform);
         var expires = nonces.Check(body.Nonce, "enroll", null);
         if (expires is null || !AgentCrypto.Verify(publicKey, signed, body.Signature))
         {
@@ -158,6 +158,8 @@ public static class AgentEnrollment
             throw new ApiProblemException(ProblemCodes.DeviceRevoked);
         }
         var reenrolled = false;
+        if (device is not null && device.Platform != body.Platform)
+            throw new ApiProblemException(ProblemCodes.IdentityConflict, "Platform is immutable; reinstall with a new installationId");
         string? conflict = null;
         if (device is null)
         {
@@ -165,7 +167,7 @@ public static class AgentEnrollment
             {
                 OrganizationId = org, Id = Guid.CreateVersion7(), DisplayName = body.DisplayName, InstallationId = installation,
                 MachineFingerprintHash = fingerprint, PublicKeyJwk = jwk, KeyThumbprint = thumbprint,
-                KeyProtection = body.KeyProtection, EnrollmentKeyId = keyId, EnrolledAt = now,
+                KeyProtection = body.KeyProtection, EnrollmentKeyId = keyId, EnrolledAt = now, Platform = body.Platform,
             };
             scope.Db.Devices.Add(device);
             await DeviceSubjects.EnsureAsync(scope, device.Id, device.DisplayName, now, ct);

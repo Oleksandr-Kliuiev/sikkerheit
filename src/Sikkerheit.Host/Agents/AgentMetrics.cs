@@ -40,13 +40,13 @@ public static class AgentMetrics
     {
         var tags = Tags(organizationId, deviceId, body.GetProperty("agentVersion").GetString());
         CheckIns.Add(1, tags);
-        QueueDepth.Record(body.GetProperty("queueDepth").GetInt64(), tags);
-        DroppedBatches.Add(body.GetProperty("droppedBatchCount").GetInt64(), tags);
-        RejectedBatches.Add(body.GetProperty("rejectedBatchCount").GetInt64(), tags);
-        ServiceStarts.Add(body.GetProperty("serviceStarts").GetInt64(), tags);
-        AbandonedCollectors.Add(body.GetProperty("abandonedCollectors").GetInt64(), tags);
-        WorkingSet.Record(body.GetProperty("workingSetMb").GetInt64(), tags);
-        CpuSeconds.Record(body.GetProperty("cpuSeconds").GetInt64(), tags);
+        QueueDepth.Record(Platform.JsonNumbers.Int64(body.GetProperty("queueDepth")), tags);
+        DroppedBatches.Add(Platform.JsonNumbers.Int64(body.GetProperty("droppedBatchCount")), tags);
+        RejectedBatches.Add(Platform.JsonNumbers.Int64(body.GetProperty("rejectedBatchCount")), tags);
+        ServiceStarts.Add(Platform.JsonNumbers.Int64(body.GetProperty("serviceStarts")), tags);
+        AbandonedCollectors.Add(Platform.JsonNumbers.Int64(body.GetProperty("abandonedCollectors")), tags);
+        WorkingSet.Record(Platform.JsonNumbers.Int64(body.GetProperty("workingSetMb")), tags);
+        CpuSeconds.Record(Platform.JsonNumbers.Int64(body.GetProperty("cpuSeconds")), tags);
         if (body.TryGetProperty("lastCrashAt", out var crash) && crash.ValueKind == JsonValueKind.String
             && DateTimeOffset.TryParse(crash.GetString(), System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.AssumeUniversal, out var crashedAt) && now - crashedAt < FreshCrash)

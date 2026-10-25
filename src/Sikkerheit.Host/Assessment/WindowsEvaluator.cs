@@ -100,7 +100,7 @@ public static class WindowsEvaluator
 
         var inputs = observations.Where(o => o.Item.SubjectType == "device")
             .ToDictionary(o => o.Item.CheckId, o => ToInput(o.Row, o.Subject));
-        var context = new WindowsContext(batch.ClockInconsistent, inputs, episode.Since);
+        var context = new WindowsContext(batch.ClockInconsistent, inputs, episode.Since) { EvaluatedAt = now };
         foreach (var (item, subject, row) in observations)
         {
             // An observation of a check that the policy of the batch does not make active is not assessed.
@@ -108,7 +108,7 @@ public static class WindowsEvaluator
             {
                 continue;
             }
-            var outcome = WindowsRules.Evaluate(ToInput(row, subject), item.CheckId, configuration, context);
+            var outcome = Evaluate(ToInput(row, subject), item.CheckId, configuration, context);
             assessor.Add(subject, item.CheckId, outcome, row, row.ObservedAt, now, batch.PolicyVersion);
         }
 
@@ -129,7 +129,7 @@ public static class WindowsEvaluator
 
         // Active checks without an observation of the expected subject: unknown/missing_observation.
         var present = observations.Select(o => (o.Subject.Id, o.Item.CheckId)).ToHashSet();
-        foreach (var checkId in AgentChecks.Where(active.Contains))
+        foreach (var checkId in AgentChecks.Where(id => active.Contains(id) && AgentPlatforms.Owns(device.Platform, id)))
         {
             var definition = Catalog.Check(checkId);
             var expected = definition.SubjectType == "device"
@@ -142,7 +142,7 @@ public static class WindowsEvaluator
             }
             foreach (var subject in expected.Where(s => !present.Contains((s.Id, checkId))))
             {
-                var outcome = WindowsRules.Evaluate(null, checkId, configuration, context);
+                var outcome = Evaluate(null, checkId, configuration, context);
                 assessor.Add(subject, checkId, outcome, null, batch.CompletedAt, now, batch.PolicyVersion);
             }
         }
@@ -203,7 +203,7 @@ public static class WindowsEvaluator
         var bySubject = subjects.ToDictionary(s => s.Id);
         var inputs = rows.Where(r => bySubject.TryGetValue(r.SubjectId, out var s) && s.Type == "device")
             .ToDictionary(r => r.CheckId, r => ToInput(r, bySubject[r.SubjectId]));
-        var context = new WindowsContext(false, inputs, device.RebootEpisodeSince);
+        var context = new WindowsContext(false, inputs, device.RebootEpisodeSince) { EvaluatedAt = now };
         var assessor = new Assessor(scope, policy, configuration, "current", "policy_change", now, findings);
         var seen = new HashSet<(Guid, string)>();
         foreach (var row in rows)
@@ -217,11 +217,11 @@ public static class WindowsEvaluator
             {
                 continue;
             }
-            var outcome = WindowsRules.Evaluate(ToInput(row, subject), row.CheckId, configuration, context);
+            var outcome = Evaluate(ToInput(row, subject), row.CheckId, configuration, context);
             assessor.Cause = CauseOf(previous, subject.Id, row.CheckId, policy.Version);
             assessor.Add(subject, row.CheckId, outcome, row, row.ObservedAt, now, batchSourceVersion);
         }
-        foreach (var checkId in AgentChecks)
+        foreach (var checkId in AgentChecks.Where(id => AgentPlatforms.Owns(device.Platform, id)))
         {
             var definition = Catalog.Check(checkId);
             var expected = definition.SubjectType == "device" ? [deviceSubject] : subjects.Where(s => s.Type == "volume").ToList();
@@ -242,7 +242,7 @@ public static class WindowsEvaluator
                     continue;
                 }
                 assessor.Cause = CauseOf(previous, subject.Id, checkId, policy.Version);
-                assessor.Add(subject, checkId, WindowsRules.Evaluate(null, checkId, configuration, context), null, now, now, batchSourceVersion);
+                assessor.Add(subject, checkId, Evaluate(null, checkId, configuration, context), null, now, now, batchSourceVersion);
             }
         }
         await scope.Db.SaveChangesAsync(ct);
@@ -253,6 +253,13 @@ public static class WindowsEvaluator
         }
     }
 
+    private static RuleOutcome Evaluate(RuleInput? input, string checkId, JsonElement configuration, WindowsContext context) =>
+        checkId.StartsWith("MAC-", StringComparison.Ordinal)
+            ? MacRules.Evaluate(input, checkId, configuration, context.ClockInconsistent)
+            : checkId.StartsWith("LIN-", StringComparison.Ordinal)
+                ? LinuxRules.Evaluate(input, checkId, configuration, context.ClockInconsistent)
+            : WindowsRules.Evaluate(input, checkId, configuration, context);
+
     private sealed record LastAssessment(int PolicyVersion, string RuleVersion, Guid? ObservationId);
 
     private static async Task<Dictionary<(Guid, string), LastAssessment>> LastAssessmentsAsync(DbScope scope, IReadOnlyList<Guid> subjects,
@@ -261,7 +268,7 @@ public static class WindowsEvaluator
         var org = scope.OrganizationId!.Value;
         var rows = await scope.Db.Assessments.AsNoTracking()
             .Where(a => a.OrganizationId == org && subjects.Contains(a.SubjectId) && a.AssessmentScope == "current"
-                        && a.CheckId.StartsWith("WIN-"))
+                        && (a.CheckId.StartsWith("WIN-") || a.CheckId.StartsWith("MAC-") || a.CheckId.StartsWith("LIN-")))
             .OrderByDescending(a => a.EvaluatedAt).ThenByDescending(a => a.Id).ToListAsync(ct);
         var map = new Dictionary<(Guid, string), LastAssessment>();
         foreach (var a in rows)

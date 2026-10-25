@@ -461,7 +461,7 @@ public static class FindingEndpoints
         await using var command = new NpgsqlCommand("""
             with picked as (
                 select a.*, row_number() over (partition by a.subject_id, a.check_id order by a.evaluated_at desc, a.id desc) as n
-                from assessment a where a.organization_id = @org and a.assessment_scope = 'current')
+                from assessment a where a.organization_id = @org and (@all or a.assessment_scope = 'current'))
             select a.id, s.type, s.key, s.display_name, s.device_id, a.check_id, a.rule_id, a.rule_version,
                    a.source_policy_version, a.evaluated_policy_version, a.assessment_scope, a.assessment_mode, a.result,
                    a.severity, a.reason_code, a.observed_at, a.received_at, o.evidence::text, a.evidence_availability,

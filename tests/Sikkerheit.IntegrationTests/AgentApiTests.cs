@@ -39,7 +39,7 @@ public sealed class AgentApiTests(PostgresFixture postgres) : IAsyncLifetime
         var config = await agent.CheckInAsync();
         Assert.Equal(HttpStatusCode.OK, config.Status);
         Assert.Equal(1, config.Body.GetProperty("policyVersion").GetInt32());
-        Assert.Equal(11, config.Body.GetProperty("activeCheckIds").GetArrayLength());
+        Assert.Equal(AgentPlatforms.Checks("windows").Count(), config.Body.GetProperty("activeCheckIds").GetArrayLength());
         Assert.Equal(0, config.Body.GetProperty("lastAcceptedSequence").GetInt64());
         Assert.Equal(262144, config.Body.GetProperty("maxBatchBytes").GetInt32());
 
@@ -124,7 +124,7 @@ public sealed class AgentApiTests(PostgresFixture postgres) : IAsyncLifetime
         var batch = agent.Batch();
         await agent.SubmitAsync(batch);
         var count = await _host.ReadAsync(scope => scope.Db.Observations.CountAsync(o => o.Source == "agent", Ct));
-        Assert.Equal(11, count);
+        Assert.Equal(AgentPlatforms.Checks("windows").Count(), count);
         var server = await _host.ReadAsync(scope => scope.Db.Observations.CountAsync(o => o.Source == "server", Ct));
         Assert.True(server >= 3);
     }

@@ -16,6 +16,8 @@ public sealed class FakeTenant
     public bool EntraP1 { get; set; } = true;
     public bool SecurityDefaults { get; set; }
     public bool Consented { get; set; } = true;
+    /// <summary>Closed token failure injected by resilience tests; never uses a real identity provider.</summary>
+    public string? TokenFailureCode { get; set; }
     public List<FakeUser> Users { get; } = [];
     public List<(Guid Principal, string Role, bool IsGroup)> Assignments { get; } = [];
     public Dictionary<Guid, List<Guid>> GroupMembers { get; } = [];
@@ -53,10 +55,14 @@ public sealed class FakeTenant
 
 public sealed class FakeGraphTokens(FakeGraph graph) : IGraphTokenProvider
 {
-    public Task<string> GetTokenAsync(Guid tenantId, CancellationToken ct) =>
-        graph.Tenants.TryGetValue(tenantId, out var tenant) && tenant.Consented
+    public Task<string> GetTokenAsync(Guid tenantId, CancellationToken ct)
+    {
+        if (graph.Tenants.TryGetValue(tenantId, out var tenant) && tenant.TokenFailureCode is { } failure)
+            throw new GraphTokenException(failure, "synthetic token refusal");
+        return tenant is not null && tenant.Consented
             ? Task.FromResult("fake:" + tenantId)
             : throw new GraphTokenException("consent_missing", "AADSTS700016 application not found in the directory");
+    }
 }
 
 public sealed class FakeTenantResolver(FakeGraph graph) : ITenantResolver

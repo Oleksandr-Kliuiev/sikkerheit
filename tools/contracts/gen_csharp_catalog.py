@@ -19,6 +19,7 @@ def load_catalog():
     spec = importlib.util.spec_from_file_location('contract_catalog', path)
     module = importlib.util.module_from_spec(spec)
     sys.dont_write_bytecode = True
+    sys.path.insert(0, str(path.parent))
     spec.loader.exec_module(module)
     return module
 

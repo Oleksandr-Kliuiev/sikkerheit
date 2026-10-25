@@ -47,6 +47,22 @@
     {
       "module": "per_user_mfa",
       "status": "available"
+    },
+    {
+      "module": "intune_devices",
+      "status": "available"
+    },
+    {
+      "module": "defender_endpoint",
+      "status": "available"
+    },
+    {
+      "module": "secure_score",
+      "status": "available"
+    },
+    {
+      "module": "application_governance",
+      "status": "available"
     }
   ],
   "observations": [
@@ -198,6 +214,79 @@
         "permissionGrantPolicies": [
           "ManagePermissionGrantsForSelf.microsoft-user-default-legacy"
         ]
+      }
+    },
+    {
+      "checkId": "M365-008",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "tenant",
+        "key": "22222222-2222-4222-8222-222222222222"
+      },
+      "observedAt": "2026-10-12T03:04:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "complete": true,
+        "devices": []
+      }
+    },
+    {
+      "checkId": "M365-009",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "tenant",
+        "key": "22222222-2222-4222-8222-222222222222"
+      },
+      "observedAt": "2026-10-12T03:04:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "complete": true,
+        "devices": []
+      }
+    },
+    {
+      "checkId": "M365-010",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "tenant",
+        "key": "22222222-2222-4222-8222-222222222222"
+      },
+      "observedAt": "2026-10-12T03:04:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "createdAt": "2026-10-14T06:00:00Z",
+        "currentScore": 70,
+        "maxScore": 100
+      }
+    },
+    {
+      "checkId": "M365-011",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "tenant",
+        "key": "22222222-2222-4222-8222-222222222222"
+      },
+      "observedAt": "2026-10-12T03:04:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "observedAt": "2026-10-14T08:00:00Z",
+        "complete": true,
+        "applications": []
+      }
+    },
+    {
+      "checkId": "M365-012",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "tenant",
+        "key": "22222222-2222-4222-8222-222222222222"
+      },
+      "observedAt": "2026-10-12T03:04:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "observedAt": "2026-10-14T08:00:00Z",
+        "complete": true,
+        "applications": []
       }
     }
   ]

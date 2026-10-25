@@ -287,11 +287,12 @@ public sealed class AgentApiInvariantTests(PostgresFixture postgres) : IAsyncLif
     public async Task Inv115_the_configuration_has_the_form_of_the_schema_version_the_agent_named()
     {
         var agent = await _host.EnrolledAsync();
-        var known = await agent.CheckInAsync(b => { b["configSchemaVersion"] = 1; return b; });
+        var known = await agent.CheckInAsync(b => { b["configSchemaVersion"] = 1; b.Remove("supportedCheckIds"); return b; });
         Assert.Equal(1, known.Body.GetProperty("configSchemaVersion").GetInt32());
         // A newer version than the server knows gets the form of its largest one; no field of a later version appears.
         var newer = await agent.CheckInAsync(b => { b["configSchemaVersion"] = 7; return b; });
-        Assert.Equal(1, newer.Body.GetProperty("configSchemaVersion").GetInt32());
+        Assert.Equal(2, newer.Body.GetProperty("configSchemaVersion").GetInt32());
+        Assert.True(newer.Body.TryGetProperty("unsupportedCheckIds", out _));
         Assert.Empty(Schemas.ValidateComponent("Configuration", newer.Body));
     }
 
@@ -376,7 +377,7 @@ public sealed class AgentApiInvariantTests(PostgresFixture postgres) : IAsyncLif
         Assert.All(replies, r => Assert.Equal(HttpStatusCode.OK, r.Status));
         Assert.Equal(1, replies.Count(r => !r.Body.GetProperty("duplicate").GetBoolean()));
         Assert.Equal(1, await CountAsync(db => db.ScanBatches));
-        Assert.Equal(11, await CountAsync(db => db.Observations.Where(o => o.Source == "agent")));
+        Assert.Equal(AgentPlatforms.Checks("windows").Count(), await CountAsync(db => db.Observations.Where(o => o.Source == "agent")));
     }
 
     [Fact]

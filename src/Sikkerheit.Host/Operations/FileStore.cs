@@ -53,6 +53,13 @@ public sealed class LocalFileStore(string root) : IFileStore
         {
             throw new InvalidOperationException("File key escapes its container");
         }
+        for (var current = full; current is not null; current = Path.GetDirectoryName(current))
+        {
+            if ((File.Exists(current) && new FileInfo(current).LinkTarget is not null)
+                || (Directory.Exists(current) && new DirectoryInfo(current).LinkTarget is not null))
+                throw new InvalidOperationException("File storage does not permit symbolic links");
+            if (current == Path.GetFullPath(root)) break;
+        }
         return full;
     }
 
@@ -60,7 +67,19 @@ public sealed class LocalFileStore(string root) : IFileStore
     {
         var path = PathOf(container, key);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        await File.WriteAllBytesAsync(path, content, ct);
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".partial";
+        try
+        {
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Options = FileOptions.Asynchronous };
+            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            await using (var stream = new FileStream(temporary, options))
+            {
+                await stream.WriteAsync(content, ct);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally { File.Delete(temporary); }
     }
 
     public async Task<byte[]?> GetAsync(string container, string key, CancellationToken ct)
@@ -97,6 +116,8 @@ public sealed class LocalFileStore(string root) : IFileStore
         {
             ct.ThrowIfCancellationRequested();
             var key = Path.GetRelativePath(baseDirectory, file).Replace(Path.DirectorySeparatorChar, '/');
+            if (key.EndsWith(".partial", StringComparison.Ordinal)) continue;
+            _ = PathOf(container, key);
             if (key.StartsWith(prefix, StringComparison.Ordinal))
             {
                 yield return key;
@@ -110,6 +131,7 @@ public sealed class LocalFileStore(string root) : IFileStore
         var target = PathOf(container, toKey);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.Move(PathOf(container, fromKey), target, overwrite: true);
+        if (toKey.StartsWith(FileContainers.QuarantinePrefix, StringComparison.Ordinal)) File.SetLastWriteTimeUtc(target, DateTime.UtcNow);
         return Task.CompletedTask;
     }
 }

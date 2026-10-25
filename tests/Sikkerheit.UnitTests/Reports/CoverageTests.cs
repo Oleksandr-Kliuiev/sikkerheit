@@ -14,6 +14,17 @@ public sealed class CoverageTests
     private static readonly DateTimeOffset End = new(2026, 10, 11, 22, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public void Mixed_fleet_only_counts_checks_of_each_registered_platform()
+    {
+        var mac = new CoverageSubject(Guid.NewGuid(), "device", "mac", "Mac", true, Platform: "macos");
+        var windows = new CoverageSubject(Guid.NewGuid(), "device", "pc", "PC", true);
+        var result = Coverage.Compute(Policy, 1, [mac, windows], new Dictionary<(Guid, string), LatestAssessment>(), null, End);
+        Assert.DoesNotContain(result.Rows, r => r.SubjectKey == "mac" && (r.CheckId.StartsWith("WIN-", StringComparison.Ordinal) || r.CheckId is "SYS-002" or "SYS-003"));
+        Assert.DoesNotContain(result.Rows, r => r.SubjectKey == "pc" && r.CheckId.StartsWith("MAC-", StringComparison.Ordinal));
+        Assert.Equal(5, result.Rows.Count(r => r.SubjectKey == "mac"));
+    }
+
+    [Fact]
     public void Worked_example_of_the_package()
     {
         var u = Enumerable.Range(1, 4).Select(i => new CoverageSubject(Guid.NewGuid(), "user", "u" + i, "U" + i, true)).ToArray();

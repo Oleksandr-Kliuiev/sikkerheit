@@ -405,4 +405,13 @@ def build_paths():
     paths = {}
     for part in (_organization_paths, _m365_paths, _finding_paths, _device_paths, _release_paths, _agent_paths, _template_paths):
         paths.update(part())
+    paths[ORG_PATH + '/policy-impact'] = {'post': operation('previewPolicyImpact',
+        'Оценить изменения политики на сохранённых текущих фактах без записи', 'P1', 'portal_mutation', 200,
+        'PolicyImpact', 'PolicyRevisionCreate', ADMIN_ROLES, ORG + [IF_MATCH],
+        description='Один согласованный снимок, максимум 5000 субъектов и 100000 пар; при превышении 422. '
+                    'Сравнение обеих политик одним правилом и временем; stalePairs отмечает устаревшие или отсутствующие факты. '
+                    'Не является новым сбором или гарантией будущего пересчёта.')}
+    paths[ORG_PATH + '/collection-quality'] = {'get': operation('getCollectionQuality',
+        'Качество текущих данных, совместимость агентов и матрица квалификации', 'P1', 'portal', 200,
+        'CollectionQuality', roles=READ_ROLES, parameters=ORG)}
     return paths

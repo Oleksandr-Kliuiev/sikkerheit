@@ -1,0 +1,122 @@
+name: ${SIKKERHEIT_PROJECT:-sikkerheit-vps}
+
+x-runtime: &runtime
+  image: ${SIKKERHEIT_IMAGE:-sikkerheit-vps:local}
+  build:
+    context: ../..
+    dockerfile: infra/vps/Dockerfile
+  user: '1654:1654'
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  ulimits: {core: {soft: 0, hard: 0}}
+  tmpfs: ['/tmp:rw,noexec,nosuid,size=64m,mode=1777']
+  mem_limit: 1g
+  cpus: 2
+  stop_grace_period: 60s
+  logging: {driver: json-file, options: {max-size: '10m', max-file: '5'}}
+  networks:
+    database: {}
+    outbound: {gw_priority: 1}
+  volumes:
+    - ${SIKKERHEIT_ROOT:?Set private installation root}/config:/etc/sikkerheit:ro
+    - ${SIKKERHEIT_ROOT}/runtime-secrets:/run/sikkerheit-secrets:ro
+    - ${SIKKERHEIT_ROOT}/certificates:/run/sikkerheit-certs:ro
+    - ${SIKKERHEIT_ROOT}/files:/var/lib/sikkerheit/files
+    - ${SIKKERHEIT_ROOT}/dataprotection:/var/lib/sikkerheit/keys
+  environment: &environment
+    Hosting__Profile: Vps
+    SIKKERHEIT_VPS_CONFIG: /etc/sikkerheit/appsettings.vps.json
+    ASPNETCORE_ENVIRONMENT: Production
+    DOTNET_EnableDiagnostics: '0'
+    ASPNETCORE_FORWARDEDHEADERS_ENABLED: 'false'
+  depends_on:
+    db: {condition: service_healthy}
+
+services:
+  db-material:
+    image: postgres:17.11-alpine3.24
+    restart: 'no'
+    user: '0:0'
+    network_mode: none
+    entrypoint: ['/bin/sh', '-euc']
+    command:
+      - 'cp /source/* /target/; chown -R 0:70 /target; chmod 750 /target; chmod 640 /target/*'
+    volumes:
+      - ${SIKKERHEIT_ROOT}/db-secrets:/source:ro
+      - database-material:/target
+
+  db:
+    image: postgres:17.11-alpine3.24
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD_FILE: /run/sikkerheit-db/admin-password
+      POSTGRES_INITDB_ARGS: '--auth-host=scram-sha-256'
+    command: ['postgres', '-c', 'config_file=/etc/postgresql/sikkerheit.conf']
+    volumes:
+      - database:/var/lib/postgresql/data
+      - database-material:/run/sikkerheit-db:ro
+      - ./postgres.conf:/etc/postgresql/sikkerheit.conf:ro
+      - ./pg_hba.conf:/etc/postgresql/sikkerheit-hba.conf:ro
+      - ./init-db.sql:/docker-entrypoint-initdb.d/01-sikkerheit.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'psql -U postgres -d postgres -Atqc "select 1 from pg_database where datname=''sikkerheit''" | grep -qx 1']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      db-material: {condition: service_completed_successfully}
+    networks: [database]
+    mem_limit: 1g
+    cpus: 2
+    logging: {driver: json-file, options: {max-size: '10m', max-file: '5'}}
+
+  app:
+    <<: *runtime
+    restart: unless-stopped
+    ports: ['127.0.0.1:${SIKKERHEIT_HTTP_PORT:-18080}:8080']
+
+  migrate:
+    <<: *runtime
+    profiles: [maintenance]
+    restart: 'no'
+    command: ['migrate']
+    environment:
+      <<: *environment
+      Jobs__Enabled: 'false'
+      Secrets__OwnerConnectionFile: /run/sikkerheit-owner/owner-connection
+    volumes:
+      - ${SIKKERHEIT_ROOT}/config:/etc/sikkerheit:ro
+      - ${SIKKERHEIT_ROOT}/runtime-secrets:/run/sikkerheit-secrets:ro
+      - ${SIKKERHEIT_ROOT}/certificates:/run/sikkerheit-certs:ro
+      - ${SIKKERHEIT_ROOT}/files:/var/lib/sikkerheit/files
+      - ${SIKKERHEIT_ROOT}/dataprotection:/var/lib/sikkerheit/keys
+      - ${SIKKERHEIT_ROOT}/maintenance-secrets:/run/sikkerheit-owner:ro
+
+  replay:
+    <<: *runtime
+    profiles: [maintenance]
+    restart: 'no'
+    environment:
+      <<: *environment
+      Jobs__Enabled: 'false'
+      Secrets__RestoreDirectory: /run/sikkerheit-restore
+    volumes:
+      - ${SIKKERHEIT_ROOT}/config:/etc/sikkerheit:ro
+      - ${SIKKERHEIT_ROOT}/runtime-secrets:/run/sikkerheit-secrets:ro
+      - ${SIKKERHEIT_ROOT}/certificates:/run/sikkerheit-certs:ro
+      - ${SIKKERHEIT_ROOT}/files:/var/lib/sikkerheit/files
+      - ${SIKKERHEIT_ROOT}/dataprotection:/var/lib/sikkerheit/keys
+      - ${SIKKERHEIT_ROOT}/restore-credentials:/run/sikkerheit-restore:ro
+
+networks:
+  database: {internal: true}
+  outbound:
+    ipam:
+      config:
+        - subnet: ${SIKKERHEIT_PROXY_SUBNET:-172.30.42.0/24}
+          gateway: ${SIKKERHEIT_PROXY_GATEWAY:-172.30.42.1}
+volumes:
+  database: {}
+  database-material: {}

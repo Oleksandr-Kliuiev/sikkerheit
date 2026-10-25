@@ -243,7 +243,7 @@ public sealed class FakeServer(Func<DateTimeOffset> clock) : HttpMessageHandler
         var publicKey = ToEcdsa(json["publicKey"]!);
         var jwk = new PublicKeyJwk(json["publicKey"]!["x"]!.GetValue<string>(), json["publicKey"]!["y"]!.GetValue<string>());
         var signed = SignedStrings.Enroll(json["nonce"]!.GetValue<string>(), requestId, installationId,
-            json["machineFingerprint"]!.GetValue<string>(), json["keyProtection"]!.GetValue<string>(), jwk);
+            json["machineFingerprint"]!.GetValue<string>(), json["keyProtection"]!.GetValue<string>(), jwk, json["platform"]?.GetValue<string>() ?? "windows");
         if (!Verify(publicKey, signed, json["signature"]!.GetValue<string>()) || !RedeemNonce(json["nonce"]!.GetValue<string>(), "enroll", ""))
         {
             return Problem(HttpStatusCode.Unauthorized, "challenge_invalid");
@@ -376,6 +376,7 @@ public sealed class FakeServer(Func<DateTimeOffset> clock) : HttpMessageHandler
             ["pendingScanRequestId"] = PendingScanRequestId,
             ["serverTime"] = FormatTime(clock()),
         };
+        if (json["configSchemaVersion"]!.GetValue<int>() >= 2) configuration["unsupportedCheckIds"] = new JsonArray();
         foreach (var (name, value) in ConfigurationOverrides)
         {
             configuration[name] = value?.DeepClone();

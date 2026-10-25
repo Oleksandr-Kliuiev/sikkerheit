@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import type { PolicyConfiguration } from '../api/types';
 import defaults from './policy-defaults.g.json';
 import { applyPolicyTemplate } from './policy-templates';
+import { policyChanges } from './policy-changes';
 
 function customer() {
   const result = structuredClone(defaults) as PolicyConfiguration;
@@ -18,6 +19,20 @@ function customer() {
   result.checks['WIN-002'].notApplicableEditionIds = ['Core'];
   return result;
 }
+
+it('adds the twelve Linux checks to a legacy policy without changing existing platforms or schedules', () => {
+  const before = customer();
+  for (const id of Object.keys(before.checks).filter(id => id.startsWith('LIN-'))) delete before.checks[id as keyof typeof before.checks];
+  const after = applyPolicyTemplate(before, 'linux-baseline');
+  expect(after.activeCheckIds.filter(id => id.startsWith('LIN-'))).toHaveLength(12);
+  expect(after.checks['LIN-003']?.assessmentMode).toBe('informational');
+  expect(after.checks['LIN-002']?.parameters.required).toBe(true);
+  expect(after.checks['WIN-003']).toEqual(before.checks['WIN-003']);
+  expect(after.checks['M365-002']).toEqual(before.checks['M365-002']);
+  expect(after.agent).toEqual(before.agent);
+  expect(before.checks['LIN-010']).toBeUndefined();
+  expect(applyPolicyTemplate(after, 'linux-baseline')).toEqual(after);
+});
 
 it('scopes the M365 preset and preserves customer inputs, schedules and deferred checks without mutating the draft', () => {
   const draft = customer();
@@ -60,4 +75,55 @@ it('preserves Windows tenant binding, trusted providers, exceptions and server c
   expect(result.m365).toEqual(draft.m365);
   expect(result.agent).toEqual(draft.agent);
   expect(applyPolicyTemplate(result, 'windows-baseline')).toEqual(result);
+});
+
+it('adds a Mac baseline to an older policy without changing Windows or schedules', () => {
+  const old = customer();
+  old.activeCheckIds = old.activeCheckIds.filter(id => !id.startsWith('MAC-'));
+  for (const id of Object.keys(old.checks).filter(id => id.startsWith('MAC-'))) delete old.checks[id as keyof typeof old.checks];
+  const result = applyPolicyTemplate(old, 'macos-baseline');
+  expect(result.activeCheckIds.filter(id => id.startsWith('MAC-'))).toHaveLength(Object.keys(defaults.checks).filter(id => id.startsWith('MAC-')).length);
+  expect(result.checks['MAC-002']?.parameters.required).toBe(true);
+  expect(result.checks['MAC-008']?.assessmentMode).toBe('informational');
+  expect(result.checks['WIN-003']).toEqual(old.checks['WIN-003']);
+  expect(result.agent).toEqual(old.agent);
+  expect(result.m365).toEqual(old.m365);
+  expect(old.checks['MAC-002']).toBeUndefined();
+});
+
+it('adds optional Windows extensions to an old draft in informational mode', () => {
+  const old = customer();
+  const ids = ['WIN-012', 'WIN-013', 'WIN-014'] as const;
+  old.activeCheckIds = old.activeCheckIds.filter(id => !ids.includes(id as typeof ids[number]));
+  for (const id of ids) delete old.checks[id];
+  const result = applyPolicyTemplate(old, 'windows-baseline');
+  for (const id of ids) {
+    expect(result.activeCheckIds).toContain(id);
+    expect(result.checks[id]?.assessmentMode).toBe('informational');
+    expect(old.checks[id]).toBeUndefined();
+  }
+});
+
+it('preserves the customer software catalog and expected device coverage when applying new presets', () => {
+  const draft = customer();
+  draft.checks['WIN-016']!.parameters.catalog = { revision: 'customer', publishedAt: '2026-10-20T12:00:00Z', products: [] };
+  draft.checks['M365-009']!.parameters.expectedEntraDeviceIds = ['11111111-1111-4111-8111-111111111111'];
+  const windows = applyPolicyTemplate(draft, 'windows-baseline');
+  expect(windows.checks['WIN-016']!.parameters.catalog).toEqual(draft.checks['WIN-016']!.parameters.catalog);
+  expect(windows.checks['WIN-023']!.assessmentMode).toBe('informational');
+  const cloud = applyPolicyTemplate(draft, 'm365-cloud');
+  expect(cloud.checks['M365-009']!.parameters.expectedEntraDeviceIds).toEqual(draft.checks['M365-009']!.parameters.expectedEntraDeviceIds);
+  expect(cloud.activeCheckIds).toContain('M365-010');
+  expect(cloud.checks['M365-001']).toEqual(draft.checks['M365-001']);
+  const changes = policyChanges(customer(), draft).filter(change => change.path.includes('catalog'));
+  expect(changes).toHaveLength(1);
+  expect(changes[0]!.path.at(-1)).toBe('catalog');
+});
+
+it('preserves an existing phishing-resistant registration requirement when applying an M365 preset', () => {
+  const current = structuredClone(defaults) as PolicyConfiguration;
+  current.checks['M365-002'].parameters.phishingResistantRegistrationRequired = true;
+  for (const preset of ['m365-baseline', 'm365-stronger-mfa'] as const) {
+    expect(applyPolicyTemplate(current, preset).checks['M365-002'].parameters.phishingResistantRegistrationRequired).toBe(true);
+  }
 });

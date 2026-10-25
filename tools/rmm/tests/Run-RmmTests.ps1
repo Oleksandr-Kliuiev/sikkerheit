@@ -20,6 +20,7 @@ function New-Fake {
         Os        = [pscustomobject]@{ ProductType = 1; NativeArchitecture = 'AMD64'; Build = 19045 }
         Signature = [pscustomobject]@{ Status = 'Valid'; Subject = 'CN=Sikkerheit Test Publisher, O=Sikkerheit Test AS, C=NO'; Timestamped = $true }
         Version   = '0.3.1'
+        Architecture = 'x64'
         Installed = $null
         MsiexecExit = 0
         MsiexecCalls = New-Object System.Collections.Generic.List[object]
@@ -53,6 +54,7 @@ function Invoke-Case([hashtable]$Fake, [hashtable]$Arguments, [string]$Action = 
         function Get-OsFacts { if ($fake.OsThrows) { throw $fake.OsThrows }; $fake.Os }
         function Get-SignatureFacts([string]$Path) { $fake.Signature }
         function Get-MsiProductVersion([string]$Path) { $fake.Version }
+        function Get-MsiArchitecture([string]$Path) { $fake.Architecture }
         function Get-InstalledAgent { $fake.Installed }
         function Invoke-Msiexec([string[]]$Arguments) { $fake.MsiexecCalls.Add($Arguments); [int]$fake.MsiexecExit }
         function Save-FromUrl([string]$Url, [string]$Destination) { throw "download of $Url" }
@@ -132,7 +134,25 @@ Test-Case 'inv201.signature_without_timestamp' {
 Test-Case 'inv201.arm64' {
     $f = New-Fake; $f.Os.NativeArchitecture = 'ARM64'
     $run = Invoke-Case $f @{}
-    Assert-Refused $run 21 'arch_not_x64'
+    Assert-Refused $run 21 'architecture_mismatch'
+}
+Test-Case 'install.arm64_native' {
+    $f = New-Fake; $f.Os.NativeArchitecture = 'ARM64'; $f.Os.Build = 28000; $f.Architecture = 'arm64'
+    $run = Invoke-Case $f @{ Architecture = 'arm64' }
+    Assert-That ($run.ExitCode -eq 0 -and $f.MsiexecCalls.Count -eq 1) 'native ARM64 MSI was not installed'
+}
+Test-Case 'inv201.arm64_msi_on_x64' {
+    Assert-Refused (Invoke-Case (New-Fake) @{ Architecture = 'arm64' }) 21 'architecture_mismatch'
+}
+Test-Case 'inv201.arm64_windows10' {
+    $f = New-Fake; $f.Os.NativeArchitecture = 'ARM64'; $f.Architecture = 'arm64'
+    Assert-Refused (Invoke-Case $f @{ Architecture = 'arm64' }) 22 'build_too_old'
+}
+Test-Case 'inv201.msi_architecture_mismatch' {
+    $f = New-Fake; $f.Architecture = 'arm64'
+    Assert-Refused (Invoke-Case $f @{}) 36 'msi_architecture_mismatch'
+    $f = New-Fake; $f.Os.NativeArchitecture = 'ARM64'; $f.Os.Build = 28000
+    Assert-Refused (Invoke-Case $f @{ Architecture = 'arm64' }) 36 'msi_architecture_mismatch'
 }
 Test-Case 'inv201.server_os' {
     foreach ($type in @(2, 3)) {
@@ -148,7 +168,7 @@ Test-Case 'inv201.machine_refusal_precedes_any_file_work' {
     # on ARM64 or a server the MSI is not even copied
     $f = New-Fake; $f.Os.NativeArchitecture = 'ARM64'
     $run = Invoke-Case $f @{ MsiPath = (Join-Path $script:Root 'does-not-exist.msi') }
-    Assert-Refused $run 21 'arch_not_x64'
+    Assert-Refused $run 21 'architecture_mismatch'
 }
 Test-Case 'inv201.refused_msi_never_writes_the_key' {
     $f = New-Fake; $f.KeyValue = $script:Canary; $f.Signature.Subject = 'CN=Evil Corp, O=Evil Corp'
@@ -179,7 +199,7 @@ Test-Case 'download_failure_prints_no_url' {
     Assert-That (-not $run.Text.Contains('SECRETSAS')) 'the SAS token is in the output'
 }
 Test-Case 'refuses.proxy_with_credentials_or_junk' {
-    foreach ($proxy in @('http://user:pass@proxy.example:8080', 'ftp://proxy.example', 'proxy.example:8080', 'http://p.example" /x', 'http://p.example&calc')) {
+    foreach ($proxy in @('http://user:pass@proxy.example:8080', 'ftp://proxy.example', 'proxy.example:8080', 'http://p.example" /x', 'http://p.example&calc', 'http://p.example\')) {
         $f = New-Fake
         Assert-Refused (Invoke-Case $f @{ Proxy = $proxy }) 11 'proxy_invalid'
     }

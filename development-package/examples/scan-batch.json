@@ -184,6 +184,215 @@
         "ubr": 9711,
         "architecture": "x64"
       }
+    },
+    {
+      "checkId": "WIN-012",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "present": true,
+        "enabled": true,
+        "activated": true,
+        "specVersion": "2.0"
+      }
+    },
+    {
+      "checkId": "WIN-013",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "rdpEnabled": true,
+        "nlaRequired": true
+      }
+    },
+    {
+      "checkId": "WIN-014",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "smb1ServerEnabled": false
+      }
+    },
+    {
+      "checkId": "WIN-015",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "products": [],
+        "complete": true,
+        "scope": "machine_and_loaded_users"
+      }
+    },
+    {
+      "checkId": "WIN-016",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "inventoryCheckId": "WIN-015"
+      }
+    },
+    {
+      "checkId": "WIN-017",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "tamperProtected": true,
+        "cloudProtection": true,
+        "blockAtFirstSeen": true,
+        "puaProtection": true,
+        "exclusionCount": 0,
+        "asrRules": []
+      }
+    },
+    {
+      "checkId": "WIN-018",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "inactivitySeconds": 900,
+        "uacEnabled": true,
+        "minimumPasswordLength": 14,
+        "lockoutThreshold": 10,
+        "scope": "machine_and_local_accounts"
+      }
+    },
+    {
+      "checkId": "WIN-019",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "subcategories": [
+          {
+            "id": "0cce9215-69ae-11d9-bed3-505054503030",
+            "success": true,
+            "failure": true
+          }
+        ],
+        "complete": true
+      }
+    },
+    {
+      "checkId": "WIN-020",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "accounts": [],
+        "complete": true
+      }
+    },
+    {
+      "checkId": "WIN-021",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "policySource": "gpo",
+        "backupDirectory": 2,
+        "passwordAgeDays": 30,
+        "lastBackupAt": "2026-10-14T06:00:00Z",
+        "backupEventId": 10029
+      }
+    },
+    {
+      "checkId": "WIN-022",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "vbsRunning": true,
+        "hvciRunning": true,
+        "credentialGuardRunning": false
+      }
+    },
+    {
+      "checkId": "WIN-023",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "smb1ClientEnabled": false,
+        "services": [
+          {
+            "name": "RemoteRegistry",
+            "installed": false,
+            "running": null,
+            "startMode": "absent"
+          },
+          {
+            "name": "TlntSvr",
+            "installed": false,
+            "running": null,
+            "startMode": "absent"
+          },
+          {
+            "name": "SNMP",
+            "installed": false,
+            "running": null,
+            "startMode": "absent"
+          }
+        ]
+      }
+    },
+    {
+      "checkId": "WIN-024",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "scope": "active_store",
+        "rulesInspected": 40,
+        "broadManagementAllowCount": 0,
+        "unresolvedRuleCount": 0,
+        "complete": true
+      }
     }
   ]
 }

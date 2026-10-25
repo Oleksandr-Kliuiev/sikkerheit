@@ -19,15 +19,27 @@ public sealed record AgentConfiguration(
     DateTimeOffset? LastAcceptedCompletedAt,
     string MinimumAgentVersion,
     string? PendingScanRequestId,
-    DateTimeOffset ServerTime);
+    DateTimeOffset ServerTime,
+    IReadOnlyList<string>? UnsupportedCheckIds = null);
 
 /// <summary>Strict parsing by the schema of the version of this agent: a field outside the schema rejects the whole configuration.</summary>
 public sealed class ConfigurationParser(ContractSchemas schemas)
 {
     /// <summary>Version of the configuration schema which this agent implements (a part of check-in).</summary>
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
 
     public bool TryParse(JsonElement body, out AgentConfiguration? configuration, out string error)
+    {
+        try { return ParseCore(body, out configuration, out error); }
+        catch (Exception exception) when (exception is FormatException or OverflowException or InvalidOperationException)
+        {
+            configuration = null;
+            error = "Configuration has an unsupported numeric or time value";
+            return false;
+        }
+    }
+
+    private bool ParseCore(JsonElement body, out AgentConfiguration? configuration, out string error)
     {
         configuration = null;
         var violations = schemas.ValidateComponent("Configuration", body);
@@ -36,28 +48,42 @@ public sealed class ConfigurationParser(ContractSchemas schemas)
             error = string.Join("; ", violations.Select(v => $"{v.InstanceLocation}: {v.Message}"));
             return false;
         }
-        if (body.GetProperty("configSchemaVersion").GetInt32() != SchemaVersion)
+        if (checked((int)Integer(body.GetProperty("configSchemaVersion"))) is not (1 or SchemaVersion))
         {
             error = "configSchemaVersion differs from the version of the agent";
             return false;
         }
+        if (!AgentVersion.IsValid(body.GetProperty("minimumAgentVersion").GetString()!))
+        {
+            error = "minimumAgentVersion is outside the supported numeric range";
+            return false;
+        }
         configuration = new AgentConfiguration(
-            body.GetProperty("configSchemaVersion").GetInt32(),
-            body.GetProperty("policyVersion").GetInt32(),
+            checked((int)Integer(body.GetProperty("configSchemaVersion"))),
+            checked((int)Integer(body.GetProperty("policyVersion"))),
             body.GetProperty("activeCheckIds").EnumerateArray().Select(e => e.GetString()!).ToList(),
-            body.GetProperty("scanIntervalHours").GetInt32(),
-            body.GetProperty("checkInIntervalHours").GetInt32(),
-            body.GetProperty("scanJitterMinutes").GetInt32(),
-            body.GetProperty("maxBatchBytes").GetInt32(),
-            body.GetProperty("maxBufferBytes").GetInt64(),
-            body.GetProperty("maxBufferDays").GetInt32(),
-            body.GetProperty("lastAcceptedSequence").GetInt64(),
+            checked((int)Integer(body.GetProperty("scanIntervalHours"))),
+            checked((int)Integer(body.GetProperty("checkInIntervalHours"))),
+            checked((int)Integer(body.GetProperty("scanJitterMinutes"))),
+            checked((int)Integer(body.GetProperty("maxBatchBytes"))),
+            Integer(body.GetProperty("maxBufferBytes")),
+            checked((int)Integer(body.GetProperty("maxBufferDays"))),
+            Integer(body.GetProperty("lastAcceptedSequence")),
             Time(body.GetProperty("lastAcceptedCompletedAt")),
             body.GetProperty("minimumAgentVersion").GetString()!,
             body.GetProperty("pendingScanRequestId") is { ValueKind: JsonValueKind.String } id ? id.GetString() : null,
-            Time(body.GetProperty("serverTime"))!.Value);
+            Time(body.GetProperty("serverTime"))!.Value,
+            body.TryGetProperty("unsupportedCheckIds", out var unsupported)
+                ? unsupported.EnumerateArray().Select(x => x.GetString()!).ToArray() : []);
         error = "";
         return true;
+    }
+
+    private static long Integer(JsonElement value)
+    {
+        if (!value.TryGetDecimal(out var number) || number != decimal.Truncate(number)
+            || number < long.MinValue || number > long.MaxValue) throw new FormatException("Unsupported integer");
+        return (long)number;
     }
 
     private static DateTimeOffset? Time(JsonElement value) => value.ValueKind == JsonValueKind.String
@@ -68,11 +94,16 @@ public sealed class ConfigurationParser(ContractSchemas schemas)
 /// <summary>Versions of the form x.y.z[-suffix]; the suffix is ignored when comparing.</summary>
 public static class AgentVersion
 {
-    public static int Compare(string left, string right) => Parse(left).CompareTo(Parse(right));
+    public static bool IsValid(string text) => Parse(text) is not null;
+    public static int Compare(string left, string right)
+    {
+        var a = Parse(left); var b = Parse(right);
+        return a is null ? b is null ? 0 : -1 : a.CompareTo(b);
+    }
 
-    private static Version Parse(string text)
+    private static Version? Parse(string text)
     {
         var core = text.Split('-', '+')[0];
-        return Version.Parse(core);
+        return Version.TryParse(core, out var version) && version.Build >= 0 && version.Revision < 0 ? version : null;
     }
 }

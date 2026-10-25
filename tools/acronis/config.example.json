@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "acronis-readonly-config-v1",
+  "enabled": false,
+  "readOnlyAccessConfirmed": false,
+  "mappingConfirmed": false,
+  "dataCenterUrl": "https://eu2-cloud.acronis.com",
+  "organizationId": "11111111-1111-4111-8111-111111111111",
+  "ateraCustomerId": "123",
+  "acronisTenantId": "22222222-2222-4222-8222-222222222222",
+  "acronisLegacyTenantId": null,
+  "workloads": [
+    {
+      "id": "m365-mailbox-pilot-01",
+      "resourceId": "33333333-3333-4333-8333-333333333333",
+      "backupTaskTypes": ["UserMailboxBackup"],
+      "restoreTests": []
+    }
+  ]
+}

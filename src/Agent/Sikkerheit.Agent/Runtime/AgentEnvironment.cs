@@ -4,7 +4,7 @@ using Sikkerheit.Agent.Storage;
 namespace Sikkerheit.Agent.Runtime;
 
 /// <summary>Files of the data directory (02): the database, the identifier of the installation and the registration key.</summary>
-public sealed class AgentPaths(string dataDirectory)
+public sealed class AgentPaths(string dataDirectory, string protectedKeyFile = "enrollment.key.dpapi")
 {
     public string DataDirectory { get; } = dataDirectory;
 
@@ -15,7 +15,7 @@ public sealed class AgentPaths(string dataDirectory)
     /// <summary>The key file from RMM: read, saved under DPAPI and deleted.</summary>
     public string IncomingKeyFile => Path.Combine(DataDirectory, "enrollment.key");
 
-    public string ProtectedKeyFile => Path.Combine(DataDirectory, "enrollment.key.dpapi");
+    public string ProtectedKeyFile => Path.Combine(DataDirectory, protectedKeyFile);
 }
 
 /// <summary>Probe of the process and the machine for the telemetry and the schedule.</summary>
@@ -60,7 +60,12 @@ public sealed class AgentOptions
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Sikkerheit", "Agent");
 
     /// <summary>Proxy of the MSI property PROXY; otherwise the system proxy of WinHTTP or a direct connection (02).</summary>
-    public string? Proxy { get; set; }
+    private string? _proxy;
+    public string? Proxy
+    {
+        get => _proxy;
+        set => _proxy = string.IsNullOrWhiteSpace(value) ? null : value;
+    }
 
     public void Validate()
     {

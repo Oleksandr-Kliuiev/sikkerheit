@@ -284,6 +284,7 @@ public sealed class EnrollmentKey
 
 public sealed class Device
 {
+    public string Platform { get; set; } = "windows";
     public Guid OrganizationId { get; set; }
     public Guid Id { get; set; }
     public string DisplayName { get; set; } = "";
@@ -310,6 +311,8 @@ public sealed class Device
     public DateTimeOffset? ProjectionCompletedAt { get; set; }
     public string? AgentVersion { get; set; }
     public int? ConfigSchemaVersion { get; set; }
+    public string? SupportedCheckIds { get; set; }
+    public DateTimeOffset? CapabilitiesObservedAt { get; set; }
     public string Telemetry { get; set; } = "{}";
     public DateTimeOffset? RebootEpisodeSince { get; set; }
     public DateTimeOffset? RebootEpisodeBootAt { get; set; }

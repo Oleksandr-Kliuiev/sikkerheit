@@ -1,0 +1,22 @@
+--- a/opt/atlas/deploy/edge.compose.yaml
++++ b/opt/atlas/deploy/edge.compose.yaml
+@@ -11,11 +11,18 @@
+       - /etc/atlas-edge/Caddyfile:/etc/caddy/Caddyfile:ro
+       - caddy_data:/data
+       - caddy_config:/config
+-    networks: [edge]
++    networks:
++      edge: {}
++      sikkerheit_pilot:
++        ipv4_address: 172.30.42.2
++        gw_priority: -1
+ networks:
+   edge:
+     external: true
+     name: atlas_edge
++  sikkerheit_pilot:
++    external: true
++    name: sikkerheit-test_outbound
+ volumes:
+   caddy_data:
+   caddy_config:

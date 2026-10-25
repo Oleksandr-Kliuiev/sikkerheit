@@ -15,3 +15,9 @@ it('ignores ordering of policy sets but shows removals and nullable parameter ch
   expect(policyChanges({ active: ['WIN-001', 'WIN-002'] }, { active: ['WIN-002', 'WIN-001'] })).toEqual([]);
   expect(policyChanges({ active: ['WIN-001'], expected: 'tenant' }, { active: [], expected: null })).toHaveLength(2);
 });
+
+it('expands newly added Mac checks to readable leaf changes', () => {
+  expect(policyChanges({ checks: {} }, { checks: { 'MAC-002': { parameters: { required: true } } } })).toEqual([
+    { path: ['checks', 'MAC-002', 'parameters', 'required'], before: undefined, after: true },
+  ]);
+});

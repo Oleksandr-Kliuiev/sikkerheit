@@ -1,0 +1,11 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Sid":"DenyPlaintext","Effect":"Deny","Principal":"*","Action":"s3:*","Resource":["arn:aws:s3:::BUCKET_NAME","arn:aws:s3:::BUCKET_NAME/*"],"Condition":{"Bool":{"aws:SecureTransport":"false"}}},
+    {"Sid":"RequireConditionalCreate","Effect":"Deny","Principal":"*","Action":"s3:PutObject","Resource":"arn:aws:s3:::BUCKET_NAME/*","Condition":{"Null":{"s3:if-none-match":"true"}}},
+    {"Sid":"RequireCompliance","Effect":"Deny","Principal":"*","Action":"s3:PutObject","Resource":"arn:aws:s3:::BUCKET_NAME/*","Condition":{"StringNotEquals":{"s3:object-lock-mode":"COMPLIANCE"}}},
+    {"Sid":"RequireEncryption","Effect":"Deny","Principal":"*","Action":"s3:PutObject","Resource":"arn:aws:s3:::BUCKET_NAME/*","Condition":{"StringNotEquals":{"s3:x-amz-server-side-encryption":"AES256"}}},
+    {"Sid":"MinimumRetention","Effect":"Deny","Principal":"*","Action":"s3:PutObjectRetention","Resource":"arn:aws:s3:::BUCKET_NAME/*","Condition":{"NumericLessThan":{"s3:object-lock-remaining-retention-days":"30"}}},
+    {"Sid":"BoundRetentionForPrivacy","Effect":"Deny","Principal":"*","Action":"s3:PutObjectRetention","Resource":"arn:aws:s3:::BUCKET_NAME/*","Condition":{"NumericGreaterThan":{"s3:object-lock-remaining-retention-days":"31"}}}
+  ]
+}

@@ -54,10 +54,12 @@ select {
   .policy-review tbody { display: grid; }
   .policy-review tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .policy-review th { grid-column: 1 / -1; }
-  .policy-review td { overflow-wrap: anywhere; }
+  .policy-review td.wrap { overflow-wrap: anywhere; min-width: 0; }
   .policy-review td::before { content: attr(data-label); display: block; font-weight: 600; margin-bottom: var(--space-1); }
 }
 .field { align-content: start; }
+.policy-review code { font-size: inherit; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 390px) { .policy-review tr { grid-template-columns: minmax(0, 1fr); } }
 .policy-form > .form-grid { align-items: start; }
 @media (max-width: 720px) {
   .tabs { mask-image: linear-gradient(to right, black calc(100% - 16px), transparent); }

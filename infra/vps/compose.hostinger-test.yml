@@ -1,0 +1,20 @@
+# KVM 2 test overlay. Does not connect or reconfigure the shared Caddy.
+services:
+  app:
+    cpus: 0.75
+    networks:
+      outbound:
+        ipv4_address: 172.30.42.3
+  db:
+    cpus: 0.75
+  migrate:
+    cpus: 0.75
+  replay:
+    cpus: 0.75
+networks:
+  outbound:
+    ipam:
+      config: !override
+        - subnet: 172.30.42.0/24
+          gateway: 172.30.42.1
+          ip_range: 172.30.42.128/25

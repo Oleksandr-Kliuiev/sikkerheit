@@ -303,8 +303,20 @@ public sealed class WindowsRuleInvariantTests
     [Invariant("INV-160")]
     public void Inv160_an_architecture_or_edition_outside_the_matrix_is_unknown_not_a_failure()
     {
-        Support(ServerRules.OsSupport(Inventory("Professional", 26200, architecture: "arm64"), At("2026-10-14")), "unknown", "os_version_unknown");
+        Support(ServerRules.OsSupport(Inventory("Professional", 19045, architecture: "arm64"), At("2026-10-14")), "unknown", "os_version_unknown");
         Support(ServerRules.OsSupport(Inventory("ServerStandard", 26100, "24H2"), At("2026-10-14")), "unknown", "os_version_unknown");
+    }
+
+    [Theory]
+    [InlineData("Professional", 28000, "26H1", "2026-10-18", "pass")]
+    [InlineData("Professional", 26100, "24H2", "2026-10-18", "fail")]
+    [InlineData("Enterprise", 26100, "24H2", "2026-10-18", "pass")]
+    [InlineData("Professional", 29000, "27H2", "2026-10-18", "unknown")]
+    public void Windows_11_arm64_uses_the_lifecycle_table_without_inventing_support_for_new_builds(
+        string edition, int build, string version, string date, string expected)
+    {
+        Support(ServerRules.OsSupport(Inventory(edition, build, version, "arm64"), At(date)), expected,
+            expected == "unknown" ? "os_version_unknown" : null);
     }
 
     [Fact]

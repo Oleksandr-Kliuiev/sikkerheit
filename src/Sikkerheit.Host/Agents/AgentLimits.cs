@@ -14,7 +14,7 @@ public sealed class AgentOptions
     public string MinimumAgentVersion { get; init; } = "0.1.0";
 
     /// <summary>The largest version of the configuration schema this service knows (05 «API агента»).</summary>
-    public int ConfigSchemaVersion { get; init; } = 1;
+    public int ConfigSchemaVersion { get; init; } = 2;
 
     public const int MaxBatchBytes = 262144;
     public const int MaxBufferBytes = 104857600;

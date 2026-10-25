@@ -10,6 +10,8 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: false,
     assetsInlineLimit: 0,
+    // Preserve source-text control-character escapes in the generated bundle as well.
+    rolldownOptions: { output: { charset: 'ascii' } },
   },
   server: {
     port: 5173,

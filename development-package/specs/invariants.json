@@ -1,5 +1,5 @@
 {
-  "version": "0.3.2",
+  "version": "0.3.3",
   "invariants": [
     {
       "id": "INV-001",
@@ -2570,7 +2570,7 @@
       },
       "phase": "P2",
       "enforcement": "evaluator",
-      "negativeExample": "Windows 11 25H2 на ARM64.",
+      "negativeExample": "Windows 10 22H2 на ARM64.",
       "expectedError": {
         "assessmentMode": "assessed",
         "result": "unknown",
@@ -3327,6 +3327,664 @@
         "effect": "none"
       },
       "acceptance": "AT-06"
+    },
+    {
+      "id": "INV-208",
+      "rule": "Подписанная platform=macos неизменяема; Mac не принимает WIN-* наблюдения и не получает Windows-оценки.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки macOS"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "Mac отправляет WIN-001 после регистрации.",
+      "expectedError": {
+        "http": 422,
+        "code": "unexpected_subject"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-209",
+      "rule": "MAC-001, MAC-002, MAC-003, MAC-004 и MAC-005 при недоступном факте дают unknown, никогда pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки macOS"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "permission_denied вместо факта любой MAC-проверки безопасности.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "permission_denied"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-210",
+      "rule": "Неизвестный, custom или переходный вывод macOS команды не превращается в enabled=true/false.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки macOS"
+      },
+      "phase": "P2",
+      "enforcement": "agent",
+      "negativeExample": "SIP с custom configuration или FileVault encryption in progress.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-211",
+      "rule": "WIN-012 не даёт pass при неизвестной версии или неполном состоянии TPM.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "TPM присутствует, но specVersion=unknown или enabled=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-212",
+      "rule": "WIN-013 при включённом RDP и неизвестном требовании NLA даёт unknown.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "rdpEnabled=true, nlaRequired=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-213",
+      "rule": "Недоступный SMB-провайдер не доказывает отключение SMBv1: WIN-014 даёт unknown.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-014 unavailable/unsupported вместо smb1ServerEnabled.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unsupported"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-214",
+      "rule": "WIN-016 не даёт pass при несопоставленном продукте или неполном каталоге CVE.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "Продукт отсутствует в точном name/publisher mapping.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-215",
+      "rule": "Неизвестные обязательные настройки Defender не становятся включённой защитой.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-017 tamperProtected=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-216",
+      "rule": "LAPS без подтверждённого успешного backup не доказывает ротацию.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-021 с политикой, но lastBackupAt=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-217",
+      "rule": "Отсутствующая обязательная подкатегория аудита не даёт pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-019 с пустым subcategories.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-218",
+      "rule": "Неизвестное состояние SMBv1 клиента не считается отключённым.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-023 smb1ClientEnabled=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-219",
+      "rule": "Неизвестная машинная блокировка и локальная политика паролей не дают pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-018 inactivitySeconds=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-220",
+      "rule": "Неизвестное состояние VBS/HVCI не становится активной защитой.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-022 hvciRunning=null при обязательной HVCI.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-221",
+      "rule": "Неполный перечень локальных аккаунтов не даёт pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-020 complete=false без выявленного отрицательного факта.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-222",
+      "rule": "После неопределённого результата создания заявки Atera повторный POST не выполняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Интеграция с Atera PSA"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Atera приняла заявку, но ответ потерян.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-06"
+    },
+    {
+      "id": "INV-223",
+      "rule": "Журнал Atera изолирован organization scope и не даёт клиенту менять чужую доставку.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Интеграция с Atera PSA"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Клиент A пытается получить запись доставки клиента B.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-224",
+      "rule": "Без явного включения отправки и подтверждённого API-контракта Atera сетевых записей нет.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Интеграция с Atera PSA"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "LiveWritesApproved=false при включённом планировании.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-06"
+    },
+    {
+      "id": "INV-225",
+      "rule": "Неполные или устаревшие данные Intune не подтверждают соответствие устройств.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Дополнительные облачные проверки"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "M365-008 с устаревшей lastSeenAt.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-226",
+      "rule": "Defender без списка ожидаемых идентификаторов не подтверждает покрытие парка.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Дополнительные облачные проверки"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "M365-009 с expectedEntraDeviceIds=[].",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-227",
+      "rule": "Устаревший, будущий или некорректный Secure Score не даёт pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Дополнительные облачные проверки"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "M365-010 createdAt позже observedAt.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-228",
+      "rule": "Неполный источник или неоднозначные привязки устройств не подтверждают охват.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "SYS-004 ambiguousBindings>0.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-229",
+      "rule": "Успешное копирование без подтверждённых retention/immutability не даёт pass обязательным требованиям.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "SYS-005 retentionDays=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-230",
+      "rule": "Успешный backup не является успешным restore test.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "SYS-006 lastRestoreTestAt=null при свежем lastSuccessAt.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-231",
+      "rule": "Неразрешённые или неполные сведения о grants приложений не доказывают безопасные права.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "M365-011 permissionsComplete=false.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-232",
+      "rule": "Неизвестный срок credential не считается безопасным сроком.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "M365-012 expiresAt=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-233",
+      "rule": "Неизвестные правила и переадресация почты не считаются отключёнными.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "SYS-007 externalInboxRules=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-234",
+      "rule": "Неизвестное наследуемое состояние SMTP AUTH не считается отключённым.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "SYS-008 smtpAuthDisabled=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-235",
+      "rule": "Отсутствующий ожидаемый домен не доказывает SPF/DKIM/DMARC.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "SYS-009 expectedDomains задан, но domains пуст.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-236",
+      "rule": "Snapshot другой организации не становится источником её оценок.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Организационные источники проверок"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Snapshot organizationId=B загружен для A.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-237",
+      "rule": "Общие шаблоны не переносят workload/mailbox/domain/app исключения клиента.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Организационные источники проверок"
+      },
+      "phase": "P1",
+      "enforcement": "schema",
+      "negativeExample": "PolicyTemplateContent содержит expectedWorkloadIds.",
+      "expectedError": {
+        "http": 422,
+        "code": "schema_violation"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-238",
+      "rule": "M365-002 при явном требовании phishing-resistant регистрации не засчитывает SMS/Authenticator/OATH.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило M365-001 и M365-002"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "Только microsoft_authenticator при новом требовании.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "fail"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-239",
+      "rule": "Диагностика CA-исключений и пустых групп не доказывает отсутствие MFA у конкретного пользователя.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило M365-003"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "Активная условная MFA policy с исключённой привилегированной ролью.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "enforcement_unconfirmed"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-240",
+      "rule": "WIN-024 не даёт pass при неполном ActiveStore или неразобранном фильтре.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "complete=false без найденной широкой разрешающей записи.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-241",
+      "rule": "MAC-009 не выводит безопасную блокировку из неизвестного требования пароля.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки macOS"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "passwordRequired=null при известном display timeout.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-242",
+      "rule": "MAC-009 не читает настройки root/SSH-пользователя как настройки другого консольного пользователя.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки macOS"
+      },
+      "phase": "P2",
+      "enforcement": "agent",
+      "negativeExample": "Непривилегированный UID процесса не совпадает с владельцем /dev/console.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-243",
+      "rule": "Linux platform закреплена отдельной enrollment-подписью и получает только LIN-возможности в v2.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Расширение P2: платформа Linux"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "Подписать linux enrollment, затем заменить platform на windows.",
+      "expectedError": {
+        "http": 401,
+        "code": "challenge_invalid"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-244",
+      "rule": "Недоступный или неизвестный Linux источник не доказывает безопасное состояние.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Linux"
+      },
+      "phase": "P2",
+      "enforcement": "agent",
+      "negativeExample": "UFW permission denied или неизвестный EFI payload вместо известного значения.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-245",
+      "rule": "Linux software keys не заменяются при неизвестном состоянии и не принимаются с широкими правами.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Расширение P2: Linux"
+      },
+      "phase": "P2",
+      "enforcement": "agent",
+      "negativeExample": "PKCS8 файл читаем группой или уже существует при Create.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-246",
+      "rule": "Linux transport не принимает embedded credentials и сохраняет системное доверие с минимумом TLS1.2.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Расширение P2: Linux"
+      },
+      "phase": "P2",
+      "enforcement": "agent",
+      "negativeExample": "Agent origin содержит user:secret или непустой path/query.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-247",
+      "rule": "Недоступный источник оцениваемой Linux-проверки даёт unknown, а не pass или fail.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Linux"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "LIN-001, LIN-002, LIN-007 или LIN-008: источник unavailable/permission_denied при assessed.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "permission_denied"
+      },
+      "acceptance": "AT-14"
     }
   ]
 }

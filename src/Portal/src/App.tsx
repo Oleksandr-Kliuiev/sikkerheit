@@ -20,6 +20,7 @@ import { SettingsTab } from './pages/organization/SettingsTab';
 import { SignInPage } from './pages/SignIn';
 import { StaffPage } from './pages/Staff';
 import { PolicyTemplateLibrary } from './pages/policy-templates/PolicyTemplateLibrary';
+import { CollectionQualityTab } from './pages/organization/CollectionQualityTab';
 import { WindowsReleasesPage } from './pages/WindowsReleases';
 
 /** The consent return page is public; everything else needs a staff session. */
@@ -60,6 +61,7 @@ export function App() {
           <Route path="findings" element={<FindingsTab />} />
             <Route path="assessments" element={<AssessmentsTab />} />
             <Route path="devices" element={<DevicesTab />} />
+            <Route path="quality" element={<CollectionQualityTab />} />
             <Route path="reports" element={<ReportsTab />} />
             <Route path="policy" element={<PolicyTab />} />
             <Route path="settings" element={<SettingsTab />} />

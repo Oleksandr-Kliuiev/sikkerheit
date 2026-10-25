@@ -507,7 +507,7 @@ P2 = [
     ('SYS-002: версия вне срока обслуживания — fail; Windows 10 22H2 после окончания обслуживания — fail.',
      LIFECYCLE_OS, 'evaluator', 'Windows 10 Pro 22H2.', result(A, 'fail'), 'AT-14'),
     ('SYS-002: архитектура или редакция вне матрицы агента не даёт fail: unknown/os_version_unknown.',
-     LIFECYCLE_OS, 'evaluator', 'Windows 11 25H2 на ARM64.', result(A, 'unknown', 'os_version_unknown'), 'AT-14'),
+     LIFECYCLE_OS, 'evaluator', 'Windows 10 22H2 на ARM64.', result(A, 'unknown', 'os_version_unknown'), 'AT-14'),
     ('SYS-002: сборка home_pro или enterprise_education ниже 19045 без строки таблицы — fail.', LIFECYCLE_OS,
      'evaluator', 'Windows 10 Enterprise 21H2 (19044).', result(A, 'fail'), 'AT-14'),
     ('SYS-002: IoTEnterpriseS относится к семейству iot_ltsc со своими сроками обслуживания.', LIFECYCLE_OS,
@@ -651,7 +651,26 @@ P1_032 = [
 ]
 
 # Release order of the blocks; the order fixes the IDs (see the module docstring).
-BLOCKS = [('P1', P1), ('P2', P2), ('P1', P1_031), ('P2', P2_031), ('P1', P1_032)]
+P2_033 = [
+    ('Подписанная platform=macos неизменяема; Mac не принимает WIN-* наблюдения и не получает Windows-оценки.',
+     ('03', 'Проверки macOS'), 'agent_api', 'Mac отправляет WIN-001 после регистрации.',
+     http(422, 'unexpected_subject'), 'AT-14'),
+    ('MAC-001, MAC-002, MAC-003, MAC-004 и MAC-005 при недоступном факте дают unknown, никогда pass.',
+     ('03', 'Проверки macOS'), 'evaluator', 'permission_denied вместо факта любой MAC-проверки безопасности.',
+     result(A, 'unknown', 'permission_denied'), 'AT-14'),
+    ('Неизвестный, custom или переходный вывод macOS команды не превращается в enabled=true/false.',
+     ('03', 'Проверки macOS'), 'agent', 'SIP с custom configuration или FileVault encryption in progress.',
+     effect('none'), 'AT-14'),
+]
+BLOCKS = [('P1', P1), ('P2', P2), ('P1', P1_031), ('P2', P2_031), ('P1', P1_032), ('P2', P2_033)]
+BLOCKS.append(('P2', [
+    ('WIN-012 не даёт pass при неизвестной версии или неполном состоянии TPM.', WINDOWS, 'evaluator',
+     'TPM присутствует, но specVersion=unknown или enabled=null.', result(A, 'unknown', 'unmapped_state'), 'AT-14'),
+    ('WIN-013 при включённом RDP и неизвестном требовании NLA даёт unknown.', WINDOWS, 'evaluator',
+     'rdpEnabled=true, nlaRequired=null.', result(A, 'unknown', 'unmapped_state'), 'AT-14'),
+    ('Недоступный SMB-провайдер не доказывает отключение SMBv1: WIN-014 даёт unknown.', WINDOWS, 'evaluator',
+     'WIN-014 unavailable/unsupported вместо smb1ServerEnabled.', result(A, 'unknown', 'unsupported'), 'AT-14'),
+]))
 
 
 def build_invariants():
@@ -663,3 +682,16 @@ def build_invariants():
                             'enforcement': enforcement, 'negativeExample': negative,
                             'expectedError': expected, 'acceptance': acceptance})
     return records
+
+
+from invariants_security_expansion import P1 as SECURITY_P1, P2 as SECURITY_P2
+BLOCKS.extend([('P2', SECURITY_P2), ('P1', SECURITY_P1)])
+from invariants_assurance import P1 as ASSURANCE_P1
+BLOCKS.append(('P1', ASSURANCE_P1))
+from invariants_mfa_expansion import BLOCKS as MFA_BLOCKS
+BLOCKS.extend(MFA_BLOCKS)
+
+from invariants_pilot_expansion import BLOCKS as PILOT_BLOCKS
+BLOCKS.extend(PILOT_BLOCKS)
+from invariants_linux import BLOCKS as LINUX_BLOCKS
+BLOCKS.extend(LINUX_BLOCKS)

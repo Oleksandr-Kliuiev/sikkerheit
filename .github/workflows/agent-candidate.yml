@@ -1,0 +1,54 @@
+name: agent-offline-candidate
+# Builds unsigned lab artifacts without Azure credentials. Never publishes or promotes a release.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Three-part candidate version
+        required: true
+      server_url:
+        description: HTTPS agent origin (use https://agent.lab.invalid for isolated tests)
+        required: true
+        default: https://agent.lab.invalid
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x64, arm64]
+    env:
+      AGENT_VERSION: ${{ inputs.version }}
+      AGENT_ORIGIN: ${{ inputs.server_url }}
+      AGENT_ARCH: ${{ matrix.architecture }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Test agent and RMM
+        run: |
+          dotnet test --project tests/Sikkerheit.Agent.Tests -c Release
+          if ($LASTEXITCODE) { throw 'Agent tests failed' }
+          ./tools/rmm/tests/Run-RmmTests.ps1
+          ./tools/rmm/tests/Run-PayloadTests.ps1
+      - name: Build native MSI without paid authoring tools
+        shell: powershell
+        run: ./src/Agent/Installer/build.ps1 -Version $env:AGENT_VERSION -Manufacturer 'Sikkerheit Lab' -ServerUrl $env:AGENT_ORIGIN -Architecture $env:AGENT_ARCH
+      - name: Inspect actual MSI database
+        shell: powershell
+        run: ./src/Agent/Installer/Native/Test-Msi.ps1 -Path "src/Agent/Installer/out/$env:AGENT_ARCH/Sikkerheit.Agent.msi" -Architecture $env:AGENT_ARCH -Version $env:AGENT_VERSION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-lab-agent-${{ inputs.version }}-${{ matrix.architecture }}
+          path: |
+            src/Agent/Installer/out/${{ matrix.architecture }}/Sikkerheit.Agent.msi
+            src/Agent/Installer/out/${{ matrix.architecture }}/Sikkerheit.Agent.msi.build.json
+          if-no-files-found: error
+          retention-days: 30

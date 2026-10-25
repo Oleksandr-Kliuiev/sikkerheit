@@ -15,6 +15,7 @@ public static class AssessmentData
     [
         ("subject", "first_seen_at, id"), ("observation", "observed_at, id"), ("assessment", "evaluated_at, id"),
         ("finding", "opened_at, id"), ("finding_event", "occurred_at, id"), ("risk_decision", "decided_at, id"),
+        ("atera_ticket_delivery", "created_at, id"),
     ];
 
     /// <summary>Removes every row of the scope's organization from the tables of this module, in the order of the foreign keys.</summary>

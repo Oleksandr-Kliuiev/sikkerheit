@@ -17,6 +17,9 @@ public sealed class ApiFactory(string connectionString, string? securityLogDirec
 
     /// <summary>The app role connection string of this instance's database.</summary>
     public string ConnectionString => connectionString;
+    public Func<bool, HttpClient>? NetworkClientFactory { get; set; }
+    public HttpClient TransportClient(bool cookies) => NetworkClientFactory?.Invoke(cookies) ??
+        CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = cookies });
 
     /// <summary>The fake Graph shared by this factory: tenants, requests and token provider.</summary>
     public FakeGraph Graph { get; } = new();

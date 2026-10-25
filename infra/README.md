@@ -16,11 +16,11 @@
 | Storage (ZRS) | Без ключей доступа, контейнеры `reports`, `exports`, `agent-releases`, `dataprotection`, `security-log` (неизменяемость 30 суток, удаление через 45); файлы, перенесённые восстановлением в `reports/restore-orphans/` и `exports/restore-orphans/`, удаляются через 30 суток |
 | Key Vault Premium | RBAC, purge protection; ключ Data Protection (RSA-HSM 3072), сертификат Graph (RSA-HSM 3072, неэкспортируемый), секреты `cursor-key`, `teams-webhook` |
 | Log Analytics, Application Insights | 90 дней, дневной лимит; оповещения на почту: 5xx, health check, ошибки в журнале |
-| Бюджет | prod — 200 USD в месяц, test — 50 USD (NFR-09), письма на 80% и 100% |
+| Бюджет | Порог оповещений в валюте счёта подписки, письма на 80% и 100%. Цель NFR-09 — 200 USD prod / 50 USD test; автоматической конвертации и остановки расходов нет |
 | Приложения Entra | «Sikkerheit Portal (<env>)» — вход сотрудников, роли Admin/Technician/Reader, без секретов (federated credential от managed identity приложения и, в prod, слота `staging`); «Sikkerheit Graph Reader» — multi-tenant, только чтение, сертификат из Key Vault |
 | Managed identity `id-sikkerheit-<env>-deploy` (если задан `SIKKERHEIT_GITHUB_REPO`) | Вход GitHub Actions по OIDC, без секретов: Website Contributor на группу ресурсов, в test ещё Managed Identity Operator на identity миграций. Доступа к базе, Key Vault и данным хранилища нет |
 
-Ориентир стоимости production — около 110–125 USD в месяц, test — около 45 (`06`, «Модель расходов»).
+Исторический ориентир production — около 110–125 USD в месяц, test — около 45 (`06`, «Модель расходов»); перед созданием нужен актуальный расчёт для выбранной подписки и региона. [Проверка подписки и предложение test на 2026-10-18](../docs/reports/2026-10-18-azure-preflight.md) учитывает выставление счетов в NOK. Расчёт не означает согласие на расходы.
 
 Подготовка пилота и журнал закрытых расхождений — [pilot-readiness.md](../docs/dev/pilot-readiness.md). Реальные SP-01/SP-02 и допуск G1 ещё требуют доступа и приёмки.
 
@@ -33,10 +33,12 @@ az login
 ```
 
 ```bash
-SIKKERHEIT_ALERT_EMAIL=drift@firma.no infra/scripts/setup.sh prod
+SIKKERHEIT_ALERT_EMAIL=drift@firma.no SIKKERHEIT_MONTHLY_BUDGET=<согласованный_целый_порог_в_валюте_счёта> infra/scripts/setup.sh prod
 ```
 
-Окружение test — та же команда с `test`. Скрипт идемпотентен и выполняет:
+Команда создаёт платные ресурсы; выполнять после согласования состава и расходов. Окружение test — та же команда с `test`. `SIKKERHEIT_MONTHLY_BUDGET` задаёт целый положительный порог в валюте подписки (в NOK-подписке `600` означает 600 NOK). Скрипт до любых облачных записей проверяет валюту; без переопределения сохраняет существующий бюджет. Если бюджета ещё нет, значения 200/50 применяются только для USD; для остальных валют требуется явная сумма. Ошибка чтения останавливает установку. Файлы `main.test.bicepparam` и `main.prod.bicepparam` также требуют явного `SIKKERHEIT_MONTHLY_BUDGET`; `setup.sh` передаёт параметры самостоятельно и эти файлы не читает.
+
+Скрипт идемпотентен и выполняет:
 
 1. Группу ресурсов и первый проход Bicep. Сервер базы — тот, что в строке подключения приложения; при первой установке — `psql-sikkerheit-<env>-<5>`. `SIKKERHEIT_DATABASE_SERVER` должен назвать тот же сервер, а нужен, только если приложения или адреса базы в его строке подключения нет. Скрипт останавливается до развёртывания, если сервера нет в группе, имя расходится со строкой подключения или вызов `az` не удался: иначе Bicep вернул бы сервис на другой сервер или создал бы новый пустой.
 2. Регистрацию «Sikkerheit Portal»: redirect URI приложения и слота `staging` (в test слота нет), app roles, собственный API со scope `access_as_user` и токенами v1 (в них есть `amr`), назначение ролей только через Enterprise application, federated credentials managed identity приложения и слота, роль Admin запустившему скрипт.

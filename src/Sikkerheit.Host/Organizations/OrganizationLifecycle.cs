@@ -95,7 +95,7 @@ public static class OrganizationLifecycle
         {
             return false;
         }
-        var earliest = now + RestoreDeletionGrace;
+        var earliest = EarliestRestoredDeletion(now);
         organization.DisabledAt ??= now;
         ScheduleDeletion(organization, recordedDueAt is { } due && due > earliest ? due : earliest);
         return true;
@@ -115,7 +115,7 @@ public static class OrganizationLifecycle
     /// <summary>Moves a scheduled deletion to now + 7 days at the earliest; returns the previous date when it moved.</summary>
     public static DateTimeOffset? PostponeDeletion(Organization organization, DateTimeOffset now)
     {
-        var earliest = now + RestoreDeletionGrace;
+        var earliest = EarliestRestoredDeletion(now);
         if (organization.Status != "deletion_scheduled" || organization.DeletionDueAt >= earliest)
         {
             return null;
@@ -123,6 +123,15 @@ public static class OrganizationLifecycle
         var previous = organization.DeletionDueAt;
         organization.DeletionDueAt = earliest;
         return previous;
+    }
+
+    private static DateTimeOffset EarliestRestoredDeletion(DateTimeOffset now)
+    {
+        var earliest = now + RestoreDeletionGrace;
+        // PostgreSQL stores microseconds, while .NET clocks also have 100 ns ticks. Round the lower bound up so
+        // persistence cannot truncate it below the seven-day deadline checked by the real-clock restore replay.
+        var remainder = earliest.Ticks % TimeSpan.TicksPerMicrosecond;
+        return remainder == 0 ? earliest : earliest.AddTicks(TimeSpan.TicksPerMicrosecond - remainder);
     }
 
     /// <summary>

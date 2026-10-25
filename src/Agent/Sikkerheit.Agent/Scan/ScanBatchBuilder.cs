@@ -96,7 +96,7 @@ public sealed class ScanBatchBuilder(ContractSchemas schemas, ILogger<ScanBatchB
             return string.Join("; ", violations.Select(v => $"{v.InstanceLocation} {v.Message}").Take(3));
         }
         // Cross-field rule outside the JSON Schema: freeBytes must not exceed totalBytes (05, "Порядок приёма пакета").
-        if (observation["checkId"]!.GetValue<string>() == "WIN-001"
+        if (observation["checkId"]!.GetValue<string>() is "WIN-001" or "MAC-001"
             && observation["evidence"] is JsonObject evidence
             && evidence["freeBytes"]!.GetValue<long>() > evidence["totalBytes"]!.GetValue<long>())
         {

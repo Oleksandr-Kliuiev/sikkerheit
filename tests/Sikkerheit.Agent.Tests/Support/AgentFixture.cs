@@ -16,8 +16,9 @@ public sealed class AgentFixture : IDisposable
     public static readonly DateTimeOffset Start = new(2026, 10, 16, 8, 0, 0, TimeSpan.Zero);
     public static readonly ContractSchemas Schemas = new();
 
-    public AgentFixture(Func<List<ICollector>>? collectors = null, CollectorLimits? limits = null)
+    public AgentFixture(Func<List<ICollector>>? collectors = null, CollectorLimits? limits = null, string platform = "windows")
     {
+        Platform = platform;
         Directory = Path.Combine(Path.GetTempPath(), "sikkerheit-agent-tests-" + Guid.NewGuid().ToString("N"));
         System.IO.Directory.CreateDirectory(Directory);
         Time = new ManualTimeProvider(Start);
@@ -29,6 +30,8 @@ public sealed class AgentFixture : IDisposable
         Server.ValidKeys.Add(OrganizationKey);
         Restart();
     }
+
+    public string Platform { get; }
 
     public string Directory { get; }
 
@@ -74,7 +77,7 @@ public sealed class AgentFixture : IDisposable
                 paths, State, buffer, new AgentApiClient(client, Schemas), Keys, new ReversingProtector(), Identity, Volume,
                 CollectorFactory(), Runner, Limits,
                 new ScanBatchBuilder(Schemas, NullLogger<ScanBatchBuilder>.Instance), new ConfigurationParser(Schemas),
-                Probe, Time, "0.1.0"),
+                Probe, Time, "0.1.0", Platform),
             NullLogger<AgentEngine>.Instance, new Random(1));
         Engine.Initialize();
     }

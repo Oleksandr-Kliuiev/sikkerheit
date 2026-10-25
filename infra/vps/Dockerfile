@@ -1,0 +1,24 @@
+FROM --platform=$BUILDPLATFORM node:24.22.0-bookworm-slim AS portal
+WORKDIR /source/src/Portal
+COPY src/Portal/package*.json ./
+RUN npm ci --ignore-scripts
+COPY src/Portal/ ./
+COPY development-package/specs/ /source/development-package/specs/
+RUN npm run build
+
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0.402-noble AS build
+WORKDIR /source
+COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY src/Sikkerheit.Contracts/ src/Sikkerheit.Contracts/
+COPY src/Sikkerheit.Host/ src/Sikkerheit.Host/
+COPY development-package/specs/ development-package/specs/
+RUN dotnet restore src/Sikkerheit.Host --locked-mode
+COPY --from=portal /source/src/Sikkerheit.Host/wwwroot/ src/Sikkerheit.Host/wwwroot/
+RUN dotnet publish src/Sikkerheit.Host --no-restore -c Release -p:UseAppHost=false -o /publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.13-noble
+WORKDIR /app
+COPY --from=build /publish/ ./
+USER 1654:1654
+ENV ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS=http://+:8080 DOTNET_EnableDiagnostics=0
+ENTRYPOINT ["dotnet", "Sikkerheit.Host.dll"]

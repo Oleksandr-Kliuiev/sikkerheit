@@ -107,6 +107,7 @@ public sealed class SikkerheitDb(DbContextOptions<SikkerheitDb> options) : DbCon
             e.Property(x => x.PublicKeyJwk).HasColumnType("jsonb");
             e.Property(x => x.ConflictPublicKeyJwk).HasColumnType("jsonb");
             e.Property(x => x.Telemetry).HasColumnType("jsonb");
+            e.Property(x => x.SupportedCheckIds).HasColumnType("jsonb");
         });
         model.Entity<DevicePresence>(e => { e.ToTable("device_presence"); e.HasKey(x => new { x.OrganizationId, x.DeviceId, x.Day }); });
         model.Entity<RevokedInstallation>(e => { e.ToTable("revoked_installation"); e.HasKey(x => new { x.OrganizationId, x.InstallationId }); });

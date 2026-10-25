@@ -21,6 +21,11 @@ function view(role: 'Admin' | 'Reader') {
   const saved: { configuration: PolicyConfiguration; etag: string | null }[] = [];
   const revision = { version: 1, effectiveFrom: '2026-10-17T09:00:00Z', configuration };
   vi.stubGlobal('fetch', vi.fn(async (_path: string, init?: RequestInit) => {
+    if (_path.endsWith('/policy-impact')) {
+      const counts = { critical: 0, warning: 0, unknown: 2, pass: 3, informational: 1, notApplicable: 0, inactive: 0 };
+      return Response.json({ policyVersion: 1, evaluatedAt: '2026-10-23T09:00:00Z', subjects: 2, pairs: 6,
+        stalePairs: 2, before: counts, after: counts, transitions: [] });
+    }
     if (init?.method === 'POST') {
       const body = JSON.parse(init.body as string);
       saved.push({ configuration: body.configuration, etag: new Headers(init.headers).get('If-Match') });

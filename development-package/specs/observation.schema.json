@@ -18,7 +18,42 @@
         "WIN-008",
         "WIN-009",
         "WIN-010",
-        "WIN-011"
+        "WIN-011",
+        "WIN-012",
+        "WIN-013",
+        "WIN-014",
+        "WIN-015",
+        "WIN-016",
+        "WIN-017",
+        "WIN-018",
+        "WIN-019",
+        "WIN-020",
+        "WIN-021",
+        "WIN-022",
+        "WIN-023",
+        "WIN-024",
+        "MAC-001",
+        "MAC-002",
+        "MAC-003",
+        "MAC-004",
+        "MAC-005",
+        "MAC-006",
+        "MAC-007",
+        "MAC-008",
+        "MAC-009",
+        "MAC-010",
+        "LIN-001",
+        "LIN-002",
+        "LIN-003",
+        "LIN-004",
+        "LIN-005",
+        "LIN-006",
+        "LIN-007",
+        "LIN-008",
+        "LIN-009",
+        "LIN-010",
+        "LIN-011",
+        "LIN-012"
       ]
     },
     "collectorVersion": {
@@ -417,6 +452,986 @@
         "properties": {
           "checkId": {
             "const": "WIN-011"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-012"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-013"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-014"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-015"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-016"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-017"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-018"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-019"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-020"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-021"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-022"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-023"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-024"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-001"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-002"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-003"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-004"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-005"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-006"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-007"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-008"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-009"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-010"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-001"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-002"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-003"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-004"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-005"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-006"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-007"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-008"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-009"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-010"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-011"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-012"
           }
         },
         "required": [
@@ -1103,6 +2118,1903 @@
               "build",
               "ubr",
               "architecture"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-012"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "present": {
+                "type": "boolean"
+              },
+              "enabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "activated": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "specVersion": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "1.2",
+                  "2.0",
+                  "unknown",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "present",
+              "enabled",
+              "activated",
+              "specVersion"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-013"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "rdpEnabled": {
+                "type": "boolean"
+              },
+              "nlaRequired": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "rdpEnabled",
+              "nlaRequired"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-014"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "smb1ServerEnabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "smb1ServerEnabled"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-015"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "products": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "publisher": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "version": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "architecture": {
+                      "type": "string",
+                      "enum": [
+                        "x64",
+                        "x86",
+                        "arm64",
+                        "unknown"
+                      ]
+                    },
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "machine",
+                        "loaded_user"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "publisher",
+                    "version",
+                    "architecture",
+                    "scope"
+                  ]
+                },
+                "minItems": 0,
+                "maxItems": 500
+              },
+              "complete": {
+                "type": "boolean"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "machine_and_loaded_users"
+                ]
+              }
+            },
+            "required": [
+              "products",
+              "complete",
+              "scope"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-016"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "inventoryCheckId": {
+                "const": "WIN-015"
+              }
+            },
+            "required": [
+              "inventoryCheckId"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-017"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "tamperProtected": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "cloudProtection": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "blockAtFirstSeen": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "puaProtection": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exclusionCount": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "asrRules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 36,
+                      "pattern": "^[a-f0-9-]{36}$"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "block",
+                        "audit",
+                        "disabled",
+                        "warn",
+                        "unknown"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "action"
+                  ]
+                },
+                "minItems": 0,
+                "maxItems": 100
+              }
+            },
+            "required": [
+              "tamperProtected",
+              "cloudProtection",
+              "blockAtFirstSeen",
+              "puaProtection",
+              "exclusionCount",
+              "asrRules"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-018"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "inactivitySeconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "uacEnabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "minimumPasswordLength": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "lockoutThreshold": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "machine_and_local_accounts"
+                ]
+              }
+            },
+            "required": [
+              "inactivitySeconds",
+              "uacEnabled",
+              "minimumPasswordLength",
+              "lockoutThreshold",
+              "scope"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-019"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "subcategories": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 36,
+                      "pattern": "^[a-f0-9-]{36}$"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "failure": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "success",
+                    "failure"
+                  ]
+                },
+                "minItems": 0,
+                "maxItems": 100
+              },
+              "complete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "subcategories",
+              "complete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-020"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "accounts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "sid": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 184,
+                      "pattern": "^S-1-\\d+(-\\d+)+$"
+                    },
+                    "disabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "passwordRequired": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "passwordExpires": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sid",
+                    "disabled",
+                    "passwordRequired",
+                    "passwordExpires"
+                  ]
+                },
+                "minItems": 0,
+                "maxItems": 200
+              },
+              "complete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "accounts",
+              "complete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-021"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "policySource": {
+                "type": "string",
+                "enum": [
+                  "csp",
+                  "gpo",
+                  "local",
+                  "legacy",
+                  "none"
+                ]
+              },
+              "backupDirectory": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 2
+              },
+              "passwordAgeDays": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 365
+              },
+              "lastBackupAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "backupEventId": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "enum": [
+                  10018,
+                  10029,
+                  null
+                ]
+              }
+            },
+            "required": [
+              "policySource",
+              "backupDirectory",
+              "passwordAgeDays",
+              "lastBackupAt",
+              "backupEventId"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-022"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "vbsRunning": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "hvciRunning": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "credentialGuardRunning": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "vbsRunning",
+              "hvciRunning",
+              "credentialGuardRunning"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-023"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "smb1ClientEnabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "services": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "enum": [
+                        "RemoteRegistry",
+                        "TlntSvr",
+                        "SNMP"
+                      ]
+                    },
+                    "installed": {
+                      "type": "boolean"
+                    },
+                    "running": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "startMode": {
+                      "type": "string",
+                      "enum": [
+                        "auto",
+                        "manual",
+                        "disabled",
+                        "absent",
+                        "unknown"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "installed",
+                    "running",
+                    "startMode"
+                  ]
+                },
+                "minItems": 0,
+                "maxItems": 3
+              }
+            },
+            "required": [
+              "smb1ClientEnabled",
+              "services"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-024"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "active_store"
+                ]
+              },
+              "rulesInspected": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2000
+              },
+              "broadManagementAllowCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2000
+              },
+              "unresolvedRuleCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2000
+              },
+              "complete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "scope",
+              "rulesInspected",
+              "broadManagementAllowCount",
+              "unresolvedRuleCount",
+              "complete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-001"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "freeBytes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "totalBytes",
+              "freeBytes"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-002"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-003"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-004"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-005"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-006"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "automaticCheckEnabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "automaticDownloadEnabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "criticalUpdateInstallEnabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "automaticCheckEnabled",
+              "automaticDownloadEnabled",
+              "criticalUpdateInstallEnabled"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-007"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "membershipScope": {
+                "type": "string",
+                "enum": [
+                  "direct_members"
+                ]
+              }
+            },
+            "required": [
+              "count",
+              "membershipScope"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-008"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "productVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "^[0-9]+(?:\\.[0-9]+){1,2}$"
+              },
+              "buildVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9.]+$"
+              },
+              "architecture": {
+                "type": "string",
+                "enum": [
+                  "arm64",
+                  "x64"
+                ]
+              }
+            },
+            "required": [
+              "productVersion",
+              "buildVersion",
+              "architecture"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-009"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "console_user"
+                ]
+              },
+              "passwordRequired": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "passwordDelaySeconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "maxDisplayIdleSeconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "screenSaverIdleSeconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "powerProfilesComplete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "scope",
+              "passwordRequired",
+              "passwordDelaySeconds",
+              "maxDisplayIdleSeconds",
+              "screenSaverIdleSeconds",
+              "powerProfilesComplete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "MAC-010"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "configurationVersion": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[0-9]+(?:\\.[0-9]+)*$"
+              },
+              "configurationInstalledAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "payloadVersion": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[0-9]+(?:\\.[0-9]+)*$"
+              },
+              "payloadInstalledAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "automaticSecurityUpdatesEnabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "configurationVersion",
+              "configurationInstalledAt",
+              "payloadVersion",
+              "payloadInstalledAt",
+              "automaticSecurityUpdatesEnabled"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-001"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "freeBytes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "totalBytes",
+              "freeBytes"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-002"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "coverage": {
+                "type": "string",
+                "enum": [
+                  "root_volume_only"
+                ]
+              },
+              "technology": {
+                "type": "string",
+                "enum": [
+                  "luks",
+                  "dm_crypt",
+                  "none"
+                ]
+              }
+            },
+            "required": [
+              "enabled",
+              "coverage",
+              "technology"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-003"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "ufwEnabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "firewalldRunning": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "coverage": {
+                "type": "string",
+                "enum": [
+                  "managed_services_only"
+                ]
+              }
+            },
+            "required": [
+              "ufwEnabled",
+              "firewalldRunning",
+              "coverage"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-004"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "permitRootLogin": {
+                "type": "string",
+                "enum": [
+                  "yes",
+                  "no",
+                  "prohibit-password",
+                  "forced-commands-only"
+                ]
+              },
+              "passwordAuthentication": {
+                "type": "boolean"
+              },
+              "publicKeyAuthentication": {
+                "type": "boolean"
+              },
+              "permitEmptyPasswords": {
+                "type": "boolean"
+              },
+              "maxAuthenticationTries": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "coverage": {
+                "type": "string",
+                "enum": [
+                  "global_defaults_only"
+                ]
+              }
+            },
+            "required": [
+              "permitRootLogin",
+              "passwordAuthentication",
+              "publicKeyAuthentication",
+              "permitEmptyPasswords",
+              "maxAuthenticationTries",
+              "coverage"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-005"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "periodicEnabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "updatePackageListsDays": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 365
+              },
+              "unattendedUpgradeDays": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 365
+              },
+              "upgradeTimerActive": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "upgradeTimerEnabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "periodicEnabled",
+              "updatePackageListsDays",
+              "unattendedUpgradeDays",
+              "upgradeTimerActive",
+              "upgradeTimerEnabled"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-006"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "apparmorEnabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "apparmorEnforcingProfiles": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "selinuxMode": {
+                "type": "string",
+                "enum": [
+                  "enforcing",
+                  "permissive",
+                  "disabled",
+                  "unknown"
+                ]
+              }
+            },
+            "required": [
+              "apparmorEnabled",
+              "apparmorEnforcingProfiles",
+              "selinuxMode"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-007"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "efi_variable"
+                ]
+              }
+            },
+            "required": [
+              "enabled",
+              "source"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-008"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "timedatectl_ntp_synchronized"
+                ]
+              }
+            },
+            "required": [
+              "enabled",
+              "source"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-009"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kernelPointerRestriction": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 2
+              },
+              "dmesgRestricted": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "ptraceScope": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 3
+              },
+              "protectedHardlinks": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "protectedSymlinks": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kernelPointerRestriction",
+              "dmesgRestricted",
+              "ptraceScope",
+              "protectedHardlinks",
+              "protectedSymlinks"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-010"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "distributionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "^[a-z0-9][a-z0-9._-]*$"
+              },
+              "versionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9.+_~-]+$"
+              },
+              "kernelRelease": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9.+_~-]+$"
+              },
+              "architecture": {
+                "type": "string",
+                "enum": [
+                  "x64",
+                  "arm64"
+                ]
+              }
+            },
+            "required": [
+              "distributionId",
+              "versionId",
+              "kernelRelease",
+              "architecture"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-011"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "membershipScope": {
+                "type": "string",
+                "enum": [
+                  "direct_sudo_wheel_members"
+                ]
+              },
+              "sudoGroupPresent": {
+                "type": "boolean"
+              },
+              "wheelGroupPresent": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "count",
+              "membershipScope",
+              "sudoGroupPresent",
+              "wheelGroupPresent"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "LIN-012"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "auditdRunning": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "journalStorage": {
+                "type": "string",
+                "enum": [
+                  "persistent",
+                  "volatile",
+                  "auto",
+                  "none",
+                  "unknown"
+                ]
+              },
+              "persistentJournalDirectory": {
+                "type": "boolean"
+              },
+              "coverage": {
+                "type": "string",
+                "enum": [
+                  "service_configuration"
+                ]
+              }
+            },
+            "required": [
+              "auditdRunning",
+              "journalStorage",
+              "persistentJournalDirectory",
+              "coverage"
             ]
           }
         }

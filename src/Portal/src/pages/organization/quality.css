@@ -1,0 +1,10 @@
+.quality-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: .75rem; margin: .75rem 0; }
+.quality-stat { display: flex; flex-direction: column; gap: .35rem; min-width: 0; border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; overflow-wrap: anywhere; }
+.quality-stat dd { margin: 0; font-weight: 600; }
+.quality-list { display: grid; gap: 1rem; min-width: 0; margin-top: 1rem; }
+.quality-row { border: 1px solid var(--line); border-radius: .5rem; padding: 1rem; min-width: 0; overflow-wrap: anywhere; }
+.quality-scroll { max-height: 28rem; overflow-y: auto; padding: .125rem; align-content: start; }
+.quality-row h3 { margin-top: 0; }
+.quality-row summary { cursor: pointer; line-height: 1.6; }
+.quality-row code { white-space: normal; }
+.quality-row .badge { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }

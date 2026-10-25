@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useParams } from 'react-router';
 import { useOrganization } from '../../api/hooks';
 import { Badge, ErrorMessage, Loading } from '../../components/ui';
+import { M365AssessmentNotice } from '../../components/M365AssessmentNotice';
 import { useI18n } from '../../i18n/i18n';
 import { formatDateTime } from '../../lib/format';
 
@@ -13,7 +14,7 @@ export function OrganizationLayout() {
   const { t, locale } = useI18n();
   const id = useOrganizationId();
   const organization = useOrganization(id);
-  const tabs = ['overview', 'findings', 'assessments', 'devices', 'reports', 'policy', 'settings'] as const;
+  const tabs = ['overview', 'findings', 'assessments', 'devices', 'quality', 'reports', 'policy', 'settings'] as const;
   return (
     <>
       <ErrorMessage error={organization.error} onRetry={() => void organization.refetch()} />
@@ -42,6 +43,7 @@ export function OrganizationLayout() {
               </NavLink>
             ))}
           </nav>
+          <M365AssessmentNotice organizationId={id} />
           <Outlet context={organization.data} />
         </>
       )}

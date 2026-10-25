@@ -20,6 +20,14 @@ SPEC = ROOT / 'specs'
 EXAMPLES = ROOT / 'examples'
 
 VOLUME_ID = '\\\\?\\Volume{5f1c2c1e-8a8f-4b3e-9a51-3c1d2e4f6a7b}\\'
+from contract_macos import SYNTHETIC as MAC_SYNTHETIC
+from contract_linux import SYNTHETIC as LINUX_SYNTHETIC
+from contract_pilot_expansion import SYNTHETIC as PILOT_SYNTHETIC
+MAC_SYNTHETIC.update({cid: value for cid, value in PILOT_SYNTHETIC.items() if cid.startswith('MAC-')})
+from contract_security_expansion import SYNTHETIC as SECURITY_SYNTHETIC, CLOUD_SYNTHETIC
+for app_id in ['M365-011', 'M365-012']:
+    CLOUD_SYNTHETIC[app_id] = {'observedAt': '2026-10-14T08:00:00Z', 'complete': True, 'applications': []}
+
 SYNTHETIC_EVIDENCE = {
     'WIN-001': {'totalBytes': 256000000000, 'freeBytes': 18000000000},
     # Reference negative test: fully encrypted, protection suspended -> fail when encryptionRequired=true.
@@ -43,6 +51,16 @@ SYNTHETIC_EVIDENCE = {
     'WIN-011': {'editionId': 'Professional', 'displayVersion': '25H2', 'build': 26200, 'ubr': 9711,
                 'architecture': 'x64'},
 }
+SYNTHETIC_EVIDENCE.update({
+    'WIN-012': {'present': True, 'enabled': True, 'activated': True, 'specVersion': '2.0'},
+    'WIN-013': {'rdpEnabled': True, 'nlaRequired': True},
+    'WIN-014': {'smb1ServerEnabled': False},
+})
+SYNTHETIC_EVIDENCE.update(SECURITY_SYNTHETIC)
+SYNTHETIC_EVIDENCE.update(MAC_SYNTHETIC)
+SYNTHETIC_EVIDENCE.update(LINUX_SYNTHETIC)
+SYNTHETIC_EVIDENCE.update(PILOT_SYNTHETIC)
+SYNTHETIC_EVIDENCE = {cid: SYNTHETIC_EVIDENCE[cid] for cid in AGENT_IDS}
 assert list(SYNTHETIC_EVIDENCE) == AGENT_IDS, 'Synthetic example must contain exactly all agent checks'
 
 TENANT = '22222222-2222-4222-8222-222222222222'
@@ -72,6 +90,7 @@ SYNTHETIC_GRAPH = [
                         'uncoveredRoleTemplateIds': ['f2ef992c-3afb-46b9-b7cf-a126ee74c451']}),
     ('M365-006', None, {'permissionGrantPolicies': ['ManagePermissionGrantsForSelf.microsoft-user-default-legacy']}),
 ]
+SYNTHETIC_GRAPH.extend((cid, None, evidence) for cid, evidence in CLOUD_SYNTHETIC.items())
 # A P1 run: every collected check, none of the deferred ones; their modules are skipped (03 «Правило M365-007»).
 assert sorted({c for c, _, _ in SYNTHETIC_GRAPH}) == [c for c in GRAPH_IDS if c not in DEFERRED_IDS], \
     'Graph example must cover exactly the collected M365 checks'
@@ -96,7 +115,7 @@ def scan_examples():
         'observations': [
             {'checkId': cid, 'collectorVersion': '0.1.0', 'subject': subject(cid),
              'observedAt': '2026-10-14T10:01:00Z', 'collectionStatus': 'collected', 'evidence': value}
-            for cid, value in SYNTHETIC_EVIDENCE.items()
+            for cid, value in SYNTHETIC_EVIDENCE.items() if cid.startswith("WIN-")
         ],
     }
     unavailable = copy.deepcopy(sample)
@@ -153,6 +172,14 @@ def main():
     save(SPEC / 'graph-collection.schema.json', graph_collection_schema())
     sample, unavailable = scan_examples()
     save(EXAMPLES / 'scan-batch.json', sample)
+    mac = copy.deepcopy(sample)
+    mac['observations'] = [{**sample['observations'][0], 'checkId': cid, 'subject': {'type': 'device'}, 'evidence': value}
+                           for cid, value in MAC_SYNTHETIC.items()]
+    save(EXAMPLES / 'scan-batch-macos.json', mac)
+    linux = copy.deepcopy(sample)
+    linux['observations'] = [{**sample['observations'][0], 'checkId': cid, 'subject': {'type': 'device'}, 'evidence': value}
+                             for cid, value in LINUX_SYNTHETIC.items()]
+    save(EXAMPLES / 'scan-batch-linux.json', linux)
     save(EXAMPLES / 'scan-batch-unavailable.json', unavailable)
     save(EXAMPLES / 'm365-collection.json', graph_example())
     spec = {

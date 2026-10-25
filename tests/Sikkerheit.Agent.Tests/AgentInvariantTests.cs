@@ -286,7 +286,7 @@ public sealed class AgentInvariantTests
         Assert.Equal("unavailable", bad["collectionStatus"]!.GetValue<string>());
         Assert.Equal("unsupported", bad["reasonCode"]!.GetValue<string>());
         Assert.Null(bad["evidence"]);
-        Assert.Equal(10, observations.Count(o => o!["collectionStatus"]!.GetValue<string>() == "collected"));
+        Assert.Equal(StubCollectors.CheckIds.Length - 1, observations.Count(o => o!["collectionStatus"]!.GetValue<string>() == "collected"));
         Assert.Empty(f.Server.SchemaViolations);
     }
 

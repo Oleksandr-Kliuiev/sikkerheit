@@ -33,6 +33,7 @@ public sealed partial class AgentEngine
 
     private bool CheckInDue(DateTimeOffset now)
     {
+        if (_s.State.GetTime(StateKeys.ConfigurationRetryAfter) is { } retry && now < retry) return false;
         if (_refreshConfiguration)
         {
             return true;
@@ -95,6 +96,13 @@ public sealed partial class AgentEngine
             var reportedRejected = _s.State.GetBool(StateKeys.ConfigRejected);
             var body = BuildCheckIn(reportedRejected);
             var result = await _s.Api.CheckInAsync(body, _token!, ct).ConfigureAwait(false);
+            // Old servers have a closed CheckIn schema. Retry exactly once with the original v1 shape.
+            if (result.Status is 400 or 422 && result.ProblemCode == "schema_violation")
+            {
+                body.Remove("supportedCheckIds");
+                body["configSchemaVersion"] = 1;
+                result = await _s.Api.CheckInAsync(body, _token!, ct).ConfigureAwait(false);
+            }
             if (result.IsSuccess)
             {
                 OnCheckInAnswer(result);
@@ -105,6 +113,8 @@ public sealed partial class AgentEngine
                 _token = null;
                 continue;
             }
+            if (result.ProblemCode == "schema_violation")
+                _s.State.SetTime(StateKeys.ConfigurationRetryAfter, Now + AgentLimits.DefaultCheckIn);
             ApplyFailure(result);
             return false;
         }
@@ -120,6 +130,8 @@ public sealed partial class AgentEngine
             ["observedAt"] = Iso.Format(Now),
             ["agentVersion"] = _s.AgentVersion,
             ["configSchemaVersion"] = ConfigurationParser.SchemaVersion,
+            ["supportedCheckIds"] = new JsonArray(Sikkerheit.Contracts.AgentPlatforms.Checks(_s.Platform)
+                .Select(id => (JsonNode?)JsonValue.Create(id)).ToArray()),
             ["machineFingerprint"] = Fingerprint(),
             ["reportedDisplayName"] = DisplayName(),
             ["queueDepth"] = _s.Buffer.Count,
@@ -138,13 +150,15 @@ public sealed partial class AgentEngine
 
     private void OnCheckInAnswer(ApiResult result)
     {
+        _s.State.Set(StateKeys.ConfigurationRetryAfter, null);
         _s.State.SetTime(StateKeys.LastCheckInAt, Now);
         _refreshConfiguration = false;
         _checkInPassedSinceServerError = true;
         ResetBackoff(AgentOperation.CheckIn);
         var error = "the body is not JSON";
         AgentConfiguration? configuration = null;
-        if (result.Body is { } json && _s.Configurations.TryParse(json, out configuration, out error))
+        if (result.Body is { } json && _s.Configurations.TryParse(json, out configuration, out error) &&
+            configuration!.ActiveCheckIds.All(id => Sikkerheit.Contracts.AgentPlatforms.Owns(_s.Platform, id)))
         {
             _configuration = configuration;
             _s.State.Set(StateKeys.Configuration, json.GetRawText());

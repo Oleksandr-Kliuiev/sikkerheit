@@ -198,7 +198,7 @@ public static class RiskDecisions
 }
 
 /// <summary>Assessments for the coverage of 05 «Отчёт и покрытие»; the assessment table belongs to this module.</summary>
-public static class Assessments
+public static partial class Assessments
 {
     /// <summary>The latest current assessment of every pair evaluated at the moment or earlier.</summary>
     public static async Task<IReadOnlyList<CurrentAssessment>> LatestAsync(DbScope scope, Guid organizationId,

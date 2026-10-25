@@ -69,8 +69,10 @@ public static class AgentCrypto
 
     /// <summary>The string a new key signs at registration.</summary>
     public static string EnrollmentString(string nonce, string registrationRequestId, string installationId, string fingerprint,
-        string keyProtection, string thumbprint) =>
-        string.Join('\n', "sikkerheit-enroll-v1", nonce, registrationRequestId, installationId, fingerprint, keyProtection, thumbprint);
+        string keyProtection, string thumbprint, string platform = "windows") =>
+        string.Join('\n', platform switch { "windows" => "sikkerheit-enroll-v1", "macos" => "sikkerheit-macos-enroll-v1",
+                "linux" => "sikkerheit-linux-enroll-v1", _ => throw new ArgumentOutOfRangeException(nameof(platform)) },
+            nonce, registrationRequestId, installationId, fingerprint, keyProtection, thumbprint);
 
     public static string EnrollmentString(string nonce, Guid registrationRequestId, Guid installationId, string fingerprint,
         string keyProtection, string thumbprint) =>

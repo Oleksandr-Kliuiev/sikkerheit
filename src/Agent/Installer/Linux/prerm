@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+case "$1" in
+ remove|upgrade|deconfigure)
+  if [ "$1" = upgrade ]; then
+   umask 077
+   if systemctl is-active --quiet sikkerheit-agent.service; then printf '1\n' > /var/lib/sikkerheit-agent/.upgrade-running
+   else printf '0\n' > /var/lib/sikkerheit-agent/.upgrade-running; fi
+  fi
+  if systemctl is-active --quiet sikkerheit-agent.service; then systemctl stop sikkerheit-agent.service; fi
+ ;;
+esac
+case "$1" in remove) systemctl disable sikkerheit-agent.service;; esac

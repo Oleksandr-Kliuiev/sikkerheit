@@ -14,7 +14,10 @@ namespace Sikkerheit.Agent.Windows;
 [SupportedOSPlatform("windows")]
 public sealed class CngDeviceKeyStore : IDeviceKeyStore
 {
-    private const string KeyName = "Sikkerheit.Agent.DeviceKey";
+    private readonly string _keyName;
+    public CngDeviceKeyStore() : this("Sikkerheit.Agent.DeviceKey") { }
+    // Isolated names prevent Windows lab tests from deleting an installed agent's machine key.
+    internal CngDeviceKeyStore(string keyName) => _keyName = keyName;
     private static readonly CngProvider TpmProvider = new("Microsoft Platform Crypto Provider");
     private static readonly CngProvider SoftwareProvider = CngProvider.MicrosoftSoftwareKeyStorageProvider;
 
@@ -24,9 +27,9 @@ public sealed class CngDeviceKeyStore : IDeviceKeyStore
         {
             try
             {
-                if (CngKey.Exists(KeyName, provider, CngKeyOpenOptions.MachineKey))
+                if (CngKey.Exists(_keyName, provider, CngKeyOpenOptions.MachineKey))
                 {
-                    return new CngDeviceKey(CngKey.Open(KeyName, provider, CngKeyOpenOptions.MachineKey), protection);
+                    return new CngDeviceKey(CngKey.Open(_keyName, provider, CngKeyOpenOptions.MachineKey), protection);
                 }
             }
             catch (CryptographicException)
@@ -42,7 +45,7 @@ public sealed class CngDeviceKeyStore : IDeviceKeyStore
         Delete();
         try
         {
-            var key = CngKey.Create(CngAlgorithm.ECDsaP256, KeyName, Parameters(TpmProvider));
+            var key = CngKey.Create(CngAlgorithm.ECDsaP256, _keyName, Parameters(TpmProvider));
             var tpm = new CngDeviceKey(key, KeyProtections.Tpm);
             tpm.Sign([1]); // a trial signature: not every TPM supports P-256
             return tpm;
@@ -51,7 +54,7 @@ public sealed class CngDeviceKeyStore : IDeviceKeyStore
         {
             DeleteFrom(TpmProvider);
         }
-        var software = CngKey.Create(CngAlgorithm.ECDsaP256, KeyName, Parameters(SoftwareProvider));
+        var software = CngKey.Create(CngAlgorithm.ECDsaP256, _keyName, Parameters(SoftwareProvider));
         RestrictToSystem(software);
         return new CngDeviceKey(software, KeyProtections.Software);
     }
@@ -70,13 +73,13 @@ public sealed class CngDeviceKeyStore : IDeviceKeyStore
         KeyCreationOptions = CngKeyCreationOptions.MachineKey | CngKeyCreationOptions.OverwriteExistingKey,
     };
 
-    private static void DeleteFrom(CngProvider provider)
+    private void DeleteFrom(CngProvider provider)
     {
         try
         {
-            if (CngKey.Exists(KeyName, provider, CngKeyOpenOptions.MachineKey))
+            if (CngKey.Exists(_keyName, provider, CngKeyOpenOptions.MachineKey))
             {
-                using var key = CngKey.Open(KeyName, provider, CngKeyOpenOptions.MachineKey);
+                using var key = CngKey.Open(_keyName, provider, CngKeyOpenOptions.MachineKey);
                 key.Delete();
             }
         }
