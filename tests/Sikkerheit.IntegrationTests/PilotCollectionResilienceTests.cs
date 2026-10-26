@@ -24,6 +24,9 @@ public sealed class PilotCollectionResilienceTests(PostgresFixture postgres) : I
     public async ValueTask InitializeAsync()
     {
         _factory = await ApiFactory.CreateAsync(postgres);
+        // The pilot starts on the Wednesday of 2026-W43 whatever the real date: weeks that ended before the organization
+        // was created get no report (02 «Фоновые задания»), so on the following Monday exactly this week is due.
+        _factory.Clock.SetLocal("Europe/Oslo", 2026, 10, 21, 9);
         _admin = await StaffClient.SignInAsync(_factory, "Admin");
         _tenant = _factory.Graph.AddTenant();
         _tenant.AddUser("pilot-admin", methods: "fido2");
