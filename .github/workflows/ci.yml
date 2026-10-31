@@ -35,6 +35,8 @@ jobs:
         run: python -I -m unittest discover -s tools/release/tests
       - name: VPS backup and recovery refusal tests
         run: python -I -m unittest discover -s tools/vps/tests
+      - name: Maester import minimization tests
+        run: python -I -m unittest discover -s tools/maester_import/tests -p "test_*.py"
       - name: Dependency inventory from lock files (no registry requests)
         run: python -I tools/release/sbom.py --include-development --output TestResults/dependencies.cdx.json
       - uses: actions/upload-artifact@v4

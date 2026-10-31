@@ -31,5 +31,5 @@
 
 1. Согласовать **отзыв или сохранение** согласия на 11 scopes для приложения «Microsoft Graph Command Line Tools» в Entra (изменение tenant). Без решения оно остаётся.
 2. ~~Расширять scopes для Error-тестов~~ — выполнено, Error=0.
-3. Построить `minimized` импорт: стабильные Maester test ID → наши control ID, `Skipped/NotRun/Error` отдельно от pass, без сырых JSON и без identity; сначала на этом `results.json`, затем на синтетике.
-4. Сверить Failed с нашими M365-001…006 и Conditional Access (отдельно подготовить Graph What If для M365-003 — он использует уже выданный `Policy.Read.All`).
+3. ~~Построить минимизированный импорт~~ — выполнено: [maester-import.md](../dev/maester-import.md), `tools/maester_import/`, 8 тестов, сверка с оценками от 27 октября.
+4. Свежая сверка Failed с текущими M365-001…006 и подготовка Graph What If для M365-003 (использует уже выданный `Policy.Read.All`).
