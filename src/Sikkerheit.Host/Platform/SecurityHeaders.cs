@@ -1,14 +1,14 @@
 namespace Sikkerheit.Host.Platform;
 
 /// <summary>
-/// Response headers of the portal (04 «Недоверенные строки и выдача отчёта»): CSP without inline scripts or styles,
-/// no framing, no MIME sniffing. A response that sets its own CSP (the report download) keeps it.
+/// Response headers of the portal (04 «Недоверенные строки и выдача отчёта»): CSP without inline scripts and with no
+/// inline style; no framing, no MIME sniffing. Report download/print documents set their own restrictive CSP.
 /// </summary>
 public sealed class SecurityHeadersMiddleware(RequestDelegate next)
 {
     public const string PortalPolicy =
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
-        + "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        + "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
     public Task InvokeAsync(HttpContext context)
     {

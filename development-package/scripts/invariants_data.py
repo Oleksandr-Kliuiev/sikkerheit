@@ -627,8 +627,9 @@ P2_031 = [
      'при активных M365-проверках, а пара без наблюдения получает unknown/missing_observation.', INTAKE,
      'evaluator', 'Пакет без WIN-009 при политике со всеми проверками.', result(A, 'unknown', 'missing_observation'),
      'AT-13'),
-    ('Скрипт RMM устанавливает только утверждённый MSI: кроме подписи и издателя проверяются версия и SHA-256, '
-     'закреплённые в задании.', RMM, 'infra', 'Старая подписанная версия с известной уязвимостью.', effect('none'),
+    ('Скрипт RMM устанавливает только утверждённый MSI: версия и SHA-256 закреплены в задании; для внутреннего '
+     'распространения подпись необязательна, при RequireAuthenticode дополнительно проверяются подпись и издатель.',
+     RMM, 'infra', 'Старая версия с известной уязвимостью, даже с действительной подписью.', effect('none'),
      'AT-16'),
 ]
 
@@ -688,12 +689,8 @@ from invariants_security_expansion import P1 as SECURITY_P1, P2 as SECURITY_P2
 BLOCKS.extend([('P2', SECURITY_P2), ('P1', SECURITY_P1)])
 from invariants_assurance import P1 as ASSURANCE_P1
 BLOCKS.append(('P1', ASSURANCE_P1))
-from invariants_mfa_expansion import BLOCKS as MFA_BLOCKS
-BLOCKS.extend(MFA_BLOCKS)
-
-from invariants_pilot_expansion import BLOCKS as PILOT_BLOCKS
-BLOCKS.extend(PILOT_BLOCKS)
-from invariants_linux import BLOCKS as LINUX_BLOCKS
-BLOCKS.extend(LINUX_BLOCKS)
-from invariants_portal_overview import BLOCKS as PORTAL_OVERVIEW_BLOCKS
-BLOCKS.extend(PORTAL_OVERVIEW_BLOCKS)
+from importlib import import_module
+for module in ('invariants_mfa_expansion', 'invariants_pilot_expansion', 'invariants_linux',
+               'invariants_portal_overview', 'invariants_report_delivery', 'invariants_monthly_report',
+               'invariants_atera_inventory', 'invariants_external_checks', 'invariants_windows_hardening', 'invariants_service'):
+    BLOCKS.extend(import_module(module).BLOCKS)

@@ -8,7 +8,10 @@ public static class NativeReportFacts
 {
     public static IReadOnlyList<ReportFact> Read(string checkId, string? evidence, string language)
     {
+        if (checkId.StartsWith("M365-", StringComparison.Ordinal)) return CloudReportFacts.Read(checkId, evidence, language);
         if (checkId.StartsWith("LIN-", StringComparison.Ordinal)) return LinuxReportFacts.Read(checkId, evidence, language);
+        if (checkId.StartsWith("DNS-", StringComparison.Ordinal)) return DomainReportFacts.Read(checkId, evidence, language);
+        if (Assessment.ServiceControls.IsControl(checkId)) return ServiceReportFacts.Read(checkId, evidence, language);
         if (!checkId.StartsWith("WIN-", StringComparison.Ordinal) && !checkId.StartsWith("MAC-", StringComparison.Ordinal)) return [];
         string T(string key) => ReportTexts.Get(key, language);
         var unknown = T("unknownValue");
@@ -98,14 +101,22 @@ public static class NativeReportFacts
             case "WIN-022": Field("vbs", "vbsRunning"); Field("credentialGuard", "credentialGuardRunning"); Field("hvci", "hvciRunning"); break;
             case "WIN-023":
                 Field("smbClient", "smb1ClientEnabled");
-                Add("services", string.Join("; ", Items("services").Take(10).Select(s => Value(s.GetProperty("name"))+": "+Value(s.GetProperty("installed"))+" / "+Value(s.GetProperty("running"))))); break;
+                var services = Items("services");
+                Add("services", services.Length == 0 ? unknown : string.Join("; ", services.Take(10)
+                    .Select(s => Value(s.GetProperty("name"))+": "+Value(s.GetProperty("installed"))+" / "+Value(s.GetProperty("running"))))); break;
             case "MAC-002": case "MAC-003": case "MAC-004": case "MAC-005": Field("enabled", "enabled"); break;
             case "MAC-006": Field("autoCheck", "automaticCheckEnabled"); Field("autoDownload", "automaticDownloadEnabled"); Field("criticalUpdates", "criticalUpdateInstallEnabled"); break;
             case "MAC-007": Field("directMembers", "count"); Add("scope", T("fact.directOnly")); break;
             case "MAC-008": Field("version", "productVersion"); Field("build", "buildVersion"); Field("architecture", "architecture"); break;
             case "WIN-024": Field("firewallRules", "rulesInspected"); Field("broadRules", "broadManagementAllowCount"); Field("unresolvedRules", "unresolvedRuleCount"); Field("complete", "complete"); break;
+            case "WIN-025": State("lsaMode", "lsaProtectionMode"); Field("lsaRunning", "lsaProtectionRunning"); Field("wdigestSetting", "wdigestUseLogonCredential"); Add("scope", T("fact.machineOnly")); break;
             case "MAC-009": Field("lockPassword", "passwordRequired"); Field("lockDelay", "passwordDelaySeconds"); Field("displayIdle", "maxDisplayIdleSeconds"); Field("saverIdle", "screenSaverIdleSeconds"); Field("complete", "powerProfilesComplete"); break;
-            case "MAC-010": Field("xprotectVersion", "configurationVersion"); At("xprotectInstalled", "configurationInstalledAt"); Field("payloadVersion", "payloadVersion"); At("payloadInstalled", "payloadInstalledAt"); Field("criticalUpdates", "automaticSecurityUpdatesEnabled"); break;
+            case "MAC-010":
+                Field("xprotectVersion", "configurationVersion"); At("xprotectInstalled", "configurationInstalledAt");
+                Field("payloadVersion", "payloadVersion"); At("payloadInstalled", "payloadInstalledAt");
+                if (e.TryGetProperty("configurationBundleVersion", out _)) Field("xprotectBundleVersion", "configurationBundleVersion");
+                if (e.TryGetProperty("payloadBundleVersion", out _)) Field("payloadBundleVersion", "payloadBundleVersion");
+                Field("criticalUpdates", "automaticSecurityUpdatesEnabled"); break;
         }
         return rows;
     }

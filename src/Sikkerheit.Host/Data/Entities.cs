@@ -174,6 +174,7 @@ public sealed class Assessment
     public DateTimeOffset EvaluatedAt { get; set; }
     public string BasisSnapshot { get; set; } = "{}";
     public string EvidenceAvailability { get; set; } = "available";
+    public string? SourceBinding { get; set; }
 }
 
 public sealed class Finding
@@ -187,6 +188,7 @@ public sealed class Finding
     public string AssessmentResult { get; set; } = "fail";
     public string Severity { get; set; } = "warning";
     public string Quality { get; set; } = "fresh_fail";
+    public string? SourceBinding { get; set; }
     public Guid? LatestAssessmentId { get; set; }
     public DateTimeOffset? LatestObservedAt { get; set; }
     public Guid? AssigneeId { get; set; }
@@ -194,6 +196,9 @@ public sealed class Finding
     public string? WorkflowReason { get; set; }
     public DateTimeOffset? ReviewAt { get; set; }
     public Guid? WorkflowDecidedBy { get; set; }
+    public string? AteraTicketUrl { get; set; }
+    public DateTimeOffset? AteraTicketLinkedAt { get; set; }
+    public Guid? AteraTicketLinkedBy { get; set; }
     public int Revision { get; set; } = 1;
     public DateTimeOffset OpenedAt { get; set; }
     public DateTimeOffset? ResolvedAt { get; set; }
@@ -215,6 +220,7 @@ public sealed class FindingEvent
 
 public sealed class Report
 {
+    public string Kind { get; set; } = "weekly";
     public Guid OrganizationId { get; set; }
     public Guid Id { get; set; }
     public DateTimeOffset PeriodStart { get; set; }

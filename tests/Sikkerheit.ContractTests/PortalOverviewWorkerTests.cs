@@ -115,7 +115,7 @@ public sealed class PortalOverviewWorkerTests(PostgresFixture postgres) : IAsync
         await EventAsync(org, "resolved", "applicability_change", at);
         await _host.MoveToAsync(2026, 10, 20, 9);
         var created = await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = "2026-10-11T22:00:00Z", periodEnd = "2026-10-18T22:00:00Z", format = "html" }, "Report");
+            new { periodStart = "2026-10-11T22:00:00Z", periodEnd = "2026-10-18T22:00:00Z", format = "html", kind = "weekly" }, "Report");
         Assert.Equal(JsonValueKind.Null, created.Body.GetProperty("summary").ValueKind);
         await _host.RunJobsAsync();
 
@@ -140,7 +140,7 @@ public sealed class PortalOverviewWorkerTests(PostgresFixture postgres) : IAsync
         // A second week: the generation never stores a ready row without its summary (the rule is the service's until a
         // later contract migration, so the previous service can still run on this schema after a rollback).
         Assert.Equal(HttpStatusCode.Accepted, (await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = "2026-10-04T22:00:00Z", periodEnd = "2026-10-11T22:00:00Z", format = "html" }, "Report")).Status);
+            new { periodStart = "2026-10-04T22:00:00Z", periodEnd = "2026-10-11T22:00:00Z", format = "html", kind = "weekly" }, "Report")).Status);
         await _host.RunJobsAsync();
         var states = new List<(Guid Report, string State, bool Summary)>();
         await using (var connection = new NpgsqlConnection(Owner))

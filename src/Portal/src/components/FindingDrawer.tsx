@@ -9,6 +9,7 @@ import { useAuth } from '../lib/auth';
 import { formatDateTime, fromLocalInput, toLocalInput } from '../lib/format';
 import { runFinished, verificationOutcome, verificationRoute, type VerificationOutcome } from '../lib/verification';
 import { Icon } from './Icon';
+import { FindingAteraLink } from './FindingAteraLink';
 import { useToast } from './Toasts';
 import { Badge, Button, Dialog, ErrorMessage, Facts, Field, Loading, Notice, SeverityBadge, useProblemText } from './ui';
 
@@ -101,6 +102,7 @@ export function FindingDrawer({ organizationId, findingId, organizationName, onC
             <p>{finding.recommendation}</p>
           </section>
           <WorkPanel organizationId={organizationId} finding={finding} etag={detail.data.etag} />
+          <FindingAteraLink key={finding.id} finding={finding} etag={detail.data.etag} />
           <DecisionPanel organizationId={organizationId} finding={finding} etag={detail.data.etag} />
           <section className="drawer-section">
             <h3>{t('finding.history')}</h3>
@@ -240,6 +242,7 @@ function DrawerActions({ organizationId, finding, etag, requested, onRequested }
   const runs = useRuns(organizationId, requested?.kind === 'collection');
   const run = requested?.kind === 'collection' ? runs.data?.items.find((item) => item.id === requested.runId) : undefined;
   const collecting = requested?.kind === 'collection' && !runFinished(run);
+  const externalHelp = finding.subject.type === 'service' ? 'service.verify' : 'domain.verify';
 
   const take = useMutation({
     mutationFn: () => patch<Finding>(path, { assigneeId: staff.entraUserId, workflowState: 'in_progress' }, etag),
@@ -263,6 +266,7 @@ function DrawerActions({ organizationId, finding, etag, requested, onRequested }
   });
   const verify = useMutation({
     mutationFn: async (): Promise<Request> => {
+      if (route.kind === 'external' || route.kind === 'scheduled') throw new Error(t(route.kind === 'external' ? externalHelp : 'verify.scheduled'));
       if (route.kind === 'device') {
         const scan = await post<ScanRequest>(`${org(organizationId)}/devices/${encodeURIComponent(route.deviceId)}/scan-requests`,
           { idempotencyKey: idempotencyKey(), reason: 'verify_remediation' });
@@ -284,11 +288,13 @@ function DrawerActions({ organizationId, finding, etag, requested, onRequested }
     <div className="drawer-actions">
       <ErrorMessage error={take.error ?? verify.error} />
       {route.kind === 'scheduled' && <p className="help">{t('verify.scheduled')}</p>}
+      {route.kind === 'external' && <p className="help">{t(externalHelp)}{' '}
+        <Link to={`/organizations/${finding.organizationId}/external-checks?view=runs`}>{t('external.open')}</Link></p>}
       <div className="button-row">
         {canTake && (
           <Button busy={take.isPending} onClick={() => take.mutate()}>{t('take.action')}</Button>
         )}
-        {route.kind !== 'scheduled' && (
+        {route.kind !== 'scheduled' && route.kind !== 'external' && (
           <Button variant="primary" busy={verify.isPending} disabled={collecting || requested?.kind === 'device'} onClick={() => verify.mutate()}>
             <Icon name="refresh" className={collecting ? 'spin' : undefined} />
             {collecting ? t('verify.collecting') : requested?.kind === 'device' ? t('verify.waiting') : t('verify.request')}

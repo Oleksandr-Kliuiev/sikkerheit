@@ -10,8 +10,9 @@
     SetEnrollmentKey   writes enrollment.key only (rotation of the key, RB-10); no reinstall;
     Uninstall          removes the agent through its product code.
 
-  The MSI is installed only if ALL of these hold: a client OS (not a server), native x64 on Windows 10 1809+ or native ARM64 on Windows 11; the MSI platform matches -Architecture; the SHA-256 of the file equals the pinned one; the Authenticode status is Valid with a timestamp;
-  the subject of the signer has exactly the pinned CN and O; ProductVersion of the MSI equals the pinned version (INV-201).
+  Internal deployment requires a client OS (not a server), native x64 on Windows 10 1809+ or native ARM64 on Windows 11;
+  the MSI platform matches -Architecture; SHA-256 and ProductVersion equal the approved pins (INV-201).
+  Authenticode is optional. -RequireAuthenticode additionally requires Valid status, a timestamp and exactly the pinned CN/O.
   The file is copied to a directory that only SYSTEM can write before any check, so the file that was checked is the file that
   is installed.
 
@@ -24,11 +25,12 @@
   30 MSI missing; 31 SHA-256 differs; 32 signature not valid or without timestamp; 33 publisher differs; 34 version differs;
   35 download failed; 36 MSI architecture mismatch; 40 install failed; 41 uninstall failed; 50 key variable empty; 51 key format invalid; 52 key write failed;
   53 agent not installed; 60 unexpected error.
+  Codes 32 and 33 apply only when -RequireAuthenticode is explicitly requested.
 
 .EXAMPLE
   # The RMM sets SIKKERHEIT_ENROLLMENT_KEY as a secret environment variable of the job.
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File Sikkerheit-Rmm.ps1 -Action Install -MsiPath .\Sikkerheit.Agent.msi `
-    -ApprovedVersion 0.3.1 -ApprovedSha256 <sha256> -PublisherCommonName "<CN>" -PublisherOrganization "<O>"
+    -ApprovedVersion 0.3.3 -ApprovedSha256 <sha256>
 #>
 [CmdletBinding()]
 param(
@@ -39,6 +41,7 @@ param(
     [ValidateSet('x64', 'arm64')][string]$Architecture = 'x64',
     [string]$ApprovedVersion,
     [string]$ApprovedSha256,
+    [switch]$RequireAuthenticode,
     [string]$PublisherCommonName,
     [string]$PublisherOrganization,
     [string]$Proxy,
@@ -188,7 +191,7 @@ function Clear-KeyFromEnvironment([string]$Variable) {
 function Test-Arguments {
     if ($ApprovedVersion -notmatch '^\d{1,5}\.\d{1,5}\.\d{1,5}(\.\d{1,5})?$') { Stop-Rmm 10 'approved_version_invalid' }
     if ($ApprovedSha256 -notmatch '^[0-9A-Fa-f]{64}$') { Stop-Rmm 10 'approved_sha256_invalid' }
-    if ([string]::IsNullOrWhiteSpace($PublisherCommonName) -or [string]::IsNullOrWhiteSpace($PublisherOrganization)) { Stop-Rmm 10 'publisher_missing' }
+    if ($RequireAuthenticode -and ([string]::IsNullOrWhiteSpace($PublisherCommonName) -or [string]::IsNullOrWhiteSpace($PublisherOrganization))) { Stop-Rmm 10 'publisher_missing' }
     if ([string]::IsNullOrWhiteSpace($MsiPath) -eq [string]::IsNullOrWhiteSpace($MsiUrl)) { Stop-Rmm 10 'msi_source_ambiguous' }
     if ($MsiUrl -and $MsiUrl -notmatch '^https://') { Stop-Rmm 10 'msi_url_not_https' }
     if ($Proxy) {
@@ -267,9 +270,11 @@ function Get-StagedMsi {
 
 function Assert-ApprovedMsi([string]$Path) {
     if ((Get-FileSha256 $Path) -ne $ApprovedSha256.ToLowerInvariant()) { Stop-Rmm 31 'sha256_mismatch' }
-    $signature = Get-SignatureFacts $Path
-    if ($signature.Status -ne 'Valid' -or -not $signature.Timestamped) { Stop-Rmm 32 'signature_invalid' }
-    if (-not (Test-Publisher $signature.Subject)) { Stop-Rmm 33 'publisher_mismatch' }
+    if ($RequireAuthenticode) {
+        $signature = Get-SignatureFacts $Path
+        if ($signature.Status -ne 'Valid' -or -not $signature.Timestamped) { Stop-Rmm 32 'signature_invalid' }
+        if (-not (Test-Publisher $signature.Subject)) { Stop-Rmm 33 'publisher_mismatch' }
+    }
     if ((Get-MsiProductVersion $Path) -ne $ApprovedVersion) { Stop-Rmm 34 'version_mismatch' }
     if ((Get-MsiArchitecture $Path) -ne $Architecture) { Stop-Rmm 36 'msi_architecture_mismatch' }
 }

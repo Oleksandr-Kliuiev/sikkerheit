@@ -26,7 +26,7 @@ export function OrganizationLayout() {
   const now = useNow();
   // Going back to the customers or the overview, this customer's card or tile takes the header's place.
   useEffect(() => rememberHeroCustomer(id), [id]);
-  const tabs = ['overview', 'findings', 'assessments', 'devices', 'quality', 'reports', 'policy', 'settings'] as const;
+  const tabs = ['overview', 'findings', 'assessments', 'devices', 'external-checks', 'password-audit', 'quality', 'reports', 'policy', 'settings'] as const;
   return (
     <>
       <ErrorMessage error={organization.error} onRetry={() => void organization.refetch()} />

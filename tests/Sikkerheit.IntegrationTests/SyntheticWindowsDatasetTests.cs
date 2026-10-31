@@ -107,7 +107,7 @@ public sealed class SyntheticWindowsDatasetTests(PostgresFixture postgres)
         await host.MoveToAsync(new DateTimeOffset(2026, 10, 19, 7, 0, 0, TimeSpan.Zero));
         var report = await host.Admin.PostAsync(prefix + "/reports", new
         {
-            periodStart = "2026-10-11T22:00:00Z", periodEnd = "2026-10-18T22:00:00Z", format = "html",
+            periodStart = "2026-10-11T22:00:00Z", periodEnd = "2026-10-18T22:00:00Z", format = "html", kind = "weekly",
         });
         Assert.Equal(HttpStatusCode.Accepted, report.Status);
         await host.RunJobsAsync();

@@ -1,8 +1,12 @@
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
 # Run the isolated native x64/ARM64 MSI lifecycle as SYSTEM. No signing exception is added to the RMM.
-param([Parameter(Mandatory=$true)][string]$LabRoot, [switch]$RollbackOnly, [ValidatePattern('^\d+\.\d+\.\d+$')][string]$BaseVersion='0.3.3', [ValidatePattern('^\d+\.\d+\.\d+$')][string]$UpgradeVersion='0.3.4', [ValidateSet('arm64','x64')][string]$Architecture='arm64')
+param([Parameter(Mandatory=$true)][string]$LabRoot, [switch]$RollbackOnly, [ValidatePattern('^\d+\.\d+\.\d+$')][string]$BaseVersion='0.3.3', [ValidatePattern('^\d+\.\d+\.\d+$')][string]$UpgradeVersion='0.3.4', [ValidateSet('arm64','x64')][string]$Architecture='arm64', [string]$ServerUrl='https://127.0.0.1:9')
 $ErrorActionPreference = 'Stop'
+$origin = $null
+if (-not [Uri]::TryCreate($ServerUrl, [UriKind]::Absolute, [ref]$origin) -or $origin.Scheme -ne 'https' -or
+    $origin.UserInfo -or $origin.Query -or $origin.Fragment -or $origin.AbsolutePath -ne '/') { throw 'HTTPS origin required' }
+$ServerUrl = $origin.GetLeftPart([UriPartial]::Authority)
 . (Join-Path $PSScriptRoot 'LabSsh.Common.ps1')
 $lab = (Resolve-Path -LiteralPath $LabRoot).Path.Replace("'", "''")
 $test = (Join-Path $PSScriptRoot 'Test-MsiLifecycle.ps1').Replace("'", "''")
@@ -12,7 +16,7 @@ $output = Join-Path $PSScriptRoot ('msi-lifecycle-' + [DateTime]::UtcNow.ToStrin
 Set-LabAdminAcl $output -Directory
 $quotedOutput = $output.Replace("'", "''")
 $worker = Join-Path $output 'worker.ps1'
-$body = "& '$test' -LabRoot '$lab' -OutputDirectory '$quotedOutput' -BaseVersion '$BaseVersion' -UpgradeVersion '$UpgradeVersion' -Architecture '$Architecture' *> '$quotedOutput\worker.log'"
+$body = "& '$test' -LabRoot '$lab' -OutputDirectory '$quotedOutput' -BaseVersion '$BaseVersion' -UpgradeVersion '$UpgradeVersion' -Architecture '$Architecture' -ServerUrl '$ServerUrl' *> '$quotedOutput\worker.log'"
 if ($RollbackOnly) { $body = $body.Replace(' *> ', ' -RollbackOnly *> ') }
 Set-Content -LiteralPath $worker -Value $body -Encoding UTF8
 $name = 'Sikkerheit-Msi-Lifecycle-' + $id

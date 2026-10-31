@@ -112,7 +112,7 @@ public static class PortfolioEndpoints
         var from = bounds.Values.Min(b => b.Start) - TimeSpan.FromDays(2);
         var to = bounds.Values.Max(b => b.Start) + TimeSpan.FromDays(2);
         var rows = await all.Db.Reports.AsNoTracking()
-            .Where(r => ids.Contains(r.OrganizationId) && r.PeriodStart >= from && r.PeriodStart <= to)
+            .Where(r => r.Kind == "weekly" && ids.Contains(r.OrganizationId) && r.PeriodStart >= from && r.PeriodStart <= to)
             .Select(r => new Report
             {
                 OrganizationId = r.OrganizationId, Id = r.Id, PeriodStart = r.PeriodStart, PeriodEnd = r.PeriodEnd,

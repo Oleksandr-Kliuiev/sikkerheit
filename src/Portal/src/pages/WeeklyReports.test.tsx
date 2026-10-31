@@ -13,7 +13,7 @@ const summary = { openCritical: 1, openWarning: 4, opened: 3, verified: 2, cover
   lastRunState: 'completed' as const };
 const report = (id: string, over: Partial<Report> = {}): Report => ({
   id, periodStart: '2026-10-11T22:00:00Z', periodEnd: '2026-10-18T22:00:00Z', timezone: 'Europe/Oslo', language: 'nb', state: 'ready',
-  format: 'html', failureCode: null, summary, ...over,
+  format: 'html', kind: 'weekly', failureCode: null, summary, ...over,
 });
 const row = (id: string, name: string, reports: Report[]): OrganizationWeekReports => ({
   organization: { id, name, timezone: 'Europe/Oslo', reportLanguage: 'nb', status: 'active', deletionDueAt: null,
@@ -72,8 +72,12 @@ it('shows the summary of the chosen report and says why a report has reservation
   const preview = await screen.findByRole('region', { name: 'Fjord Regnskap AS' });
   expect(['critical open', 'verified fixed', 'coverage'].map((label) => within(preview).getByText(label).parentElement?.textContent))
     .toEqual(['critical open1', 'verified fixed2', 'coverage95.0%']);
-  expect(within(preview).getByRole('link', { name: 'Download' }).getAttribute('href'))
-    .toBe('/api/v1/organizations/org-f/reports/r-f/download');
+  expect(within(preview).getByText('Download')).toBeTruthy();
+  expect(within(preview).getByRole('link', { name: /HTML report/, hidden: true }).getAttribute('href'))
+    .toBe('/api/v1/organizations/org-f/reports/r-f/download?format=html');
+  expect(within(preview).getByRole('link', { name: /CSV table/, hidden: true }).getAttribute('href'))
+    .toBe('/api/v1/organizations/org-f/reports/r-f/download?format=csv');
+  expect(within(preview).getByRole('button', { name: /PDF/, hidden: true })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: /Nordlys Tannklinikk AS/ }));
   const reserved = screen.getByRole('region', { name: 'Nordlys Tannklinikk AS' });
   expect(within(reserved).getByText(/Unavailable data: 3 · Last collection: partial/)).toBeTruthy();
@@ -87,7 +91,7 @@ it('makes a missing report for the boundaries of the customer’s week', async (
   expect(within(preview).getByText('No report for this week yet.')).toBeTruthy();
   await user.click(within(preview).getByRole('button', { name: 'Create report' }));
   expect(posts).toEqual([{ url: '/api/v1/organizations/org-v/reports',
-    body: { periodStart: '2026-10-11T22:00:00Z', periodEnd: '2026-10-18T22:00:00Z', format: 'html' } }]);
+    body: { periodStart: '2026-10-11T22:00:00Z', periodEnd: '2026-10-18T22:00:00Z', format: 'html', kind: 'weekly' } }]);
   expect(await screen.findByText('The report for Vestland Bygg AS is queued.')).toBeTruthy();
 });
 

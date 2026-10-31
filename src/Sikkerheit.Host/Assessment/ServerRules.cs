@@ -8,7 +8,12 @@ namespace Sikkerheit.Host.Assessment;
 public sealed record LifecycleRow(string Product, string Family, string DisplayVersion, int Build, DateTimeOffset ServicingEndsAt);
 
 /// <summary>A verified release of the catalog as the SYS-003 rule reads it.</summary>
-public sealed record CatalogRelease(int BranchBuild, int Ubr, string Kb, string Kind, string? SecurityMonth, bool AutoOffered);
+public sealed record CatalogRelease(int BranchBuild, int Ubr, string Kb, string Kind, string? SecurityMonth, bool AutoOffered,
+    DateTimeOffset? ReleaseAt = null);
+
+/// <summary>Trusted coverage and ESU evidence scoped to the device being evaluated.</summary>
+public sealed record PatchQualification(Guid DeviceId, IReadOnlyCollection<PatchCoverageMonth> Months,
+    IReadOnlyCollection<PatchEsuEvidence> Esu);
 
 /// <summary>The verified part of the release catalog and how far the months have been verified (03 «Правило SYS-003»).</summary>
 public sealed record ReleaseCatalogView(IReadOnlyList<CatalogRelease> Releases, string? VerifiedThroughMonth);
@@ -151,7 +156,7 @@ public static class ServerRules
     }
 
     /// <summary>SYS-003 on the inventory at the time of the server (03 «Правило SYS-003 и каталог выпусков»).</summary>
-    public static ServerOutcome PatchLevel(JsonElement inventory, ReleaseCatalogView catalog, JsonElement parameters, DateTimeOffset now)
+    public static ServerOutcome PatchLevel(JsonElement inventory, ReleaseCatalogView catalog, JsonElement parameters, DateTimeOffset now, PatchQualification? qualification = null)
     {
         var build = inventory.GetProperty("build").GetInt32();
         var ubr = inventory.GetProperty("ubr").GetInt32();
@@ -180,6 +185,21 @@ public static class ServerRules
             ? exact.SecurityMonth
             : branch.Where(r => r.Kind != "hotpatch" && r.Ubr <= ubr && r.SecurityMonth is not null)
                 .Select(r => r.SecurityMonth).Max(StringComparer.Ordinal);
+        // Existing catalogs have no branch-month attestations or device-scoped ESU evidence. Never infer
+        // either from the presence of releases or from the global verified-through marker.
+        var coverage = PatchCoverageStatus.Incomplete;
+        if (level is not null && qualification is not null && branch.All(r => r.Kind != "security_monthly" || r.ReleaseAt is not null))
+        {
+            var releases = branch.Where(r => r.Kind == "security_monthly" && r.SecurityMonth is not null && r.ReleaseAt is not null)
+                .Select(r => new PatchCoverageRelease(r.BranchBuild, r.SecurityMonth!, r.Kb, r.ReleaseAt!.Value)).ToArray();
+            coverage = PatchCoverage.Check(build, level, expected, qualification.DeviceId, now,
+                qualification.Months, releases, qualification.Esu);
+        }
+        if (coverage != PatchCoverageStatus.Complete)
+        {
+            var explanation = coverage == PatchCoverageStatus.EsuUnconfirmed ? "sys-003.unknown.esu" : "sys-003.unknown.coverage";
+            return new ServerOutcome(RuleOutcome.Unknown("partial_data", explanation), Evidence(level, null, null));
+        }
         var months = branch.Where(r => r.Kind == "security_monthly" && r.SecurityMonth is not null
                                        && string.CompareOrdinal(r.SecurityMonth, expected) <= 0).ToList();
         var behind = months.Select(r => r.SecurityMonth!).Distinct(StringComparer.Ordinal)

@@ -45,7 +45,8 @@ public sealed class WorkerInvariantTests(PostgresFixture postgres) : IAsyncLifet
     }
 
     private Scheduler SecondInstance() =>
-        new(_host.Scopes, _host.Clock, NullLogger<Scheduler>.Instance);
+        new(_host.Scopes, _host.Clock, NullLogger<Scheduler>.Instance,
+            _host.Factory.Services.GetRequiredService<Sikkerheit.Host.ExternalChecks.ExternalScheduleDispatcher>());
 
     [Fact]
     [Invariant("INV-065")]
@@ -114,7 +115,7 @@ public sealed class WorkerInvariantTests(PostgresFixture postgres) : IAsyncLifet
         await _host.InsertFindingAsync(org, checkId: "M365-999", openedAt: new DateTimeOffset(2026, 9, 29, 8, 0, 0, TimeSpan.Zero),
             openedEvent: true);
         var created = await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = "2026-09-28T00:00:00+02:00", periodEnd = "2026-10-05T00:00:00+02:00", format = "html" }, "Report");
+            new { periodStart = "2026-09-28T00:00:00+02:00", periodEnd = "2026-10-05T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
         Assert.Equal(HttpStatusCode.Accepted, created.Status);
         await _host.RunJobsAsync();
         var report = (await _host.Admin.GetAsync($"/api/v1/organizations/{org}/reports", "ReportPage")).Body.GetProperty("items")[0];
@@ -399,7 +400,7 @@ public sealed class WorkerInvariantTests(PostgresFixture postgres) : IAsyncLifet
         await _host.RunJobsAsync();
         await _host.MoveToAsync(2026, 10, 12, 9);
         var created = await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html" }, "Report");
+            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
         var reportId = Guid.Parse(created.Body.GetProperty("id").GetString()!);
         await _host.RunJobsAsync();
         var download = $"/api/v1/organizations/{org}/reports/{reportId}/download";

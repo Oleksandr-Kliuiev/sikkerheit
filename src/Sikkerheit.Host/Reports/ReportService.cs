@@ -14,10 +14,12 @@ namespace Sikkerheit.Host.Reports;
 /// organization prefix. A ready report is never rebuilt (external review F09); a lost file is rendered again from the
 /// snapshot (06 «Восстановление»).
 /// </summary>
-public sealed class ReportService(DbScopes scopes, IFileStore files, TimeProvider clock, ILogger<ReportService> logger)
+public sealed class ReportService(DbScopes scopes, IFileStore files, TimeProvider clock, ILogger<ReportService> logger,
+    IConfiguration configuration)
     : IJobHandler
 {
     public const string ContentType = "text/html; charset=utf-8";
+    public const string CsvContentType = "text/csv; charset=utf-8";
 
     public string Type => "report_generate";
 
@@ -31,6 +33,11 @@ public sealed class ReportService(DbScopes scopes, IFileStore files, TimeProvide
     /// <summary>The ISO week key of a report in its own time zone.</summary>
     public static string PeriodKey(Report report)
     {
+        if (report.Kind == "monthly")
+        {
+            var local = ReportPeriod.MonthOf(TimeZoneInfo.FindSystemTimeZoneById(report.Timezone), report.PeriodStart);
+            return ReportPeriod.MonthKey(local.Year, local.Month);
+        }
         var (year, week) = ReportPeriod.WeekOf(TimeZoneInfo.FindSystemTimeZoneById(report.Timezone), report.PeriodStart);
         return ReportPeriod.Key(year, week);
     }
@@ -41,7 +48,8 @@ public sealed class ReportService(DbScopes scopes, IFileStore files, TimeProvide
         organizationId = Guid.Empty;
         periodKey = "";
         var parts = key.Split('/');
-        if (parts.Length != 3 || !Guid.TryParse(parts[0], out organizationId) || !ReportPeriod.TryParseKey(parts[1], out _, out _)
+        if (parts.Length != 3 || !Guid.TryParse(parts[0], out organizationId)
+            || !(ReportPeriod.TryParseKey(parts[1], out _, out _) || ReportPeriod.TryParseMonthKey(parts[1], out _, out _))
             || !parts[2].EndsWith(".html", StringComparison.Ordinal) || !Guid.TryParse(parts[2][..^5], out _))
         {
             return false;
@@ -133,7 +141,19 @@ public sealed class ReportService(DbScopes scopes, IFileStore files, TimeProvide
             return;
         }
         var snapshot = await ReportBuilder.BuildAsync(scope, organization, report, clock.GetUtcNow(), ct);
+        if (report.Kind == "monthly")
+        {
+            var contact = configuration.GetSection("Reports:Contact");
+            snapshot = snapshot with { Monthly = await MonthlyReport.BuildAsync(scope, organization, snapshot,
+                new(contact["Name"], contact["Phone"], contact["Email"]), ct) };
+        }
         var missing = ReportHtml.MissingTranslations(snapshot);
+        string? html = null;
+        if (missing.Count == 0)
+        {
+            try { html = ReportHtml.Render(snapshot); }
+            catch (MonthlyReportTranslationException error) { missing = [error.Key]; }
+        }
         if (missing.Count > 0)
         {
             // No fallback language (05): the report fails, raises an alert and appears in the Teams digest.
@@ -146,7 +166,7 @@ public sealed class ReportService(DbScopes scopes, IFileStore files, TimeProvide
         else
         {
             var key = FileKey(organizationId, PeriodKey(report), report.Id);
-            await files.PutAsync(FileContainers.Reports, key, Encoding.UTF8.GetBytes(ReportHtml.Render(snapshot)), ContentType, ct);
+            await files.PutAsync(FileContainers.Reports, key, Encoding.UTF8.GetBytes(html!), ContentType, ct);
             report.State = "ready";
             report.FailureCode = null;
             report.BlobKey = key;
@@ -174,6 +194,10 @@ public sealed class ReportService(DbScopes scopes, IFileStore files, TimeProvide
         await files.PutAsync(FileContainers.Reports, key, content, ContentType, ct);
         return content;
     }
+
+    /// <summary>The CSV table of a ready report; rendered from the stored snapshot, no second file to keep.</summary>
+    public static byte[] CsvContent(Report report) =>
+        ReportCsv.Render(JsonSerializer.Deserialize<ReportSnapshot>(report.Snapshot!, ApiJson.Options)!);
 }
 
 /// <summary>
@@ -212,15 +236,15 @@ public sealed class WeeklyReportJob(DbScopes scopes, TimeProvider clock) : IJobH
 public static class ReportRequests
 {
     public static async Task<Report> QueueAsync(DbScope scope, Organization organization, DateTimeOffset start,
-        DateTimeOffset end, Guid? requestedBy, DateTimeOffset now, CancellationToken ct)
+        DateTimeOffset end, Guid? requestedBy, DateTimeOffset now, CancellationToken ct, string kind = "weekly")
     {
         var report = await scope.Db.Reports.SingleOrDefaultAsync(r => r.OrganizationId == organization.Id
-            && r.PeriodStart == start && r.Language == organization.ReportLanguage, ct);
+            && r.Kind == kind && r.PeriodStart == start && r.Language == organization.ReportLanguage, ct);
         if (report is null)
         {
             report = new Report
             {
-                OrganizationId = organization.Id, Id = Guid.CreateVersion7(), PeriodStart = start, PeriodEnd = end,
+                OrganizationId = organization.Id, Id = Guid.CreateVersion7(), Kind = kind, PeriodStart = start, PeriodEnd = end,
                 Timezone = organization.Timezone, Language = organization.ReportLanguage, Format = "html", State = "queued",
                 CreatedAt = now, CreatedBy = requestedBy,
             };

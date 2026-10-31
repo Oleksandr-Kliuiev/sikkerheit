@@ -29,6 +29,8 @@ public sealed class MacCommands : IMacCommands
         ("/usr/bin/defaults", "-currentHost\nread\ncom.apple.screensaver\nidleTime") or
         ("/usr/sbin/pkgutil", "--pkg-info-plist\ncom.apple.pkg.XProtectPlistConfigData" or
             "--pkg-info-plist\ncom.apple.pkg.XProtectPayloads") => true,
+        ("/usr/bin/plutil", "-convert\nxml1\n-o\n-\n/Library/Apple/System/Library/CoreServices/XProtect.bundle/Contents/Info.plist" or
+            "-convert\nxml1\n-o\n-\n/Library/Apple/System/Library/CoreServices/XProtect.app/Contents/Info.plist") => true,
         ("/usr/bin/defaults", "read\n/Library/Preferences/com.apple.SoftwareUpdate\nAutomaticCheckEnabled" or
             "read\n/Library/Preferences/com.apple.SoftwareUpdate\nAutomaticDownload" or
             "read\n/Library/Preferences/com.apple.SoftwareUpdate\nCriticalUpdateInstall" or

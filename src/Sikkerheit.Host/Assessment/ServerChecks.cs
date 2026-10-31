@@ -80,7 +80,8 @@ public static class ServerChecks
             Write(scope, assessor, deviceSubject, "SYS-002", ServerRules.OsSupport(evidence.RootElement, now), inventory, now, checks,
                 previous, onlyIfChanged, inventory.ObservedAt, policy.Version, deriveCause);
             var parameters = checks.GetProperty("SYS-003").GetProperty("parameters");
-            Write(scope, assessor, deviceSubject, "SYS-003", ServerRules.PatchLevel(evidence.RootElement, catalog, parameters, now),
+            var qualification = await PatchQualificationStore.ReadAsync(scope, device.Id, ct);
+            Write(scope, assessor, deviceSubject, "SYS-003", ServerRules.PatchLevel(evidence.RootElement, catalog, parameters, now, qualification),
                 inventory, now, checks, previous, onlyIfChanged, inventory.ObservedAt, policy.Version, deriveCause);
         }
         await scope.Db.SaveChangesAsync(ct);

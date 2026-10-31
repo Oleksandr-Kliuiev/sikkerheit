@@ -18,6 +18,8 @@
 
 Модуль `Data` (схема, `DbScopes`, контекст EF) и `Program.cs` (композиция) не принадлежат модулям и из проверки исключены. В `Data` лежит и `OrganizationRows` — удаление и выгрузка всех строк организации из таблиц, которые называет модуль. Модуль передаёт только свои таблицы. Список чужих таблиц в модуле — нарушение вида «список таблиц».
 
+Domain Assessment использует ExternalDomainInputs владельца ExternalChecks для bounded current facts; ExternalChecks вызывает DomainAssessment для transactional receipt/retirement projection. Subjects/observations/findings и source_binding меняет Assessment, внешние runs/scopes/profiles — ExternalChecks. Прямых SQL joins между таблицами двух владельцев в модулях нет; сериализация — organization row через интерфейс Organizations. Подробности — [domain-assessment.md](domain-assessment.md).
+
 ## Владельцы таблиц
 
 | Модуль | Таблицы |
@@ -25,8 +27,9 @@
 | `Access` | `staff_user`, `staff_session`, `staff_login` |
 | `Organizations` | `organization`, `policy_revision` |
 | `M365` | `tenant_connection`, `collection_run` |
-| `Assessment` | `subject`, `observation`, `assessment`, `finding`, `finding_event`, `risk_decision`, `windows_release`, `windows_release_month` |
-| `Agents` | `enrollment_key`, `enrollment`, `device`, `device_presence`, `revoked_installation`, `scan_batch`, `scan_request`, `agent_challenge`, `agent_session` |
+| `Assessment` | `subject`, `observation`, `assessment`, `finding`, `finding_event`, `risk_decision`, `windows_release`, `windows_release_month`, `patch_branch_month`, `patch_esu_evidence` |
+| `Agents` | `enrollment_key`, `enrollment`, `device`, `device_presence`, `revoked_installation`, `scan_batch`, `scan_request`, `atera_inventory_run`, `agent_challenge`, `agent_session`, `agent_pending_registration` |
+| `ExternalChecks` | `external_asset`, `external_profile`, `external_scope`, `external_run`, `external_execution`, `external_budget`, `external_schedule` |
 | `Reports` | `report`, `teams_digest` |
 | `Exports` | `organization_export` |
 | `Jobs` | `job`, `organization_tombstone` |
@@ -44,10 +47,10 @@
 | | `Policies.CurrentAsync`, `CurrentByOrganizationAsync`, `AtAsync`, `VersionsInPeriodAsync` — ревизии политики | сбор, пересчёт, проверка свежести, `FindingEndpoints`, планировщик, покрытие, отчёт |
 | `M365` | `TenantConnections.Create`, `LockAsync`, `FindAsync`, `StatesAsync`, `ActiveTenantAtAsync` | создание организации, пересчёт (точка сериализации со сбором), отчёт, покрытие, список организаций, планировщик |
 | | `CollectionRuns.ProjectionRunsAsync`, `LastCollectedBeforeAsync`, `LastFinishedBeforeAsync`, `CountsAsync`, `FailedAsync` | пересчёт политики, отчёт, сводка Teams |
-| `Assessment` | `FindingHistory.StateEventsAsync`, `OpenAtAsync`, `NewCriticalAsync`, `OpenCountsAsync`, `WeeklyEventCountsAsync` (события недель организаций по типу и причине); `RiskDecisions.LatestBeforeAsync`; `Assessments.LatestAsync`, `DeterminedAsync`; `Subjects.InPeriodAsync` | отчёт, покрытие, сводка Teams, список организаций, недельная сводка (классы событий — `Reports/ReportEventClass`, один для HTML-отчёта и сводки) |
+| `Assessment` | `FindingHistory.StateEventsAsync`, `OpenAtAsync`, `NewCriticalAsync`, `OpenCountsAsync`, `WeeklyEventCountsAsync` (события недель организаций по типу и причине); `RiskDecisions.LatestBeforeAsync`; `Assessments.LatestAsync`, `DeterminedAsync`, `ExternalReportBasisAsync`; `Subjects.InPeriodAsync` | отчёт, покрытие, сводка Teams, список организаций, недельная сводка (классы событий — `Reports/ReportEventClass`, один для HTML-отчёта и сводки) |
 | | `SubjectRetirement.RetireTenantAsync` | смена tenant в `ConnectionEndpoints` |
 | | `DeviceSubjects.EnsureAsync`, `RenameAsync`, `SeenAsync`, `RetireAsync` — субъекты устройства и его томов; `WindowsEvaluator.IngestAsync`, `RecalculateAsync` — оценка пакета и пересчёт; `ReleaseCatalogStore.ViewAsync`, `RecentlyVerifiedAsync`; `AssessmentData.ObservedBatchesAsync` — пакеты, на которые ссылаются наблюдения | `Agents` (регистрация, check-in, отзыв, приём пакета), `RecalculatePolicyJob`, планировщик |
-| `Agents` | `Devices.FindAsync`, `LockAsync` (блокировка строки устройства — точка сериализации пакетов и заданий), `ActiveAsync`, `UnseenSinceAsync`, `ProjectionBatchAsync`, `ProjectionBatchesAsync`, `BatchPolicyVersionAsync`, `PresenceDaysAsync`, `RecoverIdentitiesAsync` | `Assessment` (пакет, пересчёт, `patch_level_sweep`, `freshness_sweep`), покрытие, задание истечения запросов |
+| `Agents` | `Devices.FindAsync`, `LockAsync` (блокировка строки устройства — точка сериализации пакетов и заданий), `ActiveAsync`, `UnseenSinceAsync`, `ProjectionBatchAsync`, `ProjectionBatchesAsync`, `ProjectionUsableAsync`, `BatchPolicyVersionAsync`, `PresenceDaysAsync`, `RecoverIdentitiesAsync` | `Assessment` (пакет, пересчёт, `patch_level_sweep`, `freshness_sweep`), покрытие, задание истечения запросов |
 | | `AgentData.DeleteOrganizationDataAsync`, `ExportAsync`, `PurgeBatchesAsync`, `PurgeRequestsAsync`, `PurgePresenceAsync`, `PurgeDevicesAsync`, `PurgeInstallationsAsync`, `PurgeCredentialsAsync`, `PurgePlatformAsync`; `AgentReplay.RevokeDeviceAsync`, `RevokeKeyAsync` | удаление организации, `RetentionPurgeJob`, экспорт, планировщик, `RestoreReplay` |
 | `Access` | `StaffDirectory.CanBeAssignedAsync`, `NamesAsync` | назначение проблемы, решения в отчёте |
 | `Operations` | `AuditLog.ListAsync` | журнал аудита организации |
@@ -102,3 +105,5 @@
 - удаление организации.
 
 Чувствительность сверки проверена намеренными поломками: подменённое поле снимка, пропущенная уборка сессий, переставленные шаги сроков хранения — тест на них падал. Подмену порядка организаций в сводке Teams тестовая база не различает: образ `postgres:17-alpine` сортирует имена побайтно. Поэтому порядок берётся из базы, а не сортируется в коде.
+
+Для immutable external report basis модуль Reports использует Assessments.ExternalReportBasisAsync и ExternalReportSources.ReadAsync. Assessment владеет выбором latest/last confirmed fail/event-linked assessments; ExternalChecks владеет archived run/scope/profile/execution projection и allowlist manifest без token/signature. Reports не обращается к их таблицам напрямую.

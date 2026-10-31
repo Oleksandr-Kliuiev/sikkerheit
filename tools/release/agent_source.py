@@ -6,7 +6,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 INPUTS = ('src/Agent', 'src/Sikkerheit.Contracts', 'tools/windows-lab', 'tools/rmm',
-          'tools/release', 'tests/Sikkerheit.Agent.Tests', 'Directory.Build.props', 'Directory.Packages.props', 'global.json',
+          'tools/release', 'tools/macos', 'tools/desktop', 'tools/branding', 'tools/linux', 'tools/platform-lab',
+          'development-package/specs', 'development-package/examples',
+          'tests/Sikkerheit.Agent.Tests', 'Directory.Build.props', 'Directory.Packages.props', 'global.json',
           '.github/workflows/agent-release.yml', '.github/workflows/agent-candidate.yml')
 EXCLUDED = {'bin', 'obj', 'out', '__pycache__'}
 

@@ -80,6 +80,42 @@ public sealed class BufferTests : IDisposable
     }
 
     [Fact]
+    public void Retention_uses_the_exact_UTC_cutoff_across_offsets_and_preserves_the_boundary_tick()
+    {
+        var cutoff = Now.AddDays(-7);
+        var expired = Batch(1, cutoff.AddTicks(-1).ToOffset(TimeSpan.FromHours(2)));
+        var boundary = Batch(2, cutoff.ToOffset(TimeSpan.FromHours(-5)));
+        var after = Batch(3, cutoff.AddTicks(1).ToOffset(TimeSpan.FromHours(3)));
+        foreach (var batch in new[] { expired, boundary, after }) _buffer.Enqueue(batch, 1_000_000, 30, Now);
+        Assert.Equal(1, _buffer.Trim(1_000_000, 7, Now.ToOffset(TimeSpan.FromHours(5))));
+        Assert.Equal(new[] { boundary.ScanId, after.ScanId }, _buffer.All().Select(batch => batch.ScanId));
+        Assert.Equal(boundary.Body, _buffer.All()[0].Body); Assert.Equal(after.Body, _buffer.All()[1].Body);
+        Assert.Equal(1, _buffer.DroppedBatchCount); Assert.Equal(0, _buffer.RejectedBatchCount);
+        Assert.Equal(0, _buffer.Trim(1_000_000, 7, Now)); Assert.Equal(1, _buffer.DroppedBatchCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Periodic_retention_does_not_allocate_the_large_queued_BLOB_bodies(bool expired)
+    {
+        const int size = 4 * 1024 * 1024;
+        const long quota = 16 * 1024 * 1024;
+        var body = new byte[size]; // Synthetic opaque storage bytes; never executed or printed.
+        for (var i = 1; i <= 3; i++)
+            _buffer.Enqueue(new BufferedBatch(Guid.NewGuid().ToString("D"), i, Now, body, 0), quota, 7, Now);
+        _buffer.Trim(quota, 7, Now); // Warm the SQLite/formatting paths before measuring allocations.
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var removed = _buffer.Trim(quota, 7, expired ? Now.AddDays(8) : Now);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.InRange(allocated, 0, 2 * 1024 * 1024); // Old All() allocated at least 12 MiB here.
+        Assert.Equal(expired ? 3 : 0, removed);
+        Assert.Equal(expired ? 0 : 3, _buffer.Count);
+        Assert.Equal(expired ? 3 : 0, _buffer.DroppedBatchCount);
+        Assert.Equal(0, _buffer.RejectedBatchCount);
+    }
+
+    [Fact]
     public void Resequence_deletes_the_batches_accepted_before_the_checkpoint_and_renumbers_the_rest_with_new_scan_ids()
     {
         var a = Batch(5, Now.AddHours(-30));

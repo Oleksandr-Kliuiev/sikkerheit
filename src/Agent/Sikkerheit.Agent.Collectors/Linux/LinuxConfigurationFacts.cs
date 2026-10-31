@@ -96,14 +96,20 @@ internal static partial class LinuxConfigurationFacts
         var storage = "unknown";
         if (result.ExitCode == 0)
         {
-            // No Storage assignment means systemd's documented auto default. Only the [Journal] section applies.
-            storage = "auto"; var section = "";
+            // The compiled systemd default varies by version; only explicit settings are reported.
+            var section = "";
             foreach (var raw in result.Output.Split('\n'))
             {
                 var line = raw.Trim(); if (line.StartsWith('#') || line.StartsWith(';') || line.Length == 0) continue;
                 if (line.StartsWith('[')) { section = line; continue; }
-                if (section == "[Journal]" && line.StartsWith("Storage=", StringComparison.Ordinal))
-                    storage = line[8..].Trim() is "persistent" or "volatile" or "auto" or "none" ? line[8..].Trim() : "unknown";
+                var separator = line.IndexOf('=');
+                if (section != "[Journal]" || separator < 0 || line[..separator].Trim() != "Storage") continue;
+                var value = line[(separator + 1)..].Trim();
+                storage = value switch
+                {
+                    "persistent" or "volatile" or "auto" or "none" => value,
+                    _ => "unknown"
+                };
             }
         }
         var auditd = Unit(system.Run("/usr/bin/systemctl", cancellation, "show", "auditd.service", "--property=LoadState,ActiveState,UnitFileState"));

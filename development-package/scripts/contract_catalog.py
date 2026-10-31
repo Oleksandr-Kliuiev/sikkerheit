@@ -10,6 +10,9 @@ from contract_security_expansion import CLOUD_CHECKS, CLOUD_IDS, WINDOWS_CHECKS,
 from contract_assurance import APP_CHECKS, APP_IDS, ORG_CHECKS, ORG_IDS
 from contract_pilot_expansion import WINDOWS_CHECK, MAC_CHECKS, IDS as PILOT_IDS
 from contract_linux import CHECKS as LINUX_CHECKS, IDS as LINUX_IDS, INFORMATIONAL as LINUX_INFORMATIONAL
+from contract_domain import CHECKS as DOMAIN_CHECKS, IDS as DOMAIN_IDS
+from contract_service import CHECKS as SERVICE_CHECKS, IDS as SERVICE_IDS
+from contract_windows_hardening import CHECKS as HARDENING_CHECKS, IDS as HARDENING_IDS
 CLOUD_IDS = CLOUD_IDS + APP_IDS
 
 # checkId, name, phase, defaultAssessmentMode, source, subjectType
@@ -39,6 +42,7 @@ CHECKS = [
     ('WIN-014', 'smb1_server', 'P2', 'informational', 'agent', 'device'),
     *WINDOWS_CHECKS,
     WINDOWS_CHECK,
+    *HARDENING_CHECKS,
     ('MAC-001', 'mac_disk_space', 'P2', 'assessed', 'agent', 'device'),
     ('MAC-002', 'filevault_protection', 'P2', 'assessed', 'agent', 'device'),
     ('MAC-003', 'mac_firewall', 'P2', 'assessed', 'agent', 'device'),
@@ -53,19 +57,21 @@ CHECKS = [
     ('SYS-002', 'os_support_status', 'P2', 'assessed', 'server', 'device'),
     ('SYS-003', 'os_patch_level', 'P2', 'assessed', 'server', 'device'),
     *ORG_CHECKS,
+    *DOMAIN_CHECKS,
+    *SERVICE_CHECKS,
 ]
 CHECK_IDS = [c[0] for c in CHECKS]
 GRAPH_IDS = [c[0] for c in CHECKS if c[4] == 'graph']
 AGENT_IDS = [c[0] for c in CHECKS if c[4] == 'agent']
 SERVER_IDS = [c[0] for c in CHECKS if c[4] == 'server']
 MAC_IDS = [cid for cid in AGENT_IDS if cid.startswith('MAC-')]
-WINDOWS_IDS = [cid for cid in AGENT_IDS if cid.startswith('WIN-')] + [cid for cid in SERVER_IDS if cid not in ORG_IDS]
-SUBJECT_TYPES = ['tenant', 'user', 'device', 'volume', 'organization']
+WINDOWS_IDS = [cid for cid in AGENT_IDS if cid.startswith('WIN-')] + [c[0] for c in CHECKS if c[4:] == ('server', 'device')]
+SUBJECT_TYPES = ['tenant', 'user', 'device', 'volume', 'organization', 'domain', 'service']
 VOLUME_IDS = [c[0] for c in CHECKS if c[5] == 'volume' and c[4] == 'agent']
 GRAPH_SUBJECTS = {c[0]: c[5] for c in CHECKS if c[4] == 'graph'}
 ALWAYS_INFORMATIONAL = ['WIN-011', 'WIN-015', 'SYS-001', 'MAC-006', 'MAC-007', 'MAC-008', 'MAC-010'] + LINUX_INFORMATIONAL
-EXTENDED_WINDOWS_IDS = ['WIN-012', 'WIN-013', 'WIN-014'] + SECURITY_WINDOWS_IDS + ['WIN-024']
-OPTIONAL_CHECK_IDS = EXTENDED_WINDOWS_IDS + CLOUD_IDS + ORG_IDS + ['MAC-009', 'MAC-010'] + LINUX_IDS
+EXTENDED_WINDOWS_IDS = ['WIN-012', 'WIN-013', 'WIN-014'] + SECURITY_WINDOWS_IDS + ['WIN-024'] + HARDENING_IDS
+OPTIONAL_CHECK_IDS = EXTENDED_WINDOWS_IDS + CLOUD_IDS + ORG_IDS + ['MAC-009', 'MAC-010'] + LINUX_IDS + DOMAIN_IDS + SERVICE_IDS
 
 # Application permissions of the multi-tenant Graph app (04 «Права Graph»): read-only, the first consent of P1.
 # AuditLog.Read.All (sign_in_activity, M365-007) is deferred: it comes only with a new rule version and re-consent.
@@ -227,19 +233,20 @@ ADMIN_ROLES = ['Admin']
 LANGUAGES = ['nb', 'nn', 'en']
 ACCEPT_LANGUAGE_MAX = 35
 # Portal GET operations whose every read writes audit_event.
-AUDIT_READS = ['downloadOrganizationExport', 'listAuditEvents', 'downloadReport']
+AUDIT_READS = ['downloadOrganizationExport', 'listAuditEvents', 'downloadReport', 'printReport']
 # Portal operations outside /organizations/{organizationId}: reads across organizations or staff data.
 CROSS_ORG_OPERATIONS = ['listOrganizations', 'createOrganization', 'listFindingsAcrossOrganizations', 'listStaff',
                         'listPolicyTemplates', 'createPolicyTemplate', 'getPolicyTemplate', 'listPolicyTemplateRevisions',
-                        'createPolicyTemplateRevision', 'previewPolicyTemplate', 'getCurrentStaff', 'listWindowsReleases', 'importWindowsReleases', 'verifyWindowsReleaseMonth',
-                        'getFindingWeeklySummary', 'listReportsAcrossOrganizations']
+                        'createPolicyTemplateRevision', 'previewPolicyTemplate', 'getCurrentStaff', 'listWindowsReleases', 'importWindowsReleases', 'verifyWindowsReleaseMonth', 'createPatchBranchAttestation', 'revokePatchBranchAttestation', 'listPatchBranchAttestations',
+                        'getFindingWeeklySummary', 'listReportsAcrossOrganizations', 'listPendingRegistrations']
 # Actions of changeOrganizationLifecycle (OrganizationLifecycleChange.action and audit details).
 LIFECYCLE_ACTIONS = ['disable', 'enable', 'schedule_deletion', 'cancel_deletion']
 # Deletion order of retention_purge (04 «Сроки хранения», 05); keys of RetentionPurgeAuditDetails.deleted.
 RETENTION_PURGE_ORDER = ['risk_decision', 'finding_event', 'assessment', 'finding', 'observation', 'collection_run',
-                         'scan_batch', 'scan_request', 'subject', 'device_presence', 'device', 'revoked_installation']
+                         'scan_batch', 'scan_request', 'atera_inventory_run', 'external_run', 'external_budget', 'subject', 'device_presence', 'device', 'revoked_installation']
 # AuditEvent.action -> schema of AuditEvent.details; details is null for every other action.
 AUDIT_DETAILS = {'policy.template_apply': 'PolicyTemplateApplicationAuditDetails',
+                'external.schedule_slot': 'ExternalScheduleSlotAuditDetails',
                 'organization.lifecycle_change': 'OrganizationLifecycleAuditDetails',
                  'finding.assignment_change': 'FindingAssignmentAuditDetails',
                  'retention.purge_summary': 'RetentionPurgeAuditDetails'}
@@ -247,9 +254,10 @@ AUDIT_DETAILS = {'policy.template_apply': 'PolicyTemplateApplicationAuditDetails
 LOCALIZED_OPERATIONS = ['listAssessments', 'listFindings', 'listFindingsAcrossOrganizations', 'getFinding',
                         'patchFinding', 'decideFindingRisk']
 # Portal GET operations that answer 422 validation_failed for a query value outside the contract.
-QUERY_VALIDATED_OPERATIONS = ['getFindingWeeklySummary', 'listReportsAcrossOrganizations']
+QUERY_VALIDATED_OPERATIONS = ['getFindingWeeklySummary', 'listReportsAcrossOrganizations', 'downloadReport',
+                              'listExternalAssets', 'listExternalProfiles', 'listExternalScopes', 'listExternalRuns']
 # Portal GET operations that may answer 409 (resource not ready).
-DOWNLOAD_OPERATIONS = ['downloadReport', 'downloadOrganizationExport']
+DOWNLOAD_OPERATIONS = ['downloadReport', 'printReport', 'downloadOrganizationExport']
 # Restrictive security actions written to the append-only security log before commit (04, 06).
 # organization.cancel_deletion is permissive, but it is logged too: replay must not execute a cancelled deletion.
 SECURITY_LOG_ACTIONS = ['device.revoke', 'enrollment_key.revoke', 'organization.disable',
@@ -260,3 +268,13 @@ LOCAL_ADMIN_KINDS = ['builtin_administrator', 'local_account', 'domain', 'entra'
 RELEASE_KINDS = ['security_monthly', 'security_oob', 'nonsecurity_oob', 'preview', 'hotpatch']
 # OS families of the lifecycle table by editionId (03 «Жизненный цикл ОС»).
 OS_FAMILIES = ['home_pro', 'enterprise_education', 'ltsc', 'iot_ltsc']
+
+# Report periods and verified resolution attribution (0.3.3).
+REPORT_KINDS = ['weekly', 'monthly']
+SELF_CLOSING_CHECKS = ['SYS-003', 'WIN-004', 'WIN-007']
+REPORT_DAY_STATES = ['ok', 'warn', 'crit', 'unknown']
+FIX_ATTRIBUTIONS = ['technician', 'automatic', 'unattributed']
+
+REPORT_GRID = {'mfa_required': ['M365-003'], 'user_mfa': ['M365-001'], 'admin_mfa': ['M365-002'], 'disk_encryption': ['WIN-002', 'MAC-002', 'LIN-002'], 'firewall': ['WIN-005', 'MAC-003'], 'antimalware_signatures': ['WIN-004'], 'os_updates': ['SYS-003'], 'os_supported': ['SYS-002']}
+REPORT_GRID['domain_dns'] = DOMAIN_IDS
+REPORT_GRID['external_service'] = SERVICE_IDS

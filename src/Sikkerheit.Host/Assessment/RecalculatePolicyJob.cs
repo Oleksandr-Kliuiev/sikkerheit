@@ -52,6 +52,7 @@ public sealed class RecalculatePolicyJob(DbScopes scopes, TimeProvider clock, IC
             after = subjects[^1].Id;
         }
         await RecalculateDevicesAsync(org, lease, ct);
+        await DomainRecalculation.RunAsync(scopes, lease, clock, "policy_change", ct);
         await using var done = await scopes.OrganizationAsync(org, ct);
         if (!await lease.HoldAsync(done, ct))
         {

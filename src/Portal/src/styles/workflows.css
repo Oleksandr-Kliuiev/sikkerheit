@@ -2,6 +2,8 @@
 :root { --space-1: 4px; --space-2: 8px; --space-3: 16px; --space-4: 24px; --space-5: 32px; }
 .field, .form-row > *, .topbar > *, .dialog-header > * { min-width: 0; }
 .form-row { align-items: flex-end; }
+.report-create-form { max-width: 640px; }
+.reports-table { position: relative; }
 .form-row > .button { align-self: flex-end; margin-bottom: 12px; }
 input:not([type='checkbox']), select, textarea { min-width: 0; }
 input[type='checkbox'] { width: 24px; height: 24px; flex-shrink: 0; margin: 0; }
@@ -58,9 +60,38 @@ select {
   .policy-review td::before { content: attr(data-label); display: block; font-weight: 600; margin-bottom: var(--space-1); }
 }
 .field { align-content: start; }
+.atera-finding-link { min-width: 0; }
+.atera-link-form { display: grid; gap: 16px; max-width: 640px; }
+.atera-link-confirm { display: flex; align-items: flex-start; gap: 8px; }
+.atera-link-confirm input { flex: 0 0 auto; min-width: 24px; min-height: 24px; margin: 0; }
+.atera-link-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.atera-link-reference a { overflow-wrap: anywhere; }
+.device-check-review { min-width: 0; }
+.device-review-part { min-width: 0; border-top: 1px solid var(--line); padding-top: 16px; }
+.device-check-review .actions-row { flex-wrap: wrap; gap: 8px; }
+.device-check-review .badge { justify-self: start; align-self: start; white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+.device-check-review p, .device-check-review dt, .device-check-review dd { overflow-wrap: anywhere; }
+.device-review-product { display: grid; gap: 8px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+.device-review-product .facts { margin: 0; }
+.device-check-review li { overflow-wrap: anywhere; }
 .policy-review code { font-size: inherit; white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 390px) { .policy-review tr { grid-template-columns: minmax(0, 1fr); } }
 .policy-form > .form-grid { align-items: start; }
 @media (max-width: 720px) {
   .tabs { mask-image: linear-gradient(to right, black calc(100% - 16px), transparent); }
 }
+
+.patch-proofs { min-width: 0; }
+.patch-proofs summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
+.patch-proof-form { max-width: 640px; }
+.patch-proof-check { display: flex; align-items: flex-start; gap: 8px; }
+.patch-proof-check input { flex: 0 0 auto; margin-top: 4px; }
+.patch-proof-list { display: grid; gap: 16px; max-height: 360px; overflow: auto; }
+.patch-proof-item { display: grid; gap: 8px; min-width: 0; overflow-wrap: anywhere; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+.patch-proof-item button { justify-self: start; }
+.pending-registration-list { display: grid; gap: 12px; }
+.pending-registration-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+.pending-registration-item > * { min-width: 0; }
+.pending-registration-item code, .pending-registration-proof { overflow-wrap: anywhere; }
+.pending-registration-proof { display: block; margin-top: 8px; }
+@media (max-width: 700px) { .pending-registration-item { grid-template-columns: minmax(0, 1fr); gap: 8px; } .pending-registration-item .button { justify-self: start; } }

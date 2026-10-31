@@ -19,6 +19,7 @@ function New-Fake {
     @{
         Os        = [pscustomobject]@{ ProductType = 1; NativeArchitecture = 'AMD64'; Build = 19045 }
         Signature = [pscustomobject]@{ Status = 'Valid'; Subject = 'CN=Sikkerheit Test Publisher, O=Sikkerheit Test AS, C=NO'; Timestamped = $true }
+        SignatureReads = 0
         Version   = '0.3.1'
         Architecture = 'x64'
         Installed = $null
@@ -52,7 +53,7 @@ function Invoke-Case([hashtable]$Fake, [hashtable]$Arguments, [string]$Action = 
         $fake = $Fake
         . $script:Script @parameters
         function Get-OsFacts { if ($fake.OsThrows) { throw $fake.OsThrows }; $fake.Os }
-        function Get-SignatureFacts([string]$Path) { $fake.Signature }
+        function Get-SignatureFacts([string]$Path) { $fake.SignatureReads++; $fake.Signature }
         function Get-MsiProductVersion([string]$Path) { $fake.Version }
         function Get-MsiArchitecture([string]$Path) { $fake.Architecture }
         function Get-InstalledAgent { $fake.Installed }
@@ -108,28 +109,47 @@ Test-Case 'inv201.signed_but_version_not_approved' {
 }
 Test-Case 'inv201.foreign_publisher' {
     $f = New-Fake; $f.Signature.Subject = 'CN=Evil Corp, O=Evil Corp, C=US'
-    Assert-Refused (Invoke-Case $f @{}) 33 'publisher_mismatch'
+    Assert-Refused (Invoke-Case $f @{ RequireAuthenticode = $true }) 33 'publisher_mismatch'
 }
 Test-Case 'inv201.publisher_with_second_common_name' {
     $f = New-Fake; $f.Signature.Subject = 'CN=Evil Corp, CN=Sikkerheit Test Publisher, O=Sikkerheit Test AS'
-    Assert-Refused (Invoke-Case $f @{}) 33 'publisher_mismatch'
+    Assert-Refused (Invoke-Case $f @{ RequireAuthenticode = $true }) 33 'publisher_mismatch'
 }
 Test-Case 'inv201.publisher_prefix_or_case' {
     foreach ($subject in @('CN=Sikkerheit Test Publisher X, O=Sikkerheit Test AS', 'CN=sikkerheit test publisher, O=Sikkerheit Test AS',
             'CN=Sikkerheit Test Publisher', 'O=Sikkerheit Test AS', '', $null)) {
         $f = New-Fake; $f.Signature.Subject = $subject
-        Assert-Refused (Invoke-Case $f @{}) 33 'publisher_mismatch'
+        Assert-Refused (Invoke-Case $f @{ RequireAuthenticode = $true }) 33 'publisher_mismatch'
     }
 }
 Test-Case 'inv201.signature_not_valid' {
     foreach ($status in @('NotSigned', 'HashMismatch', 'NotTrusted', 'UnknownError', 'NotSupportedFileFormat')) {
         $f = New-Fake; $f.Signature.Status = $status
-        Assert-Refused (Invoke-Case $f @{}) 32 'signature_invalid'
+        Assert-Refused (Invoke-Case $f @{ RequireAuthenticode = $true }) 32 'signature_invalid'
     }
 }
 Test-Case 'inv201.signature_without_timestamp' {
     $f = New-Fake; $f.Signature.Timestamped = $false
-    Assert-Refused (Invoke-Case $f @{}) 32 'signature_invalid'
+    Assert-Refused (Invoke-Case $f @{ RequireAuthenticode = $true }) 32 'signature_invalid'
+}
+Test-Case 'install.internal_unsigned_without_publisher' {
+    $f = New-Fake; $f.Signature.Status = 'NotSigned'; $f.Signature.Subject = $null; $f.Signature.Timestamped = $false
+    $run = Invoke-Case $f @{ PublisherCommonName = $null; PublisherOrganization = $null }
+    Assert-That ($run.ExitCode -eq 0 -and $f.MsiexecCalls.Count -eq 1) 'approved unsigned internal MSI was refused'
+    Assert-That ($f.SignatureReads -eq 0) 'internal deployment queried optional Authenticode'
+}
+Test-Case 'install.authenticode_opt_in' {
+    $f = New-Fake
+    $run = Invoke-Case $f @{ RequireAuthenticode = $true }
+    Assert-That ($run.ExitCode -eq 0 -and $f.MsiexecCalls.Count -eq 1 -and $f.SignatureReads -eq 1) 'valid signed opt-in failed'
+}
+Test-Case 'inv201.unsigned_integrity_version_and_architecture' {
+    $f = New-Fake; $f.Signature.Status = 'NotSigned'
+    Assert-Refused (Invoke-Case $f @{} 'Install' { param($msi, $p) [IO.File]::AppendAllText($msi, ' changed') }) 31 'sha256_mismatch'
+    $f.Version = '0.2.0'
+    Assert-Refused (Invoke-Case $f @{}) 34 'version_mismatch'
+    $f.Version = '0.3.1'; $f.Architecture = 'arm64'
+    Assert-Refused (Invoke-Case $f @{}) 36 'msi_architecture_mismatch'
 }
 Test-Case 'inv201.arm64' {
     $f = New-Fake; $f.Os.NativeArchitecture = 'ARM64'
@@ -138,6 +158,7 @@ Test-Case 'inv201.arm64' {
 }
 Test-Case 'install.arm64_native' {
     $f = New-Fake; $f.Os.NativeArchitecture = 'ARM64'; $f.Os.Build = 28000; $f.Architecture = 'arm64'
+    $f.Signature.Status = 'NotSigned'; $f.Signature.Timestamped = $false
     $run = Invoke-Case $f @{ Architecture = 'arm64' }
     Assert-That ($run.ExitCode -eq 0 -and $f.MsiexecCalls.Count -eq 1) 'native ARM64 MSI was not installed'
 }
@@ -171,16 +192,16 @@ Test-Case 'inv201.machine_refusal_precedes_any_file_work' {
     Assert-Refused $run 21 'architecture_mismatch'
 }
 Test-Case 'inv201.refused_msi_never_writes_the_key' {
-    $f = New-Fake; $f.KeyValue = $script:Canary; $f.Signature.Subject = 'CN=Evil Corp, O=Evil Corp'
-    $run = Invoke-Case $f @{}
-    Assert-Refused $run 33 'publisher_mismatch'
+    $f = New-Fake; $f.KeyValue = $script:Canary
+    $run = Invoke-Case $f @{ ApprovedSha256 = ('0' * 64) }
+    Assert-Refused $run 31 'sha256_mismatch'
     Assert-That ($f.AclCalls.Count -le 1) 'the data directory was prepared for a refused MSI'
 }
 Test-Case 'inv201.pin_required' {
     $f = New-Fake
     Assert-Refused (Invoke-Case $f @{ ApprovedSha256 = 'abc' }) 10 'approved_sha256_invalid'
     Assert-Refused (Invoke-Case $f @{ ApprovedVersion = '0.3' }) 10 'approved_version_invalid'
-    Assert-Refused (Invoke-Case $f @{ PublisherOrganization = '' }) 10 'publisher_missing'
+    Assert-Refused (Invoke-Case $f @{ RequireAuthenticode = $true; PublisherOrganization = '' }) 10 'publisher_missing'
     Assert-Refused (Invoke-Case $f @{ MsiPath = $null }) 10 'msi_source_ambiguous'
     Assert-Refused (Invoke-Case $f @{ MsiUrl = 'https://x.example/a.msi' }) 10 'msi_source_ambiguous'
 }

@@ -6,13 +6,22 @@ for path in /opt /var/lib /usr/lib/systemd/system; do
  [ -d "$path" ] && [ ! -L "$path" ] && [ "$(stat -c %u "$path")" = 0 ] || exit 1
  [ -z "$(find "$path" -maxdepth 0 -perm /022 -print)" ] || exit 1
 done
-for path in /opt/sikkerheit /opt/sikkerheit/agent /var/lib/sikkerheit-agent; do
+for path in /opt/sikkerheit /opt/sikkerheit/agent /opt/sikkerheit/desktop /var/lib/sikkerheit-agent; do
  [ ! -L "$path" ] || exit 1
  if [ -e "$path" ]; then
   [ -d "$path" ] && [ "$(stat -c %u "$path")" = 0 ] || exit 1
   [ -z "$(find "$path" -maxdepth 0 -perm /022 -print)" ] || exit 1
  fi
 done
+if [ '@INCLUDE_UI@' = 1 ]; then
+ for path in /etc/xdg /etc/xdg/autostart /usr/share /usr/share/applications /usr/share/icons /usr/share/icons/hicolor; do
+  [ ! -L "$path" ] || exit 1
+  if [ -e "$path" ]; then
+   [ -d "$path" ] && [ "$(stat -c %u "$path")" = 0 ] || exit 1
+   [ -z "$(find "$path" -maxdepth 0 -perm /022 -print)" ] || exit 1
+  fi
+ done
+fi
 if [ -d /var/lib/sikkerheit-agent ]; then
  [ -f /var/lib/sikkerheit-agent/.package-owned ] && [ ! -L /var/lib/sikkerheit-agent/.package-owned ] || exit 1
  [ "$(cat /var/lib/sikkerheit-agent/.package-owned)" = no.vardahei.sikkerheit.linux-agent ] || exit 1
@@ -23,12 +32,45 @@ fi
 case "$1" in
  upgrade)
   umask 077
-  if [ ! -e /var/lib/sikkerheit-agent/.upgrade-running ]; then
+  service_active() {
    if systemctl is-active --quiet sikkerheit-agent.service; then
-    printf '1\n' > /var/lib/sikkerheit-agent/.upgrade-running
-    systemctl stop sikkerheit-agent.service
-   else printf '0\n' > /var/lib/sikkerheit-agent/.upgrade-running
+    return 0
+   else
+    status=$?
+    # systemctl uses 3 for inactive; other failures do not prove it is stopped.
+    [ "$status" = 3 ] || exit 1
+    return 1
+   fi
+  }
+  config=/opt/sikkerheit/agent/appsettings.json
+  pending=/var/lib/sikkerheit-agent/.operator-config-pending
+  [ ! -L "$config" ] && [ ! -L "$pending" ] || exit 1
+  if [ -e "$pending" ]; then
+   [ -f "$pending" ] && [ "$(stat -c %u "$pending")" = 0 ] && [ "$(stat -c %h "$pending")" = 1 ] && [ "$(stat -c %a "$pending")" = 600 ] || exit 1
+  fi
+  if [ -e "$config" ]; then
+   [ -f "$config" ] && [ "$(stat -c %u "$config")" = 0 ] && [ "$(stat -c %h "$config")" = 1 ] || exit 1
+   [ -z "$(find "$config" -maxdepth 0 -perm /022 -print)" ] || exit 1
+   if [ -e "$pending" ]; then
+    cmp -s -- "$config" "$pending" || exit 1
+   else
+    install -m 600 -o root -g root -- "$config" "$pending"
+    cmp -s -- "$config" "$pending" || exit 1
    fi
   fi
+  running_marker=/var/lib/sikkerheit-agent/.upgrade-running
+  [ ! -L "$running_marker" ] || exit 1
+  if [ ! -e "$running_marker" ]; then
+   if service_active; then
+    printf '1\n' > "$running_marker"
+   else printf '0\n' > "$running_marker"
+   fi
+  fi
+  [ -f "$running_marker" ] && [ "$(stat -c %u "$running_marker")" = 0 ] && [ "$(stat -c %h "$running_marker")" = 1 ] && [ "$(stat -c %a "$running_marker")" = 600 ] || exit 1
+  case "$(cat "$running_marker")" in 0|1) ;; *) exit 1;; esac
+  # Always stop: even an inactive-looking unit may be transitioning, and a
+  # previous stop may have failed. Preserve the original state for postinst.
+  systemctl stop sikkerheit-agent.service
+  if service_active; then exit 1; fi
  ;;
 esac

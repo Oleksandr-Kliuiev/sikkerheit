@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { idempotencyKey, post } from '../../api/client';
 import { org, useConnection, useRuns } from '../../api/hooks';
-import type { CollectionRun, ConsentStart, TenantConnection } from '../../api/types';
+import type { CollectionRun, ConsentStart, Page, TenantConnection } from '../../api/types';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
@@ -25,10 +25,10 @@ function ConnectionCard() {
   const id = useOrganizationId();
   const client = useQueryClient();
   const connection = useConnection(id);
+  const runs = useRuns(id);
   const [consent, setConsent] = useState<ConsentStart | null>(null);
   const [startOpen, setStartOpen] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
-  const [queued, setQueued] = useState(false);
   const refresh = async () => {
     await client.invalidateQueries({ queryKey: ['connection', id] });
     await client.invalidateQueries({ queryKey: ['runs', id] });
@@ -43,12 +43,22 @@ function ConnectionCard() {
     },
   });
   const collect = useMutation({
-    mutationFn: () => post<CollectionRun>(`${org(id)}/collection-runs`, { idempotencyKey: idempotencyKey() }),
-    onSuccess: async () => {
-      setQueued(true);
-      await refresh();
+    mutationFn: (organizationId: string) => post<CollectionRun>(`${org(organizationId)}/collection-runs`, { idempotencyKey: idempotencyKey() }),
+    onSuccess: async (run, organizationId) => {
+      // Retain the acknowledged run before refetching: a fast collection may finish before its first list response.
+      client.setQueryData<Page<CollectionRun>>(['runs', organizationId], (page) => ({
+        items: [run, ...(page?.items.filter((item) => item.id !== run.id) ?? [])].slice(0, 20),
+        nextCursor: page?.nextCursor ?? null,
+      }));
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['connection', organizationId] }),
+        client.invalidateQueries({ queryKey: ['runs', organizationId] }),
+        client.invalidateQueries({ queryKey: ['organizations'] }),
+      ]);
     },
   });
+  const requestedRun = collect.variables === id && collect.data
+    ? runs.data?.items.find((run) => run.id === collect.data.id) ?? collect.data : null;
   const data = connection.data;
   return (
     <Section title={t('connection.title')} id="connection-title"
@@ -78,7 +88,7 @@ function ConnectionCard() {
               {data.pendingExpiresAt && t('connection.consentExpires', { time: formatDateTime(data.pendingExpiresAt, locale) })}
             </Notice>
           )}
-          {queued && <Notice tone="good">{t('connection.collectQueued')}</Notice>}
+          {requestedRun?.state === 'queued' && <Notice tone="info">{t('connection.collectQueued')}</Notice>}
           {data.capabilities.length > 0 && (
             <details className="modules">
               <summary>{t('connection.modules')}</summary>
@@ -106,7 +116,7 @@ function ConnectionCard() {
               </Button>
             )}
             {canWork && data.status === 'active' && (
-              <Button variant="primary" busy={collect.isPending} onClick={() => collect.mutate()}>
+              <Button variant="primary" busy={collect.isPending} onClick={() => collect.mutate(id)}>
                 {t('connection.collectNow')}
               </Button>
             )}

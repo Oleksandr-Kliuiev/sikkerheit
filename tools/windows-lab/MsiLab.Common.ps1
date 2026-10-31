@@ -28,7 +28,7 @@ function Wait-LabAgent {
     if ($service.StartName -ne 'LocalSystem' -or $service.StartMode -ne 'Auto') { throw 'Service must be automatic LocalSystem' }
     return $service
 }
-function Assert-LabInstall([string]$Version, [string]$Payload, [string]$ExpectedProxy = '') {
+function Assert-LabInstall([string]$Version, [string]$Payload, [string]$ExpectedProxy = '', [string]$ExpectedServerUrl = 'https://127.0.0.1:9') {
     $service = Wait-LabAgent
     $products = @(Read-LabProducts)
     if ($products.Count -ne 1 -or $products[0].DisplayVersion -ne $Version) { throw 'Wrong or duplicate ARP product' }
@@ -37,7 +37,7 @@ function Assert-LabInstall([string]$Version, [string]$Payload, [string]$Expected
     }
     $dllVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo("$script:Install\Sikkerheit.Agent.dll").FileVersion
     if ($dllVersion -ne "$Version.0") { throw "Wrong actual binary version: $dllVersion" }
-    $expectedArguments = '"--Agent:ServerUrl=https://127.0.0.1:9" "--Agent:Proxy=' + $ExpectedProxy + '"'
+    $expectedArguments = '"--Agent:ServerUrl=' + $ExpectedServerUrl + '" "--Agent:Proxy=' + $ExpectedProxy + '"'
     if ($service.PathName -cne ('"' + $script:Install + '\Sikkerheit.Agent.exe" ' + $expectedArguments)) { throw 'Wrong service arguments after install/upgrade' }
     $recovery = (& "$env:SystemRoot\System32\sc.exe" qfailure Sikkerheit.Agent | Out-String)
     if (($recovery | Select-String -Pattern 'RESTART -- Delay = 60000' -AllMatches).Matches.Count -ne 3 -or

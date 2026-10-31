@@ -46,7 +46,9 @@ public static class AnalysisEndpoints
         foreach (var device in facts.Devices.Where(d => d.Platform == "windows"))
             if (await ServerChecks.InventoryAsync(scope, device.Id, wider, now, ct) is { } row) inventory[device.Id] = row;
         facts = facts with { ServerInventory = inventory };
+        var qualifications = await PatchQualificationStore.ReadManyAsync(scope,
+            facts.Devices.Where(d => d.Platform == "windows").Select(d => d.Id).ToArray(), ct);
         // All reads share the same repeatable-read transaction and policy revision.
-        return Results.Json(PolicyImpact.Calculate(facts, before.RootElement, request.Configuration, policy.Version, catalog, now), ApiJson.Options);
+        return Results.Json(PolicyImpact.Calculate(facts, before.RootElement, request.Configuration, policy.Version, catalog, now, qualifications), ApiJson.Options);
     }
 }

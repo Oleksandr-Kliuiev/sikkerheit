@@ -13,7 +13,9 @@ internal static class LocalPolicyFacts
     {
         using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using var key = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System");
-        int? inactivity = key?.GetValue("InactivityTimeoutSecs") is int seconds && seconds >= 0 ? seconds : null;
+        var inactivityPresent = key?.GetValueNames().Contains("InactivityTimeoutSecs", StringComparer.OrdinalIgnoreCase) == true;
+        var inactivity = MachineInactivityPolicy.Read(key is not null, inactivityPresent,
+            inactivityPresent ? key!.GetValue("InactivityTimeoutSecs") : null);
         bool? uac = key?.GetValue("EnableLUA") switch { 0 => false, 1 => true, _ => null };
         var length = Modals(0, 0);
         var threshold = Modals(3, 8);

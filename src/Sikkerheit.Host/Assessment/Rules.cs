@@ -25,6 +25,7 @@ public sealed record RuleInput(string CheckId, string SubjectKey, string Collect
     DateTimeOffset? ObservedAt = null)
 {
     public DateTimeOffset? EvaluatedAt { get; init; }
+    public string? RequiredSourceBinding { get; init; }
 }
 
 /// <summary>
@@ -33,7 +34,7 @@ public sealed record RuleInput(string CheckId, string SubjectKey, string Collect
 /// </summary>
 public static class RuleEngine
 {
-    public const string RuleVersion = "1.0.3";
+    public const string RuleVersion = "1.0.6";
 
     public static RuleOutcome Evaluate(RuleInput? observation, string checkId, JsonElement configuration)
     {
@@ -62,11 +63,19 @@ public static class RuleEngine
                 "M365-008" or "M365-009" or "M365-010" => CloudExtensionRules.Evaluate(observation, check.GetProperty("parameters")),
                 "M365-011" or "M365-012" or "SYS-004" or "SYS-005" or "SYS-006" or "SYS-007" or "SYS-008" or "SYS-009"
                     => AssuranceRules.Evaluate(observation, check.GetProperty("parameters")),
+                "DNS-001" or "DNS-002" or "DNS-003" or "DNS-004" or "DNS-005" => DomainRules.Evaluate(observation, check),
+                _ when ServiceControls.IsControl(checkId) => ServiceRules.Evaluate(observation, check),
                 _ => RuleOutcome.Unknown("missing_observation", "common.not_implemented"),
             };
         }
         if (mode == "informational")
         {
+            if (checkId == "M365-011" && observation is { CollectionStatus: "collected", Evidence: { } permissions }
+                && AssuranceRules.ApplicationPermissionsIncomplete(permissions))
+                return new RuleOutcome(null, null, "partial_data", "common.unavailable.partial_data", null);
+            if (checkId == "M365-012" && observation is { CollectionStatus: "collected", Evidence: { } evidence }
+                && AssuranceRules.ApplicationLifecycleIncomplete(evidence))
+                return new RuleOutcome(null, null, "partial_data", "common.unavailable.partial_data", null);
             var transferable = outcome.ReasonCode is not null && Catalog.InformationalReasons.Contains(outcome.ReasonCode);
             return new RuleOutcome(null, null, transferable ? outcome.ReasonCode : null, outcome.Explanation, outcome.Arguments);
         }

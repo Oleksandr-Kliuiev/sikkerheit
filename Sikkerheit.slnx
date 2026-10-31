@@ -2,6 +2,8 @@
   <Folder Name="/src/">
     <Project Path="src/Agent/Sikkerheit.Agent.Collectors/Sikkerheit.Agent.Collectors.csproj" />
     <Project Path="src/Agent/Sikkerheit.Agent/Sikkerheit.Agent.csproj" />
+    <Project Path="src/Agent/Sikkerheit.Agent.Status/Sikkerheit.Agent.Status.csproj" />
+    <Project Path="src/Agent/Sikkerheit.Agent.Desktop/Sikkerheit.Agent.Desktop.csproj" />
     <Project Path="src/Sikkerheit.Contracts/Sikkerheit.Contracts.csproj" />
     <Project Path="src/Sikkerheit.Host/Sikkerheit.Host.csproj" />
   </Folder>

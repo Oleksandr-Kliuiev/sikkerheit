@@ -25,7 +25,8 @@ def prepare(output, server="https://127.0.0.1:9/", enrollment=False):
     server = server.rstrip("/") + "/"
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     source = output / 'source'
-    folders = ['src/Agent/Sikkerheit.Agent', 'src/Agent/Sikkerheit.Agent.Collectors', 'src/Sikkerheit.Contracts',
+    folders = ['src/Agent/Sikkerheit.Agent', 'src/Agent/Sikkerheit.Agent.Collectors',
+               'src/Agent/Sikkerheit.Agent.Status', 'src/Agent/Branding', 'src/Sikkerheit.Contracts',
                'development-package/specs', 'development-package/examples', 'tools/macos/NetworkLab', 'src/Agent/Installer/MacOS']
     for folder in folders:
         shutil.copytree(ROOT / folder, source / folder, ignore=shutil.ignore_patterns('bin', 'obj', '.DS_Store'))
@@ -55,10 +56,10 @@ def prepare(output, server="https://127.0.0.1:9/", enrollment=False):
             shutil.copyfile(source / 'src/Agent/Installer/MacOS/agent.plist', daemon / (LABEL + '.plist'))
             scripts = root / 'scripts'; scripts.mkdir()
             for name in ['preinstall', 'postinstall']:
-                text = (source / 'src/Agent/Installer/MacOS' / name).read_text().replace('@RUNTIME@', 'osx-arm64')
+                text = (source / 'src/Agent/Installer/MacOS' / name).read_text().replace('@RUNTIME@', 'osx-arm64').replace('@INCLUDE_UI@', '0')
                 (scripts / name).write_text(text); (scripts / name).chmod(0o755)
             for path in payload.rglob('*'):
-                if path.is_file(): path.chmod(0o755 if path.name == 'Sikkerheit.Agent' or path.suffix == '.dylib' else 0o644)
+                path.chmod(0o755 if path.is_dir() or path.name == 'Sikkerheit.Agent' or path.suffix == '.dylib' else 0o644)
             package = bundle / ('Sikkerheit.Agent-' + version + '-osx-arm64-unsigned.pkg')
             subprocess.run(['/usr/bin/pkgbuild', '--root', str(payload), '--scripts', str(scripts), '--identifier', LABEL,
                             '--version', version, '--ownership', 'recommended', str(package)], check=True, capture_output=True)

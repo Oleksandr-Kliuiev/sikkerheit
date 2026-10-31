@@ -85,6 +85,49 @@ public sealed class AgentApiTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Keyless_registration_requires_admin_approval_and_proof_of_the_same_device_key()
+    {
+        using var agent = _host.NewAgent("PC-NEW");
+        var (body, id) = await agent.EnrollBodyAsync();
+        var submitted = await agent.SendAsync("/api/v1/agent/pending-registrations", body, null);
+        Assert.Equal(HttpStatusCode.Created, submitted.Status);
+        Assert.Equal(id, submitted.Body.GetProperty("requestId").GetGuid());
+        Assert.Equal(HttpStatusCode.Created,
+            (await agent.SendAsync("/api/v1/agent/pending-registrations", body, null)).Status);
+        _host.Clock.Set(_host.Clock.GetUtcNow().AddMinutes(10));
+        Assert.Equal(HttpStatusCode.Created,
+            (await agent.SendAsync("/api/v1/agent/pending-registrations", body, null)).Status);
+        Assert.Empty(await _host.SubjectsAsync("device"));
+
+        var claimPath = $"/api/v1/agent/pending-registrations/{id:D}/claim";
+        var signed = $"sikkerheit-pending-claim-v1\n{id:D}\n{agent.InstallationId:D}\n{agent.Thumbprint()}";
+        var signature = FakeAgent.Sign(agent.Key, signed);
+        Assert.Equal(HttpStatusCode.Accepted,
+            (await agent.SendAsync(claimPath, System.Text.Json.JsonSerializer.Serialize(new { signature }), null)).Status);
+        var listed = await _host.Admin.GetAsync("/api/v1/pending-registrations", null);
+        var item = Assert.Single(listed.Body.GetProperty("items").EnumerateArray());
+        Assert.False(item.TryGetProperty("keyThumbprint", out _));
+        var approvalPath = $"/api/v1/organizations/{_host.Org}/pending-registrations/{id:D}/approve";
+        var badProof = await _host.Admin.PostAsync(approvalPath, new { verificationCode = $"{id:N}"[..8] + "-0000000000000000" });
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, ProblemCodes.ValidationFailed), (badProof.Status, badProof.Code));
+        var code = $"{id:N}"[..8] + "-" + agent.Thumbprint()[..16];
+        var approved = await _host.Admin.PostAsync(approvalPath, new { verificationCode = code });
+        Assert.Equal(HttpStatusCode.NoContent, approved.Status);
+        Assert.Empty(await _host.SubjectsAsync("device"));
+        var invalid = await agent.SendAsync(claimPath,
+            System.Text.Json.JsonSerializer.Serialize(new { signature = FakeAgent.Sign(agent.Key, signed + "x") }), null);
+        Assert.Equal((HttpStatusCode.Unauthorized, ProblemCodes.ChallengeInvalid), (invalid.Status, invalid.Code));
+        var claimed = await agent.SendAsync(claimPath, System.Text.Json.JsonSerializer.Serialize(new { signature }), null);
+        Assert.Equal(HttpStatusCode.Created, claimed.Status);
+        agent.DeviceId = claimed.Body.GetProperty("deviceId").GetGuid();
+        Assert.Single(await _host.SubjectsAsync("device"));
+        Assert.Equal(HttpStatusCode.Created,
+            (await agent.SendAsync(claimPath, System.Text.Json.JsonSerializer.Serialize(new { signature }), null)).Status);
+        await agent.StartSessionAsync();
+        Assert.Equal(HttpStatusCode.OK, (await agent.CheckInAsync()).Status);
+    }
+
+    [Fact]
     public async Task A_revoked_device_is_stopped_at_its_next_request()
     {
         var agent = await _host.EnrolledAsync();

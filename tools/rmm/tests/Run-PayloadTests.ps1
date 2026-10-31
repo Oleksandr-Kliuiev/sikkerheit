@@ -27,12 +27,35 @@ try {
         Assert-Refused { Assert-AgentPayload $directory $opposite }
         Write-Pe 'e_sqlite3.dll' 0x14C
         Assert-Refused { Assert-AgentPayload $directory $arch }
+        # Optional tray must have the same apphost/runtime/dependency RID and its desktop framework.
+        Write-Pe 'e_sqlite3.dll' $machine
+        @{ runtimeTarget = @{ name = ".NETCoreApp,Version=v10.0/win-$arch" } } | ConvertTo-Json | Set-Content (Join-Path $directory 'Sikkerheit.Agent.deps.json')
+        $tray = Join-Path $directory 'Tray'
+        [void](New-Item -ItemType Directory -Path $tray)
+        Write-Pe 'Tray/Sikkerheit.Agent.Tray.exe' $machine
+        Write-Pe 'Tray/coreclr.dll' $machine
+        [IO.File]::WriteAllBytes((Join-Path $tray 'System.Windows.Forms.dll'), (New-Object byte[] 4))
+        [IO.File]::WriteAllBytes((Join-Path $tray 'Sikkerheit.Agent.Status.dll'), (New-Object byte[] 4))
+        @{ runtimeTarget = @{ name = ".NETCoreApp,Version=v10.0/win-$arch" } } | ConvertTo-Json | Set-Content (Join-Path $tray 'Sikkerheit.Agent.Tray.deps.json')
+        Assert-AgentPayload $directory $arch
+        Write-Pe 'Tray/Sikkerheit.Agent.Tray.exe' 0x14C
+        Assert-Refused { Assert-AgentPayload $directory $arch }
+        Write-Pe 'Tray/Sikkerheit.Agent.Tray.exe' $machine
+        @{ runtimeTarget = @{ name = ".NETCoreApp,Version=v10.0/win-$opposite" } } | ConvertTo-Json | Set-Content (Join-Path $tray 'Sikkerheit.Agent.Tray.deps.json')
+        Assert-Refused { Assert-AgentPayload $directory $arch }
+        @{ runtimeTarget = @{ name = ".NETCoreApp,Version=v10.0/win-$arch" } } | ConvertTo-Json | Set-Content (Join-Path $tray 'Sikkerheit.Agent.Tray.deps.json')
+        Remove-Item -LiteralPath (Join-Path $tray 'System.Windows.Forms.dll')
+        Assert-Refused { Assert-AgentPayload $directory $arch }
+        [IO.File]::WriteAllBytes((Join-Path $tray 'System.Windows.Forms.dll'), (New-Object byte[] 4))
+        Write-Pe 'Tray/coreclr.dll' 0x14C
+        Assert-Refused { Assert-AgentPayload $directory $arch }
+        Remove-Item -LiteralPath $tray -Recurse -Force
         Write-Pe 'e_sqlite3.dll' $machine
         @{ runtimeTarget = @{ name = ".NETCoreApp,Version=v10.0/win-$opposite" } } | ConvertTo-Json | Set-Content (Join-Path $directory 'Sikkerheit.Agent.deps.json')
         Assert-Refused { Assert-AgentPayload $directory $arch }
     }
     [IO.File]::WriteAllBytes((Join-Path $directory 'Sikkerheit.Agent.exe'), (New-Object byte[] 4))
     Assert-Refused { Get-AgentPeArchitecture (Join-Path $directory 'Sikkerheit.Agent.exe') }
-    Write-Output 'payload: 9 architecture cases passed'
+    Write-Output 'payload: 19 architecture and optional tray cases passed'
 }
 finally { Remove-Item -LiteralPath $directory -Recurse -Force }

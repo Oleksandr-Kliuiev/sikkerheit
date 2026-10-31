@@ -1,5 +1,8 @@
 # Подготовка пилота: состояние и следующие действия
 
+Обновление 2026-10-25: по решению владельца для внутреннего RMM-выпуска обязательный сертификат отменён. Установка, release verifier, Atera preflight и workflow допускают unsigned MSI с утверждёнными SHA-256/версией/архитектурой; Authenticode — дополнительная опция. Исторические требования подписи ниже не являются текущим блокером. Актуальный процесс — [agent-release](agent-release.md), [подготовка Atera](agent-client-preparation.md); реальный Atera запуск и безопасный канал enrollment key ещё требуют проверки. Согласованный короткий профиль — [четыре часа без семи суток](pilot-expansion.md#приёмка-без-семи-суток).
+
+
 ## Три новых сборщика прошли привилегированный read-only прогон — 2026-10-23
 
 [Протокол](../reports/2026-10-23-privileged-new-collectors.md): WIN-024 под LocalSystem на Windows x64 и MAC-009/010 под root на ARM64 Mac mini collected, 13/13 + 22/22 OS-reference comparisons, 0 replacements/abandoned; console UID501, baseline и SHA проверены. Свои задачи/каталоги/процессы очищены. На mini отсутствующая screensaver preference/два receipts остаются null; root CLI не подтверждает launchd/реальную блокировку/MDM/актуальность XProtect. Следующий этап — отдельно согласованные installed-agent/lifecycle/4h и остальные architecture/network gates. VPS/tenant/режимы/расписание не менялись. Ниже — исходный статус локальной реализации до этих запусков.

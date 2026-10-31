@@ -84,10 +84,36 @@ internal static partial class MacSecurityFacts
             return result.ExitCode == 0 && result.Output is "0" or "1" ? result.Output == "1" : null;
         }
         var critical = Preference("CriticalUpdateInstall"); var data = Preference("ConfigDataInstall");
+        string? Bundle(string name, string identifier) => BundleVersion(commands.Run("/usr/bin/plutil", ct,
+            "-convert", "xml1", "-o", "-", "/Library/Apple/System/Library/CoreServices/" + name + "/Contents/Info.plist"), identifier);
         bool? automatic = critical == false || data == false ? false : critical == true && data == true ? true : null;
         return CollectorOutcome.Collected(new JsonObject { ["configurationVersion"] = config.Version,
             ["configurationInstalledAt"] = config.At, ["payloadVersion"] = payload.Version,
-            ["payloadInstalledAt"] = payload.At, ["automaticSecurityUpdatesEnabled"] = automatic });
+            ["payloadInstalledAt"] = payload.At, ["automaticSecurityUpdatesEnabled"] = automatic,
+            ["configurationBundleVersion"] = Bundle("XProtect.bundle", "com.apple.XProtect"),
+            ["payloadBundleVersion"] = Bundle("XProtect.app", "com.apple.XProtectFramework.XProtect") });
+    }
+
+    // A bundle's declared version is distinct from an installer receipt, the vendor's latest version or active protection.
+    internal static string? BundleVersion(MacCommandResult result, string identifier)
+    {
+        if (result.ExitCode != 0 || result.Output.Length > 65536) return null;
+        try
+        {
+            using var reader = XmlReader.Create(new StringReader(result.Output), new XmlReaderSettings
+                { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null, MaxCharactersInDocument = 65536 });
+            var depth = 0;
+            using (var bounds = XmlReader.Create(new StringReader(result.Output), new XmlReaderSettings
+                { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null, MaxCharactersInDocument = 65536 }))
+                while (bounds.Read()) depth = Math.Max(depth, bounds.Depth);
+            if (depth > 32) return null;
+            var entries = XDocument.Load(reader).Root?.Element("dict")?.Elements().ToArray() ?? [];
+            string? Value(string key) => entries.Select((e, i) => (e, i)).Where(x => x.e.Name == "key" && x.e.Value == key)
+                .Select(x => x.i + 1 < entries.Length && entries[x.i + 1].Name == "string" ? entries[x.i + 1].Value : null).SingleOrDefault();
+            var version = Value("CFBundleShortVersionString");
+            return Value("CFBundleIdentifier") == identifier && version is not null && VersionPattern().IsMatch(version) ? version : null;
+        }
+        catch (Exception error) when (error is XmlException or InvalidOperationException) { return null; }
     }
 
     internal static (string? Version, string? At) Receipt(MacCommandResult result)

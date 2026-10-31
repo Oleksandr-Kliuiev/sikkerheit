@@ -1,0 +1,49 @@
+# Изолированный rollout Windows integration Host
+
+Новый контроллер не меняет исторические pinned release scripts. Capture — отдельный root-only read-only шаг. Все raw Compose/env/operator/backup inputs остаются в private VPS-каталоге; наружу возвращаются только hashes и минимальные результаты. Внешние scanners не включаются, новый BrowserVersion refresh явно выключается. Jobs/Scheduler, Graph/Atera flags, credentials, обе организационные policy и company cutoff сохраняются.
+
+Контроллер принимает фактическую историю из capture, включая обнаруженные15 миграций. До исполнения проверяются все имена/SHA как prefix закреплённых22 SQL. Историческое предположение candidate16/0013 не используется вместо live identity. Перед выкладкой обязателен root-reviewed source delta с сохранением pending registration/patch qualification и конкурентной работы.
+
+## Подготовка на Mac — без сети
+
+`prepare_integration_release.py` получает frozen repository, exact OCI image archive, publish122 manifest, root-approved source delta и минимальные metadata capture. Он создаёт новый local output, проверяет OCI graph/migration hashes и формирует `approval.pending.json` с `approved=false`. Роли — только имена из согласованного preflight, без паролей. Упаковщик не вызывает Docker, SSH, HTTP или deploy.
+
+```text
+python3 -I tools/pilot/prepare_integration_release.py \
+ --source ABS_FROZEN_SOURCE_REPOSITORY --image ABS_EXACT_IMAGE_TAR \
+ --publish ABS_PUBLISH_MANIFEST --source-delta ABS_ROOT_APPROVED_SOURCE_REVIEW \
+ --output NEW_PRIVATE_OUTPUT --app-role ACTUAL_APP_ROLE --owner-role ACTUAL_OWNER_ROLE --database-owner ACTUAL_DATABASE_OWNER \
+ --hostname ACTUAL_VPS_HOSTNAME --remote-work OWN_PRIVATE_VPS_ARTIFACT_DIRECTORY \
+ --db-container-id EXACT_CURRENT_DB_CONTAINER_ID \
+ --baseline-sha256 CAPTURE_BASELINE_SHA --compose-sha256 CAPTURE_COMPOSE_SHA \
+ --expires-at-utc EXPLICIT_OPERATION_EXPIRY
+```
+
+Root проверяет код/manifest, передаёт только согласованные files в собственный каталог700, inputs600, сохраняет уже выполненный capture и его исходные скрипты. Approval — новый явно рассмотренный файл `approval.json`, его точный SHA передаётся каждому вызову. CLI не превращает pending approval в разрешение. Для последующих версий код и SHA контроллеров необходимо закреплять заново.
+
+## Шаги на VPS — только root operator
+
+```text
+python3 -I TARGET/integration_release_capture.py --work TARGET --scope-sha256 EXACT_CAPTURE_SCOPE_SHA
+python3 -I TARGET/integration_release_remote.py preflight --work TARGET --approval-sha256 EXACT_APPROVAL_SHA
+python3 -I TARGET/integration_release_remote.py stage --work TARGET --approval-sha256 EXACT_APPROVAL_SHA
+python3 -I TARGET/integration_release_remote.py rehearse --work TARGET --approval-sha256 EXACT_APPROVAL_SHA
+python3 -I TARGET/integration_release_remote.py deploy --work TARGET --approval-sha256 EXACT_APPROVAL_SHA
+python3 -I TARGET/integration_release_remote.py final --work TARGET --approval-sha256 EXACT_APPROVAL_SHA
+```
+
+Capture scope JSON: `schemaVersion=sikkerheit-integration-capture-v1`, `approved=true`, targetRoot/project/hostname/work, previousImageId, appContainerId и dbContainerId. Это разрешение только на read-only capture; не на stop/load/migration/deploy.
+
+`stage` проверяет весь untaged OCI graph, manifest и config digest отдельно. После load native image ID привязывается к одному из этих двух проверенных digests, RootFS и полному publish inventory. Единственный собственный inspection container не запускается, network=none; удаляется по CID/name/owner label, без force. Image с foreign tags/неучтёнными members/implicit volumes отвергается.
+
+`rehearse` кратко останавливает только точный прежний app CID под maintenance lock, получает свежий dump и private state archive с файлами/режимами/UID/GID/readback, восстанавливает отдельную собственную БД и проигрывает недостающие точные SQL. Сравниваются старые business rows SHA-256, old-column projections и полный target schema inventory. Прежний app запускается только при неизменной live migration history/CID. БД копии удаляется по сохранённым OID/owner; чужая или неизвестная БД не удаляется.
+
+`databaseOwner` закрепляется отдельно от имени migration connection role и сверяется с live `pg_database` до stop. Копия создаётся с этим `--owner`: это сохраняет разрешение `pg_database_owner` на public schema при `SET ROLE` rehearsal. Значение postgres по умолчанию не подставляется. Исходные неудачные receipts сохраняются; повтор использует новый artifact target/capture/approval/nonce.
+
+`deploy` снова получает свежий quiescent backup и rehearsal, затем запускает native `migrate` exact image. До старта нового app требуются точные22 applied hashes, неизменные старые row hashes и schema equality с rehearsal. Company operator сохраняет cutoff/scope и получает только тот же image/две разрешённые flags; итоговые Compose/env/mounts/neighbors/protected hashes/policies/portal/DLL сверяются. Обе flags: `ExternalChecks__Managed__Enabled=false`, `BrowserVersion__Enabled=false`.
+
+`emergency` — отдельный разрешённый вызов. Он допускает только тот же современный image с выключенными managed/vendor execution, полную0022 history и сохранённый successful migration-preservation receipt. Старый image, live DB restore, повтор неизвестной/частичной миграции и автоматическая очистка state отсутствуют. При partial migration/timeout/mismatch app остаётся остановленным для решения root; requests с неизвестным исходом не повторяются автоматически.
+
+Backup является same-VPS копией с проверенным restore/rehearsal. Это не offsite/disaster proof и не автоматическое разрешение восстановить live БД после новых ACK. Политика WIN-025 меняется отдельной явно согласованной фазой только после server acceptance. Physical MSI/identity/four-hour observer не запускаются этим контроллером.
+
+Проверки: `python3 -I -m unittest discover -s tools/pilot/tests -p 'test_integration_release*.py'`. Синтетические unit/model tests не заменяют native capture, rehearsal и acceptance конкретного VPS.

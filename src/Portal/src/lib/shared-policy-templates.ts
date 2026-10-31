@@ -4,7 +4,7 @@ import metadata from './policy-template-fields.g.json';
 
 export type TemplateScope = PolicyTemplateContent['scope'];
 type CheckId = keyof PolicyConfiguration['checks'];
-export const templateScopes: TemplateScope[] = ['m365', 'windows', 'macos', 'linux', 'all'];
+export const templateScopes: TemplateScope[] = ['m365', 'windows', 'macos', 'linux', 'external', 'all'];
 export function templateCheckIds(scope: TemplateScope): CheckId[] { return metadata.scopes[scope] as CheckId[]; }
 
 /** The API validates the same portable allowlist. No organization identifiers, schedules or exceptions enter a template. */

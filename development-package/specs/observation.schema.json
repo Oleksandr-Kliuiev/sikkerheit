@@ -32,6 +32,7 @@
         "WIN-022",
         "WIN-023",
         "WIN-024",
+        "WIN-025",
         "MAC-001",
         "MAC-002",
         "MAC-003",
@@ -816,6 +817,34 @@
         "properties": {
           "checkId": {
             "const": "WIN-024"
+          }
+        },
+        "required": [
+          "checkId"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "device"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
+            "const": "WIN-025"
           }
         },
         "required": [
@@ -2941,6 +2970,66 @@
       "if": {
         "properties": {
           "checkId": {
+            "const": "WIN-025"
+          },
+          "collectionStatus": {
+            "const": "collected"
+          }
+        },
+        "required": [
+          "checkId",
+          "collectionStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "machine"
+                ]
+              },
+              "lsaProtectionMode": {
+                "type": "string",
+                "enum": [
+                  "disabled",
+                  "uefi_lock",
+                  "without_uefi_lock",
+                  "not_configured",
+                  "unknown"
+                ]
+              },
+              "lsaProtectionRunning": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "wdigestUseLogonCredential": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "scope",
+              "lsaProtectionMode",
+              "lsaProtectionRunning",
+              "wdigestUseLogonCredential"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checkId": {
             "const": "MAC-001"
           },
           "collectionStatus": {
@@ -3380,6 +3469,24 @@
                   "boolean",
                   "null"
                 ]
+              },
+              "configurationBundleVersion": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[0-9]+(?:\\.[0-9]+)*$"
+              },
+              "payloadBundleVersion": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[0-9]+(?:\\.[0-9]+)*$"
               }
             },
             "required": [

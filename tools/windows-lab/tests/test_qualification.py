@@ -25,7 +25,7 @@ class QualificationGate(unittest.TestCase):
         (root/'samples.jsonl').write_text('\n'.join(chain(samples)))
         (root/'native-tests.xml').write_text('<assemblies><assembly environment="64-bit (ARM) .NET 10" total="159" passed="159" failed="0" skipped="0" errors="0"/></assemblies>')
 
-    def test_complete_and_refuse_unsigned_wrong_artifact_and_missing_receipts(self):
+    def test_legacy_signed_policy_and_wrong_artifact_or_incomplete_proof(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self.populate(root)
@@ -45,6 +45,31 @@ class QualificationGate(unittest.TestCase):
                 gate.qualify(root)
             self.populate(root)
             (root/'native-tests.xml').write_text('<assemblies><assembly total="159" passed="158" skipped="1"/></assemblies>')
+            with self.assertRaises(ValueError):
+                gate.qualify(root)
+
+    def test_internal_unsigned_requires_scope_exact_hash_and_tamper_refusal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate(root)
+            release = json.loads((root/'release.json').read_text())
+            release.update(signaturePolicy='sha256', distributionScope='internal')
+            (root/'release.json').write_text(json.dumps(release))
+            plan = json.loads((root/'plan.json').read_text())
+            plan['unsignedLabOnly'] = True  # Historical observation field, no longer an internal deployment ban.
+            (root/'plan.json').write_text(json.dumps(plan))
+            lifecycle = json.loads((root/'lifecycle.json').read_text())
+            lifecycle['stages'][-1] = dict(action='tampered-rmm-refusal')
+            (root/'lifecycle.json').write_text(json.dumps(lifecycle))
+            self.assertTrue(gate.qualify(root)['passed'])
+            for fields in (dict(distributionScope='public'), dict(signaturePolicy='unknown'), dict(sha256='f'*64)):
+                with self.subTest(fields=fields):
+                    (root/'release.json').write_text(json.dumps(dict(release, **fields)))
+                    with self.assertRaises(ValueError):
+                        gate.qualify(root)
+            (root/'release.json').write_text(json.dumps(release))
+            lifecycle['stages'][-1] = dict(action='unsigned-rmm-refusal')
+            (root/'lifecycle.json').write_text(json.dumps(lifecycle))
             with self.assertRaises(ValueError):
                 gate.qualify(root)
 

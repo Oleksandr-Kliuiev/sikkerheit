@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Sikkerheit.HardeningReferenceProbe</AssemblyName>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Agent/Sikkerheit.Agent.Collectors/Sikkerheit.Agent.Collectors.csproj" />
+  </ItemGroup>
+</Project>

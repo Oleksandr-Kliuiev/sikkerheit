@@ -1,7 +1,11 @@
 #Requires -Version 5.1
 # Run only in the owner's disposable, native Windows VM as SYSTEM. Unsigned MSI accepted here only.
-param([Parameter(Mandatory=$true)][string]$LabRoot, [Parameter(Mandatory=$true)][string]$OutputDirectory, [switch]$RollbackOnly, [ValidatePattern('^\d+\.\d+\.\d+$')][string]$BaseVersion='0.3.3', [ValidatePattern('^\d+\.\d+\.\d+$')][string]$UpgradeVersion='0.3.4', [ValidateSet('arm64','x64')][string]$Architecture='arm64')
+param([Parameter(Mandatory=$true)][string]$LabRoot, [Parameter(Mandatory=$true)][string]$OutputDirectory, [switch]$RollbackOnly, [ValidatePattern('^\d+\.\d+\.\d+$')][string]$BaseVersion='0.3.3', [ValidatePattern('^\d+\.\d+\.\d+$')][string]$UpgradeVersion='0.3.4', [ValidateSet('arm64','x64')][string]$Architecture='arm64', [string]$ServerUrl='https://127.0.0.1:9')
 $ErrorActionPreference = 'Stop'
+$origin = $null
+if (-not [Uri]::TryCreate($ServerUrl, [UriKind]::Absolute, [ref]$origin) -or $origin.Scheme -ne 'https' -or
+    $origin.UserInfo -or $origin.Query -or $origin.Fragment -or $origin.AbsolutePath -ne '/') { throw 'HTTPS origin required' }
+$ServerUrl = $origin.GetLeftPart([UriPartial]::Authority)
 . (Join-Path $PSScriptRoot 'MsiLab.Common.ps1')
 if ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne 'S-1-5-18') { throw 'SYSTEM required' }
 $native=if($Architecture -eq 'arm64'){'ARM64'}else{'AMD64'}
@@ -24,7 +28,7 @@ try {
     $owned = $true
     $code = Invoke-LabMsi "/i `"$old`"" (Join-Path $OutputDirectory 'install.log')
     if ($code -notin @(0,3010)) { throw "Install failed: $code" }
-    $stage = Assert-LabInstall $BaseVersion (Join-Path $LabRoot "releases\$BaseVersion\publish")
+    $stage = Assert-LabInstall $BaseVersion (Join-Path $LabRoot "releases\$BaseVersion\publish") '' $ServerUrl
     $stage.action = 'install'; $stage.msiExitCode = $code
     $flag = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Sikkerheit.Agent').FailureActionsOnNonCrashFailures
     if ($flag -ne 1) { throw 'Service recovery does not apply to non-crash failures' }
@@ -55,7 +59,7 @@ try {
         if ($step[3]) { $args += " PROXY=`"$($step[3])`"" }
         $code = Invoke-LabMsi $args (Join-Path $OutputDirectory ($step[0]+'.log'))
         if ($code -notin @(0,3010)) { throw "$($step[0]) failed: $code" }
-        $stage = Assert-LabInstall $step[2] (Join-Path $LabRoot ("releases\"+$step[2]+'\publish')) $step[3]
+        $stage = Assert-LabInstall $step[2] (Join-Path $LabRoot ("releases\"+$step[2]+'\publish')) $step[3] $ServerUrl
         Stop-Service Sikkerheit.Agent
         $after = Read-LabContinuity
         if (($after | ConvertTo-Json -Compress) -cne ($before | ConvertTo-Json -Compress)) { throw "Continuity changed during $($step[0])" }
@@ -78,7 +82,7 @@ try {
     } finally { $process.Dispose() }
     $code = Invoke-LabMsi "/i `"$failure`"" (Join-Path $OutputDirectory 'failed-upgrade-rollback.log')
     if ($code -ne 1603) { throw "Deliberate failure must return 1603, got $code" }
-    $stage = Assert-LabInstall $BaseVersion (Join-Path $LabRoot "releases\$BaseVersion\publish")
+    $stage = Assert-LabInstall $BaseVersion (Join-Path $LabRoot "releases\$BaseVersion\publish") '' $ServerUrl
     Stop-Service Sikkerheit.Agent
     if (((Read-LabContinuity) | ConvertTo-Json -Compress) -cne ($before | ConvertTo-Json -Compress)) { throw 'Continuity changed after transactional rollback' }
     $stage.action='failed-upgrade-rollback'; $stage.msiExitCode=$code; $stage.continuityPreserved=$true
@@ -92,19 +96,20 @@ try {
     if (-not (Test-Path $rmm)) { throw 'Copy the actual RMM script into the lab root' }
     $start = New-Object Diagnostics.ProcessStartInfo
     $start.FileName = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-    $hash = (Get-FileHash $failure).Hash
-    $start.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$rmm`" -Action Install -Architecture $Architecture -MsiPath `"$failure`" -ApprovedVersion $UpgradeVersion -ApprovedSha256 $hash -StagingDirectory `"$OutputDirectory\rmm-staging`" -PublisherCommonName `"Sikkerheit Lab`" -PublisherOrganization `"Sikkerheit Lab`""
+    # Pin the approved upgrade, then offer the deliberately modified copy. Signature is not required internally.
+    $hash = (Get-FileHash $new).Hash
+    $start.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$rmm`" -Action Install -Architecture $Architecture -MsiPath `"$failure`" -ApprovedVersion $UpgradeVersion -ApprovedSha256 $hash -StagingDirectory `"$OutputDirectory\rmm-staging`""
     $start.UseShellExecute = $false; $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
     $process = [Diagnostics.Process]::Start($start)
     try {
         $stdout=$process.StandardOutput.ReadToEndAsync(); $stderr=$process.StandardError.ReadToEndAsync()
         if (-not $process.WaitForExit(30000)) { throw 'RMM refusal timed out' }
         $output=$stdout.Result+$stderr.Result
-        $output | Set-Content (Join-Path $OutputDirectory 'unsigned-rmm-refusal.log') -Encoding UTF8
-        if ($process.ExitCode -ne 32 -or $output -notmatch 'signature_invalid') { throw "Unsigned MSI was not refused as expected: $($process.ExitCode)" }
+        $output | Set-Content (Join-Path $OutputDirectory 'tampered-rmm-refusal.log') -Encoding UTF8
+        if ($process.ExitCode -ne 31 -or $output -notmatch 'sha256_mismatch') { throw "Modified MSI was not refused as expected: $($process.ExitCode)" }
     } finally { $process.Dispose() }
     if ((Get-Service Sikkerheit.Agent -ErrorAction SilentlyContinue) -or (Test-Path $script:Data)) { throw 'Refused RMM install left an agent/data' }
-    $result.stages += [ordered]@{action='unsigned-rmm-refusal';exitCode=32;noAgentInstalled=$true}
+    $result.stages += [ordered]@{action='tampered-rmm-refusal';exitCode=31;noAgentInstalled=$true}
     $result.passed = $true
 } catch {
     $result.error = $_.Exception.Message

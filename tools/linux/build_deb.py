@@ -12,9 +12,11 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location('owned_deb_archive', Path(__file__).with_name('deb_archive.py'))
 ARCHIVE = importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(ARCHIVE)
+UI_SPEC = importlib.util.spec_from_file_location('desktop_package', ROOT / 'tools/desktop/package_ui.py')
+DESKTOP = importlib.util.module_from_spec(UI_SPEC); UI_SPEC.loader.exec_module(DESKTOP)
 
 
-def build(publish, output, version, architecture, origin):
+def build(publish, output, version, architecture, origin, desktop=None):
     installer = ROOT / 'src/Agent/Installer/Linux'
     unit_source = (installer / 'sikkerheit-agent.service').read_bytes()
     required = {'PrivateDevices=false', 'DevicePolicy=closed', 'DeviceAllow=block-* r'}
@@ -35,26 +37,36 @@ def build(publish, output, version, architecture, origin):
     dependencies = json.loads((publish / 'Sikkerheit.Agent.deps.json').read_text())
     if 'Sikkerheit.Agent/' + version not in dependencies['libraries']:
         raise ValueError('Agent binary version must equal the package version; publish with -p:Version=' + version)
+    if desktop is not None: DESKTOP.validate_linux(desktop, architecture)
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     package = output / 'package'; control = package / 'DEBIAN'; control.mkdir(parents=True)
     binaries = package / 'opt/sikkerheit/agent'
     shutil.copytree(publish, binaries, ignore=shutil.ignore_patterns('*.pdb'))
     if any(p.is_symlink() for p in package.rglob('*')): raise ValueError('Linked package input refused')
-    (binaries / 'appsettings.json').write_text(json.dumps({'Agent': {'ServerUrl': origin.rstrip('/') + '/'}}, indent=2) + '\n')
+    config = {'ServerUrl': origin.rstrip('/') + '/'}
+    if desktop is not None: config['PublicStatusEnabled'] = True
+    # Operator settings are migrated by maintainer scripts, never replaced by package defaults.
+    (binaries / 'appsettings.json').unlink(missing_ok=True)
+    (binaries / 'appsettings.Package.json').write_text(json.dumps({'Agent': config}, indent=2) + '\n')
     (binaries / 'candidate-architecture').write_text(('linux-x64' if architecture == 'amd64' else 'linux-arm64') + '\n')
     for p in binaries.rglob('*'):
         p.chmod(0o755 if p.is_dir() or p.name == 'Sikkerheit.Agent' or p.suffix == '.so' else 0o644)
     unit = package / 'usr/lib/systemd/system'; unit.mkdir(parents=True)
     shutil.copyfile(installer / 'sikkerheit-agent.service', unit / 'sikkerheit-agent.service')
+    if desktop is not None:
+        DESKTOP.stage_linux(package, desktop)
+        path = unit / 'sikkerheit-agent.service'
+        path.write_text(path.read_text().replace('StateDirectoryMode=0700', 'StateDirectoryMode=0700\nRuntimeDirectory=sikkerheit-agent-status\nRuntimeDirectoryMode=0755'))
     for name in ('preinst', 'postinst', 'prerm', 'postrm'):
-        target = control / name; target.write_text((installer / name).read_text().replace('@ARCH@', architecture)); target.chmod(0o755)
+        target = control / name; target.write_text((installer / name).read_text().replace('@ARCH@', architecture).replace('@INCLUDE_UI@', '1' if desktop is not None else '0')); target.chmod(0o755)
+    desktop_dependency = ', libgtk-3-0 | libgtk-3-0t64' if desktop is not None else ''
     (control / 'control').write_text(f'''Package: sikkerheit-agent
 Version: {version}
 Architecture: {architecture}
 Maintainer: Sikkerheit Lab <noreply@example.invalid>
 Section: admin
 Priority: optional
-Depends: libc6 (>= 2.35), libgcc-s1, libstdc++6, zlib1g, libssl3 | libssl3t64, libgssapi-krb5-2, ca-certificates, systemd, util-linux
+Depends: libc6 (>= 2.35), libgcc-s1, libstdc++6, zlib1g, libssl3 | libssl3t64, libgssapi-krb5-2, ca-certificates, systemd, util-linux{desktop_dependency}
 Description: Sikkerheit native Linux read-only security agent
  Self-contained Linux agent with systemd supervision and v2 enrollment.
 ''')
@@ -70,7 +82,8 @@ Description: Sikkerheit native Linux read-only security agent
     shared = ARCHIVE.without_shared_directories(deb)
     proof = {'file': deb.name, 'sha256': hashlib.sha256(deb.read_bytes()).hexdigest(), 'version': version,
              'architecture': architecture, 'origin': origin.rstrip('/') + '/', 'signed': False, 'installed': False,
-             'sharedDirectoriesExcluded': shared, 'unitSha256': hashlib.sha256(unit_source).hexdigest(), 'payload': payload}
+             'sharedDirectoriesExcluded': shared, 'unitSha256': hashlib.sha256((unit / 'sikkerheit-agent.service').read_bytes()).hexdigest(), 'payload': payload,
+             'includesDesktop': desktop is not None}
     deb.with_suffix('.deb.json').write_text(json.dumps(proof, indent=2) + '\n')
     print(json.dumps({k: v for k, v in proof.items() if k != 'payload'}))
 
@@ -78,6 +91,9 @@ Description: Sikkerheit native Linux read-only security agent
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--publish', type=Path, required=True); p.add_argument('--output', type=Path, required=True)
-    p.add_argument('--version', default='0.3.3'); p.add_argument('--architecture', choices=['amd64', 'arm64'], required=True)
-    p.add_argument('--origin', required=True); a = p.parse_args()
-    build(a.publish.resolve(strict=True), a.output.resolve(), a.version, a.architecture, a.origin)
+    p.add_argument('--version', required=True, help='Explicit package version, matching the published agent')
+    p.add_argument('--architecture', choices=['amd64', 'arm64'], required=True)
+    p.add_argument('--origin', required=True)
+    p.add_argument('--desktop', type=Path, help='Optional reviewed same-architecture GTK3 desktop payload')
+    a = p.parse_args()
+    build(a.publish.resolve(strict=True), a.output.resolve(), a.version, a.architecture, a.origin, a.desktop.resolve(strict=True) if a.desktop else None)

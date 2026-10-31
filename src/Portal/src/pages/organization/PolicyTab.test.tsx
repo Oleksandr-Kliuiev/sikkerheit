@@ -87,6 +87,7 @@ it('never offers assessed mode for the informational-only health checks', async 
     expect([...control.options].map((option) => option.value)).toEqual(['informational']);
   }
   expect((screen.getByLabelText('Mode SYS-002') as HTMLSelectElement).disabled).toBe(false);
+  expect(screen.getByText('Not collected yet, even when enabled.')).toBeTruthy();
 });
 
 it('does not submit a malformed domain RID list', async () => {

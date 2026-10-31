@@ -21,17 +21,14 @@ internal static class SoftwareVersionRules
         var incomplete = !evidence.GetProperty("complete").GetBoolean() || products.Length == 0;
         var updates = 0;
         var cves = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var product in products)
+        foreach (var match in SoftwareProductMatching.Analyze(evidence.GetProperty("products"), catalog.GetProperty("products")))
         {
-            var matches = mappings.Where(m => Same(m, product, "name") && Same(m, product, "publisher")
-                && (m.GetProperty("architecture").GetString() == "any" || Same(m, product, "architecture"))).ToArray();
-            if (matches.Length != 1) { incomplete = true; continue; }
-            var mapping = matches[0];
+            if (match.CatalogIndex is not { } catalogIndex) { incomplete = true; continue; }
+            var product = products[match.ProductIndex];
+            var mapping = mappings[catalogIndex];
             var version = product.GetProperty("version").GetString()!;
-            var latest = mapping.GetProperty("latestVersion").GetString();
-            var comparison = Compare(version, latest);
-            if (comparison is null) incomplete = true;
-            else if (comparison < 0) updates++;
+            if (match.VersionStatus == "unknown") incomplete = true;
+            else if (match.VersionStatus == "outdated") updates++;
             if (!mapping.GetProperty("advisoriesComplete").GetBoolean()) incomplete = true;
             foreach (var advisory in mapping.GetProperty("advisories").EnumerateArray())
             {
@@ -46,38 +43,15 @@ internal static class SoftwareVersionRules
             ["updates"] = updates.ToString(CultureInfo.InvariantCulture),
             ["cves"] = string.Join(", ", cves.Order(StringComparer.Ordinal).Take(20)),
         };
+        var knownExploited = SoftwareKevFacts.Add(catalog, cves, observed, p.GetProperty("maxCatalogAgeDays").GetInt32(), args);
         if (cves.Count > 0 || updates > 0)
-            return RuleOutcome.Fail(cves.Count > 0 ? "critical" : "warning", "software.fail", args);
+            return RuleOutcome.Fail(cves.Count > 0 ? "critical" : "warning", knownExploited
+                ? args["kevStatus"] == "fresh" ? "software.kev_fail" : "software.kev_stale_fail" : "software.fail", args);
         return incomplete ? RuleOutcome.Unknown("partial_data", "software.unknown", args) : RuleOutcome.Pass("software.pass", args);
     }
 
     private static RuleOutcome Unknown() => RuleOutcome.Unknown("partial_data", "software.unknown");
-    private static bool Same(JsonElement a, JsonElement b, string field) =>
-        string.Equals(a.GetProperty(field).GetString(), b.GetProperty(field).GetString(), StringComparison.OrdinalIgnoreCase);
-
-    internal static int? Compare(string? left, string? right)
-    {
-        var a = Parse(left);
-        var b = Parse(right);
-        if (a is null || b is null) return null;
-        for (var i = 0; i < Math.Max(a.Length, b.Length); i++)
-        {
-            var comparison = (i < a.Length ? a[i] : 0).CompareTo(i < b.Length ? b[i] : 0);
-            if (comparison != 0) return comparison;
-        }
-        return 0;
-    }
-
-    private static ulong[]? Parse(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text) || text.Length > 80) return null;
-        var parts = text.Split('.');
-        if (parts.Length > 8) return null;
-        var result = new ulong[parts.Length];
-        for (var i = 0; i < parts.Length; i++)
-            if (!ulong.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out result[i])) return null;
-        return result;
-    }
+    internal static int? Compare(string? left, string? right) => SoftwareProductMatching.Compare(left, right);
 
     internal static bool ValidAdvisory(JsonElement advisory)
     {
@@ -87,9 +61,9 @@ internal static class SoftwareVersionRules
         var ei = advisory.GetProperty("endIncluding").GetString();
         var ee = advisory.GetProperty("endExcluding").GetString();
         var bounds = new[] { si, se, ei, ee };
-        if (exact is not null) return Parse(exact) is not null && bounds.All(b => b is null);
+        if (exact is not null) return Compare(exact, exact) is not null && bounds.All(b => b is null);
         if (si is not null && se is not null || ei is not null && ee is not null
-            || bounds.Any(b => b is not null && Parse(b) is null)) return false;
+            || bounds.Any(b => b is not null && Compare(b, b) is null)) return false;
         if ((si ?? se) is { } start && (ei ?? ee) is { } end)
         {
             var compare = Compare(start, end);

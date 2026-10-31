@@ -71,7 +71,7 @@ public sealed class NativePlatformPipelineTests(PostgresFixture postgres)
         var period = ReportPeriod.Week(zone, week.Year, week.Week);
         await host.MoveToAsync(period.End.AddHours(1));
         var report = await host.Admin.PostAsync(prefix + "/reports", new
-        { periodStart = FakeAgent.Time(period.Start), periodEnd = FakeAgent.Time(period.End), format = "html" });
+        { periodStart = FakeAgent.Time(period.Start), periodEnd = FakeAgent.Time(period.End), format = "html", kind = "weekly" });
         Assert.Equal(HttpStatusCode.Accepted, report.Status);
         await host.RunJobsAsync();
         var file = await host.Admin.DownloadAsync(prefix + "/reports/" + report.Body.GetProperty("id").GetString() + "/download");
@@ -89,7 +89,11 @@ public sealed class NativePlatformPipelineTests(PostgresFixture postgres)
                 .Single(o => o!["checkId"]!.GetValue<string>() == id)!["observedAt"]!.GetValue<DateTimeOffset>(), detail.ObservedAt);
             Assert.Contains(id, file.Text, StringComparison.Ordinal);
         }
-        Assert.Equal(ids.Length, snapshot.InformationalChecks!.Count);
+        // Server freshness is informational in addition to the native collector details.
+        var serverDetail = Assert.Single(snapshot.InformationalChecks!, row => row.CheckId == "SYS-001");
+        Assert.Equal("NATIVE-REPLAY-" + platform, serverDetail.Subject.Name);
+        Assert.Equal(ids.Length + 1, snapshot.InformationalChecks!.Count);
+        Assert.Contains("SYS-001", file.Text, StringComparison.Ordinal);
         Assert.DoesNotContain(snapshot.Coverage.Rows, row => row.CheckId.StartsWith(other, StringComparison.Ordinal));
         Assert.NotEmpty(file.Text);
         Assert.DoesNotContain("<script", file.Text, StringComparison.OrdinalIgnoreCase);

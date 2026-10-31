@@ -73,7 +73,7 @@ public sealed class ReportApiTests(PostgresFixture postgres) : IAsyncLifetime
 
     private async Task<StaffClient.Answer> CreateReportAsync(string org, string start, string end) =>
         await _admin.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = start, periodEnd = end, format = "html" });
+            new { periodStart = start, periodEnd = end, format = "html", kind = "weekly" });
 
     [Fact]
     public async Task Weekly_report_is_generated_on_monday_and_delivered_with_the_contract_headers()
@@ -137,7 +137,7 @@ public sealed class ReportApiTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal((HttpStatusCode.Accepted, reportId, "ready"),
             (repeat.Status, repeat.Body.GetProperty("id").GetString(), repeat.Body.GetProperty("state").GetString()));
         var forbidden = await reader.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = "2026-10-04T22:00:00Z", periodEnd = "2026-10-11T22:00:00Z", format = "html" });
+            new { periodStart = "2026-10-04T22:00:00Z", periodEnd = "2026-10-11T22:00:00Z", format = "html", kind = "weekly" });
         Assert.Equal(ProblemCodes.Forbidden, forbidden.Code);
 
         var snapshot = await SnapshotAsync(org, reportId);

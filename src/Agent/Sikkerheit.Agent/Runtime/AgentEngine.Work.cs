@@ -18,12 +18,22 @@ public sealed partial class AgentEngine
 
     private async Task RunActiveAsync(CancellationToken ct)
     {
-        if (CheckInDue(Now) && !await CheckInAsync(ct).ConfigureAwait(false))
+        var localVerification = LocalVerificationPending()
+            && (_s.State.GetTime(StateKeys.ConfigurationRetryAfter) is not { } retry || Now >= retry);
+        var checkedIn = false;
+        if ((CheckInDue(Now) || localVerification) && !(checkedIn = await CheckInAsync(ct).ConfigureAwait(false)))
         {
             if (_position.State != AgentState.Active)
             {
                 return;
             }
+        }
+        if (localVerification && checkedIn) CompleteLocalVerification();
+        if (localVerification && checkedIn && _position.State == AgentState.Active
+            && !_s.State.GetBool(StateKeys.ConfigRejected) && _configuration is not null
+            && _s.Runner.AbandonedCount < CollectorRunner.AbandonedLimit)
+        {
+            await RunScanWithStatusAsync(ct).ConfigureAwait(false);
         }
         if (_position.State == AgentState.Active)
         {
@@ -157,8 +167,9 @@ public sealed partial class AgentEngine
         ResetBackoff(AgentOperation.CheckIn);
         var error = "the body is not JSON";
         AgentConfiguration? configuration = null;
+        var implemented = Sikkerheit.Contracts.AgentPlatforms.Checks(_s.Platform).ToHashSet(StringComparer.Ordinal);
         if (result.Body is { } json && _s.Configurations.TryParse(json, out configuration, out error) &&
-            configuration!.ActiveCheckIds.All(id => Sikkerheit.Contracts.AgentPlatforms.Owns(_s.Platform, id)))
+            configuration!.ActiveCheckIds.All(implemented.Contains))
         {
             _configuration = configuration;
             _s.State.Set(StateKeys.Configuration, json.GetRawText());
@@ -206,6 +217,7 @@ public sealed partial class AgentEngine
                 return;
             }
             var result = await _s.Api.SubmitScanAsync(batch.ScanId, batch.Body, _token!, Now, ct).ConfigureAwait(false);
+            if (HoldUnacknowledgedSchemaBatch(batch, result)) return;
             if (result.IsSuccess)
             {
                 if (result.Body is { } receipt && !_s.Api.Matches("ScanReceipt", receipt))
@@ -213,6 +225,7 @@ public sealed partial class AgentEngine
                     _log.LogWarning("The receipt does not match the ScanReceipt schema; the batch is considered accepted");
                 }
                 Buffer.Remove(batch.ScanId);
+                _s.State.SetBool(StateKeys.DeliverySchemaBlocked, false);
                 sent++;
                 _checkInPassedSinceServerError = true;
                 ResetBackoff(AgentOperation.SubmitScan);
@@ -322,7 +335,7 @@ public sealed partial class AgentEngine
         {
             return;
         }
-        await RunScanAsync(ct).ConfigureAwait(false);
+        await RunScanWithStatusAsync(ct).ConfigureAwait(false);
     }
 
     private async Task RunScanAsync(CancellationToken ct)

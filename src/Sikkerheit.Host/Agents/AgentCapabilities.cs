@@ -43,7 +43,10 @@ public static class AgentCapabilities
         var supported = Supported(device, schemaVersion).ToHashSet(StringComparer.Ordinal);
         value["activeCheckIds"] = new JsonArray(wanted.Where(supported.Contains).Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
         if (schemaVersion >= 2)
-            value["unsupportedCheckIds"] = new JsonArray(wanted.Where(x => !supported.Contains(x)).Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
+            // Published v2 binaries have a closed embedded enum even for this descriptive field.
+            // Do not send a newly introduced ID to an agent which cannot parse it. The full policy
+            // and policy-minus-capabilities coverage remain authoritative on the server/backoffice.
+            value["unsupportedCheckIds"] = new JsonArray();
         return value;
     }
 }

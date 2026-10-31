@@ -21,6 +21,7 @@ internal sealed class WindowsSecurityFactsReader : IWindowsSecurityFactsReader
         "WIN-022" => DeviceGuard(),
         "WIN-023" => LegacyServices(),
         "WIN-024" => FirewallManagementFacts.Read(),
+        "WIN-025" => CredentialProtectionFacts.Read(),
         _ => throw new CollectorException(ReasonCodes.Unsupported, "Unknown security check"),
     };
 

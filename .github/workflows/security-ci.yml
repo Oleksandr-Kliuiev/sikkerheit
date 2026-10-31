@@ -1,0 +1,76 @@
+name: security-ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-scanners:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+      - name: Offline boundary and report tests
+        run: python -I -m unittest discover -s tools/security_ci/tests
+      - name: Verify public scanner releases (no scanner execution)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -I tools/security_ci/run.py prepare --output "$RUNNER_TEMP/sikkerheit-ci-context"
+      - name: Build pinned scanner image without source or credentials
+        run: python -I tools/security_ci/run.py build --context "$RUNNER_TEMP/sikkerheit-ci-context" --output "$RUNNER_TEMP/sikkerheit-ci-build"
+      - name: Acquire public database without source or credentials
+        run: python -I tools/security_ci/run.py database --image-record "$RUNNER_TEMP/sikkerheit-ci-build/image.json" --cache "$RUNNER_TEMP/sikkerheit-ci-database" --work "$RUNNER_TEMP/sikkerheit-ci-db-execution"
+      - name: Scan private snapshots without network access
+        run: >-
+          python -I tools/security_ci/run.py scan --root "$GITHUB_WORKSPACE"
+          --image-record "$RUNNER_TEMP/sikkerheit-ci-build/image.json"
+          --cache "$RUNNER_TEMP/sikkerheit-ci-database"
+          --work "$RUNNER_TEMP/sikkerheit-ci-scan"
+          --output "$RUNNER_TEMP/sikkerheit-ci-facts"
+      - name: Minimized facts only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: security-ci-facts
+          path: |
+            ${{ runner.temp }}/sikkerheit-ci-facts/summary.json
+            ${{ runner.temp }}/sikkerheit-ci-facts/provenance.json
+            ${{ runner.temp }}/sikkerheit-ci-facts/dependencies.cdx.json
+            ${{ runner.temp }}/sikkerheit-ci-facts/worktree.json
+            ${{ runner.temp }}/sikkerheit-ci-facts/git-history.json
+            ${{ runner.temp }}/sikkerheit-ci-facts/config.json
+            ${{ runner.temp }}/sikkerheit-ci-facts/sbom.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Build the exact frozen Host candidate (no deployment)
+        run: python -I tools/security_ci/run.py build-candidate --snapshot "$RUNNER_TEMP/sikkerheit-ci-scan/source" --output "$RUNNER_TEMP/sikkerheit-ci-host-build"
+      - name: Scan the exact Host image archive offline
+        run: >-
+          python -I tools/security_ci/run.py scan-image --candidate-image from-record
+          --candidate-record "$RUNNER_TEMP/sikkerheit-ci-host-build/candidate.json"
+          --image-record "$RUNNER_TEMP/sikkerheit-ci-build/image.json"
+          --cache "$RUNNER_TEMP/sikkerheit-ci-database"
+          --work "$RUNNER_TEMP/sikkerheit-ci-host-scan"
+          --output "$RUNNER_TEMP/sikkerheit-ci-host-facts"
+      - name: Minimized image facts only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: security-ci-host-facts
+          path: |
+            ${{ runner.temp }}/sikkerheit-ci-host-facts/summary.json
+            ${{ runner.temp }}/sikkerheit-ci-host-facts/provenance.json
+            ${{ runner.temp }}/sikkerheit-ci-host-facts/image.json
+            ${{ runner.temp }}/sikkerheit-ci-host-build/candidate.json
+          if-no-files-found: ignore
+          retention-days: 7

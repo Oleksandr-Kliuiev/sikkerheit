@@ -67,6 +67,12 @@ def cloud_evidence(obj, integer, enum, boolean, nullable, string, array, time):
 
 
 def parameters(obj, integer, boolean, string, array, enum, nullable, time):
+    kev = obj({'sourceUrl': {'const': 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json'},
+        'catalogVersion': string(10, pattern=r'^[0-9]{4}\.[0-9]{2}\.[0-9]{2}$'),
+        'dateReleased': time, 'retrievedAt': time, 'sha256': string(64, pattern=r'^[a-f0-9]{64}$'),
+        'entries': array(obj({'id': string(32, pattern=r'^CVE-[0-9]{4}-[0-9]{4,19}$'),
+            'dateAdded': {'type': 'string', 'format': 'date'},
+            'ransomwareCampaignUse': enum('known', 'unknown'), 'forensicTriage': enum('yes', 'no', 'unknown')}), 500)})
     product = obj({'name': string(160), 'publisher': string(160),
         'architecture': enum('x64', 'x86', 'arm64', 'any'), 'latestVersion': nullable(string(80)),
         'cpe': nullable(string(512)), 'advisoriesComplete': boolean,
@@ -76,7 +82,7 @@ def parameters(obj, integer, boolean, string, array, enum, nullable, time):
             'exactVersion': nullable(string(80))}), 500)})
     return {
         'WIN-016': obj({'catalog': {**nullable(obj({'revision': string(80), 'publishedAt': time,
-            'products': array(product, 100)})), 'default': None}, 'maxCatalogAgeDays': integer(1, maximum=30, default=7)},
+            'products': array(product, 100), 'kev': nullable(kev)}, ['revision', 'publishedAt', 'products'])), 'default': None}, 'maxCatalogAgeDays': integer(1, maximum=30, default=7)},
             ['catalog', 'maxCatalogAgeDays']),
         'WIN-017': obj({**{k: {**boolean, 'default': True} for k in ['requireTamperProtection',
             'requireCloudProtection', 'requireBlockAtFirstSeen', 'requirePuaProtection']},

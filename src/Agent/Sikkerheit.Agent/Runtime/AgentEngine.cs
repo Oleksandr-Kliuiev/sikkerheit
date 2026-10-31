@@ -94,7 +94,8 @@ public sealed partial class AgentEngine
         if (json is not null)
         {
             using var document = JsonDocument.Parse(json);
-            if (_s.Configurations.TryParse(document.RootElement, out var stored, out _) && stored!.ActiveCheckIds.All(id => Sikkerheit.Contracts.AgentPlatforms.Owns(_s.Platform, id)))
+            var implemented = Sikkerheit.Contracts.AgentPlatforms.Checks(_s.Platform).ToHashSet(StringComparer.Ordinal);
+            if (_s.Configurations.TryParse(document.RootElement, out var stored, out _) && stored!.ActiveCheckIds.All(implemented.Contains))
             {
                 _configuration = stored;
             }
@@ -116,6 +117,7 @@ public sealed partial class AgentEngine
     {
         var now = Now;
         _s.State.SetTime(StateKeys.LastAliveAt, now);
+        if (_configuration is { } limits) Buffer.Trim(limits.MaxBufferBytes, limits.MaxBufferDays, now);
         PollKeyFile(now);
         if (_position.State == AgentState.Revoked)
         {
@@ -348,6 +350,8 @@ public sealed partial class AgentEngine
             return true;
         }
         var last = _s.State.GetTime(StateKeys.LastEnrollAttemptAt);
+        if (_s.Platform == "windows" && _s.State.Get(StateKeys.PendingApprovalId) is not null)
+            return last is null || now - last >= TimeSpan.FromMinutes(1);
         return last is null || now - last >= AgentLimits.DailyAttempt;
     }
 
@@ -357,10 +361,19 @@ public sealed partial class AgentEngine
         var key = LoadEnrollmentKey();
         if (key is null)
         {
-            _enrollNow = false;
-            _s.State.SetTime(StateKeys.LastEnrollAttemptAt, Now);
-            Apply(AgentStateMachine.On(_position, AgentEvent.EnrollmentKeyMissing));
+            if (_s.Platform == "windows") await RequestOrClaimPendingAsync(ct).ConfigureAwait(false);
+            else
+            {
+                _enrollNow = false;
+                _s.State.SetTime(StateKeys.LastEnrollAttemptAt, Now);
+                Apply(AgentStateMachine.On(_position, AgentEvent.EnrollmentKeyMissing));
+            }
             return;
+        }
+        if (_s.State.Get(StateKeys.PendingApprovalId) is not null)
+        {
+            _s.State.Set(StateKeys.PendingApprovalId, null);
+            _s.State.Set(StateKeys.PendingEnrollment, null);
         }
         var body = await PrepareEnrollmentAsync(ct).ConfigureAwait(false);
         if (body is null)
@@ -372,6 +385,7 @@ public sealed partial class AgentEngine
         {
             _s.State.Set(StateKeys.DeviceId, json.GetProperty("deviceId").GetString());
             _s.State.Set(StateKeys.PendingEnrollment, null);
+            _s.State.Set(StateKeys.PendingApprovalId, null);
             _s.State.Set(StateKeys.LastEnrollAttemptAt, null);
             _enrollNow = false;
             _challengeFailures = 0;

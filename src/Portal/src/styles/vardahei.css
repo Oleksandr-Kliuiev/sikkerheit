@@ -2314,3 +2314,78 @@ input[type='radio'] {
     width: auto;
   }
 }
+
+/* Download menu of a report: the button opens a popover with the choice of format */
+.download-caret {
+  width: 16px;
+  height: 16px;
+  transform: rotate(90deg);
+}
+
+.download-list {
+  position: fixed;
+  inset: auto;
+  width: var(--download-width, 320px);
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  left: var(--download-left, 16px);
+  top: var(--download-top, 16px);
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink-2);
+  box-shadow: var(--shadow-3);
+}
+
+.report-print-frame {
+  position: fixed;
+  width: 0;
+  height: 0;
+  border: 0;
+  visibility: hidden;
+}
+
+.download-list:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.download-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+}
+
+.button.download-option,
+button.download-option {
+  align-items: flex-start;
+  justify-content: flex-start;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.download-option:hover,
+.download-option:focus-visible {
+  background: var(--accent-soft);
+}
+
+.download-option-label {
+  font-weight: 650;
+}
+
+.download-option-hint {
+  color: var(--muted);
+  font-size: 13px;
+}

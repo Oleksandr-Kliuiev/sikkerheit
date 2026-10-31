@@ -12,6 +12,15 @@ public sealed class FindingMachine(SikkerheitDb db, Guid organizationId, DateTim
     public void Apply(Finding? finding, Data.Assessment assessment, string cause, bool notApplicableBySource)
     {
         var result = assessment.AssessmentMode == "informational" ? null : assessment.Result;
+        if (result == "pass" && finding is { TechnicalState: "open" } && assessment.SourceBinding is { } binding
+            && finding.SourceBinding != binding)
+        {
+            // Keep the last confirmed fail's context through unknown attempts. A repeated pass in a
+            // different scope must not become a fix just because the previous unknown pointed to it.
+            assessment.Result = result = "unknown"; assessment.ReasonCode = "partial_data";
+            assessment.BasisSnapshot = M365Evaluator.Snapshot(assessment.CheckId, assessment.AssessmentMode,
+                assessment.EvaluatedPolicyVersion, RuleOutcome.Unknown("partial_data", ServiceControls.IsControl(assessment.CheckId) ? "service.scope_changed" : "domain.scope_changed"), assessment.ObservedAt);
+        }
         if (result is null)
         {
             // The check became informational or inactive by policy: the open finding leaves the queue.
@@ -32,6 +41,7 @@ public sealed class FindingMachine(SikkerheitDb db, Guid organizationId, DateTim
                         CheckId = assessment.CheckId, TechnicalState = "open", WorkflowState = "new",
                         AssessmentResult = "fail", Severity = assessment.Severity!, Quality = "fresh_fail",
                         LatestAssessmentId = assessment.Id, LatestObservedAt = assessment.ObservedAt, OpenedAt = now,
+                        SourceBinding = assessment.SourceBinding,
                     };
                     db.Findings.Add(finding);
                     Event(finding, "opened", cause, assessment.Id);
@@ -44,6 +54,7 @@ public sealed class FindingMachine(SikkerheitDb db, Guid organizationId, DateTim
                     }
                     Touch(finding, assessment, "fresh_fail");
                     finding.Severity = assessment.Severity!;
+                    finding.SourceBinding = assessment.SourceBinding;
                 }
                 else
                 {
@@ -52,6 +63,7 @@ public sealed class FindingMachine(SikkerheitDb db, Guid organizationId, DateTim
                     finding.TechnicalState = "open";
                     finding.ResolvedAt = null;
                     finding.Severity = assessment.Severity!;
+                    finding.SourceBinding = assessment.SourceBinding;
                     if (!decisionActive)
                     {
                         finding.WorkflowState = "new";

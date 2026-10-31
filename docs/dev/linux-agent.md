@@ -1,5 +1,7 @@
 # Linux-агент и лаборатория hermes
 
+Пользовательская карточка и фирменный значок — [клиентский интерфейс](agent-desktop-ui.md), GTK3/StatusNotifierItem; опциональный `--desktop` при упаковке DEB. Headless/default пакет сохраняет прежний служебный состав.
+
 Рабочая версия исходников — 0.3.3. Замороженный Development Package 0.3.2 не пересобирается.
 
 Linux использует общий движок агента: signed enrollment с отдельным доменом подписи `sikkerheit-linux-enroll-v1`, сессии, конфигурацию v2, SQLite FIFO, идемпотентную доставку и обработку отзыва. Платформа записывается при регистрации и не меняется при повторном enrollment. Linux не использует v1-конфигурацию. Серверная миграция `0009_linux_devices.sql` расширяет только ограничение платформы; исторические миграции не меняются.
@@ -27,9 +29,13 @@ Linux использует общий движок агента: signed enrollme
 
 LIN-001/002/007/008 допускают assessed; остальные только informational. По умолчанию Linux не активирован в существующих политиках. В портале есть отдельный Linux preset, редактор, platform coverage и раздел отчёта. Неизвестные значения не превращаются в pass.
 
+## Граница поддержки и сохранность конфигурации
+
+Подтверждён только указанный Pop!_OS 24.04 x64 стенд; другие версии и ARM64 не считать поддержанными до нативной квалификации. При обновлении текущий DEB может заменить изменённый `appsettings.json`, в том числе proxy. Изолированный эксперимент dpkg показал, что исключение файла из следующего пакета само по себе удаляет его, а перевод в conffile без явной обработки конфликта может остановить автоматическое обновление. Результаты и открытая миграция — [протокол](../reports/2026-10-28-linux-package-config-migration.md). Обновление существующих устройств до исправления и lifecycle-теста не квалифицировано.
+
 ## Установка и ключи
 
-Сборка: `dotnet publish src/Agent/Sikkerheit.Agent -c Release -r linux-x64 --self-contained true -p:Version=0.3.3 -o <publish>`. DEB собирается на Linux: `python3 -I tools/linux/build_deb.py --publish <publish> --output <new-output> --architecture amd64 --origin https://agent.sikkerheit.vardahei.tech/`. Скрипт сверяет ELF64/архитектуру и версию бинарника из deps.json с версией DEB, затем только собирает пакет; установка отдельно через `dpkg --install`.
+Сборка: `dotnet publish src/Agent/Sikkerheit.Agent -c Release -r linux-x64 --self-contained true -p:Version=<version> -o <publish>`. DEB собирается на Linux: `python3 -I tools/linux/build_deb.py --publish <publish> --output <new-output> --version <version> --architecture amd64 --origin https://agent.sikkerheit.vardahei.tech/`. Версию необходимо задать явно и сопоставить с установленной: при сборке версия устройства не проверяется. Скрипт сверяет ELF64/архитектуру и версию бинарника из deps.json с версией DEB, затем только собирает пакет; установка отдельно через `dpkg --install`.
 
 Путь программы — `/opt/sikkerheit/agent`, данных — `/var/lib/sikkerheit-agent` (root:root 0700, файлы 0600). После установки systemd включает и запускает `sikkerheit-agent.service` от root; Restart=on-failure с задержкой 60 секунд. Для lsblk видна настоящая /dev; `DevicePolicy=closed` и `DeviceAllow=block-* r` разрешают чтение block devices и запрещают их запись. Стандартные псевдоустройства сохраняются; [семантика systemd](https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html#DevicePolicy=auto%7Cclosed%7Cstrict). Core dumps отключены. Разрешены только фиксированные read-only команды. Нет shell-команд, исправления ОС, установки CA или повышения прав дочерним сборщиком.
 

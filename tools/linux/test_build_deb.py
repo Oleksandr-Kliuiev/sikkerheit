@@ -2,6 +2,8 @@
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -20,6 +22,13 @@ class PackageRefusals(unittest.TestCase):
         self.assertFalse((self.root/'output').exists())
     def test_wrong_native_architecture(self):self.refused(architecture='arm64')
     def test_package_cannot_hide_a_different_binary_version(self):self.refused(version='0.3.4')
+    def test_cli_requires_explicit_version_before_packaging(self):
+        result=subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('build_deb.py')),
+            '--publish',str(self.publish),'--output',str(self.root/'output'),
+            '--architecture','amd64','--origin','https://example.invalid/'],capture_output=True,text=True)
+        self.assertEqual(2,result.returncode)
+        self.assertIn('--version',result.stderr)
+        self.assertFalse((self.root/'output').exists())
     def test_credentials_cannot_be_embedded_in_origin(self):self.refused(origin='https://name:secret@example.invalid/')
     def test_windows_or_truncated_payload_refused(self):
         (self.publish/'Sikkerheit.Agent').write_bytes(b'MZ');self.refused()

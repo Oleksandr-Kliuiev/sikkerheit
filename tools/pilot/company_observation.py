@@ -9,15 +9,18 @@ import sys
 import time
 
 from company_deployment import ROOT,SSH,private
+from company_observation_expectation import load_expectation, scope_issues
 
 WORK=ROOT/'.dev/company-pilot-four-stage-20261022'
+_AUTO=object()
 
 
-def issues(state):
+def issues(state, expectation=_AUTO):
+    if expectation is _AUTO:expectation=load_expectation()
     now=datetime.fromisoformat(state['capturedAt']);problems=[]
     if state['ready']!=200:problems.append('portal_unready')
     if state['runtime']['jobsEnabled']!='true' or state['runtime']['schedulerEnabled']!='true':problems.append('observation_not_running')
-    if state['m365AssessedRows'] or state['m365Modes']!={'M365-00'+str(i):'informational' for i in range(1,7)}:problems.append('assessment_scope_changed')
+    problems.extend(scope_issues(state, expectation))
     if state['m365DuplicateObservations']:problems.append('duplicate_observations')
     if state['backup'].get('state')!='verified' or now-datetime.fromisoformat(state['backup']['at'])>timedelta(hours=26):problems.append('backup_unhealthy')
     backup_service=state.get('backupService') or {}

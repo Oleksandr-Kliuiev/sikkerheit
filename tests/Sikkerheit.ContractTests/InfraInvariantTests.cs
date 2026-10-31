@@ -130,7 +130,7 @@ public sealed class InfraInvariantTests(PostgresFixture postgres)
             async (factory, admin) =>
             {
                 var created = await admin.PostAsync($"/api/v1/organizations/{org}/reports",
-                    new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html" }, "Report");
+                    new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
                 report = created.Body.GetProperty("id").GetString();
                 await RunJobsAsync(factory);
             }, (10, 13, 10));

@@ -82,7 +82,7 @@ public sealed class LifecycleJobTests(PostgresFixture postgres) : IAsyncLifetime
         var org = await CollectedOrganizationAsync();
         await MoveToAsync(2026, 10, 12, 9);
         var report = await _admin.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html" }, "Report");
+            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
         await RunJobsAsync();
 
         var key = Guid.NewGuid();
@@ -131,7 +131,7 @@ public sealed class LifecycleJobTests(PostgresFixture postgres) : IAsyncLifetime
         var org = await CollectedOrganizationAsync();
         await MoveToAsync(2026, 10, 12, 9);
         await _admin.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html" }, "Report");
+            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
         await RunJobsAsync();
         Assert.Equal("disabled", (await LifecycleAsync(org, "disable")).Body.GetProperty("status").GetString());
         Assert.Equal(ProblemCodes.LifecycleTransitionForbidden, (await LifecycleAsync(org, "schedule_deletion")).Code);

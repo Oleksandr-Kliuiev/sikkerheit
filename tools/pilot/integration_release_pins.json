@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "originalQualifiedImage": "sha256:7765c883e7a5f43c85e9b3faaa0590707a804bb8c476cd7c803833cc252fa4c4",
+  "migrationInventory": [
+    {
+      "name": "0001_p1_core.sql",
+      "sha256": "b6f411a2431787f1107b97469bf2d121e9c1ce2341d76a9e7409d61a16dcd854"
+    },
+    {
+      "name": "0002_p2_agents.sql",
+      "sha256": "45213c85c7ebb4e65e28f97f80a3389ca97b0ec44b64ea6c676c976dd6d352a8"
+    },
+    {
+      "name": "0003_graph_coordination.sql",
+      "sha256": "74deb55dff9d2eeece8b5652d6a5391efa65d9f460d509733862f61cc389f702"
+    },
+    {
+      "name": "0004_policy_templates.sql",
+      "sha256": "4ebe05b19975aace7897ba5f9fb926ec4ecdd3577aacaa3c63f781d9ee491d0b"
+    },
+    {
+      "name": "0005_macos_devices.sql",
+      "sha256": "42255c32fdc9b772d34a05610c8c53bdc09b515c665f94fcf285aeba8975fc2f"
+    },
+    {
+      "name": "0006_atera_ticket_delivery.sql",
+      "sha256": "564f8a100a9ee5fe7c3082cad643f3b045ef5de730e3906c7d3afd754d80b56b"
+    },
+    {
+      "name": "0007_organization_subject.sql",
+      "sha256": "a9e53c0c8a8dca40cb9bc3f35f5c114527a95fb5de080d7741d3c5d76e3f3b94"
+    },
+    {
+      "name": "0008_agent_capabilities.sql",
+      "sha256": "3965dd5a38912c1f6e3863b993511ce55a8e51203ac30ebbd5c5fcdffab0398f"
+    },
+    {
+      "name": "0009_linux_devices.sql",
+      "sha256": "7bc39665293cec17424fe272d92b29b17cc204f9df0dd3684e9e0349a1453dbe"
+    },
+    {
+      "name": "0010_portal_overview.sql",
+      "sha256": "83848cdf8d59dc676945336cfa2718a146e3295fb09525a56b6b71650b09adce"
+    },
+    {
+      "name": "0011_monthly_report.sql",
+      "sha256": "91ec54b3858f1984a5b78de3e2424871364f3e6a8213d52f1f5af387412a3787"
+    },
+    {
+      "name": "0012_atera_inventory.sql",
+      "sha256": "a9e290b756d0f02acfbd164462baf2b46d84f5613a0a50ed82c8f598a746db78"
+    },
+    {
+      "name": "0013_finding_atera_link.sql",
+      "sha256": "38d239fba63ac80b3bfb965d4b9defb75b6a0bd3c17c38f3f5ca076bb584521c"
+    },
+    {
+      "name": "0014_patch_qualification.sql",
+      "sha256": "08d98cb68a1ab1ff72b44742710f58ae5515c5e6355bfe891d7eca62a950dbd1"
+    },
+    {
+      "name": "0015_pending_agent_registration.sql",
+      "sha256": "023ca44e1896b29e150d0977decec2afb9f3e7b1c154cf0ef9df80315c74432d"
+    },
+    {
+      "name": "0016_external_checks.sql",
+      "sha256": "101001cdbe98194121a71365c39d903fadb04d56ea5d63ab85cb43de768ea7ee"
+    },
+    {
+      "name": "0017_external_execution.sql",
+      "sha256": "f1e13d787151cf2fa936ddaf8faf4cea0e765678f24f5f75d0cb143d47d6a45f"
+    },
+    {
+      "name": "0018_external_cancellation.sql",
+      "sha256": "6f678f80cc7ec687ca7eb9baac1ca43d7b435a376400ef552a56bcc17344e312"
+    },
+    {
+      "name": "0019_domain_assessment.sql",
+      "sha256": "06302aeafd6c10431ec2b3cced43641e5f917ba9ea88ac1eccb855f861fa9d70"
+    },
+    {
+      "name": "0020_external_schedules.sql",
+      "sha256": "898dc834a80ce7523cb1086f38ac541661e41d75b69a2e35f81b49811e190b9a"
+    },
+    {
+      "name": "0021_external_transport.sql",
+      "sha256": "daa8043fef1255b4839fa66633617d7c0e452e9b99cdfc9b9fe055e159f30776"
+    },
+    {
+      "name": "0022_service_assessment.sql",
+      "sha256": "235122274bd7887393b048ae5901b639e3790fc362b2a87d2cfef12889e297b0"
+    }
+  ]
+}

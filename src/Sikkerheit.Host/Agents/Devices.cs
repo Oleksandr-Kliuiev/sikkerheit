@@ -10,7 +10,7 @@ public sealed record IdentityConflictDto(DateTimeOffset At, string Kind, string?
 public sealed record DeviceDto(
     Guid Id, string DisplayName, string Status, bool Dormant, string IdentityState, IdentityConflictDto? IdentityConflict,
     string ClockStatus, string KeyProtection, string? AgentVersion, DateTimeOffset EnrolledAt, DateTimeOffset? LastSeenAt,
-    DateTimeOffset? LastFullScanAt, Guid? EnrollmentKeyId, string Platform = "windows")
+    DateTimeOffset? LastFullScanAt, Guid? EnrollmentKeyId, string Platform = "windows", AteraInventoryDevice? Atera = null)
 {
     public static DeviceDto From(Device d, DateTimeOffset now) => new(d.Id, d.DisplayName, d.Status, Devices.IsDormant(d, now),
         d.IdentityState,
@@ -104,6 +104,11 @@ public static class Devices
             .Where(b => b.OrganizationId == org && b.DeviceId == deviceId && b.Sequence == sequence)
             .Select(b => (Guid?)b.Id).SingleOrDefaultAsync(ct);
     }
+
+    /// <summary>Operational review only consumes a full, accepted projection with consistent timestamps.</summary>
+    public static Task<bool> ProjectionUsableAsync(DbScope scope, Guid batchId, CancellationToken ct) =>
+        scope.Db.ScanBatches.AsNoTracking().AnyAsync(b => b.OrganizationId == scope.OrganizationId && b.Id == batchId
+            && b.IsFull && b.ReplacedProjection && !b.ClockInconsistent, ct);
 
     /// <summary>The policyVersion the batch was collected under.</summary>
     public static async Task<int> BatchPolicyVersionAsync(DbScope scope, Guid batchId, CancellationToken ct)

@@ -22,7 +22,7 @@
 
 | Роль | Область | Разрешения |
 | --- | --- | --- |
-| Admin | все клиенты | Всё, что может Technician; создание и жизненный цикл организаций, экспорт, журнал аудита; политика; подключение и отключение Microsoft 365; ключи регистрации агентов; имя и отзыв устройств, разбор конфликта идентичности (`resolveDeviceIdentity`); импорт и сверка каталога выпусков Windows (`importWindowsReleases`, `verifyWindowsReleaseMonth`); решения о риске (`decideFindingRisk`) |
+| Admin | все клиенты | Всё, что может Technician; создание и жизненный цикл организаций, экспорт, журнал аудита; политика; подключение и отключение Microsoft 365; ключи регистрации агентов; имя и отзыв устройств, разбор конфликта идентичности (`resolveDeviceIdentity`); импорт и сверка каталога выпусков Windows (`importWindowsReleases`, `verifyWindowsReleaseMonth`, `createPatchBranchAttestation`, `revokePatchBranchAttestation`, `createPatchEsuEvidence`, `revokePatchEsuEvidence`); решения о риске (`decideFindingRisk`) |
 | Technician | все клиенты | Просмотр; ответственный, срок и переходы `new` ↔ `in_progress`; внеплановый сбор Microsoft 365; повторная проверка устройства; формирование отчёта |
 | Reader | все клиенты | Только просмотр, включая скачивание отчётов |
 
@@ -160,9 +160,11 @@ Admin создаёт ключ в портале (`createEnrollmentKey`). Фор�
 - запись в каталог установки — только SYSTEM и администраторам, каталог данных доступен только SYSTEM;
 - ограничены время сбора, размеры пакета и буфера.
 
-Обновление выполняет только RMM (ADR-09): у агента нет самообновления, и сервер не может доставить код. Подписываются MSI, EXE и DLL агента; скрипт RMM перед `msiexec` проверяет подпись Authenticode и закреплённого издателя по subject (`06`, «Распространение агента через RMM»).
+Обновление выполняет только RMM (ADR-09): у агента нет самообновления, и сервер не может доставить код. Для внутреннего выпуска скрипт RMM перед `msiexec` проверяет утверждённые SHA-256, версию и архитектуру MSI в защищённом staging. Подпись MSI, EXE и собственных DLL необязательна; при `RequireAuthenticode` дополнительно проверяются Authenticode, timestamp и закреплённый издатель по subject (`06`, «Распространение агента через RMM»). HTTPS и штатные политики ОС сохраняются.
 
 ## Изоляция клиентов
+
+Опциональный Windows tray получает только публичный технический health snapshot из отдельного SYSTEM-owned каталога с чтением для Builtin Users (`02`, «Выполнение локальной проверки»). Он не получает identity/ключи/SQLite/evidence и не управляет службой. Handle-проверки owner/DACL/reparse/hard links, закрытый формат и сверка PID/свежести обязательны; ошибка даёт неизвестный статус. Права приватного каталога не расширяются. UI работает от вошедшего пользователя, без UAC и запуска от SYSTEM; просмотр/копирование диагностики не отправляет данные наружу.
 
 Область каждого запроса определяет сервер (`02`, «Разделение клиентов»). Запись клиентских данных возможна только в области одной организации, это обеспечивают RLS PostgreSQL и проверка в приложении. Чтение во всех организациях разрешено только закрытому перечню компонентов (`02`, «Разделение клиентов»): операциям сводки клиентов, общей очереди, недельной сводки и отчётов недели, планировщику, сводке Teams, выбору организаций к удалению и метрикам оповещений — всегда в транзакции READ ONLY. Файлы в Blob лежат под префиксом организации и выдаются только через сервис. Обработка задания работает в области организации задания.
 
@@ -226,9 +228,15 @@ Admin создаёт ключ в портале (`createEnrollmentKey`). Фор�
 | `finding` | Удаляется, когда удалено его последнее событие и он `resolved` |
 | `subject` | 12 месяцев после `retiredAt`, если на него не ссылаются сохраняемые записи |
 | `device` | 12 месяцев после отзыва и последнего события; до удаления организации |
+| `patch_esu_evidence` | История подтверждений и отзывов вместе с устройством; экспортируется и удаляется вместе с организацией |
+| `patch_branch_month` | Платформенная история сверок и отзывов каталога, без данных клиента; хранится с каталогом |
 | `device_presence` | 12 месяцев |
 | `revoked_installation` | 24 месяца после отзыва и, кроме того, пока у организации есть активный ключ регистрации: иначе отозванный офлайн-агент с сохранённым ключом зарегистрировался бы заново после удаления записи |
 | `scan_request` | 90 дней |
+| `external_run` | Минимизированные normalized facts и receipt — 90 суток от `createdAt`; raw scanner output API не принимает. Execution manifest удаляется cascade с run |
+| `external_budget` | Persistent минимизированные UTC hour counters — 90 суток от `windowStart`, без DNS names или содержимого запросов |
+| `external_asset`, `external_profile`, `external_scope`, `external_schedule` | До удаления организации; retirement/revocation сохраняют историю разрешения |
+| `atera_inventory_run` | 90 суток от `startedAt`; удаляется вместе с организацией |
 | `idempotency_record` | 7 суток |
 | `enrollment`, `agent_session` | 30 дней после истечения |
 | `agent_challenge` (погашенные nonce) | Сутки после истечения |
@@ -243,7 +251,9 @@ Admin создаёт ключ в портале (`createEnrollmentKey`). Фор�
 | Журналы сервиса (Log Analytics) | 90 дней |
 | Резервные копии БД (PITR) | 14 дней |
 
-Задание `retention_purge` выполняется ежедневно по каждой организации в её области. Оно удаляет данные в порядке `risk_decision` → `finding_event` → `assessment` → `finding` → `observation` → `collection_run` → `scan_batch` → `scan_request` → `subject` → `device_presence` → `device` → `revoked_installation` и пишет в аудит сводку `retention.purge_summary` с числом удалённых строк каждой сущности. Платформенные отметки `teams_digest` старше 90 дней удаляет планировщик. Клиентская политика сроков в P1–P2 не меняется.
+Снимки `atera_inventory_run` хранятся до 90 суток, экспортируются и удаляются вместе с организацией. API key Atera не входит в снимки, отчёты или журналы.
+
+Задание `retention_purge` выполняется ежедневно по каждой организации в её области. Оно удаляет данные в порядке `risk_decision` → `finding_event` → `assessment` → `finding` → `observation` → `collection_run` → `scan_batch` → `scan_request` → `atera_inventory_run` → `external_run` → `external_budget` → `subject` → `device_presence` → `device` → `revoked_installation` и пишет в аудит сводку `retention.purge_summary` с числом удалённых строк каждой сущности. Платформенные отметки `teams_digest` старше 90 дней удаляет планировщик. Клиентская политика сроков в P1–P2 не меняется.
 
 Сроки — предложение для пилота, а не универсальное юридическое требование. До подключения клиента договор обработки данных должен покрывать эту обработку: цели, роли сторон, субподрядчиков (Microsoft Azure), сроки и порядок удаления (вопрос 6 в `08`; GDPR, статьи 5 и 28). [Текст регламента](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng). Ресурсы размещаются в регионе Norway East (запасной — Sweden Central). Резервные копии хранятся в том же регионе, Application Insights и Log Analytics — в нём же. Выбор региона сам по себе соблюдение требований не подтверждает.
 
@@ -257,7 +267,11 @@ Admin создаёт ключ в портале (`createEnrollmentKey`). Фор�
 
 К машинным строкам, названиям и UPN применяется SAFE_TEXT как дополнительная мера; основная — контекстное экранирование при выводе. Отчёт строит шаблонизатор с автоматическим экранированием тела и атрибутов HTML; ссылки и URL из таких строк не строятся. Отчёт самодостаточен: без скриптов и внешних ресурсов, с print stylesheet; генератор не делает сетевых обращений. В портале такие поля выводятся только как текст React, `dangerouslySetInnerHTML` запрещён правилом линтера. Сводка в Teams использует только текстовые элементы Adaptive Card: недоверенные имена передаются элементами `TextRun`, в которых разметка Markdown не обрабатывается; единственная ссылка ведёт на очередь проблем портала, адреса из данных не строятся.
 
-`downloadReport` отвечает с заголовками `Content-Type: text/html; charset=utf-8`, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:` и `Cache-Control: private, no-store`. HTML отчёта дублирует политику элементом `<meta http-equiv="Content-Security-Policy">`; директиву `sandbox` браузер из `<meta>` не применяет, поэтому основная мера — заголовок. CSP портала: `default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`.
+`downloadReport` отвечает с `Content-Type: text/html; charset=utf-8` либо `text/csv; charset=utf-8` по `format`, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:` и `Cache-Control: private, no-store`. HTML дублирует политику элементом `<meta http-equiv="Content-Security-Policy">`; директиву `sandbox` браузер из `<meta>` не применяет, поэтому основная мера — заголовок. CSV — текстовая проекция сохранённого снимка, с BOM/разделителем `;`, экранированием и ведущим апострофом у потенциальных формул, включая пробелы перед `=`, `+`, `-`, `@` и начальные табуляцию/CR/LF (INV-258/259).
+
+`printReport` выдаёт те же байты готового HTML через отдельный same-origin документ с `Content-Disposition: inline`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer` и CSP `sandbox allow-same-origin allow-modals; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`. Разрешения same-origin/modals нужны родительскому порталу для вызова печати; скрипты, формы, top navigation и внешние ресурсы не разрешены. Каждый запрос печати проходит те же роли/область/ready и пишет `report.download` до выдачи. Снимок и существующий HTML не переписываются. Стили старых отчётов не зависят от версии CSP портала (INV-257).
+
+CSP портала: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`. Портал не разрешает встроенные стили. Печать использует `iframe.src` на `printReport`, без `srcdoc`, Blob или вставки недоверенного HTML в DOM портала. Отдельный ответ имеет свою политику, поэтому текущий CSS hash портала не блокирует immutable legacy отчёт.
 
 ## Угрозы и проверяемые меры
 
@@ -273,7 +287,7 @@ Admin создаёт ключ в портале (`createEnrollmentKey`). Фор�
 | Подмена или повтор пакета | Сессия устройства, идемпотентность по scanId, sequence | AT-13 |
 | Клон ПК | Признак машины, ключ TPM, identity_conflict, замена ключа только с подписью прежним ключом или по решению Admin, разбор без отзыва оригинала, оповещение о частом `device.sequence_resync` | AT-12 |
 | Выполнение команды через агента | Нет канала команд, строгая конфигурация, нет дочерних процессов | AT-15 |
-| Подмена обновления агента или откат на уязвимую версию | Подпись Authenticode, закреплённый издатель, утверждённые версия и SHA-256 MSI в задании RMM, поэтапный выпуск | AT-16 |
+| Подмена обновления агента или откат на уязвимую версию | Доверенный manifest, утверждённые версия/архитектура/SHA-256 MSI в задании RMM, HTTPS, SYSTEM-only staging, поэтапный выпуск; Authenticode необязателен | AT-16 |
 | Восстановление базы возвращает отозванный доступ или исполняет отменённое удаление | Журнал безопасности с отменой удаления и `revoked_installation`, повтор журнала, отсрочка запланированного удаления на 7 суток после восстановления (состоявшееся удаление повторяется сразу) | AT-11 |
 | Stored XSS и SSRF через строки | SAFE_TEXT, экранирование, CSP sandbox, без URL из строк | AT-07 |
 | Утечка через отчёт, экспорт или журнал | Выдача только через сервис, аудит выдачи, минимизация, редактирование журналов | AT-07, AT-09 |
@@ -308,3 +322,26 @@ Root systemd agent имеет фиксированные payload/data paths; gro
 P-256 private key хранится PKCS8 в root-only файле; enrollment защищён AES-GCM с отдельным root-only wrapping key. `keyProtection=software`: root может извлечь оба ключа, TPM/HSM/non-exportable не заявляются. Широкие права, повреждённый файл и существующая identity при Create не допускают тихой замены. При отзыве агент удаляет device/wrapping keys, при purge удаляются его известные данные. Raw `/etc/machine-id` используется только локально в installation-salted HMAC с Linux domain separation; его значение не передаётся и не журналируется.
 
 Linux transport требует HTTPS origin, обычное доверие сертификатам ОС и минимум TLS1.2; redirects и embedded credentials в origin/proxy отвергаются. Enrollment key не передаётся argv, в script substitution или вывод. Root/input для лабораторной установки предоставляется владельцем локально; пароль в чат не вводится. Перезагрузка выполняется только по отдельному разрешению после проверки системного SSH/Tailscale, network autoconnect, шифрования и возможности физического восстановления.
+
+
+### Данные клиентских страниц месячного отчёта
+
+Три клиентские страницы содержат счётчики аккаунтов, имена ПК и фактически записанное отображаемое имя ответственного; UPN, check IDs и timezone остаются в техническом приложении. Общий контакт из настройки Reports:Contact, без новой таблицы персональных контактов. Все строки экранируются, HTML статичен и выдаётся через тот же аудит/CSP download и print. Raw evidence90дней, история365суток; отсутствие/истечение данных отражается явно, оно не даёт положительного результата. Правила — `05`, «Месячный отчёт: разделы и правила», INV-273/276/277.
+
+## Разрешённые внешние проверки
+
+Независимые domain/service assets не требуют M365 tenant connection. Admin фиксирует canonical identity, immutable profile с SHA-256 engine/rules и scope с точными asset/profile revisions, сроком до 366 суток и ссылкой на согласование. Добавление объекта само по себе не разрешает сетевой запуск. Начальная API-операция `createExternalRun` только регистрирует ожидаемый operator report; managed execution требует отдельного server-owned registry и изолированного runner.
+
+Admin создаёт/выводит assets, создаёт profiles/scopes и отзывает scopes. Admin и Technician регистрируют runs и импортируют результаты; Reader только читает. Все изменения используют staff session/CSRF, активную организацию и transactional audit. Operator upload всегда получает `operator_provided`; SHA-256 подтверждает байты, но не достоверность измерения. Сырой output, пароли, request/response bodies, произвольные поля и заявленная scanner severity не принимаются.
+
+Полнота определяется exact expected set, observed/skipped/unsupported/error и проверенным временем. Дубликаты JSON keys/checks запрещены. Даже полный operator receipt не является автоматическим pass. При revoked/expired scope или retired asset новый импорт запрещён; побайтный повтор прежнего receipt возвращает прежнее подтверждение. Изменение запроса/результата с тем же ключом даёт conflict. Все семь таблиц, включая execution/budget/schedule, имеют FORCE RLS, organization-bound FK, входят в export/delete; normalized runs включены в ежедневный retention.
+
+Restore-replay переводит восстановленные неотозванные external scopes в необратимый quarantine: восстановление старой БД не восстанавливает разрешение проверки. Receipt прежнего результата сохраняется как история, новый импорт/запуск требует нового scope от Admin.
+
+External API имеет отдельные монотонные sliding windows и bounded cache: staff 240 reads/60 writes в минуту, organization 120 writes, instance 1200 requests, до 2048 buckets. Отказ до body/DB — 429 с Retry-After. Это предел одного web instance; горизонтальное масштабирование требует общего store. Network execution budgets задаются отдельно после квалификации runner.
+
+Managed provenance присваивается только после проверки server-approved profile и HMAC outputs того же execution context (organization/run/scope/asset/profile approval/job/lease/deadline). Qualification receipt и operator upload не могут назначить managed_runner. Persistent execution/organization budgets резервируются до I/O под свежим exact lease; expiry без recapture уже запрещает эффект. Retry не сбрасывает counters/deadline. В manifest сохраняются proofs/hashes/minimized counters, не raw DNS/HTTP bodies и не HMAC key. Терминальные failed/cancelled без доказательства сохраняются с null sourceKind, без фиктивного отрицательного результата.
+
+Managed execution отключён по умолчанию; API не принимает approvals, key, socket, command или qualification flag из create body. Новые mutations разрешены Admin/Technician и требуют staff CSRF. Cancellation marker необратим и проверяется перед каждым эффектом/final receipt; background monitor прекращает active caller I/O при revoke/disable/cancel/lease loss. Cancellation staff UUID хранится с execution до удаления run. Отдельная external admission lane ограничена глобально PostgreSQL и не расходует Graph/report worker slots.
+
+WIN-025 запрашивает у единственного проверенного системного LSA процесса только полное имя image и protection level через PROCESS_QUERY_LIMITED_INFORMATION. PROCESS_VM_READ, дамп памяти, изменение токена/привилегий и запись параметров не используются. PID, путь процесса и registry paths в evidence не передаются; сохраняются только режим LSA, nullable runtime flag и nullable параметр WDigest.

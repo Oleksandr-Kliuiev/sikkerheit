@@ -8,6 +8,7 @@ using Sikkerheit.Contracts;
 using Sikkerheit.Host.Agents;
 using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Data;
+using Sikkerheit.Host.ExternalChecks;
 using Sikkerheit.Host.Jobs;
 using Sikkerheit.Host.M365;
 using Sikkerheit.Host.Operations;
@@ -186,6 +187,7 @@ public static class OrganizationExports
             await TenantConnections.ExportAsync(scope, TableAsync, ct);
             await AssessmentData.ExportAsync(scope, TableAsync, ct);
             await AgentData.ExportAsync(scope, TableAsync, ct);
+            await ExternalData.ExportAsync(scope, TableAsync, ct);
             await ReportService.ExportAsync(scope, TableAsync, ct);
             await AuditLog.ExportAsync(scope, TableAsync, ct);
             var ready = await ReportService.ReadyAsync(scope, ct);

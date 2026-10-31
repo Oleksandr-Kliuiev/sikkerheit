@@ -31,6 +31,7 @@ public sealed class AgentLimits(TimeProvider clock)
     public const int PerServicePerMinute = 1200;
     public const int PerKeyPerHour = 20;
     public const int PerKeyPerDay = 200;
+    public const int PerAddressPendingPerHour = 120;
 
     private readonly ConcurrentDictionary<string, Queue<DateTimeOffset>> _windows = new(StringComparer.Ordinal);
 
@@ -47,6 +48,13 @@ public sealed class AgentLimits(TimeProvider clock)
     {
         Hit("key-hour:" + keyHash, PerKeyPerHour, TimeSpan.FromHours(1));
         Hit("key-day:" + keyHash, PerKeyPerDay, TimeSpan.FromDays(1));
+    }
+
+    /// <summary>Limits unsigned installation requests before they reach the approval queue.</summary>
+    public void HitPendingRegistration(HttpContext http)
+    {
+        var address = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        Hit("pending-hour:" + address, PerAddressPendingPerHour, TimeSpan.FromHours(1));
     }
 
     private void Hit(string bucket, int limit, TimeSpan window)

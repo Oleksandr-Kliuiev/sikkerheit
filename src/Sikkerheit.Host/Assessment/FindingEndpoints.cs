@@ -18,7 +18,7 @@ public sealed record FindingDto(
     Guid Id, Guid OrganizationId, string CheckId, SubjectDto Subject, string TechnicalState, string WorkflowState,
     string AssessmentResult, string Freshness, string Severity, int Revision, string Title, string Recommendation,
     DateTimeOffset OpenedAt, DateTimeOffset LatestObservedAt, Guid? AssigneeId, DateTimeOffset? DueAt,
-    string? WorkflowReason, DateTimeOffset? ReviewAt, Guid? WorkflowDecidedBy);
+    string? WorkflowReason, DateTimeOffset? ReviewAt, Guid? WorkflowDecidedBy, AteraFindingLink? AteraTicket = null);
 
 public sealed record FindingEventDto(Guid Id, DateTimeOffset OccurredAt, string EventType, string Cause, Guid? AssessmentId,
     Guid? ActorId, string? FromWorkflowState, string? ToWorkflowState);
@@ -50,6 +50,7 @@ public static class FindingEndpoints
         org.MapGet("/findings", List).RequireStaff(StaffRoles.All);
         org.MapGet("/findings/{findingId:guid}", Get).RequireStaff(StaffRoles.All);
         org.MapPatch("/findings/{findingId:guid}", Patch).RequireStaff(StaffRoles.Work);
+        org.MapPost("/findings/{findingId:guid}/atera-link", FindingAteraLink.Change).RequireStaff(StaffRoles.Work);
         org.MapPost("/findings/{findingId:guid}/risk-decisions", Decide).RequireStaff(StaffRoles.AdminOnly);
         org.MapGet("/findings/{findingId:guid}/events", Events).RequireStaff(StaffRoles.All);
         org.MapGet("/assessments", Assessments).RequireStaff(StaffRoles.All);
@@ -229,7 +230,8 @@ public static class FindingEndpoints
         f.assessment_result, (coalesce(f.latest_observed_at, f.opened_at) > @now - make_interval(hours =>
             (l.windows ->> f.check_id)::int)) as fresh,
         f.severity, f.revision, f.opened_at, coalesce(f.latest_observed_at, f.opened_at) as latest_observed_at, f.assignee_id,
-        f.due_at, f.workflow_reason, f.review_at, f.workflow_decided_by
+        f.due_at, f.workflow_reason, f.review_at, f.workflow_decided_by,
+        f.atera_ticket_url, f.atera_ticket_linked_at, f.atera_ticket_linked_by
         """;
 
     private static FindingDto Read(NpgsqlDataReader reader, string language)
@@ -246,7 +248,9 @@ public static class FindingEndpoints
             reader.GetBoolean(reader.GetOrdinal("fresh")) ? "fresh" : "stale", Text("severity")!,
             reader.GetInt32(reader.GetOrdinal("revision")), Texts.Title(checkId, language), Texts.Recommendation(checkId, language),
             Time("opened_at")!.Value, Time("latest_observed_at")!.Value, Id("assignee_id"), Time("due_at"),
-            Text("workflow_reason"), Time("review_at"), Id("workflow_decided_by"));
+            Text("workflow_reason"), Time("review_at"), Id("workflow_decided_by"),
+            Text("atera_ticket_url") is { } url ? new AteraFindingLink(url, Time("atera_ticket_linked_at")!.Value,
+                Id("atera_ticket_linked_by")!.Value) : null);
     }
 
     private static async Task<FindingDto> LoadAsync(DbScope scope, HttpContext http, TimeProvider clock, Guid findingId,
@@ -446,7 +450,7 @@ public static class FindingEndpoints
         TimeProvider clock, string? cursor, string? limit, string? subjectType, string? subjectKey, string? checkId,
         string? scope, CancellationToken ct)
     {
-        if (subjectType is not (null or "tenant" or "user" or "device" or "volume") || scope is not (null or "current" or "all")
+        if (subjectType is not null && !Catalog.Checks.Any(check => check.SubjectType == subjectType) || scope is not (null or "current" or "all")
             || (checkId is not null && Catalog.Checks.All(c => c.CheckId != checkId)))
         {
             throw new ApiProblemException(ProblemCodes.SchemaViolation, "unknown filter value");
@@ -505,7 +509,8 @@ public static class FindingEndpoints
                     reader.IsDBNull(13) ? null : reader.GetString(13), reader.GetBoolean(21) ? "fresh" : "stale",
                     reader.IsDBNull(14) ? null : reader.GetString(14), reader.GetFieldValue<DateTimeOffset>(15),
                     reader.GetFieldValue<DateTimeOffset>(16), evidence, reader.GetString(18),
-                    Texts.Explanation(reader.GetString(19), language)), reader.GetFieldValue<DateTimeOffset>(20)));
+                    reader.GetString(11) == "informational" ? Texts.InformationalExplanation(reader.GetString(19), language)
+                        : Texts.Explanation(reader.GetString(19), language)), reader.GetFieldValue<DateTimeOffset>(20)));
             }
         }
         string? next = null;

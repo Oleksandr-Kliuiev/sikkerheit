@@ -5,12 +5,13 @@ public sealed class JobExecutionOptions
 {
     public int CollectionConcurrency { get; init; } = 8;
     public int MaintenanceConcurrency { get; init; } = 2;
+    public int ExternalConcurrency { get; init; } = 2;
 
     public void Validate()
     {
-        if (CollectionConcurrency is < 1 or > 8 || MaintenanceConcurrency is < 1 or > 8)
+        if (CollectionConcurrency is < 1 or > 8 || MaintenanceConcurrency is < 1 or > 8 || ExternalConcurrency is < 1 or > 4)
         {
-            throw new InvalidOperationException("Jobs:CollectionConcurrency and Jobs:MaintenanceConcurrency must be between 1 and 8");
+            throw new InvalidOperationException("Collection/maintenance concurrency must be 1–8; external concurrency must be 1–4");
         }
     }
 }

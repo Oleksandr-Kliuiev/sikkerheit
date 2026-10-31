@@ -23,6 +23,8 @@ WIN-012…014 реализованы ранее; текущая работа д�
 
 ## Источники версий и CVE
 
+Дополнение2026-10-25: [локальное сопоставление installed inventory с reviewed catalog](software-version-audit.md). Общий `SoftwareProductMatching.cs` используется WIN-016 и локальным SoftwareProbe; отдельный приватный отчёт показывает программу/версию/причину unknown и предложения обновления. Свежие feeds автоматически не запрашиваются.
+
 Предлагается NVD CVE API 2.0 для известных уязвимостей и официальные стабильные vendor feeds для версий: Chrome VersionHistory, Microsoft Edge enterprise updates, Mozilla Product Details. Начальный набор — Chrome/Edge/Firefox. Не использовать неофициальные агрегаторы, подбор CPE по похожему имени и строковое сравнение версий.
 
 `tools/atera/software_catalog.py` работает без новых библиотек. Сначала проверить mapping по реальному inventory; example — заготовка, а не принятая политика. `architecture=any` — осознанное сопоставление владельцем для продукта, не определение архитектуры агентом. Chrome/Edge feed здесь относится к Windows x64 Stable; Firefox — обычный release, не ESR. Иные архитектуры/каналы требуют отдельного подтверждения или latestVersion=null. На ARM64 uninstall view не доказывает x64/ARM64; факт остаётся unknown.

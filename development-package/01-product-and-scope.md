@@ -23,7 +23,7 @@ Sikkerheit — внутренний сервис IT-компании для ре
 Основной сценарий P2 — Windows:
 
 1. Admin выпускает ключ регистрации организации.
-2. Техник распространяет подписанный MSI агента через RMM компании; скрипт RMM передаёт ключ файлом, доступным только SYSTEM.
+2. Техник распространяет утверждённый по версии и SHA-256 MSI агента через RMM компании; скрипт RMM передаёт ключ файлом, доступным только SYSTEM.
 3. Агент регистрируется, собирает факты раз в сутки и передаёт их серверу.
 4. Отклонения Windows попадают в ту же очередь и отчёт. Повторную проверку после исправления техник запрашивает из портала.
 
@@ -36,7 +36,7 @@ Sikkerheit — внутренний сервис IT-компании для ре
 | Этап | Входит | Условие завершения |
 | --- | --- | --- |
 | P1 — платформа и Microsoft 365 | Портал на bokmål с переключением на nynorsk и английский; организации и политика; подключение Microsoft 365 и проверки M365-001…M365-006 (M365-007 отложена до отдельного решения); история и workflow; недельный HTML-отчёт; ежедневная сводка сотрудникам в Teams; экспорт и удаление; эксплуатация. Эксперименты по ходу разработки: SP-01 — доступ Graph на tenant компании и двух пробных tenant (Business Premium с Entra ID P1 и Business Standard без него), как только они доступны; SP-02 — каркас в Azure после доступа к подписке; SP-03 — база ценности по решению владельца. Данные клиентов до договоров обработки не читаются. Пилот на 3–5 клиентах (G1 — допуск пилота), затем подключение всех клиентов | Критерии пилота M365 выполнены (разделы «Плановые показатели» и «Экономика пилотов»); G2 — решение о подключении всех клиентов |
-| P2 — агент Windows | Эксперименты SP-04 и SP-05; служба агента, регистрация ключом организации, проверки WIN-001…WIN-011 и SYS-001…SYS-003; подписанный MSI; распространение через RMM. Пилот на 3–5 клиентах (20–40 ПК), затем все ПК клиентов | Критерии пилота Windows выполнены; G3 — решение о распространении |
+| P2 — агент Windows | Эксперименты SP-04 и SP-05; служба агента, регистрация ключом организации, проверки WIN-001…WIN-011 и SYS-001…SYS-003; внутренний MSI с закреплённым SHA-256; распространение через RMM. Пилот на 3–5 клиентах (20–40 ПК), затем все ПК клиентов | Критерии пилота Windows выполнены; G3 — решение о распространении |
 | P3 — дальнейшие расширения | Клиентский вход и рассылка отчётов, дополнительные источники и продукты, Windows 10 ARM64 и серверы | Спрос и стоимость сопровождения подтверждены пилотами |
 
 Агент P2 устанавливается на клиентские Windows 10 x64 и Windows 11 x64/ARM64 по матрице совместимости в `03`. Windows 10 включена, чтобы клиент видел устаревшую ОС: SYS-002 даёт для 22H2 fail, а оплаченный ESU оформляется решением о риске со сроком пересмотра. Windows 10 ARM64 и серверы — P3: MSI на них не устанавливается, а если агент всё же оказался на такой ОС, SYS-002 даёт unknown, а не fail.
@@ -57,12 +57,12 @@ Sikkerheit — внутренний сервис IT-компании для ре
 | FR-04 | Подключение Microsoft 365 через admin consent клиента для заранее указанного tenant, проверка подключения, видимое состояние и отключение | P1 | AT-03 | getTenantConnection, startTenantConsent, verifyTenantConnection, disconnectTenant |
 | FR-05 | Ежедневный и внеплановый сбор Microsoft 365 с явными возможностями модулей, частичными результатами и ходом запуска по модулям | P1 | AT-04, AT-10 | listCollectionRuns, requestCollection |
 | FR-06 | Оценки: четыре результата, отдельная свежесть, информационный режим и основание вывода | P1 | AT-05, AT-06 | listAssessments |
-| FR-07 | Стабильная история проблем с причиной каждого события; ответственный, срок и решение о риске без подмены технического результата | P1 | AT-06, AT-08 | listFindings, getFinding, patchFinding, decideFindingRisk, listFindingEvents |
-| FR-08 | Еженедельный HTML-отчёт на языке организации с покрытием, категориями изменений и неизменяемым снимком данных; отчёты недели и недельная сводка по всем клиентам | P1 | AT-01, AT-07 | listReports, createReport, downloadReport, listReportsAcrossOrganizations, getFindingWeeklySummary |
+| FR-07 | Стабильная история проблем с причиной каждого события; ответственный, срок и решение о риске без подмены технического результата | P1 | AT-06, AT-08 | listFindings, getFinding, patchFinding, changeFindingAteraLink, decideFindingRisk, listFindingEvents |
+| FR-08 | Еженедельный и ежемесячный HTML-отчёт на языке организации с покрытием, категориями изменений и неизменяемым снимком данных; отчёты недели и недельная сводка по всем клиентам | P1 | AT-01, AT-07 | listReports, createReport, downloadReport, printReport, listReportsAcrossOrganizations, getFindingWeeklySummary |
 | FR-09 | Общая очередь проблем всех клиентов и ежедневная сводка сотрудникам в канал Teams | P1 | AT-01, AT-10 | listFindingsAcrossOrganizations |
 | FR-10 | Сроки хранения и восстановление из резервной копии без возврата отозванного доступа | P1 | AT-09, AT-11 | процедура: RB-05, процедура: RB-07 |
-| FR-11 | Регистрация агента ключом организации, отдельный ключ каждого устройства, отзыв устройства и ключа, разбор конфликта идентичности | P2 | AT-12 | createEnrollmentKey, listEnrollmentKeys, revokeEnrollmentKey, createAgentChallenge, enrollAgent, createAgentSession, listDevices, updateDevice, revokeDevice, resolveDeviceIdentity |
-| FR-12 | Сбор фактов Windows без изменения системы, офлайн-буфер, повтор без дубликатов, повторная проверка по запросу и каталог выпусков Windows для уровня исправлений | P2 | AT-13, AT-14, AT-15 | agentCheckIn, submitScan, requestDeviceScan, listWindowsReleases, importWindowsReleases, verifyWindowsReleaseMonth |
+| FR-11 | Регистрация агента ключом организации либо через подтверждение заявки администратором, отдельный ключ каждого устройства, отзыв устройства и ключа, разбор конфликта идентичности | P2 | AT-12 | createEnrollmentKey, listEnrollmentKeys, revokeEnrollmentKey, createAgentChallenge, enrollAgent, requestPendingRegistration, claimPendingRegistration, listPendingRegistrations, approvePendingRegistration, createAgentSession, listDevices, getDeviceCheckReview, updateDevice, revokeDevice, resolveDeviceIdentity |
+| FR-12 | Сбор фактов Windows и явно разрешённых внешних объектов без изменения системы, офлайн-буфер, повтор без дубликатов, повторная проверка по запросу и каталог выпусков Windows для уровня исправлений | P2 | AT-13, AT-14, AT-15 | agentCheckIn, submitScan, requestDeviceScan, listWindowsReleases, importWindowsReleases, verifyWindowsReleaseMonth, createPatchBranchAttestation, revokePatchBranchAttestation, listPatchBranchAttestations, createPatchEsuEvidence, revokePatchEsuEvidence, listPatchEsuEvidence, listExternalAssets, getExternalAsset, createExternalAsset, retireExternalAsset, createExternalProfile, getExternalProfile, createExternalScope, getExternalScope, revokeExternalScope, createExternalRun, getExternalRun, importExternalOperatorReport, listExternalProfiles, listExternalScopes, listExternalRuns, getExternalManagedProfiles, createExternalManagedRun, getExternalExecution, cancelExternalRun, listExternalSchedules, createExternalSchedule, getExternalSchedule, disableExternalSchedule |
 | FR-13 | Подписанные версии агента, распространение через RMM, поэтапный выпуск и откат | P2 | AT-16 | процедура: RB-08, процедура: RB-09 |
 
 Колонка «Контракт» называет операции OpenAPI своего этапа (расширение `x-phase`) либо процедуру из раздела «Runbooks» в `07`. Сверх связей в таблице: AT-10 относится также к FR-08 (задания отчётов), AT-11 — к FR-11 (повторная регистрация после восстановления), AT-14 — к FR-06 в части правил Windows, AT-17 — к показателям NFR-04…NFR-06.
@@ -106,7 +106,7 @@ Sikkerheit — внутренний сервис IT-компании для ре
 Масштаб компании — около 40 организаций, около 400 ПК и обычно 5–50 пользователей Microsoft 365 у клиента. Проектирование и нагрузочные испытания используют расчётную модель с запасом в 2,5 раза:
 
 - 100 организаций, 1 000 устройств и 5 000 пользователей Microsoft 365;
-- один полный сбор агента в сутки и check-in каждые 4 часа при включённом ПК;
+- один полный сбор агента в сутки и check-in каждый час при включённом ПК;
 - утренний старт: 70% устройств включаются в течение 30 минут;
 - сбор Microsoft 365 раз в сутки по каждому tenant в окне 01:00–05:00 по времени организации.
 

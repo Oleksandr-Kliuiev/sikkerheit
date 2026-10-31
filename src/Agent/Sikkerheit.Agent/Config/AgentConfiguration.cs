@@ -20,6 +20,7 @@ public sealed record AgentConfiguration(
     string MinimumAgentVersion,
     string? PendingScanRequestId,
     DateTimeOffset ServerTime,
+    // Bounded, opaque server metadata. These IDs never select collectors or become observations.
     IReadOnlyList<string>? UnsupportedCheckIds = null);
 
 /// <summary>Strict parsing by the schema of the version of this agent: a field outside the schema rejects the whole configuration.</summary>

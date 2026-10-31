@@ -34,6 +34,7 @@ internal static class InstallerActions
             throw new IOException("Unexpected data parent link");
         var path = Path.Combine(parent, "Agent");
         if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+        Sikkerheit.Agent.Status.WindowsStatusFile.Remove();
     }
 
     private static void ConfigureRecovery()

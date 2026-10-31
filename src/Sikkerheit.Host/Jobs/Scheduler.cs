@@ -6,6 +6,7 @@ using Sikkerheit.Host.Access;
 using Sikkerheit.Host.Agents;
 using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Data;
+using Sikkerheit.Host.ExternalChecks;
 using Sikkerheit.Host.M365;
 using Sikkerheit.Host.Organizations;
 using Sikkerheit.Host.Reports;
@@ -19,7 +20,8 @@ namespace Sikkerheit.Host.Jobs;
 /// 02:00, hourly deletion of organizations past deletionDueAt and the Teams digest at 07:30 Europe/Oslo. Repeats and
 /// several instances create each period once.
 /// </summary>
-public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Scheduler> logger) : BackgroundService
+public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Scheduler> logger,
+    ExternalScheduleDispatcher externalSchedules) : BackgroundService
 {
     public static readonly TimeSpan Tick = TimeSpan.FromMinutes(5);
 
@@ -111,6 +113,9 @@ public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Sched
                     month + "@" + verifiedAt.UtcDateTime.ToString("yyyyMMddHHmm", CultureInfo.InvariantCulture), now, ct);
             }
         }
+        foreach (var change in await PatchQualificationStore.RecentBranchChangesAsync(platform, now, ct))
+            foreach (var plan in plans.Where(p => p.Status == "active"))
+                await JobQueue.EnqueueAsync(platform, "patch_level_sweep", plan.Id, null, change, now, ct);
         await JobQueue.EnqueueAsync(platform, "release_catalog_check", null, null, now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), now, ct);
         if (TeamsDigestJob.DuePeriod(now) is { } day)
         {
@@ -122,6 +127,7 @@ public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Sched
             _lastPlatformPurge = now;
         }
         await platform.CommitAsync(ct);
+        await externalSchedules.RunOnceAsync(plans.Where(p => p.Status == "active").Select(p => p.Id), ct);
     }
 
     /// <summary>m365.collectionHourLocal of the newest revision; 3 without a revision or a value.</summary>

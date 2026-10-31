@@ -55,6 +55,7 @@ public sealed class AgentOptions
     public const string Section = "Agent";
 
     public string ServerUrl { get; set; } = "";
+    public bool PublicStatusEnabled { get; set; }
 
     public string DataDirectory { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Sikkerheit", "Agent");

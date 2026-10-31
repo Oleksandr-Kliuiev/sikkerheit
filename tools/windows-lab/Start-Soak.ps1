@@ -16,6 +16,7 @@ $now=[DateTime]::UtcNow
 $name='Sikkerheit-Soak-'+[Guid]::NewGuid().ToString('N')
 $signature=Get-AuthenticodeSignature -LiteralPath $MsiPath
 $unsigned=($signature.Status -ne 'Valid' -or $null -eq $signature.TimeStamperCertificate)
+# unsignedLabOnly is retained as a legacy observation field, not a ban on internal SHA-pinned deployment.
 $plan=[ordered]@{marker='SikkerheitSoak-v1';schemaVersion=1;profile='native-offline-seven-day';startedAtUtc=$now.ToString('o');notBeforeUtc=$now.AddDays(7).ToString('o');requiredSeconds=604800;intervalSeconds=900;maximumGapSeconds=1800;taskName=$name;architecture=$env:PROCESSOR_ARCHITECTURE;sourceTreeSha256=$SourceTreeSha256;msiSha256=(Get-FileHash $MsiPath).Hash.ToLowerInvariant();sqliteLibrary=(Resolve-Path $SqliteLibrary).Path;unsignedLabOnly=$unsigned}
 $plan|ConvertTo-Json|Set-Content (Join-Path $Directory 'plan.json') -Encoding UTF8
 $observer=Join-Path $PSScriptRoot 'Measure-Soak.ps1'

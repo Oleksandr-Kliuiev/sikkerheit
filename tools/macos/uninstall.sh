@@ -3,10 +3,20 @@
 set -eu
 [ "$(id -u)" = 0 ] || { echo 'Run locally as root after approval'; exit 1; }
 base='/Library/Application Support/Sikkerheit/Agent'
-for path in "$base" "$base/bin" /Library/LaunchDaemons/no.vardahei.sikkerheit.agent.plist; do
+for path in "$base" "$base/bin" "$base/verify-now.sh" /Library/LaunchDaemons/no.vardahei.sikkerheit.agent.plist; do
     [ ! -L "$path" ] || exit 1
     [ ! -e "$path" ] || [ "$(/usr/bin/stat -f %u "$path")" = 0 ] || exit 1
 done
+ui='/Applications/Sikkerheit.app'
+startup='/Library/LaunchAgents/no.vardahei.sikkerheit.desktop.plist'
+for path in "$ui" "$startup"; do
+    [ ! -L "$path" ] || exit 1
+    [ ! -e "$path" ] || [ "$(/usr/bin/stat -f %u "$path")" = 0 ] || exit 1
+done
+if [ -e "$ui" ]; then
+    [ -z "$(/usr/bin/find "$ui" -type l -print)" ] || exit 1
+    [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$ui/Contents/Info.plist")" = no.vardahei.sikkerheit.desktop ] || exit 1
+fi
 if /bin/launchctl print system/no.vardahei.sikkerheit.agent >/dev/null 2>&1; then
     /bin/launchctl bootout system/no.vardahei.sikkerheit.agent
 fi
@@ -19,6 +29,10 @@ while /bin/launchctl print system/no.vardahei.sikkerheit.agent >/dev/null 2>&1; 
     attempt=$((attempt + 1))
 done
 /bin/rm -rf "$base/bin"
+/bin/rm -f "$base/verify-now.sh"
 /bin/rm -f /Library/LaunchDaemons/no.vardahei.sikkerheit.agent.plist
+if [ -d "$ui" ]; then /bin/rm -rf "$ui"; fi
+/bin/rm -f "$startup"
 /usr/sbin/pkgutil --forget no.vardahei.sikkerheit.agent >/dev/null 2>&1 || true
+/usr/sbin/pkgutil --forget no.vardahei.sikkerheit.desktop >/dev/null 2>&1 || true
 echo 'Service and payload removed; private state and Keychain preserved.'

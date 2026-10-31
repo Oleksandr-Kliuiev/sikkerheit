@@ -136,9 +136,11 @@ def _add_etag(op):
     return op
 
 
-def _download(op, content_type, schema, headers):
+def _download(op, content_type, schema, headers, *more_types):
     op['responses']['200'] = response('Приватная выдача после проверки организации и роли.', schema,
                                       headers, content_type)
+    for extra in more_types:
+        op['responses']['200']['content'][extra] = {'schema': schema}
     return op
 
 
@@ -160,6 +162,15 @@ def _agent_paths():
                 'Тело больше 16384 байт — 413 payload_too_large до разбора JSON. Идемпотентно по '
                 'registrationRequestId: идентичный повтор в течение 24 ч возвращает прежний ответ. Порядок проверок '
                 'и коды отказа — 05, «Регистрация и сессия».'))},
+        a + '/pending-registrations': {'post': operation(
+            'requestPendingRegistration', 'Запрос регистрации Windows без ключа организации', 'P2',
+            'agent_bootstrap', 201, 'PendingRegistration', 'PendingRegistrationRequest', description=(
+                'Только Windows; подтверждение администратором портала требуется до создания устройства. '
+                'Подпись нового ключа и одноразовый nonce обязательны. Срок 24 часа.'))},
+        a + '/pending-registrations/{requestId}/claim': {'post': operation(
+            'claimPendingRegistration', 'Получить одобренную регистрацию по подписи ключа устройства', 'P2',
+            'agent_bootstrap', 201, 'PendingClaim', 'PendingClaimRequest', parameters=[pathparam('requestId')],
+            description='До одобрения отвечает 202 status=pending; при одобрении создаёт устройство и отвечает deviceId.')},
         a + '/sessions': {'post': operation(
             'createAgentSession', 'Сессионный токен по подписи ключа устройства', 'P2', 'agent_bootstrap', 201,
             'AgentSession', 'SessionRequest', description=(
@@ -293,6 +304,12 @@ def _finding_paths():
                 {'name': 'checkId', 'in': 'query', 'schema': enum(*CHECK_IDS)},
                 {'name': 'scope', 'in': 'query', 'schema': enum('current', 'all'),
                  'description': 'current (по умолчанию) — текущие проекции; all — вся история.'}])},
+        o + '/devices/{deviceId}/check-review': {'get': operation(
+            'getDeviceCheckReview', 'Информационные результаты ПО, обновлений и XProtect', 'P2', 'portal', 200,
+            'DeviceCheckReview', roles=READ_ROLES,
+            parameters=ORG + [{'name': 'deviceId', 'in': 'path', 'required': True, 'schema': UUID}],
+            description='Текущая подписанная проекция агента и отдельные сведения Atera/vendor. '
+                        'Не меняет assessment, finding, policy или отчёт. Не является CVE-аудитом или подтверждением защиты.')},
         o + '/findings': {'get': operation('listFindings', 'Проблемы клиента', 'P1', 'portal', 200, 'FindingPage',
                                            roles=READ_ROLES, parameters=ORG + PAGE + FINDING_FILTERS)},
         o + '/findings/{findingId}': {
@@ -301,6 +318,12 @@ def _finding_paths():
             'patch': _add_etag(operation('patchFinding', 'Workflow, ответственный и срок без подмены оценки', 'P1',
                                          'portal_mutation', 200, 'Finding', 'FindingPatch', WORK_ROLES,
                                          ORG + finding_id + [IF_MATCH]))},
+        o + '/findings/{findingId}/atera-link': {'post': _add_etag(operation(
+            'changeFindingAteraLink', 'Ручная ссылка на заявку Atera без изменения оценки', 'P1', 'portal_mutation',
+            204, request='AteraFindingLinkChange', roles=WORK_ROLES, parameters=ORG + finding_id + [IF_MATCH],
+            description='url=null удаляет связь. Для добавления техник подтверждает клиента и находку; '
+                        'API Atera не вызывается, содержание ссылки автоматически не проверяется. '
+                        'При повторном появлении находки ссылка сохраняется для ручного пересмотра.'))},
         o + '/findings/{findingId}/risk-decisions': {'post': _add_etag(operation(
             'decideFindingRisk', 'Решение о риске: принятие, подавление или отзыв решения', 'P1', 'portal_mutation',
             200, 'Finding', 'RiskDecision', ADMIN_ROLES, ORG + finding_id + [IF_MATCH], description=(
@@ -312,19 +335,39 @@ def _finding_paths():
         o + '/reports': {
             'get': operation('listReports', 'Сформированные отчёты', 'P1', 'portal', 200, 'ReportPage',
                              roles=READ_ROLES, parameters=ORG + PAGE),
-            'post': operation('createReport', 'Формирование отчёта за неделю', 'P1', 'portal_mutation', 202,
+            'post': operation('createReport', 'Формирование отчёта за неделю или месяц', 'P1', 'portal_mutation', 202,
                               'Report', 'ReportCreate', WORK_ROLES, ORG, description=(
-                                  'Только завершённая неделя. Один отчёт на неделю и язык: повтор возвращает '
+                                  'Только завершённая неделя или календарный месяц. Один отчёт на kind, период и язык: повтор возвращает '
                                   'существующий, отчёт в failed ставится в генерацию заново, ready не меняется.'))},
         o + '/reports/{reportId}/download': {'get': _download(
-            operation('downloadReport', 'Выдача HTML-отчёта', 'P1', 'portal', 200, roles=READ_ROLES,
-                      parameters=ORG + report_id),
+            operation('downloadReport', 'Выдача отчёта: HTML или таблица отклонений CSV', 'P1', 'portal', 200,
+                      roles=READ_ROLES, parameters=ORG + report_id + [
+                          {'name': 'format', 'in': 'query', 'schema': enum('html', 'csv'),
+                           'description': 'html (по умолчанию) — отчёт; csv — таблица проблем, открытых на конец '
+                                          'недели, из снимка отчёта. Иное значение: 422 validation_failed.'}]),
             'text/html', {'type': 'string'},
-            {'Content-Disposition': header(string(200, pattern=r'^attachment; filename="report-[0-9a-fA-F-]{36}\.html"$'),
-                                           'attachment; filename="report-<reportId>.html"'),
+            {'Content-Disposition': header(string(200, pattern=r'^attachment; filename="report-[0-9a-fA-F-]{36}\.(html|csv)"$'),
+                                           'attachment; filename="report-<reportId>.html|csv"'),
              'Content-Security-Policy': _const_header(
                  "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
                  'Отчёт без скриптов и внешних ресурсов.'),
+             'X-Content-Type-Options': _const_header('nosniff', 'Запрет MIME sniffing.'),
+             'Cache-Control': _const_header('private, no-store', 'Без кэширования.')},
+            'text/csv')},
+        o + '/reports/{reportId}/print': {'get': _download(
+            operation('printReport', 'Печать сохранённого HTML-отчёта', 'P1', 'portal', 200,
+                      roles=READ_ROLES, parameters=ORG + report_id, description=(
+                          'Те же неизменные байты HTML, что downloadReport, в отдельном документе для печати. '
+                          'Каждое чтение пишет report.download; старый снимок и стили не пересоздаются.')),
+            'text/html', {'type': 'string'},
+            {'Content-Disposition': header(string(200, pattern=r'^inline; filename="report-[0-9a-fA-F-]{36}\.html"$'),
+                                           'inline; filename="report-<reportId>.html"'),
+             'Content-Security-Policy': _const_header(
+                 "sandbox allow-same-origin allow-modals; default-src 'none'; style-src 'unsafe-inline'; "
+                 "img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+                 'Отдельная CSP документа; только same-origin печать, без скриптов/форм/внешних ресурсов.'),
+             'X-Frame-Options': _const_header('SAMEORIGIN', 'Встраивание только своим порталом.'),
+             'Referrer-Policy': _const_header('no-referrer', 'Не передавать адрес отчёта.'),
              'X-Content-Type-Options': _const_header('nosniff', 'Запрет MIME sniffing.'),
              'Cache-Control': _const_header('private, no-store', 'Без кэширования.')})},
     }
@@ -335,6 +378,13 @@ def _device_paths():
     device_id = [pathparam('deviceId')]
     key_id = [pathparam('keyId')]
     return {
+        '/api/v1/pending-registrations': {'get': operation(
+            'listPendingRegistrations', 'Ожидающие регистрации Windows для выбора клиента', 'P2',
+            'portal', 200, 'PendingRegistrationList', roles=ADMIN_ROLES)},
+        o + '/pending-registrations/{requestId}/approve': {'post': operation(
+            'approvePendingRegistration', 'Одобрить регистрацию устройства для клиента', 'P2',
+            'portal_mutation', 204, request='PendingApprovalRequest', roles=ADMIN_ROLES,
+            parameters=ORG + [pathparam('requestId')])},
         o + '/enrollment-keys': {
             'post': operation('createEnrollmentKey', 'Ключ регистрации агентов организации', 'P2', 'portal_mutation',
                               201, 'EnrollmentKey', 'EnrollmentKeyCreate', ADMIN_ROLES, ORG, description=(
@@ -372,6 +422,24 @@ def _device_paths():
 def _release_paths():
     month = [pathparam('securityMonth', string(7, 7, pattern=r'^[0-9]{4}-(0[1-9]|1[0-2])$'))]
     return {
+        '/api/v1/windows-releases/attestations': {'post': operation(
+            'createPatchBranchAttestation', 'Подтверждение выпуска ветки за месяц', 'P2', 'portal_mutation', 200,
+            'PatchProofReceipt', 'PatchBranchAttestationCreate', ADMIN_ROLES),
+            'get': operation('listPatchBranchAttestations', 'История подтверждений веток', 'P2', 'portal', 200,
+                             'PatchBranchAttestationPage', roles=ADMIN_ROLES,
+                             parameters=[{'name': 'after', 'in': 'query', 'schema': UUID}])},
+        '/api/v1/windows-releases/attestations/{attestationId}/revoke': {'post': operation(
+            'revokePatchBranchAttestation', 'Отзыв подтверждения ветки', 'P2', 'portal_mutation', 204,
+            roles=ADMIN_ROLES, parameters=[pathparam('attestationId')])},
+        ORG_PATH + '/devices/{deviceId}/esu-evidence': {'post': operation(
+            'createPatchEsuEvidence', 'Подтверждение ESU устройства', 'P2', 'portal_mutation', 200,
+            'PatchProofReceipt', 'PatchEsuEvidenceCreate', ADMIN_ROLES, ORG + [pathparam('deviceId')]),
+            'get': operation('listPatchEsuEvidence', 'История подтверждений ESU', 'P2', 'portal', 200,
+                             'PatchEsuEvidencePage', roles=ADMIN_ROLES, parameters=ORG + [pathparam('deviceId'),
+                                 {'name': 'after', 'in': 'query', 'schema': UUID}])},
+        ORG_PATH + '/devices/{deviceId}/esu-evidence/{evidenceId}/revoke': {'post': operation(
+            'revokePatchEsuEvidence', 'Отзыв подтверждения ESU', 'P2', 'portal_mutation', 204,
+            roles=ADMIN_ROLES, parameters=ORG + [pathparam('deviceId'), pathparam('evidenceId')])},
         '/api/v1/windows-releases': {'get': operation(
             'listWindowsReleases', 'Каталог выпусков Windows', 'P2', 'portal', 200, 'WindowsReleasePage',
             roles=READ_ROLES, parameters=PAGE + [{'name': 'securityMonth', 'in': 'query', 'schema': month[0]['schema']},
@@ -423,6 +491,12 @@ def build_paths():
     paths = {}
     for part in (_organization_paths, _m365_paths, _finding_paths, _device_paths, _release_paths, _agent_paths, _template_paths):
         paths.update(part())
+    from contract_external_checks import paths as external_paths
+    paths.update(external_paths(operation, ORG_PATH, ORG, PAGE, pathparam, IF_MATCH,
+                                READ_ROLES, ADMIN_ROLES, WORK_ROLES))
+    claim_responses = paths[AGENT_PATH + '/pending-registrations/{requestId}/claim']['post']['responses']
+    claim_responses['202'] = response('Одобрение ещё ожидается.', ref('PendingClaim'))
+    claim_responses['404'] = response(ERROR_DESCRIPTION, ref('Problem'), content_type='application/problem+json')
     paths[ORG_PATH + '/policy-impact'] = {'post': operation('previewPolicyImpact',
         'Оценить изменения политики на сохранённых текущих фактах без записи', 'P1', 'portal_mutation', 200,
         'PolicyImpact', 'PolicyRevisionCreate', ADMIN_ROLES, ORG + [IF_MATCH],

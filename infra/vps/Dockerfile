@@ -4,6 +4,8 @@ COPY src/Portal/package*.json ./
 RUN npm ci --ignore-scripts
 COPY src/Portal/ ./
 COPY development-package/specs/ /source/development-package/specs/
+COPY tools/password_audit/catalog.json /source/tools/password_audit/catalog.json
+COPY tools/password_audit/examples/multi-browser-demo.json /source/tools/password_audit/examples/multi-browser-demo.json
 RUN npm run build
 
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0.402-noble AS build
@@ -18,7 +20,7 @@ RUN dotnet publish src/Sikkerheit.Host --no-restore -c Release -p:UseAppHost=fal
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.13-noble
 WORKDIR /app
-COPY --from=build /publish/ ./
+COPY --chown=1654:1654 --from=build /publish/ ./
 USER 1654:1654
 ENV ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS=http://+:8080 DOTNET_EnableDiagnostics=0
 ENTRYPOINT ["dotnet", "Sikkerheit.Host.dll"]

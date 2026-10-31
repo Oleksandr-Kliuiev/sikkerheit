@@ -37,6 +37,7 @@ def metadata():
     sql=scope_company_sql(sql,ORG)
     value=json.loads(run(['docker','exec','sikkerheit-test-db-1','psql','-X','-qAt','-U','postgres','-d','sikkerheit','-v','ON_ERROR_STOP=1','-c',sql]))
     policy=value.pop('policy')
+    value['policyHash']=__import__('hashlib').sha256(json.dumps(policy,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     value['activeCheckIds']=policy['activeCheckIds']
     value['m365Modes']={k:policy['checks'][k]['assessmentMode'] for k in policy['activeCheckIds'] if k.startswith('M365-')}
     value['collectionHourLocal']=policy['m365']['collectionHourLocal']

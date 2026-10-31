@@ -93,6 +93,32 @@ public sealed class AteraDeliveryTests(PostgresFixture postgres)
         Assert.Equal("created", await StateAsync(host.Scopes, org));
     }
 
+    [Fact, Invariant("INV-224")]
+    public async Task A_manual_link_prevents_preparation_and_claim_of_a_pending_delivery()
+    {
+        await using var host = await ContractHost.StartAsync(postgres);
+        var org = await host.OrganizationAsync();
+        await SeedAsync(host.Scopes, org, host.Clock.GetUtcNow());
+        var mapping = new AteraCustomerMapping { CustomerId = 42, CheckIds = ["M365-010"] };
+        await using var scope = await host.Scopes.OrganizationAsync(org, Ct);
+        await AteraDeliveryStore.PrepareAsync(scope, mapping, "en", host.Clock.GetUtcNow(), Ct);
+        await using (var link = new NpgsqlCommand("""
+            update finding set atera_ticket_url='https://app.atera.com/new/ticket/123',
+                atera_ticket_linked_at=@now,atera_ticket_linked_by=@actor
+            """, scope.Connection, scope.Transaction))
+        {
+            link.Parameters.AddWithValue("now", host.Clock.GetUtcNow());
+            link.Parameters.AddWithValue("actor", Guid.NewGuid());
+            await link.ExecuteNonQueryAsync(Ct);
+        }
+        Assert.Null(await AteraDeliveryStore.ClaimAsync(scope, mapping, host.Clock.GetUtcNow(), Ct));
+        await using (var delete = new NpgsqlCommand("delete from atera_ticket_delivery", scope.Connection, scope.Transaction))
+            await delete.ExecuteNonQueryAsync(Ct);
+        await AteraDeliveryStore.PrepareAsync(scope, mapping, "en", host.Clock.GetUtcNow(), Ct);
+        await using var count = new NpgsqlCommand("select count(*) from atera_ticket_delivery", scope.Connection, scope.Transaction);
+        Assert.Equal(0L, await count.ExecuteScalarAsync(Ct));
+    }
+
     private static AteraTicketOptions Options(Guid org, string path) => new()
     {
         Enabled = true, LiveWritesApproved = true, ApiContractApproved = true, ApiKeyFile = path,

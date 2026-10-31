@@ -23,6 +23,7 @@ VOLUME_ID = '\\\\?\\Volume{5f1c2c1e-8a8f-4b3e-9a51-3c1d2e4f6a7b}\\'
 from contract_macos import SYNTHETIC as MAC_SYNTHETIC
 from contract_linux import SYNTHETIC as LINUX_SYNTHETIC
 from contract_pilot_expansion import SYNTHETIC as PILOT_SYNTHETIC
+from contract_windows_hardening import SYNTHETIC as HARDENING_SYNTHETIC
 MAC_SYNTHETIC.update({cid: value for cid, value in PILOT_SYNTHETIC.items() if cid.startswith('MAC-')})
 from contract_security_expansion import SYNTHETIC as SECURITY_SYNTHETIC, CLOUD_SYNTHETIC
 for app_id in ['M365-011', 'M365-012']:
@@ -60,6 +61,7 @@ SYNTHETIC_EVIDENCE.update(SECURITY_SYNTHETIC)
 SYNTHETIC_EVIDENCE.update(MAC_SYNTHETIC)
 SYNTHETIC_EVIDENCE.update(LINUX_SYNTHETIC)
 SYNTHETIC_EVIDENCE.update(PILOT_SYNTHETIC)
+SYNTHETIC_EVIDENCE.update(HARDENING_SYNTHETIC)
 SYNTHETIC_EVIDENCE = {cid: SYNTHETIC_EVIDENCE[cid] for cid in AGENT_IDS}
 assert list(SYNTHETIC_EVIDENCE) == AGENT_IDS, 'Synthetic example must contain exactly all agent checks'
 

@@ -4,9 +4,9 @@ param([Parameter(Mandatory)][string]$Path,[Parameter(Mandatory)][ValidateSet('x6
 $ErrorActionPreference='Stop'
 $installer=New-Object -ComObject WindowsInstaller.Installer
 $database=$installer.OpenDatabase((Resolve-Path -LiteralPath $Path).Path,0)
-function Read-Msi([string]$Sql){
+function Read-Msi([string]$Sql,[switch]$Optional){
     $view=$database.OpenView($Sql)
-    try {[void]$view.Execute();$record=$view.Fetch();if($null -eq $record){throw 'MSI row missing'};return [string]$record.StringData(1)}finally{[void]$view.Close();[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($view)}
+    try {[void]$view.Execute();$record=$view.Fetch();if($null -eq $record){if($Optional){return $null};throw 'MSI row missing'};return [string]$record.StringData(1)}finally{[void]$view.Close();[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($view)}
 }
 try {
     if((Read-Msi "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='ProductVersion'") -cne $Version){throw 'MSI version mismatch'}
@@ -28,5 +28,12 @@ try {
         $expected=@('2','16','163','O:SYG:SYD:P(A;OICI;FA;;;SY)','3090','REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE','1501','3362','System64Folder','REMOVE="ALL" AND UPGRADINGPRODUCTCODE','1851')[$index++]
         if($value -cne $expected){throw "MSI invariant failed: expected $expected"}
     }
-    Write-Output 'PASS native MSI database: identity, service, ACL, deferred SYSTEM actions, transactional upgrade'
+    # Windows Installer SQL does not support aggregate functions such as COUNT.
+    $run=Read-Msi 'SELECT `Value` FROM `Registry` WHERE `Registry`=''TrayStartup''' -Optional
+    if($null -ne $run){
+        if($run -notmatch '^"\[#F\d+\]" --background$'){throw 'Tray startup must quote the installed executable without elevation'}
+        if((Read-Msi 'SELECT `Value` FROM `Registry` WHERE `Registry`=''StatusPath''') -cne '#1'){throw 'Public status opt-in mismatch'}
+        if((Read-Msi 'SELECT `Target` FROM `Shortcut` WHERE `Shortcut`=''TrayStartMenu''') -notmatch '^\[#F\d+\]$'){throw 'Tray Start menu target mismatch'}
+    }
+    Write-Output 'PASS native MSI database: identity, service, ACL, deferred SYSTEM actions, transactional upgrade, optional tray'
 }finally{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($database);[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($installer)}

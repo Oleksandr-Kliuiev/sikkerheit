@@ -10,7 +10,7 @@ namespace Sikkerheit.Host.Reports;
 /// Renders a report snapshot as one self-contained HTML file (05 «Отчёт и покрытие»): no scripts and no external
 /// resources, a print stylesheet, every value escaped, one language for the whole document.
 /// </summary>
-public sealed class ReportHtml
+public sealed partial class ReportHtml
 {
     private static readonly HtmlEncoder Encoder = HtmlEncoder.Create(UnicodeRanges.All);
     private readonly ReportSnapshot _s;
@@ -27,9 +27,15 @@ public sealed class ReportHtml
 
     /// <summary>Checks without a title or recommendation in the report language (failureCode translation_missing).</summary>
     public static IReadOnlyList<string> MissingTranslations(ReportSnapshot snapshot) =>
-        snapshot.CheckIds.Where(c => !Texts.HasCheckTexts(c, snapshot.Language)).ToList();
+        snapshot.CheckIds.Where(c => !Texts.HasCheckTexts(c, snapshot.Language))
+            .Concat(snapshot.Kind == "monthly" && !MonthlyReportHtml.HasLanguage(snapshot.Language) ? ["monthly"] : []).ToList();
 
-    public static string Render(ReportSnapshot snapshot) => new ReportHtml(snapshot).Build();
+    public static string Render(ReportSnapshot snapshot) => ResponsiveTables(snapshot.Kind == "monthly"
+        ? MonthlyReportHtml.Render(snapshot) : new ReportHtml(snapshot).Build(), snapshot);
+
+    internal static string TechnicalDocument(ReportSnapshot snapshot) => new ReportHtml(snapshot).Build();
+    internal static string TechnicalStyleFor(ReportSnapshot snapshot) => StyleText +
+        (snapshot.SnapshotVersion >= 6 ? ResponsiveTableStyle : "");
 
     private string T(string key) => ReportTexts.Get(key, _lang);
 
@@ -75,14 +81,17 @@ public sealed class ReportHtml
     private string Build()
     {
         var (start, end) = (_s.PeriodStart, _s.PeriodEnd);
-        var title = $"{T("title")} — {_s.OrganizationName} — {T("week")} {_s.IsoWeek[6..]} {_s.IsoWeek[..4]}";
+        var period = _s.Kind == "monthly" ? _s.PeriodKey : $"{T("week")} {_s.IsoWeek[6..]} {_s.IsoWeek[..4]}";
+        var title = $"{T("title")} — {_s.OrganizationName} — {period}";
         _html.Append("<!doctype html>\n<html lang=\"").Append(_lang).Append("\">\n<head>\n<meta charset=\"utf-8\">\n")
             .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
             .Append("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:\">\n")
             .Append("<meta name=\"referrer\" content=\"no-referrer\">\n<title>").Append(E(title)).Append("</title>\n<style>")
-            .Append(Style).Append("</style>\n</head>\n<body>\n<header>\n<p class=\"brand\">Sikkerheit</p>\n<h1>")
+            .Append(TechnicalStyleFor(_s)).Append("</style>\n</head>\n<body>\n<header>\n<img class=\"logo\" src=\"").Append(ReportLogo.DataUri)
+            .Append("\" alt=\"Vardahei IT\" width=\"140\" height=\"32\">\n<p class=\"brand\">Sikkerheit</p>\n<h1>")
             .Append(E(T("title"))).Append("</h1>\n<p class=\"org\">").Append(E(_s.OrganizationName)).Append("</p>\n<dl class=\"meta\">");
-        Pair(T("week"), $"{int.Parse(_s.IsoWeek[6..], CultureInfo.InvariantCulture)} ({_s.IsoWeek[..4]})");
+        Pair(T(_s.Kind == "monthly" ? "period" : "week"), _s.Kind == "monthly" ? period
+            : $"{int.Parse(_s.IsoWeek[6..], CultureInfo.InvariantCulture)} ({_s.IsoWeek[..4]})");
         Pair(T("period"), $"{Date(start)} – {Date(end.AddTicks(-1))}");
         Pair(T("timezone"), _s.Timezone);
         Pair(T("generated"), Time(_s.GeneratedAt));
@@ -94,11 +103,13 @@ public sealed class ReportHtml
                 .Append("</strong><p>").Append(E(T("assessmentDisabledNote"))).Append("</p></aside>\n");
         }
         Summary();
-        _html.Append("<h2>Microsoft 365</h2>\n");
+        ExecutiveSection();
+        _html.Append("<div class=\"technical-details\"><h2>Microsoft 365</h2>\n");
         Connection();
         InformationalChecks("M365-");
         _html.Append("<h2>").Append(E(T("windows"))).Append("</h2>\n");
         InformationalChecks("WIN-");
+        SoftwareRisks();
         if (!_s.Coverage.Rows.Any(r => r.CheckId.StartsWith("WIN-", StringComparison.Ordinal))
             && !_s.CheckIds.Any(id => id.StartsWith("WIN-", StringComparison.Ordinal)))
             _html.Append("<p>").Append(E(T("windowsNone"))).Append("</p>\n");
@@ -114,13 +125,29 @@ public sealed class ReportHtml
             _html.Append("<h2>Linux</h2>\n");
             InformationalChecks("LIN-");
         }
+        if ((_s.InformationalChecks ?? []).Any(r => r.CheckId.StartsWith("SYS-", StringComparison.Ordinal)))
+        {
+            _html.Append("<h2>").Append(E(T("systemChecks"))).Append("</h2>\n");
+            InformationalChecks("SYS-");
+        }
+        if ((_s.InformationalChecks ?? []).Any(r => r.CheckId.StartsWith("DNS-", StringComparison.Ordinal)))
+        {
+            _html.Append("<h2>").Append(E(T("domainChecks"))).Append("</h2>\n");
+            InformationalChecks("DNS-");
+        }
+        if ((_s.InformationalChecks ?? []).Any(r => Assessment.ServiceControls.IsControl(r.CheckId)))
+        {
+            _html.Append("<h2>").Append(E(T("serviceChecks"))).Append("</h2>\n");
+            InformationalChecks("TLS-"); InformationalChecks("SSH-"); InformationalChecks("WEB-");
+        }
+        ExternalAssessments();
         _html.Append("<h2>").Append(E(T("findingsAndCoverage"))).Append("</h2>\n");
         Findings();
         Decisions();
         OtherChanges();
         Unavailable();
         CoverageSection();
-        _html.Append("</main>\n<footer>\n<p>")
+        _html.Append("</div></main>\n<footer>\n<p>")
             .Append(E(T("footer"))).Append("</p>\n");
         if (_s.DetailsExpired)
         {
@@ -356,15 +383,17 @@ public sealed class ReportHtml
         }
         else
         {
-            _html.Append("<table>\n<thead><tr><th>").Append(E(T("col.check"))).Append("</th><th>").Append(E(T("col.reason")))
+            _html.Append("<table class=\"unavailable-checks\">\n<thead><tr><th>").Append(E(T("col.check"))).Append("</th><th>").Append(E(T("col.reason")))
                 .Append("</th><th class=\"num\">").Append(E(T("col.count"))).Append("</th></tr></thead>\n<tbody>\n");
             foreach (var u in _s.Unavailable)
             {
                 var infoTitle = "information." + u.CheckId;
                 var title = _s.Coverage.Rows.Any(r => r.CheckId == u.CheckId && r.Category == "informational") && ReportTexts.Has(infoTitle)
                     ? T(infoTitle) : Texts.Title(u.CheckId, _lang);
+                var reasonKey = u.CheckId == "M365-003" && u.ReasonCode == "enforcement_unconfirmed"
+                    ? "reason.m365_003_enforcement_unconfirmed" : "reason." + (u.ReasonCode ?? "none");
                 _html.Append("<tr><td>").Append(E(title)).Append(" <span class=\"id\">").Append(E(u.CheckId))
-                    .Append("</span></td><td>").Append(E(T("reason." + (u.ReasonCode ?? "none")))).Append("</td><td class=\"num\">")
+                    .Append("</span></td><td>").Append(E(T(reasonKey))).Append("</td><td class=\"num\">")
                     .Append(u.Count).Append("</td></tr>\n");
             }
             _html.Append("</tbody>\n</table>\n</section>\n");
@@ -412,6 +441,8 @@ public sealed class ReportHtml
         if (ids.Any(id => id.StartsWith("MAC-", StringComparison.Ordinal))) sources.Add(T("source.macos"));
         if (ids.Any(id => id.StartsWith("LIN-", StringComparison.Ordinal))) sources.Add(T("source.linux"));
         if (ids.Any(id => id.StartsWith("SYS-", StringComparison.Ordinal))) sources.Add(T("source.server"));
+        if (ids.Any(id => id.StartsWith("DNS-", StringComparison.Ordinal))) sources.Add(T("source.dns"));
+        if (ids.Any(Assessment.ServiceControls.IsControl)) sources.Add(T("source.service"));
         Pair(T("source"), sources.Count == 0 ? T("noData") : string.Join("; ", sources));
         _html.Append("</dl>\n<p class=\"note\">").Append(E(T("coverageNote"))).Append("</p>\n</section>\n");
     }
@@ -423,6 +454,7 @@ public sealed class ReportHtml
         body { margin: 0 auto; max-width: 980px; padding: 24px 16px 48px; color: var(--ink); background: #fff;
                font: 14px/1.5 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
         header { border-bottom: 2px solid var(--ink); padding-bottom: 12px; margin-bottom: 20px; }
+        .logo { display: block; width: 140px; height: auto; margin-bottom: 8px; }
         .brand { margin: 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
         h1 { margin: 4px 0 0; font-size: 26px; }
         .org { margin: 2px 0 10px; font-size: 18px; font-weight: 600; }
@@ -453,6 +485,13 @@ public sealed class ReportHtml
         .tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
         .assessment-notice { padding: 16px; border: 1px solid var(--line); border-left: 4px solid var(--ink); background: var(--bg); }
         .assessment-notice p { margin: 8px 0 0; }
+        .executive { margin-top: 24px; }
+        .executive h2 { margin-top: 0; }
+        .executive ul { padding-left: 20px; }
+        .executive li { margin-bottom: 8px; }
+        .executive .limits { padding: 16px; background: var(--bg); margin-top: 16px; }
+        .executive .limits p { margin: 0 0 8px; }
+        .executive .limits p:last-child { margin-bottom: 0; }
         .information-list { list-style: none; padding: 0; margin: 0 0 24px; }
         .information-list li { border-bottom: 1px solid var(--line); padding: 12px 0; break-inside: avoid; }
         .information-list p { margin: 0 0 4px; overflow-wrap: anywhere; }
@@ -464,6 +503,9 @@ public sealed class ReportHtml
           dl.meta, dl.facts, dl.information-facts { grid-template-columns: minmax(0, 1fr); gap: 4px; }
           dd { margin-bottom: 8px; }
           table { table-layout: fixed; }
+          .unavailable-checks th:first-child { width: 35%; }
+          .unavailable-checks th:nth-child(2) { width: 50%; }
+          .unavailable-checks th:last-child { width: 15%; }
           th, td { padding: 4px; }
           .id, .sev { white-space: normal; }
         }
@@ -473,7 +515,11 @@ public sealed class ReportHtml
           th { background: none; }
           h2, h3 { break-after: avoid; }
           tr, .card { break-inside: avoid; }
+          .technical-details { break-before: page; }
         }
 
         """;
+
+    /// <summary>Normalize line ends so stored report bytes and their print document have identical styles.</summary>
+    private static readonly string StyleText = Style.ReplaceLineEndings("\n");
 }

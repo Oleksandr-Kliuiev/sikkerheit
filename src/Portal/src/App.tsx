@@ -29,6 +29,8 @@ const PolicyTemplateLibrary = lazy(() => import('./pages/policy-templates/Policy
   .then((module) => ({ default: module.PolicyTemplateLibrary })));
 const WindowsReleasesPage = lazy(() => import('./pages/WindowsReleases').then((module) => ({ default: module.WindowsReleasesPage })));
 const WeeklyReportsPage = lazy(() => import('./pages/WeeklyReports').then((module) => ({ default: module.WeeklyReportsPage })));
+const PasswordAuditTab = lazy(() => import('./pages/organization/PasswordAuditTab').then((module) => ({ default: module.PasswordAuditTab })));
+const ExternalChecksTab = lazy(() => import('./pages/organization/ExternalChecksTab').then((module) => ({ default: module.ExternalChecksTab })));
 
 /** The consent return page is public; everything else needs a staff session. */
 export function Root() {
@@ -69,6 +71,8 @@ export function App() {
           <Route path="findings" element={<FindingsTab />} />
             <Route path="assessments" element={<AssessmentsTab />} />
             <Route path="devices" element={<DevicesTab />} />
+            <Route path="password-audit" element={<PasswordAuditTab />} />
+            <Route path="external-checks" element={<ExternalChecksTab />} />
             <Route path="quality" element={<CollectionQualityTab />} />
             <Route path="reports" element={<ReportsTab />} />
             <Route path="policy" element={<PolicyTab />} />

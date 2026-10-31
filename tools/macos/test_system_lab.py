@@ -27,6 +27,19 @@ class LifecycleIntegrityTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 lab.verified_package(package)
 
+    def test_operator_config_is_verified_separately_from_package_payload(self):
+        expected = {'agent.dll': 'agent-hash', 'appsettings.json': 'old-default'}
+        updated = {'agent.dll': 'agent-hash', 'appsettings.json': 'operator-hash'}
+        lab.assert_payload_matches(updated, expected, 'operator-hash')
+        with self.assertRaises(RuntimeError):
+            lab.assert_payload_matches({'agent.dll': 'agent-hash', 'appsettings.json': 'old-default'}, expected, 'operator-hash')
+        with self.assertRaises(RuntimeError):
+            lab.assert_payload_matches({'agent.dll': 'agent-hash'}, expected, 'operator-hash')
+        with self.assertRaises(RuntimeError):
+            lab.assert_payload_matches({'agent.dll': 'changed', 'appsettings.json': 'operator-hash'}, expected, 'operator-hash')
+        with self.assertRaises(RuntimeError):
+            lab.assert_payload_matches({'agent.dll': 'agent-hash', 'appsettings.json': 'operator-hash', 'other': 'extra'}, expected, 'operator-hash')
+
     def test_payload_comparison_detects_added_removed_and_modified_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

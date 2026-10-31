@@ -31,6 +31,7 @@
     "WIN-022",
     "WIN-023",
     "WIN-024",
+    "WIN-025",
     "MAC-001",
     "MAC-002",
     "MAC-003",
@@ -48,7 +49,7 @@
   },
   "agent": {
     "scanIntervalHours": 24,
-    "checkInIntervalHours": 4,
+    "checkInIntervalHours": 1,
     "scanJitterMinutes": 10,
     "maxBufferDays": 7,
     "maxBatchAgeDays": 9
@@ -403,6 +404,15 @@
       "parameters": {},
       "notApplicableEditionIds": []
     },
+    "WIN-025": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "requireLsaProtection": true,
+        "requireWdigestDisabled": true
+      },
+      "notApplicableEditionIds": []
+    },
     "MAC-001": {
       "assessmentMode": "assessed",
       "freshnessWindowHours": 72,
@@ -617,6 +627,85 @@
         "expectedDomains": []
       },
       "notApplicableEditionIds": []
+    },
+    "DNS-001": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "requireHardFail": true,
+        "minimumIpv4PrefixLength": 8,
+        "minimumIpv6PrefixLength": 32
+      }
+    },
+    "DNS-002": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "requireReject": false,
+        "minimumLegacyPercentage": 100
+      }
+    },
+    "DNS-003": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "DNS-004": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "DNS-005": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "TLS-001": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "TLS-002": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "TLS-003": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "minimumValidityDays": 14
+      }
+    },
+    "TLS-004": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "TLS-005": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "SSH-001": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "WEB-001": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "WEB-002": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "WEB-003": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
     }
   }
 }

@@ -18,7 +18,10 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="../../tools/pilot/PatchM365RecalculationProbe.cs" Link="Support/PatchM365RecalculationProbe.cs" />
     <EmbeddedResource Include="../../tools/windows-lab/synthetic/windows-scenarios.json" LogicalName="SyntheticWindowsDataset.json" />
     <EmbeddedResource Include="../../development-package/examples/scan-batch-macos.json" LogicalName="MacReportExample.json" />
+    <EmbeddedResource Include="../../development-package/examples/scan-batch-linux.json" LogicalName="LinuxReportExample.json" />
+    <EmbeddedResource Include="../Sikkerheit.Agent.Tests/Fixtures/LegacyAgent012Configuration.schema.json" LogicalName="LegacyAgent012Configuration.json" />
   </ItemGroup>
 </Project>

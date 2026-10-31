@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "adapterVersion": "sikkerheit-nuclei-v1",
+  "engine": {
+    "version": "3.11.1",
+    "sha256": "c49588140f357cbdddd5436dec11201953a4c5390faeec90777f9ee2cfd70251"
+  },
+  "rulesRevision": "3d1b328dbb0d49b679970de059ea459541baf07cf7ff116b5b772370a0c9993b",
+  "templates": [
+    {
+      "id": "sikkerheit-directory-index",
+      "file": "sikkerheit-directory-index.json",
+      "sha256": "647890802f998568d0ffca100f150063943fecb5fba36ccecd3ef6a080e09e75",
+      "path": "/",
+      "severity": "low",
+      "evidenceKind": "content",
+      "upstream": "directory-listing.yaml"
+    },
+    {
+      "id": "sikkerheit-git-head",
+      "file": "sikkerheit-git-head.json",
+      "sha256": "df1c80beab5e069b0323240db2e8b1151901a57bccee94904da749dc10bcae42",
+      "path": "/.git/HEAD",
+      "severity": "medium",
+      "evidenceKind": "content",
+      "upstream": "git-config.yaml"
+    },
+    {
+      "id": "sikkerheit-docker-catalog",
+      "file": "sikkerheit-docker-catalog.json",
+      "sha256": "9844e84584f938928610676e5fc3b462bd23631f3bab43288a390ce66d6c5e39",
+      "path": "/v2/_catalog",
+      "severity": "medium",
+      "evidenceKind": "content",
+      "upstream": "docker-registry.yaml"
+    }
+  ]
+}

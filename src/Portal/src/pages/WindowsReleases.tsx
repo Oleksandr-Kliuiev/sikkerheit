@@ -5,6 +5,7 @@ import { useWindowsReleases } from '../api/hooks';
 import type { WindowsReleaseMonth } from '../api/types';
 import { Badge, Button, Empty, ErrorMessage, Field, Loading, Notice, Section } from '../components/ui';
 import { useI18n } from '../i18n/i18n';
+import { BranchAttestations } from '../components/PatchAttestations';
 import { useAuth } from '../lib/auth';
 import { formatDateTime } from '../lib/format';
 import { currentSecurityMonth, parseEntries } from '../lib/releases';
@@ -28,6 +29,7 @@ export function WindowsReleasesPage() {
       </div>
       <div className="stack">
         {isAdmin && <MonthCard />}
+        {isAdmin && <Section title={t('patchProof.section')} id="patch-qualification-title"><BranchAttestations /></Section>}
         <Section title={t('releases.list')} id="releases-title">
           <div className="form-row align-end">
             <Field label={t('releases.month')} help={t('releases.monthHelp')}>

@@ -89,7 +89,7 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
             {
                 var created = await _host.Admin.PostAsync($"/api/v1/organizations/{row.GetProperty("organization").GetProperty("id").GetString()}/reports",
                     new { periodStart = row.GetProperty("periodStart").GetString(), periodEnd = row.GetProperty("periodEnd").GetString(),
-                          format = "html" }, "Report");
+                          format = "html", kind = "weekly" }, "Report");
                 Assert.Equal(HttpStatusCode.Accepted, created.Status);
             }
         }

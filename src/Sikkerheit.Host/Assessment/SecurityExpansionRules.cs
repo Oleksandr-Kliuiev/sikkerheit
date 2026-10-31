@@ -15,6 +15,7 @@ internal static class SecurityExpansionRules
         "WIN-021" => Laps(e, p, observedAt),
         "WIN-022" => Virtualization(e, p),
         "WIN-023" => Legacy(e, p),
+        "WIN-025" => Credentials(e, p),
         _ => Unknown(),
     };
 
@@ -26,6 +27,13 @@ internal static class SecurityExpansionRules
     }
 
     private static RuleOutcome Unknown() => RuleOutcome.Unknown("unmapped_state", "security.unknown");
+    private static RuleOutcome Credentials(JsonElement e, JsonElement p)
+    {
+        var facts = new List<bool?>();
+        if (Required(p, "requireLsaProtection")) facts.Add(Bool(e, "lsaProtectionRunning"));
+        if (Required(p, "requireWdigestDisabled")) facts.Add(Bool(e, "wdigestUseLogonCredential") is { } enabled ? !enabled : null);
+        return Outcome(facts, "critical");
+    }
     private static bool? Bool(JsonElement e, string name) => e.GetProperty(name).ValueKind switch
         { JsonValueKind.True => true, JsonValueKind.False => false, _ => null };
     private static int? Int(JsonElement e, string name) => e.GetProperty(name).ValueKind == JsonValueKind.Number

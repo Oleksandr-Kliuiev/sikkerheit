@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <SatelliteResourceLanguages>nb;nn</SatelliteResourceLanguages>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../Branding/app.ico</ApplicationIcon>
+    <Version>0.3.3</Version>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Sikkerheit.Agent.Status/Sikkerheit.Agent.Status.csproj" /></ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../Branding/mark.png" LogicalName="Sikkerheit.Agent.Tray.Brand.Light.png" />
+    <EmbeddedResource Include="../Branding/mark-dark.png" LogicalName="Sikkerheit.Agent.Tray.Brand.Dark.png" />
+    <EmbeddedResource Include="../Branding/app.ico" LogicalName="Sikkerheit.Agent.Tray.Brand.App.ico" />
+  </ItemGroup>
+</Project>

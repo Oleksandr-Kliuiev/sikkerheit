@@ -37,6 +37,7 @@
       "WIN-022",
       "WIN-023",
       "WIN-024",
+      "WIN-025",
       "SYS-001",
       "SYS-002",
       "SYS-003"
@@ -66,6 +67,22 @@
       "LIN-010",
       "LIN-011",
       "LIN-012"
+    ],
+    "external": [
+      "DNS-001",
+      "DNS-002",
+      "DNS-003",
+      "DNS-004",
+      "DNS-005",
+      "TLS-001",
+      "TLS-002",
+      "TLS-003",
+      "TLS-004",
+      "TLS-005",
+      "SSH-001",
+      "WEB-001",
+      "WEB-002",
+      "WEB-003"
     ],
     "all": [
       "M365-001",
@@ -102,6 +119,7 @@
       "WIN-022",
       "WIN-023",
       "WIN-024",
+      "WIN-025",
       "SYS-001",
       "SYS-002",
       "SYS-003",
@@ -132,7 +150,21 @@
       "SYS-006",
       "SYS-007",
       "SYS-008",
-      "SYS-009"
+      "SYS-009",
+      "DNS-001",
+      "DNS-002",
+      "DNS-003",
+      "DNS-004",
+      "DNS-005",
+      "TLS-001",
+      "TLS-002",
+      "TLS-003",
+      "TLS-004",
+      "TLS-005",
+      "SSH-001",
+      "WEB-001",
+      "WEB-002",
+      "WEB-003"
     ]
   },
   "protectedParameters": {
@@ -709,6 +741,16 @@
       ],
       "parameters": {}
     },
+    "WIN-025": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "requireLsaProtection": {},
+        "requireWdigestDisabled": {}
+      }
+    },
     "MAC-001": {
       "modes": [
         "assessed",
@@ -1066,6 +1108,125 @@
           }
         }
       }
+    },
+    "DNS-001": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "requireHardFail": {},
+        "minimumIpv4PrefixLength": {
+          "minimum": 1,
+          "maximum": 32
+        },
+        "minimumIpv6PrefixLength": {
+          "minimum": 1,
+          "maximum": 128
+        }
+      }
+    },
+    "DNS-002": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "requireReject": {},
+        "minimumLegacyPercentage": {
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "DNS-003": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "DNS-004": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "DNS-005": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "TLS-001": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "TLS-002": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "TLS-003": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "minimumValidityDays": {
+          "minimum": 0,
+          "maximum": 365
+        }
+      }
+    },
+    "TLS-004": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "TLS-005": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "SSH-001": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "WEB-001": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "WEB-002": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "WEB-003": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
     }
   }
 }

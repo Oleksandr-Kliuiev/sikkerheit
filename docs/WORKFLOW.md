@@ -1,5 +1,22 @@
 # Workflow проекта
 
+## Оформление Windows карточки приведено к концепту — 2026-10-26
+
+[Протокол](reports/2026-10-26-windows-agent-tray-style.md). Отдельная отрисовка WinForms повторяет выбранный compact concept; эталон сохранён в `tools/windows-tray/reference/`. Native UI-only Win10x64:384+32images,0findings, both languages/themes, exact SHA и cleanup подтверждены. Status/service semantics сохранены; прежние MSI/ACL/интерактивные rollout gates открыты.
+
+## Компактный норвежский Windows UI — 2026-10-26
+
+[Runbook](dev/windows-agent-tray.md), [протокол](reports/2026-10-26-windows-agent-tray.md). В рабочих 0.3.3 реализованы отдельные tray/card, Bokmål/Nynorsk и закрытый read-only health snapshot; MSI/workflow включают UI явно. Native UI-only проверка Win10x64: 288 captures, 0 findings, baseline/cleanup подтверждены. Интеграция нового UI с service/ACL/MSI/tray lifecycle, ARM64 и другие DPI остаются gates. Клиентский rollout, VPS и frozen Package0.3.2 не затронуты.
+
+## Часовая связь агента установлена — 2026-10-26
+
+По разрешению владельца company pilot policy v3 переведена на check-in1ч при полном сборе24ч; затем **default новых клиентов установлен на VPS в candidate09** (`243490fe…`) поверх candidate08. Изменена только Contracts DLL с embedded default4→1 из отдельного source snapshot; Host/23portal files/зависимости прежние. Exact image probe/ready/HTTPS/final прошли,28соседей/данные/ключи/schema0010/Jobs/cutoff5ноября09:30Oslo сохранены. 7/7agent schedule,17/17frontend policy,17/17release tests, standard schemas/typecheck/source/generated/whitespace; frozen0.3.2/commit/push прежние. [Протокол, текущий overlay и возврат](reports/2026-10-26-agent-hourly-check-in.md). Агентный бинарник не менялся; у active company0devices, реальный часовой цикл не измерен. Пятиминутный опрос отдельно.
+
+## Уточнение внутреннего Windows-выпуска — 2026-10-25
+
+Владелец отменил обязательную платную подпись для агента внутри своей инфраструктуры. Текущие RMM/release/preflight принимают unsigned MSI с утверждёнными SHA-256, версией и архитектурой; Authenticode остаётся дополнительной опцией. Это заменяет исторические signing gates ниже, без изменения фактически полученных лабораторных результатов. [Текущий процесс](dev/agent-release.md), [шаги Atera](dev/agent-client-preparation.md). Реальный Atera запуск/секретный канал ещё проверяются после возврата доступа; сертификат больше не блокер. Замороженный пакет0.3.2 не пересобирается.
+
+
 ## Windows 10 x64 обычный GUI и RDP вход подтверждён — 2026-10-24
 
 [Протокол](reports/2026-10-24-windows10-rdp-standard-user.md), [runbook](dev/windows-rdp-standard-user.md): **6/6 независимых System-проверок и 8/8 отказов доступа** из настоящего обычного GUI/RDP процесса. Users+Remote Desktop Users, session2/RemoteInteractive10/NTLM, Medium primary token без admin/restriction/impersonation; GUI parent и child независимо сверены CIM/WTS. Agent PID/identity/DPAPI/CNG сохранены; qualified0.3.3/MSI83560ba6…/loopback без backend enrollment. Собственные account/profile/hives/MSI/key/tasks/staging и22 новых правил firewall/OneDrive task удалены, Brukar Console1/Active/locked и Explorer6064/CreationDate сохранены. Без reboot и перезапусков SSH/Tailscale/RDP; fresh System postflight и итоговый SSH прошли. Raw baseline имеет только переназначение штатного SPP timer StartBoundary, явно учтённое отдельно; прочих изменений нет. Временные Mac Windows App и SSH-forward удалены. 30tooltests/native build/3PS parsers; failed helper evidence сохранены, затем полный GUI повтор прошёл. Archive9f6a1758…; production/deps/frozenPackage/commit/push/tag/VPS/M365 не менялись. Результат относится к Win10Pro19045.6466x64.

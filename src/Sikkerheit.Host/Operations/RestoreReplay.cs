@@ -1,7 +1,9 @@
 using System.Globalization;
+using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Agents;
 using Sikkerheit.Host.Data;
 using Sikkerheit.Host.Exports;
+using Sikkerheit.Host.ExternalChecks;
 using Sikkerheit.Host.Jobs;
 using Sikkerheit.Host.M365;
 using Sikkerheit.Host.Organizations;
@@ -43,6 +45,7 @@ public sealed class RestoreReport
     public List<RestoreOrphanFile> OrphanFiles { get; } = [];
     public List<string> DigestPeriodsMarked { get; } = [];
     public List<RestoreWeekMark> WeeklyReportsMarked { get; } = [];
+    public List<RestoreWeekMark> MonthlyReportsMarked { get; } = [];
     public List<Guid> OrganizationsWithoutEnrollmentKey { get; } = [];
     public int LeasesReset { get; set; }
     public RestoreVerification Verification { get; set; } = new(false, []);
@@ -91,6 +94,10 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
                 report.Records.Add(await ReplayAsync(run, record, ct));
             }
         });
+        // A restored DB can predate a proof revocation. Quarantine all proofs before reopening the service;
+        // an administrator must explicitly reverify them after restore.
+        await StepAsync(report, "quarantine_patch_proofs", () => QuarantinePatchProofsAsync(run, ct));
+        await StepAsync(report, "quarantine_external_scopes", () => QuarantineExternalScopesAsync(run, ct));
         await StepAsync(report, "postpone_deletions", () => PostponeDeletionsAsync(run, report, ct));
         await StepAsync(report, "policy_epochs", () => AdvancePolicyEpochsAsync(run, report, ct));
         await StepAsync(report, "quarantine_files", () => QuarantineFilesAsync(run, report, ct));
@@ -206,6 +213,36 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
         return await OrganizationLifecycle.ListAsync(all, ct);
     }
 
+    private async Task QuarantinePatchProofsAsync(Run run, CancellationToken ct)
+    {
+        await using (var platform = await scopes.PlatformAsync(ct))
+        {
+            await PatchQualificationStore.QuarantineBranchProofsAsync(platform, run.Now, ct);
+            await platform.CommitAsync(ct);
+        }
+        foreach (var state in await OrganizationsAsync(ct))
+        {
+            await using var scope = await scopes.OrganizationAsync(state.Id, ct);
+            if (await PatchQualificationStore.QuarantineDeviceProofsAsync(scope, run.Now, ct) > 0)
+                AuditLog.System(scope, "restore.patch_proofs_quarantined", "organization", state.Id.ToString(),
+                    run.Correlation("patch_proofs"));
+            await scope.CommitAsync(ct);
+            await PatchQualificationStore.RecalculateAfterRestoreAsync(scopes, state.Id, run.Now, ct);
+        }
+    }
+
+    private async Task QuarantineExternalScopesAsync(Run run, CancellationToken ct)
+    {
+        foreach (var state in await OrganizationsAsync(ct))
+        {
+            await using var scope = await scopes.OrganizationAsync(state.Id, ct);
+            if (await ExternalData.QuarantineScopesAfterRestoreAsync(scope, run.Now, ct) > 0)
+                AuditLog.System(scope, "restore.external_scopes_quarantined", "organization", state.Id.ToString(),
+                    run.Correlation("external_scopes"));
+            await scope.CommitAsync(ct);
+        }
+    }
+
     /// <summary>Step 4: no organization is deleted earlier than 7 days after the restore; Admin checks the list.</summary>
     private async Task PostponeDeletionsAsync(Run run, RestoreReport report, CancellationToken ct)
     {
@@ -307,6 +344,13 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
             if (ReportService.TryParseFileKey(file.Key, out var organizationId, out var period) && existing.Contains(organizationId)
                 && report.WeeklyReportsMarked.All(m => m.OrganizationId != organizationId || m.Period != period))
             {
+                if (ReportPeriod.TryParseMonthKey(period, out _, out _))
+                {
+                    // Monthly reports are manual in the pilot: record the quarantined month, never create a weekly job.
+                    if (report.MonthlyReportsMarked.All(m => m.OrganizationId != organizationId || m.Period != period))
+                        report.MonthlyReportsMarked.Add(new(organizationId, period, false));
+                    continue;
+                }
                 var marked = await JobQueue.MarkDoneAsync(platform, "weekly_report", organizationId, period, run.Now, ct);
                 report.WeeklyReportsMarked.Add(new RestoreWeekMark(organizationId, period, marked));
             }
@@ -362,6 +406,12 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
                                                               && o.DeletionDueAt < run.Now + OrganizationLifecycle.RestoreDeletionGrace))
         {
             problems.Add($"organization {state.Id} is due for deletion at {state.DeletionDueAt:O}, earlier than 7 days after the restore");
+        }
+        foreach (var state in organizations.Values)
+        {
+            await using var scope = await scopes.OrganizationAsync(state.Id, ct);
+            if (await ExternalData.HasUnquarantinedScopesAsync(scope, ct))
+                problems.Add($"organization {state.Id} still has unquarantined external scopes after restore");
         }
         await using (var platform = await scopes.PlatformAsync(ct))
         {

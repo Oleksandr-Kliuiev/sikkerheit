@@ -1,0 +1,14 @@
+--- testssl.sh upstream 3.2.4
++++ testssl.sh 3.2.4+sikkerheit.1
+@@ -21948,6 +21948,11 @@
+ # Checks for IDN capabilities also
+ #
+ check_resolver_bins() {
++     # Sikkerheit variant: the only destination is the task-scoped loopback relay.
++     # Keep the original resolver requirement for every other invocation.
++     if [[ "$NODNS" == none && "$CMDLINE_IP" == 127.0.0.1 ]]; then
++          return 0
++     fi
+      local saved_openssl_conf="$OPENSSL_CONF"
+ 
+      OPENSSL_CONF=""                         # see https://github.com/testssl/testssl.sh/issues/134

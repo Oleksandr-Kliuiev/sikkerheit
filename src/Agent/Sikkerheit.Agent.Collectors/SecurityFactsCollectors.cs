@@ -31,7 +31,7 @@ public static class SoftwareInventoryEvidence
 /// <summary>Closed, read-only security collectors. Decisions and policy thresholds belong to the server.</summary>
 public sealed class SecurityFactsCollector : CollectorBase
 {
-    public static readonly string[] CheckIds = Enumerable.Range(15, 10).Select(n => $"WIN-{n:000}").ToArray();
+    public static readonly string[] CheckIds = Enumerable.Range(15, 11).Select(n => $"WIN-{n:000}").ToArray();
     private readonly IWindowsSecurityFactsReader _reader;
 
     public SecurityFactsCollector(string checkId, IWindowsSecurityFactsReader reader) : base(checkId)

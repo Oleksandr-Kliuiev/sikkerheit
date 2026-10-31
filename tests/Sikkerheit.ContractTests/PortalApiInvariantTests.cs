@@ -460,7 +460,7 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
     {
         await _host.MoveToAsync(2026, 10, 14, 9);
         var created = await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html" }, "Report");
+            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
         Assert.Equal(HttpStatusCode.Accepted, created.Status);
         if (runJobs)
         {
@@ -495,7 +495,7 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
                      ("2026-10-05T00:00:00+02:00", "2026-10-19T00:00:00+02:00"), // two weeks
                  })
         {
-            Problem(await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports", new { periodStart = start, periodEnd = end, format = "html" }),
+            Problem(await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports", new { periodStart = start, periodEnd = end, format = "html", kind = "weekly" }),
                 (HttpStatusCode)422, ProblemCodes.ValidationFailed);
         }
     }
@@ -513,6 +513,27 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
         var audits = await _host.AuditAsync(org, "report.download");
         Assert.Equal(2, audits.Count);
         Assert.Equal([_host.Admin.EntraUserId, reader.EntraUserId], audits.Select(a => a.ActorId!.Value));
+    }
+
+    [Fact]
+    public async Task Report_csv_is_a_private_audited_table_and_an_unknown_format_is_refused()
+    {
+        var org = await _host.OrganizationAsync();
+        var report = await ReportAsync(org, runJobs: true);
+        var path = $"/api/v1/organizations/{org}/reports/{report}/download";
+        var csv = await _host.Admin.DownloadAsync(path + "?format=csv");
+        Assert.Equal(HttpStatusCode.OK, csv.Status);
+        Assert.Equal("text/csv; charset=utf-8", csv.Headers["Content-Type"]);
+        Assert.Equal($"attachment; filename=\"report-{report}.csv\"", csv.Headers["Content-Disposition"]);
+        Assert.Equal("nosniff", csv.Headers["X-Content-Type-Options"]);
+        Assert.Equal("private, no-store", csv.Headers["Cache-Control"]);
+        Assert.Equal([0xEF, 0xBB, 0xBF], csv.Body[..3]);
+        Assert.StartsWith("\uFEFFUke;Kunde;Kontroll-ID;", csv.Text, StringComparison.Ordinal);
+        var html = await _host.Admin.DownloadAsync(path + "?format=html");
+        Assert.StartsWith("text/html", html.Headers["Content-Type"], StringComparison.Ordinal);
+        var refused = await _host.Admin.DownloadAsync(path + "?format=pdf");
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, ProblemCodes.ValidationFailed), (refused.Status, refused.Code));
+        Assert.Equal(2, (await _host.AuditAsync(org, "report.download")).Count);
     }
 
     [Fact]
@@ -602,12 +623,12 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
                      ("2026-10-19T00:00:00+02:00", "2026-10-26T00:00:00+02:00"),
                  })
         {
-            Problem(await _host.Admin.PostAsync(reports, new { periodStart = start, periodEnd = end, format = "html" }), (HttpStatusCode)422,
+            Problem(await _host.Admin.PostAsync(reports, new { periodStart = start, periodEnd = end, format = "html", kind = "weekly" }), (HttpStatusCode)422,
                 ProblemCodes.ValidationFailed);
         }
         Assert.Empty((await _host.Admin.GetAsync(reports, "ReportPage")).Body.GetProperty("items").EnumerateArray());
         var completed = await _host.Admin.PostAsync(reports,
-            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html" }, "Report");
+            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
         Assert.Equal(HttpStatusCode.Accepted, completed.Status);
     }
 
@@ -641,7 +662,7 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
 
         // A ready report is returned as it is: no new generation, no new row.
         var repeat = await _host.Admin.PostAsync(page,
-            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html" }, "Report");
+            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
         Assert.Equal(ready.GetRawText(), repeat.Body.GetRawText());
         await using var platform = await _host.Scopes.PlatformAsync(Ct);
         var job = await platform.Db.Jobs.AsNoTracking().SingleAsync(j => j.Type == "report_generate" && j.InputId == id, Ct);

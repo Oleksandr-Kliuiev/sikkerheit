@@ -160,7 +160,7 @@ public sealed class TeamsDigestJob(DbScopes scopes, IHttpClientFactory http, Tea
         }
         var reports = new List<DigestItem>();
         await using (var command = new NpgsqlCommand("""
-            select r.organization_id, r.period_start, r.timezone, r.failure_code
+            select r.organization_id, r.period_start, r.timezone, r.failure_code, r.kind
             from report r
             where r.state = 'failed' and r.created_at >= @since - interval '6 days'
             order by r.period_start
@@ -175,7 +175,9 @@ public sealed class TeamsDigestJob(DbScopes scopes, IHttpClientFactory http, Tea
                     var zone = TimeZoneInfo.FindSystemTimeZoneById(reader.GetString(2));
                     var (year, week) = ReportPeriod.WeekOf(zone, reader.GetFieldValue<DateTimeOffset>(1));
                     reports.Add(new DigestItem(organization.Id, organization.Name, "report",
-                        $"Rapport for uke {week} {year} mislyktes ({reader.GetString(3)})"));
+                        reader.GetString(4) == "monthly"
+                            ? $"Rapport for måned {ReportService.PeriodKey(new Report { Kind = "monthly", Timezone = reader.GetString(2), PeriodStart = reader.GetFieldValue<DateTimeOffset>(1) })} mislyktes ({reader.GetString(3)})"
+                            : $"Rapport for uke {week} {year} mislyktes ({reader.GetString(3)})"));
                 }
             }
         }

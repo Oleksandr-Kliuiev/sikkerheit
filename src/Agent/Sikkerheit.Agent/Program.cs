@@ -15,6 +15,12 @@ using Sikkerheit.Agent.Storage;
 using Sikkerheit.Agent.Windows;
 using Sikkerheit.Contracts;
 
+if (args.Length > 0 && args[0] is "--diagnose-updates" or "--diagnose-updates-worker")
+    return UpdateDiagnosticsCommand.Run(args);
+
+if (args.Length > 0 && args[0] == "--diagnose-software")
+    return SoftwareDiagnosticsCommand.Run(args);
+
 if (OperatingSystem.IsMacOS()) return Sikkerheit.Agent.MacOS.MacAgentHost.Run(args);
 if (OperatingSystem.IsLinux()) return Sikkerheit.Agent.Linux.LinuxAgentHost.Run(args);
 
@@ -30,6 +36,16 @@ if (!AgentPlatform.IsSupported(System.Runtime.InteropServices.RuntimeInformation
     Console.Error.WriteLine("Use the native agent build: Windows 10 1809+ x64 or Windows 11 ARM64.");
     return 2;
 }
+
+if (args.Length == 1 && args[0] == "--verify-now")
+{
+    var requested = WindowsVerificationSignal.Request();
+    Console.WriteLine(requested ? "verification_requested" : "verification_unavailable_or_access_denied");
+    return requested ? 0 : 1;
+}
+
+if (args.Length == 1 && args[0] == "--registration-proof")
+    return RegistrationProofCommand.Run();
 
 if (args.Length == 1 && args[0].StartsWith("--installer-", StringComparison.Ordinal))
     return InstallerActions.Run(args[0]);
@@ -75,7 +91,11 @@ internal static class AgentHost
                 new ConfigurationParser(schemas), new ProcessProbe(time), time, Version()),
             sp.GetRequiredService<ILogger<AgentEngine>>()));
         builder.Services.AddHostedService<AgentWorker>();
-        builder.Build().Run();
+        builder.Services.AddSingleton<Sikkerheit.Agent.Status.ILocalStatusPublisher, WindowsStatusPublisher>();
+        using var host = builder.Build();
+        using var verificationSignal = WindowsVerificationSignal.Register(() =>
+            host.Services.GetRequiredService<AgentEngine>().RequestLocalVerification());
+        host.Run();
         return 0;
     }
 

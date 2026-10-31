@@ -3221,14 +3221,14 @@
     },
     {
       "id": "INV-201",
-      "rule": "Скрипт RMM устанавливает только утверждённый MSI: кроме подписи и издателя проверяются версия и SHA-256, закреплённые в задании.",
+      "rule": "Скрипт RMM устанавливает только утверждённый MSI: версия и SHA-256 закреплены в задании; для внутреннего распространения подпись необязательна, при RequireAuthenticode дополнительно проверяются подпись и издатель.",
       "sourceDoc": {
         "file": "06-azure-and-operations.md",
         "section": "Распространение агента через RMM"
       },
       "phase": "P2",
       "enforcement": "infra",
-      "negativeExample": "Старая подписанная версия с известной уязвимостью.",
+      "negativeExample": "Старая версия с известной уязвимостью, даже с действительной подписью.",
       "expectedError": {
         "effect": "none"
       },
@@ -4123,6 +4123,679 @@
         "effect": "none"
       },
       "acceptance": "AT-04"
+    },
+    {
+      "id": "INV-257",
+      "rule": "Печать выдаёт исходные байты готового HTML в отдельном same-origin документе со своей CSP; стили сохранённого отчёта не зависят от версии портала, скрипты и внешние ресурсы запрещены.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Недоверенные строки и выдача отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Старый отчёт со стилями, чей хэш отсутствует в CSP портала, теряет оформление или пересоздаётся.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-258",
+      "rule": "CSV формируется только из immutable snapshot готового отчёта: одна строка на находку OpenAtEnd, на языке и в timezone отчёта; новые события и закрытые находки других секций не добавляются.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "После новых событий CSV готового отчёта меняется или включает находку, закрытую до конца периода.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-259",
+      "rule": "CSV экранирует разделитель, кавычки и переводы строк; недоверенная ячейка не исполняет формулу, в том числе при пробелах перед =,+,-,@ и начальных табуляции/CR/LF.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Недоверенные строки и выдача отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Имя устройства «  =HYPERLINK(...)» становится формулой при открытии CSV.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-260",
+      "rule": "Границы завершённого календарного месяца в timezone организации, включая DST; неверные границы отвергаются.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Текущий месяц или начало 2-го числа приняты.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-261",
+      "rule": "Уникальность отчёта включает organization_id, kind, period_start и language.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "db_rls",
+      "negativeExample": "Месяц с понедельника конфликтует с неделей.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-262",
+      "rule": "Повтор месяца возвращает ready без изменений; failed ставится в очередь заново.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Повторный POST переписывает ready или не повторяет failed.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-263",
+      "rule": "Готовый месячный отчёт и снимок неизменяемы после новых событий.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Worker пересчитывает ready по текущим данным.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-264",
+      "rule": "Атрибуция исправления использует записанные сигналы текущего эпизода; SYS-003/WIN-004/WIN-007 automatic.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Старый сигнал до reopen приписывает исправление технику.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-265",
+      "rule": "Только resolved/source_change считается исправлением; risk_accepted и ESU не являются исправлениями.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Принятый риск SYS-002 увеличивает счётчик исправлений.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-266",
+      "rule": "День без свежих данных применимого ПК unknown; неприменимая платформа не портит семейство.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Спящий Windows при остальных pass превращает Defender в ok.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-267",
+      "rule": "Дата siden ограничена доступной историей, урезанное начало помечается.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Дата siden раньше доступной истории без пометки.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-268",
+      "rule": "Ответственный и срок месячного отчёта отображаются только из записанных значений.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Пустые значения получают выдуманного техника и срок.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-269",
+      "rule": "Тренд содержит 12 ISO-недель в timezone организации; последняя обрезана концом месяца.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Последняя неделя включает события следующего месяца.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-270",
+      "rule": "report_generate и месячные чтения ограничены своей организацией через RLS.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "db_rls",
+      "negativeExample": "Чужой reportId или finding виден в месяце.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-271",
+      "rule": "Месячные отчёты не входят в недельный список по клиентам.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Месяц с понедельника входит в отчёты недели.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-272",
+      "rule": "Ключ файла месяца содержит YYYY-MM; restore отличает месяц от ISO-недели.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "infra",
+      "negativeExample": "Ключ месяца не разбирается или создаёт weekly_report при restore.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-273",
+      "rule": "Месячный HTML статичен, без скриптов, внешних ресурсов и клиентских UPN; выдача сохраняет CSP.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "HTML выполняет script или выдаёт UPN на клиентской странице.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-274",
+      "rule": "Отсутствующий месячный перевод даёт translation_missing без резервного языка.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Неизвестный язык незаметно получает nb.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-275",
+      "rule": "CSV месяца содержит только OpenAtEnd immutable snapshot с ключом YYYY-MM.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Закрытая находка или новое событие попадают в CSV месяца.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-276",
+      "rule": "Детали observation/scan_batch/collection_run ограничены 90 днями; старый отчёт помечает истечение деталей.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Месячный отчёт старше 90 дней обещает доступные сырые детали.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-277",
+      "rule": "История оценок/событий/отчётов хранится 12 месяцев; даты месячного отчёта не выходят за окно.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Сетка подтверждает состояние до окна доступной истории.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-278",
+      "rule": "Регулярный импорт Atera отключён по умолчанию, работает только по явным взаимно-однозначным ID-связям.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сущности и ограничения"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Дублированный agentId/deviceGuid или связь клиента с двумя организациями приняты.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-17"
+    },
+    {
+      "id": "INV-279",
+      "rule": "AgentID, CustomerID, DeviceGuid и platform проверяются до patch GET; имя не устанавливает identity.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сущности и ограничения"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Карточка другого клиента вызвала patch requests и запись данных.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-17"
+    },
+    {
+      "id": "INV-280",
+      "rule": "Пустой массив с подтверждённым временем отличается от null; старое/неопределённое время не обновляется временем импорта.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сущности и ограничения"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "null превратился в ноль обновлений или старый source timestamp стал свежим.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-17"
+    },
+    {
+      "id": "INV-281",
+      "rule": "Импорт использует только GET официального API и не создаёт observations, assessments, findings или команды исправления.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сущности и ограничения"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Импорт делает POST/исполняет команду или подменяет подписанный результат.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-17"
+    },
+    {
+      "id": "INV-282",
+      "rule": "Atera inventory хранится в области организации под FORCE RLS, экспортируется и удаляется не позднее 90 суток.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сущности и ограничения"
+      },
+      "phase": "P2",
+      "enforcement": "db_rls",
+      "negativeExample": "Чужой run виден/изменяется или просроченная строка не удаляется.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-17"
+    },
+    {
+      "id": "INV-283",
+      "rule": "Один period_key импорта на организацию; повтор/параллельный worker не создаёт второй run и не теряет последнюю историю.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сущности и ограничения"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Повтор одного периода вызвал вторую коллекцию или перезаписал старый снимок.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-17"
+    },
+    {
+      "id": "INV-284",
+      "rule": "Operator report не может задавать provenance или произвольный raw output; closed adapter facts обязательны.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "portal_api",
+      "negativeExample": "Upload содержит sourceKind=managed_runner или сырой scanner response.",
+      "expectedError": {
+        "http": 422,
+        "code": "schema_violation"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-285",
+      "rule": "Повтор receipt возвращает прежний digest; другие байты не заменяют terminal результат.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "portal_api",
+      "negativeExample": "После commit отправлены изменённые факты того же run.",
+      "expectedError": {
+        "http": 409,
+        "code": "idempotency_conflict"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-286",
+      "rule": "Первый импорт требует действующий scope вне restore quarantine, активный asset той же revision и immutable profile.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "portal_api",
+      "negativeExample": "Scope отозван/истёк/в quarantine после restore либо asset retired до первого импорта.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-287",
+      "rule": "External assets/profiles/scopes/runs/execution/budgets/schedules имеют FORCE RLS и organization-bound ссылки; чужие строки невидимы.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "db_rls",
+      "negativeExample": "Чтение или INSERT результата в области другой организации.",
+      "expectedError": {
+        "rows": 0
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-288",
+      "rule": "External API ограничивает запросы до чтения тела, возвращает 429 и Retry-After при исчерпании окна.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "portal_api",
+      "negativeExample": "Сотрудник превышает read/write budget, затем посылает некорректное тело.",
+      "expectedError": {
+        "http": 429,
+        "code": "rate_limited"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-289",
+      "rule": "Managed execution резервирует persistent run/organization budgets под свежим exact job lease; retry не сбрасывает counters/deadline.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Lease истёк без recapture либо повторный worker пытается сбросить использованный budget.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-10"
+    },
+    {
+      "id": "INV-290",
+      "rule": "Managed provenance требует server-approved profile и HMAC receipts того же run/job/lease; qualification и operator upload не могут его назначить.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Неодобренный profile, qualification receipt, чужой execution binding или operator report для managed run.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-291",
+      "rule": "External jobs имеют отдельный общий PostgreSQL admission limit и не выполняются параллельно для одной организации.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Два процесса уже заняли external slots; третий процесс пытается захватить ещё одно задание.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-10"
+    },
+    {
+      "id": "INV-292",
+      "rule": "Отмену managed run запрашивает только Admin/Technician; marker необратим, после него новый I/O и receipt запрещены.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "portal_api",
+      "negativeExample": "Reader вызывает cancelExternalRun для существующего queued run.",
+      "expectedError": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-293",
+      "rule": "DNS current projection выбирает последний terminal attempt каждого контроля по server createdAt; pending/поздний старый импорт не подменяют новое состояние, новый failed/cancelled не восстанавливает старый pass.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "После managed pass принят старый operator report либо новый managed run завершён без доказательства.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-294",
+      "rule": "DNS finding сохраняет binding последнего подтверждённого fail через unknown; повторный pass другого scope/profile не закрывает его как исправленный.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Два последовательных свежих managed pass другого scope пытаются разрешить открытый finding.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-295",
+      "rule": "Внешний report snapshot сохраняет исходные версии, время и non-secret execution manifest; несовпадающие source bindings отклоняются, новые live данные не заменяют ready basis.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Observation с другим scope/tool digest или приватные поля execution manifest пытаются попасть в ready snapshot.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-296",
+      "rule": "Регулярная внешняя проверка требует отдельного Admin intent с exact scope/profile; один UTC slot создаёт не более одного managed run, пропущенные интервалы не воспроизводятся, disabled/quarantined scope или schedule запрещает новые probes.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Два scheduler instances повторяют slot после простоя или пытаются использовать восстановленное/отключённое расписание.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-10"
+    },
+    {
+      "id": "INV-297",
+      "rule": "Настроенная LSA protection не доказывает работающую защиту процесса; неизвестные обязательные факты не дают pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-025 lsaProtectionMode=uefi_lock, lsaProtectionRunning=null, wdigestUseLogonCredential=false.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-298",
+      "rule": "Наличие CVE в KEV не доказывает применимость к установленному продукту; отсутствие в KEV не превращает неизвестную версию в pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-016 с KEV entry, но версия продукта неизвестна или вне применимого reviewed диапазона CVE.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-299",
+      "rule": "Отсутствие Nuclei finding и version-only совпадение не доказывают безопасность или подтверждённую экспозицию; WEB не даёт pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Внешние сервисы TLS, SSH и HTTP"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WEB-002 managed result matched=false либо matched=true/evidenceKind=version.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-300",
+      "rule": "Service assessment требует свежий managed source; pass другого scope/profile не закрывает последний подтверждённый fail.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Внешние сервисы TLS, SSH и HTTP"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "TLS-001 trusted=true из operator report либо другого sourceBinding открытой находки.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-14"
     }
   ]
 }

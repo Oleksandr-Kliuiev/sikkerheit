@@ -298,7 +298,7 @@ internal sealed class Assessor(DbScope scope, PolicyRevision policy, JsonElement
     public string Cause { get; set; } = cause;
 
     public Data.Assessment Add(Subject subject, string checkId, RuleOutcome outcome, Observation? observation, DateTimeOffset observedAt,
-        DateTimeOffset receivedAt, int sourcePolicyVersion)
+        DateTimeOffset receivedAt, int sourcePolicyVersion, string? sourceBinding = null)
     {
         var mode = configuration.GetProperty("checks").GetProperty(checkId).GetProperty("assessmentMode").GetString()!;
         var assessment = new Data.Assessment
@@ -308,6 +308,7 @@ internal sealed class Assessor(DbScope scope, PolicyRevision policy, JsonElement
             SourcePolicyVersion = sourcePolicyVersion, EvaluatedPolicyVersion = policy.Version, AssessmentScope = assessmentScope,
             AssessmentMode = mode, Result = outcome.Result, Severity = outcome.Result == "fail" ? outcome.Severity : null,
             ReasonCode = outcome.ReasonCode, ObservedAt = observedAt, ReceivedAt = receivedAt, EvaluatedAt = now,
+            SourceBinding = sourceBinding,
             BasisSnapshot = M365Evaluator.Snapshot(checkId, mode, policy.Version, outcome, observedAt),
         };
         scope.Db.Assessments.Add(assessment);

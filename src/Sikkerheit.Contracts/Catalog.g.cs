@@ -48,6 +48,7 @@ public static partial class Catalog
         new("WIN-022", "virtualization_security", "P2", "informational", "agent", "device"),
         new("WIN-023", "legacy_services", "P2", "informational", "agent", "device"),
         new("WIN-024", "firewall_management_rules", "P2", "informational", "agent", "device"),
+        new("WIN-025", "credential_process_protection", "P2", "informational", "agent", "device"),
         new("MAC-001", "mac_disk_space", "P2", "assessed", "agent", "device"),
         new("MAC-002", "filevault_protection", "P2", "assessed", "agent", "device"),
         new("MAC-003", "mac_firewall", "P2", "assessed", "agent", "device"),
@@ -79,6 +80,20 @@ public static partial class Catalog
         new("SYS-007", "mail_forwarding", "P1", "informational", "server", "organization"),
         new("SYS-008", "smtp_authentication", "P1", "informational", "server", "organization"),
         new("SYS-009", "mail_domain_protection", "P1", "informational", "server", "organization"),
+        new("DNS-001", "domain_spf_policy", "P2", "informational", "server", "domain"),
+        new("DNS-002", "domain_dmarc_policy", "P2", "informational", "server", "domain"),
+        new("DNS-003", "domain_mta_sts", "P2", "informational", "server", "domain"),
+        new("DNS-004", "domain_tls_reporting", "P2", "informational", "server", "domain"),
+        new("DNS-005", "domain_dnssec", "P2", "informational", "server", "domain"),
+        new("TLS-001", "service_certificate_trust", "P2", "informational", "server", "service"),
+        new("TLS-002", "service_certificate_hostname", "P2", "informational", "server", "service"),
+        new("TLS-003", "service_certificate_expiry", "P2", "informational", "server", "service"),
+        new("TLS-004", "service_tls_protocols", "P2", "informational", "server", "service"),
+        new("TLS-005", "service_tested_ciphers", "P2", "informational", "server", "service"),
+        new("SSH-001", "service_ssh_algorithms", "P2", "informational", "server", "service"),
+        new("WEB-001", "service_directory_index", "P2", "informational", "server", "service"),
+        new("WEB-002", "service_git_head", "P2", "informational", "server", "service"),
+        new("WEB-003", "service_registry_catalog", "P2", "informational", "server", "service"),
     ];
 
     public static readonly IReadOnlyList<string> GraphPermissions = ["Organization.Read.All", "User.Read.All", "UserAuthenticationMethod.Read.All", "RoleManagement.Read.Directory", "GroupMember.Read.All", "Policy.Read.All"];
@@ -99,10 +114,28 @@ public static partial class Catalog
     public static readonly IReadOnlyList<string> WorkflowStates = ["new", "in_progress", "risk_accepted", "suppressed"];
     public static readonly IReadOnlyList<string> Roles = ["Admin", "Technician", "Reader"];
     public static readonly IReadOnlyList<string> Languages = ["nb", "nn", "en"];
-    public static readonly IReadOnlyList<string> AuditReads = ["downloadOrganizationExport", "listAuditEvents", "downloadReport"];
-    public static readonly IReadOnlyList<string> CrossOrganizationOperations = ["listOrganizations", "createOrganization", "listFindingsAcrossOrganizations", "listStaff", "listPolicyTemplates", "createPolicyTemplate", "getPolicyTemplate", "listPolicyTemplateRevisions", "createPolicyTemplateRevision", "previewPolicyTemplate", "getCurrentStaff", "listWindowsReleases", "importWindowsReleases", "verifyWindowsReleaseMonth", "getFindingWeeklySummary", "listReportsAcrossOrganizations"];
+    public static readonly IReadOnlyList<string> ReportKinds = ["weekly", "monthly"];
+    public static readonly IReadOnlyList<string> SelfClosingChecks = ["SYS-003", "WIN-004", "WIN-007"];
+    public static readonly IReadOnlyList<string> ReportDayStates = ["ok", "warn", "crit", "unknown"];
+    public static readonly IReadOnlyList<string> FixAttributions = ["technician", "automatic", "unattributed"];
+    public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ReportGrid =
+        new Dictionary<string, IReadOnlyList<string>>
+    {
+        ["mfa_required"] = ["M365-003"],
+        ["user_mfa"] = ["M365-001"],
+        ["admin_mfa"] = ["M365-002"],
+        ["disk_encryption"] = ["WIN-002", "MAC-002", "LIN-002"],
+        ["firewall"] = ["WIN-005", "MAC-003"],
+        ["antimalware_signatures"] = ["WIN-004"],
+        ["os_updates"] = ["SYS-003"],
+        ["os_supported"] = ["SYS-002"],
+        ["domain_dns"] = ["DNS-001", "DNS-002", "DNS-003", "DNS-004", "DNS-005"],
+        ["external_service"] = ["TLS-001", "TLS-002", "TLS-003", "TLS-004", "TLS-005", "SSH-001", "WEB-001", "WEB-002", "WEB-003"],
+    };
+    public static readonly IReadOnlyList<string> AuditReads = ["downloadOrganizationExport", "listAuditEvents", "downloadReport", "printReport"];
+    public static readonly IReadOnlyList<string> CrossOrganizationOperations = ["listOrganizations", "createOrganization", "listFindingsAcrossOrganizations", "listStaff", "listPolicyTemplates", "createPolicyTemplate", "getPolicyTemplate", "listPolicyTemplateRevisions", "createPolicyTemplateRevision", "previewPolicyTemplate", "getCurrentStaff", "listWindowsReleases", "importWindowsReleases", "verifyWindowsReleaseMonth", "createPatchBranchAttestation", "revokePatchBranchAttestation", "listPatchBranchAttestations", "getFindingWeeklySummary", "listReportsAcrossOrganizations", "listPendingRegistrations"];
     public static readonly IReadOnlyList<string> LifecycleActions = ["disable", "enable", "schedule_deletion", "cancel_deletion"];
-    public static readonly IReadOnlyList<string> RetentionPurgeOrder = ["risk_decision", "finding_event", "assessment", "finding", "observation", "collection_run", "scan_batch", "scan_request", "subject", "device_presence", "device", "revoked_installation"];
+    public static readonly IReadOnlyList<string> RetentionPurgeOrder = ["risk_decision", "finding_event", "assessment", "finding", "observation", "collection_run", "scan_batch", "scan_request", "atera_inventory_run", "external_run", "external_budget", "subject", "device_presence", "device", "revoked_installation"];
     public static readonly IReadOnlyList<string> SecurityLogActions = ["device.revoke", "enrollment_key.revoke", "organization.disable", "organization.schedule_deletion", "organization.cancel_deletion", "organization.delete", "m365.disconnect"];
     public static readonly IReadOnlyList<string> AlwaysInformational = ["WIN-011", "WIN-015", "SYS-001", "MAC-006", "MAC-007", "MAC-008", "MAC-010", "LIN-003", "LIN-004", "LIN-005", "LIN-006", "LIN-009", "LIN-010", "LIN-011", "LIN-012"];
     public static readonly IReadOnlyList<string> OsFamilies = ["home_pro", "enterprise_education", "ltsc", "iot_ltsc"];

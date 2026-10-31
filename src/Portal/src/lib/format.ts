@@ -1,16 +1,21 @@
+/** Reduced ICU builds can omit Nynorsk dates; retain Norwegian dates instead of an en-US fallback. */
+function dateLocale(locale: string): string {
+  return /^nn(?:-|$)/i.test(locale) && Intl.DateTimeFormat.supportedLocalesOf([locale]).length === 0 ? 'nb-NO' : locale;
+}
+
 /** Dates in the browser's time zone in the locale of the portal language. */
 export function formatDateTime(value: string | null | undefined, locale: string): string {
   if (!value) {
     return '—';
   }
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+  return new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
 }
 
 export function formatDate(value: string | null | undefined, locale: string): string {
   if (!value) {
     return '—';
   }
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(value));
+  return new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: 'medium' }).format(new Date(value));
 }
 
 /** Coverage and compliance as a percentage with one decimal; null is «no data» (05 «Отчёт и покрытие»). */

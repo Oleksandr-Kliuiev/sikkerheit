@@ -7,9 +7,11 @@
     <RuntimeIdentifiers>win-x64;win-arm64;osx-arm64;osx-x64;linux-x64;linux-arm64</RuntimeIdentifiers>
     <InvariantGlobalization>true</InvariantGlobalization>
     <Version>0.1.0</Version>
+    <ApplicationIcon>../Branding/app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Sikkerheit.Agent.Collectors\Sikkerheit.Agent.Collectors.csproj" />
+    <ProjectReference Include="..\Sikkerheit.Agent.Status\Sikkerheit.Agent.Status.csproj" />
   </ItemGroup>
   <!-- The agent packages are not in Directory.Packages.props: its transitive pins would change the lock files of the service. -->
   <ItemGroup>

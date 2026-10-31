@@ -55,13 +55,17 @@ public sealed class BatchBuffer(AgentDatabase database, AgentStateStore state)
     /// <summary>Applies the limits: batches older than the days and then the oldest above the size are deleted.</summary>
     public int Trim(long maxBufferBytes, int maxBufferDays, DateTimeOffset now)
     {
-        var dropped = 0;
         var cutoff = now - TimeSpan.FromDays(maxBufferDays);
-        foreach (var batch in All().Where(b => b.CompletedAt < cutoff))
+        // CompletedAt is always stored as fixed-precision UTC O text. Compare that metadata
+        // directly; periodic retention must not materialize up to maxBufferBytes of BLOBs.
+        var dropped = database.InTransaction((connection, transaction) =>
         {
-            Remove(batch.ScanId);
-            dropped++;
-        }
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "DELETE FROM batch WHERE completed_at < $cutoff";
+            command.Parameters.AddWithValue("$cutoff", Format(cutoff));
+            return command.ExecuteNonQuery();
+        });
         while (Bytes > maxBufferBytes && Oldest() is { } oldest)
         {
             Remove(oldest.ScanId);

@@ -12,7 +12,7 @@ AT = '2026-10-14T08:00:00Z'
 
 def generate():
     template = json.loads((ROOT / 'development-package/examples/scan-batch.json').read_text())
-    expected_ids = [f'WIN-{n:03}' for n in range(1, 25)]
+    expected_ids = [f'WIN-{n:03}' for n in range(1, 26)]
     if sorted(o['checkId'] for o in template['observations']) != expected_ids:
         raise ValueError('review_new_windows_catalog_before_generating')
     scenarios = {}
@@ -61,6 +61,7 @@ def generate():
     evidence('WIN-023')['smb1ClientEnabled'] = True
     evidence('WIN-023')['services'][0].update(installed=True, running=True, startMode='auto')
     evidence('WIN-024')['broadManagementAllowCount'] = 1
+    evidence('WIN-025').update(lsaProtectionMode='uefi_lock', lsaProtectionRunning=False, wdigestUseLogonCredential=True)
     scenarios['risky'] = risky
     unknown = copy.deepcopy(healthy)
     rows = {o['checkId']: o for o in unknown['observations']}
@@ -79,6 +80,7 @@ def generate():
     evidence('WIN-022').update(vbsRunning=None, hvciRunning=None, credentialGuardRunning=None)
     evidence('WIN-023').update(smb1ClientEnabled=None, services=[])
     evidence('WIN-024').update(complete=False, unresolvedRuleCount=1)
+    evidence('WIN-025').update(lsaProtectionMode='uefi_lock', lsaProtectionRunning=None, wdigestUseLogonCredential=None)
     scenarios['unknown'] = unknown
     errors = copy.deepcopy(healthy)
     reasons = ['permission_denied', 'unsupported', 'collector_timeout', 'temporary_error']
@@ -94,12 +96,12 @@ def generate():
         batch['sequence'] = index
     expected = {}
     for name in scenarios:
-        expected[name] = {f'WIN-{n:03}': 'pass' for n in range(1, 25)}
+        expected[name] = {f'WIN-{n:03}': 'pass' for n in range(1, 26)}
         if name == 'risky':
-            for n in [1, 2, 3, 4, 5, 6, 9, 12, 13, 14, *range(16, 25)]:
+            for n in [1, 2, 3, 4, 5, 6, 9, 12, 13, 14, *range(16, 26)]:
                 expected[name][f'WIN-{n:03}'] = 'fail'
         if name in ['unknown', 'collector_errors']:
-            for n in range(12 if name == 'unknown' else 1, 25):
+            for n in range(12 if name == 'unknown' else 1, 26):
                 expected[name][f'WIN-{n:03}'] = 'unknown'
         # Inventory checks WIN-011/WIN-015 are informational by contract, even in an assessed lab policy.
         expected[name]['WIN-011'] = None

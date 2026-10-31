@@ -15,7 +15,8 @@ def extend(schemas, obj, array, integer, string, enum, nullable, ref, time, uuid
     current = schemas['Configuration']
     current['properties']['configSchemaVersion'] = integer(1, maximum=2)
     current['properties']['activeCheckIds']['minItems'] = 0
-    current['properties']['unsupportedCheckIds'] = array(enum(*AGENT_IDS), len(AGENT_IDS), unique=True)
+    # Descriptive future IDs are not executable active checks. Keep the active enum closed.
+    current['properties']['unsupportedCheckIds'] = array(string(7, pattern=r'^(WIN|MAC|LIN)-[0-9]{3}$'), 100, unique=True)
     current['allOf'] = [{'if': {'properties': {'configSchemaVersion': {'const': 2}}},
                          'then': {'required': ['unsupportedCheckIds']},
                          'else': {'not': {'required': ['unsupportedCheckIds']},

@@ -85,12 +85,17 @@ jobs:
           dotnet tools/vps/tests/AwsJournalProbe/bin/Release/net10.0/AwsJournalProbe.dll --plan
       - name: Agent tests (WP-09; the Windows layer is skipped here)
         run: dotnet test --project tests/Sikkerheit.Agent.Tests --no-build -c Release
+      - name: Windows update diagnostic isolation (synthetic workers only, no WUA search)
+        run: |
+          dotnet restore tools/windows-update/UpdateProbe/UpdateProbe.csproj --configfile tools/windows-update/UpdateProbe/NuGet.offline.config
+          dotnet build tools/windows-update/UpdateProbe/UpdateProbe.csproj --no-restore -c Release
+          dotnet tools/windows-update/UpdateProbe/bin/Release/net10.0/Sikkerheit.UpdateProbe.dll --self-test
       - name: Native Linux software keys and Debian package assembly (no service installation)
         run: |
           dotnet publish tools/linux/NativeProbe -c Release -r linux-x64 --self-contained true -p:Version=0.3.3 -o TestResults/linux-probe
           TestResults/linux-probe/Sikkerheit.LinuxNativeProbe key-tests "$RUNNER_TEMP/sikkerheit-linux-keys-$GITHUB_RUN_ID"
           dotnet publish src/Agent/Sikkerheit.Agent -c Release -r linux-x64 --self-contained true -p:Version=0.3.3 -o TestResults/linux-agent
-          python3 -I tools/linux/build_deb.py --publish TestResults/linux-agent --output TestResults/linux-deb --architecture amd64 --origin https://example.invalid/
+          python3 -I tools/linux/build_deb.py --publish TestResults/linux-agent --output TestResults/linux-deb --version 0.3.3 --architecture amd64 --origin https://example.invalid/
           python3 -I tools/linux/check_layout.py --work "$RUNNER_TEMP/sikkerheit-layout-$GITHUB_RUN_ID"
       - name: Compile native pilot tools (no OS collection or lifecycle actions)
         run: |
@@ -149,6 +154,18 @@ jobs:
         run: dotnet build tests/Sikkerheit.Agent.Tests --no-restore -c Release
       - name: Agent tests including WindowsSmokeTests
         run: dotnet test --project tests/Sikkerheit.Agent.Tests --no-build -c Release
+      - name: Build Norwegian Windows tray
+        run: |
+          dotnet restore src/Agent/Sikkerheit.Agent.Tray --locked-mode
+          dotnet build src/Agent/Sikkerheit.Agent.Tray --no-restore -c Release
+      - name: Native Norwegian tray layout qualification
+        run: dotnet run --project src/Agent/Sikkerheit.Agent.Tray --no-build -c Release -- --verify-ui TestResults/tray-ui
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: norwegian-tray-ui
+          path: TestResults/tray-ui
+          if-no-files-found: ignore
 
   rmm:
     # WP-11: the script of the RMM (INV-201) in PowerShell 7 and the static check of the MSI description. pwsh is on the runner.
@@ -172,6 +189,12 @@ jobs:
       - name: Native payload architecture checks
         shell: pwsh
         run: ./tools/rmm/tests/Run-PayloadTests.ps1
+      - name: Optional Norwegian tray authoring
+        shell: pwsh
+        run: ./tools/rmm/tests/Test-TrayAuthoring.ps1
+      - name: Internal release provenance and optional Authenticode
+        shell: pwsh
+        run: ./tools/rmm/tests/Run-ReleaseTests.ps1
       - name: Native MSI authoring and historical WiX migration guards
         run: python3 -I tools/rmm/check_installer.py
       - name: Seven-day evidence verifier negative tests
@@ -195,6 +218,9 @@ jobs:
       - name: Native payload checks in Windows PowerShell 5.1
         shell: powershell
         run: ./tools/rmm/tests/Run-PayloadTests.ps1
+      - name: Internal release checks in Windows PowerShell 5.1
+        shell: powershell
+        run: ./tools/rmm/tests/Run-ReleaseTests.ps1
 
   agent-publish:
     # Cross-publishing validates both native apphosts and SQLite; it does not execute Windows APIs.
@@ -258,7 +284,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build shared software matcher without package sources
+        run: |
+          dotnet restore tools/atera/SoftwareProbe/SoftwareProbe.csproj --configfile tools/atera/SoftwareProbe/NuGet.offline.config
+          dotnet build tools/atera/SoftwareProbe/SoftwareProbe.csproj --no-restore
       - name: Offline inventory reconciliation (synthetic Atera and Sikkerheit snapshots)
         run: python3 -I -m unittest discover -s tools/atera/tests
       - name: Acronis read-only adapter (mock HTTP with DNS and sockets denied)
         run: python3 -I -m unittest discover -s tools/acronis/tests -v
+      - name: Local password audit (synthetic exports, native Linux ACL and user terminal)
+        run: python3 -I -m unittest discover -s tools/password_audit/tests -v
+      - name: Windows hardening reference adapters (synthetic data, no external commands)
+        run: python3 -I -m unittest discover -s tools/windows_hardening/tests -v

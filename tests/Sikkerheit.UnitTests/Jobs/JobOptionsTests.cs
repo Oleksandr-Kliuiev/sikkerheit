@@ -19,5 +19,11 @@ public sealed class JobOptionsTests
         options.Validate();
         Assert.Equal(8, options.CollectionConcurrency);
         Assert.Equal(2, options.MaintenanceConcurrency);
+        Assert.Equal(2, options.ExternalConcurrency);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    public void External_lane_is_bounded(int value)=>Assert.Throws<InvalidOperationException>(()=>new JobExecutionOptions { ExternalConcurrency=value }.Validate());
 }

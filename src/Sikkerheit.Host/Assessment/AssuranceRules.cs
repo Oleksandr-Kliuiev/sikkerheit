@@ -5,6 +5,17 @@ namespace Sikkerheit.Host.Assessment;
 /// <summary>Organization assurance is evaluated only from complete, scoped, recent source facts.</summary>
 internal static class AssuranceRules
 {
+    // Informational completeness describes collected facts, independent of policy thresholds or findings.
+    internal static bool ApplicationPermissionsIncomplete(JsonElement evidence)
+        => !evidence.GetProperty("complete").GetBoolean() || Rows(evidence, "applications")
+            .Any(app => !app.GetProperty("permissionsComplete").GetBoolean());
+
+    internal static bool ApplicationLifecycleIncomplete(JsonElement evidence)
+        => !evidence.GetProperty("complete").GetBoolean() || Rows(evidence, "applications").Any(app =>
+            app.GetProperty("managedLocally").GetBoolean() &&
+            (app.GetProperty("ownerCount").ValueKind != JsonValueKind.Number || !app.GetProperty("credentialsComplete").GetBoolean()
+             || Rows(app, "credentials").Any(credential => credential.GetProperty("expiresAt").ValueKind != JsonValueKind.String)));
+
     public static RuleOutcome Evaluate(RuleInput input, JsonElement p)
     {
         var e = input.Evidence!.Value;

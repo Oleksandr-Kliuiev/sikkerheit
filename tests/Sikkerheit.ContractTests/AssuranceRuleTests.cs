@@ -80,8 +80,77 @@ public sealed class AssuranceRuleTests
         e["applications"]![0]!["applicationPermissions"] = new JsonArray("00000003-0000-0000-c000-000000000000:Mail.Read");
         Assert.Equal("fail", Run("M365-011", e).Result);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Informational_grants_retain_partial_status_even_when_risky_or_allowlisted(bool allowlisted)
+    {
+        var evidence = Apps();
+        evidence["applications"]![0]!["permissionsComplete"] = false;
+        evidence["applications"]![0]!["applicationPermissions"] = new JsonArray("00000003-0000-0000-c000-000000000000:Mail.Read");
+        var policy = Policy();
+        policy["checks"]!["M365-011"]!["assessmentMode"] = "informational";
+        if (allowlisted) policy["checks"]!["M365-011"]!["parameters"]!["allowedApplicationIds"] = new JsonArray(Mailbox);
+        var result = RuleEngine.Evaluate(new("M365-011", "test", "collected", JsonSerializer.SerializeToElement(evidence), null, Now),
+            "M365-011", JsonSerializer.SerializeToElement(policy));
+        Assert.Null(result.Result);
+        Assert.Equal("partial_data", result.ReasonCode);
+        Assert.Equal("common.unavailable.partial_data", result.Explanation);
+    }
+
+    [Fact]
+    public void Informational_grants_do_not_invent_partial_status_when_complete()
+    {
+        var evidence = Apps();
+        evidence["applications"]![0]!["applicationPermissions"] = new JsonArray("00000003-0000-0000-c000-000000000000:Mail.Read");
+        var policy = Policy(); policy["checks"]!["M365-011"]!["assessmentMode"] = "informational";
+        var result = RuleEngine.Evaluate(new("M365-011", "test", "collected", JsonSerializer.SerializeToElement(evidence), null, Now),
+            "M365-011", JsonSerializer.SerializeToElement(policy));
+        Assert.Null(result.Result);
+        Assert.Null(result.ReasonCode);
+    }
     [Fact, Invariant("INV-232")]
     public void Unknown_credential_expiry_does_not_pass() => Assert.Equal("unknown", Run("M365-012", Apps()).Result);
+
+    [Theory]
+    [InlineData("owner")]
+    [InlineData("credentials")]
+    [InlineData("expiry")]
+    [InlineData("source")]
+    public void Informational_application_lifecycle_retains_partial_data_even_when_policy_finds_a_problem(string missing)
+    {
+        var evidence = Apps();
+        var app = evidence["applications"]![0]!;
+        app["ownerCount"] = 0; // A finding must not hide a separate missing fact in informational mode.
+        app["credentials"]![0]!["expiresAt"] = "2026-10-21T00:00:00Z";
+        switch (missing)
+        {
+            case "owner": app["ownerCount"] = null; break;
+            case "credentials": app["credentialsComplete"] = false; break;
+            case "expiry": app["credentials"]![0]!["expiresAt"] = null; break;
+            case "source": evidence["complete"] = false; break;
+        }
+        var policy = Policy();
+        policy["checks"]!["M365-012"]!["assessmentMode"] = "informational";
+        var result = RuleEngine.Evaluate(new("M365-012", "test", "collected", JsonSerializer.SerializeToElement(evidence), null, Now),
+            "M365-012", JsonSerializer.SerializeToElement(policy));
+        Assert.Null(result.Result);
+        Assert.Equal("partial_data", result.ReasonCode);
+        Assert.Equal("common.unavailable.partial_data", result.Explanation);
+    }
+
+    [Fact]
+    public void Informational_application_lifecycle_does_not_invent_a_partial_reason_for_complete_facts()
+    {
+        var evidence = Apps();
+        evidence["applications"]![0]!["credentials"]![0]!["expiresAt"] = "2026-10-21T00:00:00Z";
+        var policy = Policy(); policy["checks"]!["M365-012"]!["assessmentMode"] = "informational";
+        var result = RuleEngine.Evaluate(new("M365-012", "test", "collected", JsonSerializer.SerializeToElement(evidence), null, Now),
+            "M365-012", JsonSerializer.SerializeToElement(policy));
+        Assert.Null(result.Result);
+        Assert.Null(result.ReasonCode);
+    }
     [Fact, Invariant("INV-233")]
     public void Unknown_inbox_rules_do_not_pass()
     {

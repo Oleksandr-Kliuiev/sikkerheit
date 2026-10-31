@@ -18,17 +18,21 @@ public sealed class ApplicationGovernanceCollector(GraphClient graph, TimeProvid
         var complete = principals.Complete && registrations.Complete && delegated.Complete;
         var resources = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
         var local = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in principals.Items) if (!resources.TryAdd(Id(item, "id"), item)) complete = false;
+        var principalsComplete = principals.Complete;
+        foreach (var item in principals.Items) if (!resources.TryAdd(Id(item, "id"), item)) principalsComplete = false;
+        if (!principalsComplete) complete = false;
         foreach (var item in registrations.Items) if (!local.TryAdd(Id(item, "appId"), item)) complete = false;
-        if (delegated.Items.Any(g => !Guid.TryParse(String(g, "clientId"), out _) || !Guid.TryParse(String(g, "resourceId"), out _)
-            || String(g, "scope") is null)) complete = false;
+        var delegatedComplete = delegated.Complete && !delegated.Items.Any(g =>
+            !Guid.TryParse(String(g, "clientId"), out _) || !Guid.TryParse(String(g, "resourceId"), out _)
+            || String(g, "scope") is null);
+        if (!delegatedComplete) complete = false;
         var result = new JsonArray();
         var provisioned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var principal in resources.Values)
         {
             var id = Id(principal, "id"); var appId = Id(principal, "appId");
             provisioned.Add(appId);
-            var permissionsComplete = true;
+            var permissionsComplete = principalsComplete && delegatedComplete;
             var permissions = new HashSet<string>(StringComparer.Ordinal);
             var scopes = new HashSet<string>(StringComparer.Ordinal);
             var assignments = await graph.GetAllPagesAsync(tenant,
@@ -65,7 +69,8 @@ public sealed class ApplicationGovernanceCollector(GraphClient graph, TimeProvid
         foreach (var (appId, registration) in local.Where(pair => !provisioned.Contains(pair.Key)))
         {
             if (result.Count >= 1000) { complete = false; break; }
-            result.Add(await RowAsync(tenant, Id(registration, "id"), appId, registration, null, [], [], true, ct));
+            result.Add(await RowAsync(tenant, Id(registration, "id"), appId, registration, null, [], [],
+                principalsComplete && delegatedComplete, ct));
         }
         return new JsonObject { ["observedAt"] = clock.GetUtcNow().ToString("yyyy-MM-ddTHH:mm:ss.ffffffZ", CultureInfo.InvariantCulture),
             ["complete"] = complete, ["applications"] = result };
@@ -81,8 +86,9 @@ public sealed class ApplicationGovernanceCollector(GraphClient graph, TimeProvid
         {
             var owners = await graph.GetAllPagesAsync(tenant, $"v1.0/applications/{Id(app, "id")}/owners?$select=id&$top=100",
                 GraphLimit.Default, ct, 2);
-            ownerCount = owners.Complete && owners.Items.All(owner => Guid.TryParse(String(owner, "id"), out var ownerId) && ownerId != Guid.Empty)
-                ? owners.Items.Count : null;
+            var ownerIds = new HashSet<Guid>();
+            ownerCount = owners.Complete && owners.Items.All(owner => Guid.TryParse(String(owner, "id"), out var ownerId)
+                && ownerId != Guid.Empty && ownerIds.Add(ownerId)) ? ownerIds.Count : null;
             foreach (var (field, kind) in new[] { ("keyCredentials", "certificate"), ("passwordCredentials", "secret") })
             {
                 if (!app.TryGetProperty(field, out var values) || values.ValueKind != JsonValueKind.Array)

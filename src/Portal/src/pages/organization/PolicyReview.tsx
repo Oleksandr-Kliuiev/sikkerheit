@@ -38,6 +38,7 @@ export function PolicyChangesTable({ before, after }: { before: PolicyConfigurat
   const changes = policyChanges(before, after);
   function label(path: string[]) {
     const name = path.at(-1)!;
+    if (name === 'activeCheckIds') return t('policy.changedChecks');
     const field = t(labels[name] ? `policy.${labels[name]}` : `policy.param.${name}`);
     return path[0] === 'checks' ? `${t(`check.${path[1]}`)} (${path[1]}) — ${field}` : field;
   }
@@ -46,20 +47,33 @@ export function PolicyChangesTable({ before, after }: { before: PolicyConfigurat
     if (item === null || item === undefined || (Array.isArray(item) && item.length === 0)) return t('common.none');
     if (Array.isArray(item)) return item.map(value).join(', ');
     if (typeof item === 'object' && 'revision' in item && 'products' in item && Array.isArray(item.products)) {
-      return t('security.catalogSummary', { revision: String(item.revision), count: item.products.length,
+      const summary = t('security.catalogSummary', { revision: String(item.revision), count: item.products.length,
         published: formatDateTime('publishedAt' in item && typeof item.publishedAt === 'string' ? item.publishedAt : null, locale) });
+      const kev = 'kev' in item ? item.kev : null;
+      if (kev && typeof kev === 'object' && 'entries' in kev && Array.isArray(kev.entries)
+          && 'catalogVersion' in kev && typeof kev.catalogVersion === 'string' && 'dateReleased' in kev
+          && typeof kev.dateReleased === 'string' && 'retrievedAt' in kev && typeof kev.retrievedAt === 'string'
+          && 'sha256' in kev && typeof kev.sha256 === 'string')
+        return `${summary}. ${t('security.kevSummary', { revision: kev.catalogVersion, count: kev.entries.length,
+          released: formatDateTime(kev.dateReleased, locale), retrieved: formatDateTime(kev.retrievedAt, locale), sha256: kev.sha256 })}`;
+      return summary;
     }
     if (item === 'assessed' || item === 'informational') return t(item === 'assessed' ? 'policy.modeAssessed' : 'policy.modeInformational');
     return String(item);
   }
-  function display(item: unknown, path: string[]) {
+  function display(item: unknown, path: string[], opposite: unknown, side: 'before' | 'after') {
+    if (path.at(-1) === 'activeCheckIds' && Array.isArray(item) && Array.isArray(opposite)) {
+      const changed = item.filter((id): id is string => typeof id === 'string' && !opposite.includes(id));
+      return `${t(side === 'before' ? 'policy.deactivatedChecks' : 'policy.activatedChecks')}: ${changed.length
+        ? changed.map(id => `${t(`check.${id}`)} (${id})`).join(', ') : t('common.none')}`;
+    }
     // These are the customer's explicit coverage inputs; keep the exact identifiers reviewable as code.
     return path.at(-1)?.endsWith('Ids') ? <code>{value(item)}</code> : value(item);
   }
   return changes.length > 0 ? <div className="table-wrap policy-review"><table className="table compact">
       <thead><tr><th scope="col">{t('policy.changedSetting')}</th><th scope="col">{t('policy.before')}</th><th scope="col">{t('policy.after')}</th></tr></thead>
       <tbody>{changes.map((change) => <tr key={change.path.join('.')}>
-        <th scope="row">{label(change.path)}</th><td className="wrap" data-label={t('policy.before')}>{display(change.before, change.path)}</td><td className="wrap" data-label={t('policy.after')}>{display(change.after, change.path)}</td>
+        <th scope="row">{label(change.path)}</th><td className="wrap" data-label={t('policy.before')}>{display(change.before, change.path, change.after, 'before')}</td><td className="wrap" data-label={t('policy.after')}>{display(change.after, change.path, change.before, 'after')}</td>
       </tr>)}</tbody>
     </table></div> : null;
 }

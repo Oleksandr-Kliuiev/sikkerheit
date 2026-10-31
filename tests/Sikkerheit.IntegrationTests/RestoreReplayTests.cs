@@ -107,7 +107,7 @@ public sealed class RestoreReplayTests(PostgresFixture postgres)
             var configuration = (await admin.GetAsync(policies, "PolicyRevisionPage")).Body.GetProperty("items")[0].GetProperty("configuration");
             Assert.Equal(2, (await admin.PostAsync(policies, new { configuration }, "PolicyRevision", ifMatch: "\"1\"")).Body.GetProperty("version").GetInt32());
             var report = await admin.PostAsync($"/api/v1/organizations/{orgs["F"]}/reports",
-                new { periodStart = "2026-10-12T00:00:00+02:00", periodEnd = "2026-10-19T00:00:00+02:00", format = "html" }, "Report");
+                new { periodStart = "2026-10-12T00:00:00+02:00", periodEnd = "2026-10-19T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
             lostReport = Guid.Parse(report.Body.GetProperty("id").GetString()!);
             await RunJobsAsync(after);
             Assert.True(File.Exists(Path.Combine(_files, "reports", orgs["F"].ToString(), "2026-W42", lostReport + ".html")));

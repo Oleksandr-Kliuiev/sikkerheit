@@ -21,6 +21,8 @@ DATA = BASE / 'data'
 BINARY = BASE / 'bin/Sikkerheit.Agent'
 LABEL = 'no.vardahei.sikkerheit.agent'
 PLIST = Path('/Library/LaunchDaemons') / (LABEL + '.plist')
+UI = Path('/Applications/Sikkerheit.app')
+UI_STARTUP = Path('/Library/LaunchAgents/no.vardahei.sikkerheit.desktop.plist')
 
 
 def run(arguments, **kwargs):
@@ -64,11 +66,27 @@ def payload_hashes(directory):
             for path in directory.rglob('*') if path.is_file()}
 
 
+def assert_payload_matches(actual, expected, operator_hash=None):
+    """Compare all package files while independently pinning an operator-owned config."""
+    actual = dict(actual)
+    expected = dict(expected)
+    if operator_hash is not None:
+        if actual.pop('appsettings.json', None) != operator_hash:
+            raise RuntimeError('Operator configuration missing or changed')
+        # Older baseline packages may include this path; verify the operator bytes, not package defaults.
+        expected.pop('appsettings.json', None)
+    if actual != expected:
+        raise RuntimeError('Installed payload differs from verified package')
+
+
 def package_payload(package):
     with tempfile.TemporaryDirectory(prefix='sikkerheit-lifecycle-') as temporary:
         expanded = Path(temporary) / 'expanded'
         run(['/usr/sbin/pkgutil', '--expand-full', package, expanded])
-        return payload_hashes(expanded / 'Payload/Library/Application Support/Sikkerheit/Agent/bin')
+        payloads = list(expanded.glob('**/Payload/Library/Application Support/Sikkerheit/Agent/bin'))
+        if len(payloads) != 1:
+            raise RuntimeError('Exactly one agent component required')
+        return payload_hashes(payloads[0])
 
 
 def main():
@@ -78,6 +96,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--transport-probe', type=Path)
     parser.add_argument('--dotnet', type=Path)
+    parser.add_argument('--verify-operator-config', action='store_true', help='Seed synthetic operator settings and check byte preservation on upgrade and rollback')
     args = parser.parse_args()
     if bool(args.transport_probe) != bool(args.dotnet):
         parser.error('--transport-probe and --dotnet must be supplied together')
@@ -88,8 +107,11 @@ def main():
     expected = {p: package_payload(p) for p in (baseline, upgrade)}
     if not all(expected.values()):
         raise SystemExit('Empty package payload')
-    if BASE.exists() or BASE.is_symlink() or PLIST.exists() or PLIST.is_symlink() or pid():
-        raise SystemExit('Existing installation detected. Refusing to modify it.')
+    if any(path.exists() or path.is_symlink() for path in (BASE, PLIST, UI, UI_STARTUP)) or pid():
+        raise SystemExit('Existing installation or desktop component detected. Refusing to modify it.')
+    for receipt in (LABEL, 'no.vardahei.sikkerheit.desktop'):
+        if subprocess.run(['/usr/sbin/pkgutil', '--pkg-info', receipt], capture_output=True).returncode == 0:
+            raise SystemExit('Existing package receipt detected. Refusing to modify it.')
     if args.output.exists() or args.output.is_symlink():
         raise SystemExit('Output already exists')
     os.umask(0o077)
@@ -97,16 +119,17 @@ def main():
     identifier = str(uuid.uuid4())
     checks = []
     result = {'passed': False, 'checks': checks, 'networkEnrollment': False,
+              'verifyOperatorConfig': args.verify_operator_config,
               'baselineVersion': metadata[baseline]['version'], 'upgradeVersion': metadata[upgrade]['version'],
               'baselineSha256': hashlib.sha256(baseline.read_bytes()).hexdigest(),
               'upgradeSha256': hashlib.sha256(upgrade.read_bytes()).hexdigest()}
     installed = False
+    operator_hash = None
     lifecycle = False
     lifecycle_id = str(uuid.uuid4())
     proof = args.output / "keychain-lifecycle-proof.json"
     def verify_installed(package, stage):
-        if payload_hashes(BASE / 'bin') != expected[package]:
-            raise RuntimeError('Installed payload differs from verified package')
+        assert_payload_matches(payload_hashes(BASE / 'bin'), expected[package], operator_hash)
         receipt = plistlib.loads(run(['/usr/sbin/pkgutil', '--pkg-info-plist', LABEL]).encode())
         if receipt['pkg-version'] != metadata[package]['version']:
             raise RuntimeError('Installed receipt version mismatch')
@@ -122,6 +145,16 @@ def main():
         wait_running()
         checks.append('pkg_install_launchd')
         verify_installed(baseline, 'install')
+        if args.verify_operator_config:
+            config = BASE / 'bin/appsettings.json'
+            if config.is_symlink() or (config.exists() and not config.is_file()):
+                raise RuntimeError('Unsafe operator configuration path')
+            synthetic = json.dumps({'Agent': {'ServerUrl': metadata[baseline]['server'],
+                'Proxy': 'http://127.0.0.1:9', 'SyntheticOperatorMarker': identifier}}, sort_keys=True).encode() + b'\n'
+            config.write_bytes(synthetic)
+            config.chmod(0o600)
+            operator_hash = hashlib.sha256(synthetic).hexdigest()
+            checks.append('synthetic_operator_config_seeded')
         first_pid = pid()
         second = subprocess.run([str(BINARY)], capture_output=True, timeout=15)
         if second.returncode == 0 or pid() != first_pid:
@@ -161,6 +194,7 @@ def main():
         if snapshot() != original:
             raise RuntimeError('State changed after upgrade')
         verify_installed(upgrade, 'upgrade')
+        if operator_hash: checks.append('upgrade_operator_config_preserved')
         run([BINARY, '--system-keychain-lifecycle', 'verify', lifecycle_id, proof])
         checks.append('pkg_upgrade_state_keychain_preserved')
         run(['/usr/sbin/installer', '-pkg', baseline, '-target', '/'])
@@ -168,6 +202,7 @@ def main():
         if snapshot() != original:
             raise RuntimeError('State changed after rollback installation')
         verify_installed(baseline, 'rollback')
+        if operator_hash: checks.append('rollback_operator_config_preserved')
         run([BINARY, '--system-keychain-lifecycle', 'verify', lifecycle_id, proof])
         checks.append('pkg_rollback_state_keychain_preserved')
         run([BINARY, '--system-keychain-lifecycle', 'delete', lifecycle_id, proof])

@@ -1,5 +1,7 @@
 """Contract checks: JSON files, catalog, agent and M365 schemas, examples, negative variants, OpenAPI, responses."""
 import copy
+from contract_domain import IDS as DOMAIN_IDS
+from contract_service import IDS as SERVICE_IDS
 import json
 import re
 
@@ -14,7 +16,8 @@ SUCCESS = {'200', '201', '202', '204'}
 SAFE_TEXT_SAMPLE = 'Ærlig Vern æøå®'
 AGENT_PREFIX = '/api/v1/agent/'
 AGENT_HOST = 'https://agent.example.invalid'
-BOOTSTRAP = {'createAgentChallenge': [{}], 'enrollAgent': [{'EnrollmentKey': []}], 'createAgentSession': [{}]}
+BOOTSTRAP = {'createAgentChallenge': [{}], 'enrollAgent': [{'EnrollmentKey': []}],
+             'requestPendingRegistration': [{}], 'claimPendingRegistration': [{}], 'createAgentSession': [{}]}
 STANDALONE = ['observation', 'batch', 'graph_observation', 'graph_collection']
 
 
@@ -77,8 +80,8 @@ def check_catalog(report, ctx):
     report.check(active['maxItems'] == len(ctx['agent_ids']) and active['items']['enum'] == ctx['agent_ids'],
                  'contract', 'Configuration.activeCheckIds differs from the WIN-* checks')
     policy = ctx['schemas']['PolicyConfiguration']['properties']
-    report.check(policy['activeCheckIds']['items']['enum'] == ctx['graph_ids'] + ctx['agent_ids'], 'contract',
-                 'PolicyConfiguration.activeCheckIds must list the collected checks (M365 and WIN)')
+    report.check(policy['activeCheckIds']['items']['enum'] == ctx['graph_ids'] + ctx['agent_ids'] + DOMAIN_IDS + SERVICE_IDS, 'contract',
+                 'PolicyConfiguration.activeCheckIds must list the selectable Graph, agent, domain and service checks')
     report.check(list(policy['checks']['properties']) == ids, 'contract',
                  'PolicyConfiguration.checks must have one entry per catalog check')
     report.summary.update(checkIds=len(ids), agentCheckIds=len(ctx['agent_ids']), graphCheckIds=len(ctx['graph_ids']))
@@ -441,7 +444,8 @@ def check_openapi(report, ctx):
     report.check(schemas['ReportCreate']['properties']['format']['enum'] == ['html'], 'contract',
                  'ReportCreate.format must be [html]')
     download = by_id['downloadReport']['responses']['200']
-    report.check(list(download.get('content', {})) == ['text/html'], 'contract', 'downloadReport: only text/html')
+    report.check(list(download.get('content', {})) == ['text/html', 'text/csv'], 'contract',
+                 'downloadReport: only text/html and text/csv')
     report.check({'Content-Disposition', 'Content-Security-Policy', 'X-Content-Type-Options'}
                  <= set(download.get('headers', {})), 'contract', 'downloadReport: delivery headers missing')
     report.check('16384' in by_id['enrollAgent'].get('description', ''), 'contract',

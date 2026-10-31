@@ -23,11 +23,15 @@ const key: EnrollmentKeySummary = {
 
 const calls: { method: string; path: string; body: unknown }[] = [];
 
-function respond(devices: Device[], keys: EnrollmentKeySummary[], nextCursor: string | null = null) {
+function respond(devices: Device[], keys: EnrollmentKeySummary[], nextCursor: string | null = null,
+  pending: unknown[] = []) {
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     calls.push({ method, path, body: init?.body ? JSON.parse(init.body as string) : undefined });
     const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
+    if (path === '/api/v1/pending-registrations') return json({ items: pending });
+    if (path.includes('/pending-registrations/') && method === 'POST') return new Response(null, { status: 204 });
+    if (path.endsWith('/esu-evidence')) return json({ items: [], nextAfter: null });
     if (path.includes('/enrollment-keys') && method === 'POST' && !path.endsWith('/revoke')) {
       return json({ id: key.id, enrollmentKey: 'sikk_' + 'x'.repeat(43), label: 'Ny', createdAt: '2026-10-14T09:00:00Z' }, 201);
     }
@@ -37,6 +41,8 @@ function respond(devices: Device[], keys: EnrollmentKeySummary[], nextCursor: st
     if (path.includes('/identity-resolutions')) {
       return json(device({ identityState: 'ok' }));
     }
+    if (path.endsWith('/check-review')) return json({ deviceId: devices[0]?.id, informationalOnly: true, software: null,
+      updates: { status: 'unknown', sourceAt: null, rawCount: null, groups: [], rebootRequired: null, rebootObservedAt: null }, xProtect: null });
     if (path.includes('/devices')) {
       return json({ items: devices, nextCursor });
     }
@@ -75,6 +81,26 @@ afterEach(() => {
 });
 
 describe('DevicesTab', () => {
+  it('requires the Atera verification code before an Admin can approve a new computer', async () => {
+    const requestId = '12345678-1234-1234-1234-123456789abc';
+    respond([], [], null, [{ requestId, displayName: 'PC-NEW',
+      keyProtection: 'tpm', createdAt: '2026-10-14T08:00:00Z', expiresAt: '2026-10-15T08:00:00Z' }]);
+    view(['Admin']);
+    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    expect(screen.queryByText('12345678-abcdefghijklmnop')).toBeNull();
+    const confirm = screen.getByRole('button', { name: 'Approve registration' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    await userEvent.type(screen.getByLabelText('Code from Atera'), 'wrong');
+    expect(confirm.disabled).toBe(true);
+    await userEvent.clear(screen.getByLabelText('Code from Atera'));
+    await userEvent.type(screen.getByLabelText('Code from Atera'), '12345678-abcdefghijklmnop');
+    expect(confirm.disabled).toBe(false);
+    await userEvent.click(confirm);
+    await waitFor(() => expect(calls.some(call => call.method === 'POST' &&
+      call.path === `/api/v1/organizations/${organization.id}/pending-registrations/${requestId}/approve` &&
+      (call.body as { verificationCode?: string }).verificationCode === '12345678-abcdefghijklmnop')).toBe(true));
+  });
+
   it('filters by enrollment key and requires confirmation for a complete revocation snapshot', async () => {
     respond([device({ enrollmentKeyId: key.id }), device({ id: '77777777-7777-4777-8777-777777777777', enrollmentKeyId: null })], [key]);
     view(['Admin']);

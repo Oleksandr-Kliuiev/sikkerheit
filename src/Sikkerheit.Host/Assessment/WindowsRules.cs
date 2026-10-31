@@ -74,7 +74,7 @@ public static class WindowsRules
             "WIN-014" => ExtendedWindowsRules.Smb1(e),
             "WIN-024" => PilotExpansionRules.Firewall(e),
             _ when checkId is "WIN-015" or "WIN-016" or "WIN-017" or "WIN-018" or "WIN-019" or "WIN-020"
-                or "WIN-021" or "WIN-022" or "WIN-023" => SecurityExpansionRules.Evaluate(checkId, e, parameters, context,
+                or "WIN-021" or "WIN-022" or "WIN-023" or "WIN-025" => SecurityExpansionRules.Evaluate(checkId, e, parameters, context,
                     observation.ObservedAt!.Value),
             _ => RuleOutcome.Unknown("missing_observation", "common.not_implemented"),
         };

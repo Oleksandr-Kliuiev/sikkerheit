@@ -8,7 +8,7 @@ public sealed record FindingSubject(string Type, string Key, string? Name);
 
 /// <summary>An event that changed the technical state of a finding, with the severity of the finding at that moment.</summary>
 public sealed record FindingStateEvent(Guid FindingId, string CheckId, FindingSubject Subject, string EventType, string Cause,
-    string Severity, DateTimeOffset OccurredAt);
+    string Severity, DateTimeOffset OccurredAt, Guid? AssessmentId = null);
 
 /// <summary>A finding open at a moment: its severity and workflow state then, and when it was opened last.</summary>
 public sealed record OpenFinding(Guid FindingId, string CheckId, FindingSubject Subject, string Severity, string WorkflowState,
@@ -57,7 +57,7 @@ public static class FindingHistory
                         where p.organization_id = f.organization_id and p.subject_id = f.subject_id
                           and p.check_id = f.check_id and p.result = 'fail' and p.evaluated_at <= e.occurred_at
                         order by p.evaluated_at desc, p.id desc limit 1),
-                       f.severity)
+                       f.severity),e.assessment_id
             from finding_event e
             join finding f on f.organization_id = e.organization_id and f.id = e.finding_id
             join subject s on s.organization_id = f.organization_id and s.id = f.subject_id
@@ -75,7 +75,7 @@ public static class FindingHistory
         while (await reader.ReadAsync(ct))
         {
             events.Add(new FindingStateEvent(reader.GetGuid(0), reader.GetString(1), Subject(reader, 2), reader.GetString(5),
-                reader.GetString(6), reader.GetString(8), reader.GetFieldValue<DateTimeOffset>(7)));
+                reader.GetString(6), reader.GetString(8), reader.GetFieldValue<DateTimeOffset>(7), reader.IsDBNull(9) ? null : reader.GetGuid(9)));
         }
         return events;
     }

@@ -6,6 +6,7 @@ import { org, useWeekReports } from '../api/hooks';
 import type { OrganizationWeekReports, Report } from '../api/types';
 import logoUrl from '../assets/vardahei-logo.png';
 import { Icon, type IconName } from '../components/Icon';
+import { ReportDownload } from '../components/ReportDownload';
 import { useToast } from '../components/Toasts';
 import { Button, Empty, ErrorMessage, Loading, Notice, useProblemText } from '../components/ui';
 import { useI18n } from '../i18n/i18n';
@@ -139,7 +140,7 @@ function ReportPreview({ row, week, weekNumber, now }: {
   const processing = staff.reportAutomation?.processingEnabled !== false;
   const id = row.organization.id;
   const create = useMutation({
-    mutationFn: () => post<Report>(`${org(id)}/reports`, { periodStart: row.periodStart, periodEnd: row.periodEnd, format: 'html' }),
+    mutationFn: () => post<Report>(`${org(id)}/reports`, { kind: 'weekly', periodStart: row.periodStart, periodEnd: row.periodEnd, format: 'html' }),
     onSuccess: async () => {
       toast({ tone: 'good', text: t('weekly.queuedToast', { name: row.organization.name }) });
       await client.invalidateQueries({ queryKey: ['week-reports', week] });
@@ -191,9 +192,7 @@ function ReportPreview({ row, week, weekNumber, now }: {
       <div className="rep-actions">
         <span className="muted small">{report ? t('weekly.languageLine', { language: t(`language.${report.language}`) }) : ''}</span>
         {report?.state === 'ready' && (
-          <a className="button button-primary" href={`${org(id)}/reports/${report.id}/download`} download>
-            <Icon name="download" />{t('reports.download')}
-          </a>
+          <ReportDownload href={`${org(id)}/reports/${report.id}/download`} />
         )}
         {canWork && finished && (status === 'missing' || status === 'failed') && row.organization.status === 'active' && (
           <Button variant="primary" busy={create.isPending} disabled={!processing} onClick={() => create.mutate()}>

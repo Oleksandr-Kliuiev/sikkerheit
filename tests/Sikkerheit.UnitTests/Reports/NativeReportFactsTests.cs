@@ -51,6 +51,14 @@ public sealed class NativeReportFactsTests
             .Single(f => f.Label == ReportTexts.Get("fact.noPassword", language)).Value);
     }
 
+    [Theory]
+    [InlineData("nb")][InlineData("nn")][InlineData("en")]
+    public void Empty_legacy_service_list_is_unknown_not_a_blank_or_absence(string language)
+    {
+        var facts = NativeReportFacts.Read("WIN-023", """{"smb1ClientEnabled":null,"services":[]}""", language);
+        Assert.Equal(ReportTexts.Get("unknownValue", language), facts.Single(f => f.Label == ReportTexts.Get("fact.services", language)).Value);
+    }
+
     [Fact]
     public void Software_sample_is_bounded_and_retains_completeness_and_scope()
     {

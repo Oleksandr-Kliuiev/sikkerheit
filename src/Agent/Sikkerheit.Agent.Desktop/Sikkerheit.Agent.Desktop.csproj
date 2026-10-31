@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RuntimeIdentifiers>osx-arm64;osx-x64;linux-x64;linux-arm64</RuntimeIdentifiers>
+    <Version>0.3.3</Version>
+    <!-- Norwegian UI strings and numeric dates are explicit; do not add an ICU runtime requirement. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Sikkerheit.Agent.Status/Sikkerheit.Agent.Status.csproj" /></ItemGroup>
+  <ItemGroup><Content Include="../Branding/**" Link="Branding/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+</Project>

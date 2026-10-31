@@ -77,8 +77,22 @@ public sealed class AgentWorkerInvariantTests(PostgresFixture postgres) : IAsync
         Assert.Equal("release_catalog_stale", before.ReasonCode);
         Assert.Empty(await _host.FindingsAsync("SYS-003"));
 
-        // The grace period of October has long passed when the month is verified: the lagging device gets opened/source_change.
+        // Verifying the month sweeps the device, but catalog completeness alone cannot prove branch applicability.
         Assert.Equal(HttpStatusCode.OK, (await _host.VerifyMonthAsync("2026-10")).Status);
+        await _host.Factory.Services.GetRequiredService<Scheduler>().RunOnceAsync(Ct);
+        await _host.RunJobsAsync();
+        var unqualified = (await _host.AssessmentsAsync("SYS-003", "current")).First();
+        Assert.Equal(("unknown", "partial_data"), (unqualified.Result, unqualified.ReasonCode));
+        Assert.Equal(before.RuleVersion, unqualified.RuleVersion);
+        Assert.Empty(await _host.FindingsAsync("SYS-003"));
+
+        // Complete the separately reviewed branch-month basis; no rule version change is involved.
+        foreach (var (month, kb) in new[] { ("2026-09", "5060102"), ("2026-10", "5060103") })
+            Assert.Equal(HttpStatusCode.OK, (await _host.Admin.PostAsync("/api/v1/windows-releases/attestations", new
+            {
+                branchBuild = 26200, securityMonth = month, monthlyKb = kb, requiresEsu = false,
+                source = "synthetic invariant fixture", reviewed = true,
+            }, "PatchProofReceipt")).Status);
         await _host.Factory.Services.GetRequiredService<Scheduler>().RunOnceAsync(Ct);
         await _host.RunJobsAsync();
         var finding = Assert.Single(await _host.FindingsAsync("SYS-003"));

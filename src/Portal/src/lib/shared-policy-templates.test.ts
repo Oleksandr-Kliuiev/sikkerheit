@@ -38,3 +38,19 @@ it('changes only the selected scope, preserves identities, and supports inactive
   expect(result.activeCheckIds).toContain('M365-001');
   expect(result.activeCheckIds).toContain('WIN-011');
 });
+
+it('keeps domain controls independent of Microsoft 365 and supports legacy policies without optional DNS settings', () => {
+  const customer = structuredClone(defaults) as PolicyConfiguration;
+  for (const id of ['DNS-001', 'DNS-002', 'DNS-003', 'DNS-004', 'DNS-005'] as const) delete customer.checks[id];
+  const template = extractTemplateContent(customer, 'external');
+  if (template.scope !== 'external') throw new Error('scope');
+  expect(Object.keys(template.checks)).toHaveLength(14);
+  expect(template.activeCheckIds).toHaveLength(0);
+  template.activeCheckIds = ['DNS-001'];
+  template.checks['DNS-001']!.assessmentMode = 'assessed';
+  const merged = mergeTemplateContent(customer, template);
+  expect(merged.activeCheckIds).toContain('DNS-001');
+  expect(merged.checks['DNS-001']!.parameters.minimumIpv4PrefixLength).toBe(8);
+  expect(merged.m365).toEqual(customer.m365);
+  expect(merged.checks['M365-001']).toEqual(customer.checks['M365-001']);
+});

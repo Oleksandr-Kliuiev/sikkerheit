@@ -70,10 +70,14 @@ public sealed class PolicyRules
         var invalid = new List<string>();
         AssurancePolicyRules.Validate(checks, invalid);
         if (checks.TryGetProperty("WIN-016", out var software)
-            && software.GetProperty("parameters").GetProperty("catalog") is { ValueKind: JsonValueKind.Object } catalog
-            && catalog.GetProperty("products").EnumerateArray().Any(product => product.GetProperty("advisories")
+            && software.GetProperty("parameters").GetProperty("catalog") is { ValueKind: JsonValueKind.Object } catalog)
+        {
+            if (catalog.GetProperty("products").EnumerateArray().Any(product => product.GetProperty("advisories")
                 .EnumerateArray().Any(advisory => !Assessment.SoftwareVersionRules.ValidAdvisory(advisory))))
-            invalid.Add("WIN-016 catalog contains invalid or contradictory version bounds");
+                invalid.Add("WIN-016 catalog contains invalid or contradictory version bounds");
+            if (!Assessment.SoftwareKevFacts.ValidCatalog(catalog))
+                invalid.Add("WIN-016 KEV metadata has duplicate/unrelated CVEs or invalid dates");
+        }
         var agent = configuration.GetProperty("agent");
         if (agent.GetProperty("maxBatchAgeDays").GetInt32() < agent.GetProperty("maxBufferDays").GetInt32() + 1)
         {

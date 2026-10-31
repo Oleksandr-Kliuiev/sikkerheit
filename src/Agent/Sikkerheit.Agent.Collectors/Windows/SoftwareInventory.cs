@@ -48,8 +48,9 @@ internal static class SoftwareInventory
                 if (name.Length > 160 || publisher.Length > 160 || version.Length > 80)
                 { complete = false; continue; }
                 products.Add(new JsonObject { ["name"] = name, ["publisher"] = publisher, ["version"] = version,
-                    // Registry view proves x86 for the 32-bit view, not x64 versus ARM64 for the native view.
-                    ["architecture"] = view == RegistryView.Registry32 ? "x86" : "unknown", ["scope"] = scope });
+                    // Uninstall registry view is registration storage, not proof of executable architecture.
+                    // Even native x64 products may register in the 32-bit view (for example Edge).
+                    ["architecture"] = "unknown", ["scope"] = scope });
                 if (products.Count > 2000) { complete = false; return; }
             }
         }

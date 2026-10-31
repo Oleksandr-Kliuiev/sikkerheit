@@ -25,7 +25,7 @@ public sealed class LoopbackHttpsProxy(WebApplication proxy, HttpClient upstream
         factory.UseKestrel(k => k.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps(cert)));
         var target = new Uri(factory.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
         if (!target.IsLoopback) throw new InvalidOperationException("Laboratory target must be loopback");
-        var client = new HttpClient(new HttpClientHandler { MaxConnectionsPerServer = 64, AllowAutoRedirect = false,
+        var client = new HttpClient(new HttpClientHandler { MaxConnectionsPerServer = 64, AllowAutoRedirect = false, UseCookies = false, UseProxy = false,
             ServerCertificateCustomValidationCallback = (_, peer, _, _) => peer?.Thumbprint == cert.Thumbprint }) { BaseAddress = target };
         var builder = WebApplication.CreateSlimBuilder(); builder.Logging.ClearProviders(); builder.Logging.AddConsole().SetMinimumLevel(LogLevel.Warning);
         builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps(https =>
@@ -57,7 +57,7 @@ public sealed class LoopbackHttpsProxy(WebApplication proxy, HttpClient upstream
             var thumbprint = cert.Thumbprint;
             factory.NetworkClientFactory = cookies => new HttpClient(new HttpClientHandler
             {
-                UseCookies = cookies, AllowAutoRedirect = false,
+                UseCookies = cookies, AllowAutoRedirect = false, UseProxy = false,
                 ServerCertificateCustomValidationCallback = (_, peer, _, _) => peer?.Thumbprint == thumbprint,
             }) { BaseAddress = address, Timeout = TimeSpan.FromSeconds(60) };
             return new(app, client, cert);

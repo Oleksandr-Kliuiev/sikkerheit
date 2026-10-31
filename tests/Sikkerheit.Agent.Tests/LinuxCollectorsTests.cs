@@ -97,6 +97,20 @@ public sealed class LinuxCollectorsTests
         Assert.False(Collect("LIN-002", system).IsCollected);
     }
 
+    [Theory]
+    [InlineData("[Journal]\nStorage = volatile", "volatile")]
+    [InlineData("[Journal]\nStorage=persistent\nStorage =", "unknown")]
+    [InlineData("[Journal]\nStorage=persistent\nStorage = invalid", "unknown")]
+    [InlineData("[Other]\nStorage=volatile\n[Journal]", "unknown")]
+    public void Journal_storage_respects_whitespace_and_reports_ambiguous_values_as_unknown(string output, string expected)
+    {
+        var system = new LinuxExamples();
+        system.Set("/usr/bin/systemd-analyze", ["cat-config", "systemd/journald.conf"], 0, output);
+        var fact = Collect("LIN-012", system);
+        Assert.True(fact.IsCollected);
+        Assert.Equal(expected, fact.Evidence!["journalStorage"]!.GetValue<string>());
+    }
+
     [Fact]
     public void Machine_id_is_local_and_enrollment_is_domain_separated()
     {

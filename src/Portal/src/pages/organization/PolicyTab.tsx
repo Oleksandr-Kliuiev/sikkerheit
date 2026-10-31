@@ -152,10 +152,11 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
               </tr>
             </thead>
             <tbody>
-              {(Object.keys(config.checks).filter(id => !id.startsWith('MAC-') && !id.startsWith('LIN-')) as (keyof Checks)[]).map((checkId) => (
+              {(Object.keys(config.checks).filter(id => !['MAC-', 'LIN-', 'DNS-', 'TLS-', 'SSH-', 'WEB-'].some(prefix => id.startsWith(prefix))) as (keyof Checks)[]).map((checkId) => (
                 <tr key={checkId}>
                   <th scope="row">
                     {t(`check.${checkId}`)} <span className="id">{checkId}</span>
+                    {checkId === 'M365-007' && <p className="help">{t('policy.inactiveAccountsDeferred')}</p>}
                   </th>
                   <td>
                     {checkId.startsWith('SYS-') ? t('policy.serverCheck') : <input type="checkbox"
@@ -194,6 +195,11 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
       </fieldset>
       <fieldset disabled={disabled}><legend>Linux</legend>
         <TemplateFields configuration={config} scope="linux" onChange={setConfig} />
+      </fieldset>
+      <fieldset id="domain-settings" disabled={disabled}><legend>{t('domain.settings')}</legend>
+        <p className="help">{t('domain.help')}</p>
+        <p className="help">{t('service.help')}</p>
+        <TemplateFields configuration={config} scope="external" onChange={setConfig} />
       </fieldset>
       <WindowsPolicyFields configuration={config} disabled={disabled} update={update} />
       <SecurityExpansionFields configuration={config} disabled={disabled} update={update} />

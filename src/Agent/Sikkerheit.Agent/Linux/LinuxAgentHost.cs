@@ -32,6 +32,7 @@ internal static class LinuxAgentHost
             if (args.Length != 0) throw new InvalidOperationException("Use a systemd service or --collect with a new private output");
             LinuxDataDirectory.Prepare();
             var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
+            LinuxAgentConfiguration.AddPackageAndOperatorSettings(builder.Configuration);
             builder.Configuration.AddEnvironmentVariables("SIKKERHEIT_");
             var options = builder.Configuration.GetSection(AgentOptions.Section).Get<AgentOptions>() ?? new AgentOptions();
             options.DataDirectory = LinuxDataDirectory.SystemPath;
@@ -47,6 +48,7 @@ internal static class LinuxAgentHost
                 new ScanBatchBuilder(schemas, sp.GetRequiredService<ILogger<ScanBatchBuilder>>()), new ConfigurationParser(schemas),
                 new ProcessProbe(time), time, Version(), AgentPlatforms.Linux), sp.GetRequiredService<ILogger<AgentEngine>>()));
             builder.Services.AddHostedService<AgentWorker>();
+            builder.Services.AddSingleton<Sikkerheit.Agent.Status.ILocalStatusPublisher>(sp => new PosixStatusPublisher(options.PublicStatusEnabled, sp.GetRequiredService<ILogger<PosixStatusPublisher>>()));
             using var host = builder.Build(); host.Run(); return 0;
         }
         catch (Exception)

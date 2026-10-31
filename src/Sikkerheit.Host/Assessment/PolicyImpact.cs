@@ -13,7 +13,7 @@ public sealed record PolicyImpactDto(int PolicyVersion, string RuleVersion, Date
 public static class PolicyImpact
 {
     public static PolicyImpactDto Calculate(SavedFacts facts, JsonElement before, JsonElement after,
-        int version, ReleaseCatalogView catalog, DateTimeOffset now)
+        int version, ReleaseCatalogView catalog, DateTimeOffset now, IReadOnlyDictionary<Guid, PatchQualification>? qualifications = null)
     {
         var countsBefore = new List<string>(); var countsAfter = new List<string>();
         var transitions = new Dictionary<(string Id, string Before, string After), int>();
@@ -38,8 +38,9 @@ public static class PolicyImpact
                 var oldActive = Active(before, id); var newActive = Active(after, id);
                 if (!oldActive && !newActive) continue;
                 var input = facts.Input(subject, id, now);
-                var oldState = oldActive ? State(Evaluate(input, id, before, context, catalog, inventory, now)) : "inactive";
-                var newState = newActive ? State(Evaluate(input, id, after, context, catalog, inventory, now)) : "inactive";
+                var qualification = subject.DeviceId is { } qid && qualifications is not null ? qualifications.GetValueOrDefault(qid) : null;
+                var oldState = oldActive ? State(Evaluate(input, id, before, context, catalog, inventory, now, qualification)) : "inactive";
+                var newState = newActive ? State(Evaluate(input, id, after, context, catalog, inventory, now, qualification)) : "inactive";
                 countsBefore.Add(oldState); countsAfter.Add(newState);
                 if (newActive && facts.Stale(subject, id, after, now)) stale++;
                 var key = (id, oldState, newState);
@@ -59,7 +60,7 @@ public static class PolicyImpact
             .EnumerateArray().Any(x => x.GetString() == id));
 
     private static RuleOutcome Evaluate(RuleInput? input, string id, JsonElement config, WindowsContext context,
-        ReleaseCatalogView catalog, RuleInput? inventoryInput, DateTimeOffset now)
+        ReleaseCatalogView catalog, RuleInput? inventoryInput, DateTimeOffset now, PatchQualification? qualification)
     {
         if (id.StartsWith("WIN-", StringComparison.Ordinal)) return WindowsRules.Evaluate(input, id, config, context);
         if (id.StartsWith("MAC-", StringComparison.Ordinal)) return MacRules.Evaluate(input, id, config, false);
@@ -73,7 +74,7 @@ public static class PolicyImpact
                 config.GetProperty("checks").GetProperty("WIN-011").GetProperty("freshnessWindowHours").GetInt32()))
             outcome = RuleOutcome.Unknown("os_inventory_missing", "sys.os_inventory_missing");
         else outcome = id == "SYS-002" ? ServerRules.OsSupport(evidence, now).Outcome
-            : ServerRules.PatchLevel(evidence, catalog, check.GetProperty("parameters"), now).Outcome;
+            : ServerRules.PatchLevel(evidence, catalog, check.GetProperty("parameters"), now, qualification).Outcome;
         return check.GetProperty("assessmentMode").GetString() == "informational"
             ? outcome with { Result = null, Severity = null } : outcome;
     }

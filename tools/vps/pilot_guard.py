@@ -12,6 +12,14 @@ from pilot_common import ACCOUNT, B2_ID, B2_BUCKET, PREFIX, private_json, timest
 from pilot_b2 import authorize, check_child, request
 
 
+def retry_timeout(operation):
+    """Repeat one read-only operation once after a timeout; other failures stay closed."""
+    try:
+        return operation()
+    except TimeoutError:
+        return operation()
+
+
 def account_plan(credential):
     now = datetime.now(timezone.utc)
     day, stamp = now.strftime('%Y%m%d'), now.strftime('%Y%m%dT%H%M%SZ')
@@ -40,7 +48,7 @@ def account_plan(credential):
 
 
 def usage(credential):
-    auth = authorize(credential)
+    auth = retry_timeout(lambda: authorize(credential))
     storage = check_child(auth, 'monitor')
     from b2_preflight import endpoint
     host = endpoint(storage['apiUrl'], 'native')
@@ -48,12 +56,14 @@ def usage(credential):
     calls = 0
     def read(operation, payload):
         nonlocal calls
-        calls += 1
-        # At most 20 inventory requests per 15-minute watch: < 2,000/day,
-        # leaving headroom under this account's 2,500 Class C daily cap.
-        if calls > 20:
-            raise ValueError('inventory_budget_exceeded')
-        return request(host, operation, token, payload)
+        def attempt():
+            nonlocal calls
+            # Retries count against the same per-watch inventory request budget.
+            if calls >= 20:
+                raise ValueError('inventory_budget_exceeded')
+            calls += 1
+            return request(host, operation, token, payload)
+        return retry_timeout(attempt)
     buckets = read('b2_list_buckets', {'accountId': auth['accountId']})['buckets']
     if not 1 <= len(buckets) <= 32 or not any(x['bucketId'] == B2_ID and x['bucketName'] == B2_BUCKET for x in buckets):
         raise ValueError('account_inventory_incomplete')
@@ -107,7 +117,8 @@ def check(root):
             or settings['maxAccountBytes'] != 8_000_000_000 or settings['uploadReserveBytes'] < 256_000_000
             or settings['maxPayloadBytes'] > 64_000_000 or settings['maxActiveRepositoryBytes'] > 128_000_000):
         raise ValueError('guard_settings_refused')
-    plan_state = account_plan(private_json(root / 'backup-credentials/aws-monitor.json'))
+    credential = private_json(root / 'backup-credentials/aws-monitor.json')
+    plan_state = retry_timeout(lambda: account_plan(credential))
     if (plan_state.get('accountId') != ACCOUNT or plan_state.get('accountPlanType') != 'FREE'
             or plan_state.get('accountPlanStatus') != 'ACTIVE'
             or plan_state.get('accountPlanRemainingCredits', {}).get('unit') != 'USD'

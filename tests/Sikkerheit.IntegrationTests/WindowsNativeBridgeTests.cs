@@ -122,7 +122,7 @@ public sealed class WindowsNativeBridgeTests(PostgresFixture postgres)
         var (year, week) = ReportPeriod.WeekOf(zone, nativeFinished);
         var period = ReportPeriod.Week(zone, year, week);
         await host.MoveToAsync(period.End.AddHours(7)); // Only the lab backend advances to accept a completed-week report.
-        var report = await host.Admin.PostAsync(prefix + "/reports", new { periodStart = period.Start, periodEnd = period.End, format = "html" });
+        var report = await host.Admin.PostAsync(prefix + "/reports", new { periodStart = period.Start, periodEnd = period.End, format = "html", kind = "weekly" });
         Assert.Equal(HttpStatusCode.Accepted, report.Status);
         await host.RunJobsAsync();
         var id = report.Body.GetProperty("id").GetGuid();

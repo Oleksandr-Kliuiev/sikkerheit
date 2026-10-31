@@ -30,6 +30,8 @@ export interface ApiResult<T> {
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH';
   body?: unknown;
+  /** Already encoded JSON, e.g. an exact operator report whose bytes and duplicate keys the server must inspect. */
+  rawJson?: string;
   ifMatch?: string | null;
 }
 
@@ -37,7 +39,8 @@ export interface RequestOptions {
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<ApiResult<T>> {
   const method = options.method ?? 'GET';
   const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': session.language };
-  if (options.body !== undefined) {
+  if (options.body !== undefined && options.rawJson !== undefined) throw new Error('Ambiguous JSON body');
+  if (options.body !== undefined || options.rawJson !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
   if (method !== 'GET') {
@@ -52,7 +55,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       method,
       headers,
       credentials: 'same-origin',
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.rawJson ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     });
   } catch {
     throw new ApiError(0, 'temporarily_unavailable');

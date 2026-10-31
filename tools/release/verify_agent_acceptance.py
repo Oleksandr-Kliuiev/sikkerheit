@@ -19,14 +19,23 @@ def qualify(root):
     soak = verify(plan, lines)
     if not soak['passed']:
         raise ValueError('Seven-day evidence is incomplete or failed')
-    if plan['unsignedLabOnly'] or release['sha256'] != plan['msiSha256']:
-        raise ValueError('The tested MSI must be the exact signed release candidate')
+    if release['sha256'] != plan['msiSha256']:
+        raise ValueError('The tested MSI must be the exact approved release candidate')
+    # Legacy manifests required Authenticode; new internal releases explicitly pin SHA-256 instead.
+    policy = release.get('signaturePolicy', 'authenticode')
+    if policy not in ('sha256', 'authenticode') or (policy == 'sha256' and release.get('distributionScope') != 'internal'):
+        raise ValueError('Unknown release signature policy or scope')
+    if policy == 'authenticode' and plan['unsignedLabOnly']:
+        raise ValueError('Signed release policy requires signed test evidence')
     if release['architecture'].lower() != plan['architecture'].lower().replace('amd64', 'x64'):
         raise ValueError('Native qualification architecture mismatch')
     lifecycle = read('lifecycle.json')
     if not lifecycle['passed'] or not lifecycle['cleanup']:
         raise ValueError('MSI lifecycle incomplete')
-    if {s['action'] for s in lifecycle['stages']} != {'install', 'upgrade', 'downgrade', 'failed-upgrade-rollback', 'uninstall', 'unsigned-rmm-refusal'}:
+    stages = {s['action'] for s in lifecycle['stages']}
+    common = {'install', 'upgrade', 'downgrade', 'failed-upgrade-rollback', 'uninstall'}
+    refusal = 'tampered-rmm-refusal' if policy == 'sha256' else 'unsigned-rmm-refusal'
+    if stages != common | {refusal} and not (policy == 'authenticode' and stages == common | {'tampered-rmm-refusal'}):
         raise ValueError('MSI lifecycle scenarios missing')
     # Lifecycle proof must bind the artifact, not only a successful test of an older candidate.
     if lifecycle['baseMsiSha256'] != release['sha256']:

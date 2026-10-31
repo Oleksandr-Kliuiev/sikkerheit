@@ -3,7 +3,8 @@ import io
 from pathlib import PurePosixPath
 import tarfile
 
-SHARED={'.','opt','usr','usr/lib','usr/lib/systemd','usr/lib/systemd/system'}
+SHARED={'.','opt','usr','usr/lib','usr/lib/systemd','usr/lib/systemd/system','etc','etc/xdg','etc/xdg/autostart',
+        'usr/share','usr/share/applications','usr/share/icons','usr/share/icons/hicolor'}
 
 
 def members(raw):
@@ -31,7 +32,7 @@ def without_shared_directories(path):
                 for entry in src:
                     rel=PurePosixPath(entry.name)
                     if rel.is_absolute() or '..' in rel.parts:raise ValueError('Unsafe Debian path')
-                    if rel.as_posix() in SHARED:
+                    if rel.as_posix() in SHARED or entry.isdir() and rel.as_posix().startswith('usr/share/icons/hicolor/'):
                         if not entry.isdir():raise ValueError('Shared ancestor must be a directory')
                         removed.append(rel.as_posix());continue
                     if not (entry.isdir() or entry.isfile()):raise ValueError('Unexpected data member')

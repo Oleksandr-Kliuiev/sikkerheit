@@ -47,6 +47,7 @@ public sealed class ApiFactory(string connectionString, string? securityLogDirec
 
     /// <summary>Extra configuration of this instance (for example M365:CompanyTenantId); set before the first request.</summary>
     public Dictionary<string, string?> Settings { get; } = [];
+    public Action<IServiceCollection>? ConfigureExtraServices { get; set; }
 
     /// <summary>Log records of this instance: errors are what the alerts of 06 react to.</summary>
     public LogCapture Logs { get; } = new();
@@ -87,6 +88,7 @@ public sealed class ApiFactory(string connectionString, string? securityLogDirec
             services.AddSingleton<ITenantResolver>(new FakeTenantResolver(Graph));
             services.RemoveAll<GraphRetryPolicy>();
             services.AddSingleton(new GraphRetryPolicy { BaseDelay = TimeSpan.FromMilliseconds(10) });
+            ConfigureExtraServices?.Invoke(services);
         });
     }
 }

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, get, query, request, setCsrfToken } from './client';
 import type {
   Assessment,
@@ -83,10 +83,22 @@ export function useConnection(id: string) {
 
 /** While a run is queued or running it is read every 2 s: its progress moves module by module (05). */
 export function useRuns(id: string, enabled = true) {
+  const client = useQueryClient();
   return useQuery({
     queryKey: ['runs', id],
     enabled,
-    queryFn: () => get<Page<CollectionRun>>(`${org(id)}/collection-runs?limit=20`),
+    queryFn: async () => {
+      const previous = client.getQueryData<Page<CollectionRun>>(['runs', id]);
+      const page = await get<Page<CollectionRun>>(`${org(id)}/collection-runs?limit=20`);
+      if (previous && page.items.some((run) => run.state !== 'queued' && run.state !== 'running'
+        && previous.items.find((old) => old.id === run.id)?.state !== run.state)) {
+        await Promise.all([
+          client.invalidateQueries({ queryKey: ['connection', id] }),
+          client.invalidateQueries({ queryKey: ['organizations'] }),
+        ]);
+      }
+      return page;
+    },
     refetchInterval: (q) => (q.state.data?.items.some((r) => r.state === 'queued' || r.state === 'running') ? 2000 : false),
   });
 }

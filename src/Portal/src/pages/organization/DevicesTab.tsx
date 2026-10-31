@@ -11,6 +11,10 @@ import { decisionsFor, deviceTone } from '../../lib/devices';
 import { formatDateTime } from '../../lib/format';
 import { useOrganizationId } from './OrganizationLayout';
 import { RevokeDevicesByKey } from './RevokeDevicesByKey';
+import { AteraInventory } from './AteraInventory';
+import { DeviceCheckReview } from './DeviceCheckReview';
+import { DeviceEsuEvidence } from '../../components/PatchAttestations';
+import { PendingRegistrationsCard } from './PendingRegistrationsCard';
 
 /** Windows devices and enrollment keys of the customer (FR-09, FR-10; 04 «Регистрация и аутентификация агента»). */
 export function DevicesTab() {
@@ -18,6 +22,7 @@ export function DevicesTab() {
   const organization = useOutletContext<Organization>();
   return (
     <div className="stack">
+      {isAdmin && <PendingRegistrationsCard organization={organization} />}
       <DevicesCard organization={organization} />
       {isAdmin && <KeysCard organization={organization} />}
     </div>
@@ -163,6 +168,9 @@ function DeviceDialog({ device, organization, onClose }: { device: Device; organ
           [t('devices.lastFullScan'), formatDateTime(device.lastFullScanAt, locale)],
         ]}
       />
+      <DeviceCheckReview organizationId={id} deviceId={device.id} />
+      {isAdmin && active && organization.status === 'active' && device.platform === 'windows' && <DeviceEsuEvidence organizationId={id} deviceId={device.id} />}
+      {device.atera && <details><summary>{t('deviceReview.rawAtera')}</summary><AteraInventory data={device.atera} /></details>}
       {device.identityConflict && (
         <Notice tone="bad">
           <strong>{t('devices.conflictTitle')}</strong> {t(`conflictKind.${device.identityConflict.kind}`)} ·{' '}

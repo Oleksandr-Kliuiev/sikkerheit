@@ -14,27 +14,37 @@ public static class AgentData
 {
     private static readonly (string Table, string Order)[] ExportTables =
     [
+        ("atera_inventory_run", "started_at, id"),
         ("enrollment_key", "created_at, id"), ("device", "enrolled_at, id"), ("device_presence", "device_id, day"),
         ("revoked_installation", "revoked_at, installation_id"), ("enrollment", "created_at, id"),
+        ("agent_pending_registration", "created_at, id"),
         ("scan_batch", "completed_at, id"), ("scan_request", "created_at, id"),
     ];
 
     /// <summary>Removes the rows of the scope's organization, in the order of the foreign keys; sessions go with them.</summary>
     public static async Task DeleteOrganizationDataAsync(DbScope scope, CancellationToken ct)
     {
+        await using (var pending = new NpgsqlCommand("delete from agent_pending_registration where organization_id = @org", scope.Connection, scope.Transaction))
+        {
+            pending.Parameters.AddWithValue("org", scope.OrganizationId!.Value);
+            await pending.ExecuteNonQueryAsync(ct);
+        }
         await using (var sessions = new NpgsqlCommand("delete from agent_session where organization_id = @org", scope.Connection, scope.Transaction))
         {
             sessions.Parameters.AddWithValue("org", scope.OrganizationId!.Value);
             await sessions.ExecuteNonQueryAsync(ct);
         }
         await OrganizationRows.DeleteAsync(scope,
-            ["device_presence", "scan_request", "scan_batch", "enrollment", "revoked_installation", "device", "enrollment_key"], ct);
+            ["atera_inventory_run", "device_presence", "scan_request", "scan_batch", "enrollment", "revoked_installation", "device", "enrollment_key"], ct);
     }
 
     public static Task ExportAsync(DbScope scope, TableRowsWriter write, CancellationToken ct) =>
         OrganizationRows.ExportAsync(scope, ExportTables, write, ct);
 
     // The terms of 04 «Сроки хранения», one method per table so that the job can run them in the order of the registry.
+
+    public static Task<int> PurgeAteraInventoryAsync(DbScope scope, RetentionCuts cuts, CancellationToken ct) =>
+        RunAsync(scope, cuts, "delete from atera_inventory_run where organization_id=@org and started_at < @evidence_cut", ct);
 
     /// <summary>Batches older than 90 days that no observation refers to any more.</summary>
     public static Task<int> PurgeBatchesAsync(DbScope scope, RetentionCuts cuts, IReadOnlyList<Guid> observedBatches, CancellationToken ct) =>
@@ -87,6 +97,7 @@ public static class AgentData
         await using var command = new NpgsqlCommand("""
             delete from agent_challenge where expires_at < @now - interval '1 day';
             delete from agent_session where expires_at < @now - interval '30 days';
+            delete from agent_pending_registration where expires_at < @now - interval '30 days';
             """, platform.Connection, platform.Transaction);
         command.Parameters.AddWithValue("now", now);
         await command.ExecuteNonQueryAsync(ct);
@@ -141,5 +152,6 @@ public static class AgentEndpoints
         var org = app.MapGroup("/api/v1/organizations/{organizationId:guid}");
         EnrollmentKeys.Map(org);
         DeviceEndpoints.Map(org);
+        PendingRegistrations.Map(agent, org, app.MapGroup("/api/v1"));
     }
 }

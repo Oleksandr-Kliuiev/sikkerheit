@@ -8,7 +8,8 @@ param(
     [ValidateSet('x64', 'arm64')][string]$Architecture = 'x64',
     [string]$Output,
     [switch]$PublishOnly,
-    [switch]$PackageOnly
+    [switch]$PackageOnly,
+    [switch]$IncludeTray
 )
 $ErrorActionPreference = 'Stop'
 $origin = $null
@@ -28,7 +29,7 @@ if (-not $PackageOnly) {
     if ($LASTEXITCODE -ne 0) { throw 'Locked dependency restore failed' }
     # RID-specific publish restores must not rewrite the shared libraries' checked-in neutral lock files.
     # Seed private publish locks from the approved dependency graph, keeping existing version resolutions.
-    foreach ($relative in @('..\Sikkerheit.Agent', '..\Sikkerheit.Agent.Collectors', '..\..\Sikkerheit.Contracts')) {
+    foreach ($relative in @('..\Sikkerheit.Agent', '..\Sikkerheit.Agent.Collectors', '..\Sikkerheit.Agent.Status', '..\..\Sikkerheit.Contracts')) {
         $projectDirectory = Join-Path $PSScriptRoot $relative
         [void](New-Item -ItemType Directory -Path (Join-Path $projectDirectory 'obj') -Force)
         Copy-Item (Join-Path $projectDirectory 'packages.lock.json') (Join-Path $projectDirectory "obj\publish-$Architecture.packages.lock.json") -Force
@@ -37,7 +38,16 @@ if (-not $PackageOnly) {
     dotnet publish $project -c Release -r ("win-" + $Architecture) --self-contained true -p:Version=$Version `
         "-p:NuGetLockFilePath=obj/publish-$Architecture.packages.lock.json" -p:RestoreLockedMode=false -o $publish
     if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
+    if ($IncludeTray) {
+        $trayProject = Join-Path $PSScriptRoot '..\Sikkerheit.Agent.Tray\Sikkerheit.Agent.Tray.csproj'
+        dotnet restore $trayProject --locked-mode
+        if ($LASTEXITCODE -ne 0) { throw 'Locked tray restore failed' }
+        dotnet publish $trayProject -c Release -r ("win-" + $Architecture) --self-contained true -p:Version=$Version `
+            "-p:NuGetLockFilePath=obj/tray-publish-$Architecture.packages.lock.json" -p:RestoreLockedMode=false -o (Join-Path $publish 'Tray')
+        if ($LASTEXITCODE -ne 0) { throw 'Tray publish failed' }
+    }
 }
+if ($IncludeTray -and -not (Test-Path (Join-Path $publish 'Tray\Sikkerheit.Agent.Tray.exe'))) { throw 'Tray payload is missing' }
 Assert-AgentPayload -Directory $publish -Architecture $Architecture
 if ($PublishOnly) { Write-Output "published $publish"; exit 0 }
 if (-not (Test-Path (Join-Path $publish 'Sikkerheit.Agent.exe'))) { throw 'Publish the agent before packaging' }

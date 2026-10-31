@@ -3,7 +3,10 @@ import copy
 import contract_macos
 import contract_linux
 import contract_windows_extension
+import contract_windows_hardening
 import contract_assurance
+import contract_domain
+import contract_service
 import contract_pilot_expansion
 import contract_advanced
 import contract_portal_overview
@@ -129,6 +132,7 @@ EVIDENCE = {
                     'build': integer(1), 'ubr': integer(0), 'architecture': enum('x64', 'arm64')}),
 }
 EVIDENCE.update(contract_windows_extension.evidence(obj, nullable, enum, BOOL, integer, string, array, TIME_UTC))
+EVIDENCE.update(contract_windows_hardening.evidence(obj, nullable, enum, BOOL))
 EVIDENCE.update(contract_macos.evidence(obj, integer, enum, BOOL, string))
 EVIDENCE.update(contract_linux.evidence(obj, integer, enum, BOOL, nullable, string))
 EVIDENCE.update(contract_pilot_expansion.evidence(obj, integer, BOOL, nullable, enum, string, TIME_UTC))
@@ -336,7 +340,9 @@ SERVER_EVIDENCE = {
                     'missingKb': nullable(KB), 'verifiedThroughMonth': nullable(MONTH)}),
 }
 SERVER_EVIDENCE.update({cid: ASSURANCE_EVIDENCE[cid] for cid in contract_assurance.ORG_IDS})
-assert list(SERVER_EVIDENCE) == SERVER_IDS, 'Server evidence must cover exactly the SYS checks of the catalog'
+SERVER_EVIDENCE.update(contract_domain.evidence(obj, string, integer, BOOL, nullable, enum, TIME_UTC, UUID))
+SERVER_EVIDENCE.update(contract_service.evidence(obj, string, integer, BOOL, nullable, enum, TIME_UTC, UUID, array))
+assert list(SERVER_EVIDENCE) == SERVER_IDS, 'Server evidence must cover exactly the server checks of the catalog'
 DEFAULT_MODES = {c[0]: c[3] for c in CHECKS}
 # Starting notApplicableEditionIds that differ from the general default [] (05 «Политика клиента»).
 DEFAULT_EDITIONS = {'WIN-002': ['Core', 'CoreN', 'CoreSingleLanguage', 'CoreCountrySpecific']}
@@ -346,11 +352,11 @@ def _check_policy(cid, parameters):
     properties = {'assessmentMode': {**mode, 'default': DEFAULT_MODES[cid]},
                   'freshnessWindowHours': integer(1, maximum=720, default=48 if cid in GRAPH_IDS else 72),
                   'parameters': parameters}
-    if cid not in GRAPH_IDS and not cid.startswith(('MAC-', 'LIN-')):
+    if cid not in GRAPH_IDS and not cid.startswith(('MAC-', 'LIN-', 'DNS-', 'TLS-', 'SSH-', 'WEB-')):
         properties['notApplicableEditionIds'] = array(EDITION_ID, 64, unique=True,
                                                       default=DEFAULT_EDITIONS.get(cid, []))
     schema = obj(properties, ['assessmentMode', 'freshnessWindowHours', 'parameters'])
-    return contract_windows_extension.with_defaults(cid, contract_macos.with_defaults(cid, schema))
+    return contract_service.with_defaults(cid, contract_domain.with_defaults(cid, contract_windows_extension.with_defaults(cid, contract_macos.with_defaults(cid, schema))))
 
 def policy_configuration():
     parameters = {
@@ -394,18 +400,21 @@ def policy_configuration():
     parameters.update(contract_linux.parameters(obj, integer, BOOL))
     parameters.update(contract_pilot_expansion.parameters(obj, integer))
     parameters.update(contract_windows_extension.parameters(obj, integer, BOOL, string, array, enum, nullable, TIME_UTC))
+    parameters.update(contract_windows_hardening.parameters(obj, BOOL))
     parameters.update(contract_assurance.parameters(obj, string, integer, BOOL, array))
-    collected = GRAPH_IDS + AGENT_IDS
+    parameters.update(contract_domain.parameters(obj, integer, BOOL))
+    parameters.update(contract_service.parameters(obj, integer))
+    collected = GRAPH_IDS + AGENT_IDS + contract_domain.IDS + contract_service.IDS
     return {
         **obj({'activeCheckIds': array({'type': 'string', 'enum': collected}, len(collected), 1, unique=True,
-                                       default=[cid for cid in collected if cid not in CLOUD_IDS and not cid.startswith('LIN-')]),
+                                       default=[cid for cid in collected if cid not in CLOUD_IDS + contract_domain.IDS + contract_service.IDS and not cid.startswith('LIN-')]),
                'm365': obj({'collectionHourLocal': integer(0, maximum=23, default=3),
                             'excludedUserIds': array(UUID, 50, unique=True, default=[], description=(
                                 'Учётные записи аварийного доступа и служебные; для них M365-001 и M365-007 '
                                 'дают not_applicable/policy_not_applicable. На M365-002 исключение не '
                                 'действует.'))}),
                'agent': obj({'scanIntervalHours': integer(1, maximum=168, default=24),
-                             'checkInIntervalHours': integer(1, maximum=24, default=4),
+                             'checkInIntervalHours': integer(1, maximum=24, default=1),
                              'scanJitterMinutes': integer(0, maximum=60, default=10),
                              'maxBufferDays': integer(1, maximum=30, default=7),
                              'maxBatchAgeDays': integer(2, maximum=32, default=9)}),
@@ -419,8 +428,6 @@ def policy_configuration():
                        'иначе 422 validation_failed. У каждого обязательного поля-значения есть default; политика v1 '
                        'по умолчанию — значения default этой схемы.',
     }
-
-
 def _agent_schemas():
     capability = obj({'module': enum(*GRAPH_MODULES), 'status': enum(*CAPABILITY_STATUSES)})
     return {
@@ -446,6 +453,19 @@ def _agent_schemas():
                            'замена ключа идёт через разбор конфликта идентичности. keyProtection — заявление агента, '
                            'для решений доверия не используется; platform=macos меняет prefix на sikkerheit-macos-enroll-v1.'},
         'Enrollment': obj({'deviceId': UUID, 'enrolledAt': TIME_UTC, 'reenrolled': BOOL}),
+        'PendingRegistrationRequest': obj({'registrationRequestId': UUID, 'installationId': UUID,
+            'displayName': safe_text(120), 'machineFingerprint': FINGERPRINT, 'publicKey': ref('PublicKeyJwk'),
+            'platform': {'const': 'windows'}, 'keyProtection': enum('tpm', 'software'),
+            'nonce': NONCE, 'signature': SIGNATURE},
+            ['registrationRequestId', 'installationId', 'displayName', 'machineFingerprint',
+             'publicKey', 'keyProtection', 'nonce', 'signature']),
+        'PendingRegistration': obj({'requestId': UUID, 'expiresAt': TIME_UTC}),
+        'PendingClaimRequest': obj({'signature': SIGNATURE}),
+        'PendingClaim': obj({'status': enum('pending', 'claimed'), 'deviceId': UUID}, ['status']),
+        'PendingApprovalRequest': obj({'verificationCode': {'type': 'string', 'pattern': '^[0-9a-f]{8}-[A-Za-z0-9_-]{16}$'}}),
+        'PendingRegistrationSummary': obj({'requestId': UUID, 'displayName': safe_text(120),
+            'keyProtection': enum('tpm', 'software'), 'createdAt': TIME_UTC, 'expiresAt': TIME_UTC}),
+        'PendingRegistrationList': obj({'items': array(ref('PendingRegistrationSummary'), 100, 0)}),
         'SessionRequest': {
             **obj({'deviceId': UUID, 'nonce': NONCE, 'signature': SIGNATURE}),
             'description': 'signature — подпись ключом устройства строки "sikkerheit-session-v1\\n<nonce>\\n'
@@ -469,8 +489,6 @@ def _agent_schemas():
         'ScanReceipt': obj({'scanId': UUID, 'sequence': integer(1), 'acceptedAt': TIME_UTC, 'duplicate': BOOL,
                             'clockInconsistent': BOOL}),
     }
-
-
 def _portal_schemas():
     workflow = enum(*WORKFLOW_STATES)
     return {
@@ -601,6 +619,22 @@ def _portal_schemas():
             'allOf': event_branches()},
         'FindingPatch': {**obj({'workflowState': enum('new', 'in_progress'), 'assigneeId': ASSIGNEE,
                                 'dueAt': nullable(TIME)}, []), 'minProperties': 1},
+        'PatchBranchAttestationCreate': obj({'branchBuild': integer(1), 'securityMonth': string(7, 7, pattern=r'^[0-9]{4}-(0[1-9]|1[0-2])$'),
+                                             'monthlyKb': nullable(string(12, 5, pattern=r'^[0-9]{5,12}$')),
+                                             'requiresEsu': BOOL, 'source': safe_text(1000), 'reviewed': BOOL}),
+        'PatchEsuEvidenceCreate': obj({'validFrom': TIME, 'validUntil': TIME, 'source': safe_text(1000), 'reviewed': BOOL}),
+        'PatchProofReceipt': obj({'id': UUID}),
+        'PatchBranchAttestation': obj({'id': UUID, 'branchBuild': integer(1), 'securityMonth': string(7),
+                                      'monthlyKb': nullable(string(12)), 'requiresEsu': BOOL, 'source': safe_text(1000),
+                                      'verifiedBy': UUID, 'verifiedAt': TIME, 'revokedBy': nullable(UUID), 'revokedAt': nullable(TIME)}),
+        'PatchEsuEvidence': obj({'id': UUID, 'deviceId': UUID, 'validFrom': TIME, 'validUntil': TIME,
+                                 'source': safe_text(1000), 'verifiedBy': UUID, 'verifiedAt': TIME,
+                                 'revokedBy': nullable(UUID), 'revokedAt': nullable(TIME)}),
+        'PatchBranchAttestationPage': obj({'items': array(ref('PatchBranchAttestation'), 100), 'nextAfter': nullable(UUID)}),
+        'PatchEsuEvidencePage': obj({'items': array(ref('PatchEsuEvidence'), 100), 'nextAfter': nullable(UUID)}),
+        'AteraFindingLink': obj({'url': string(1000, format='uri'), 'linkedAt': TIME, 'linkedBy': UUID}),
+        'AteraFindingLinkChange': obj({'url': nullable(string(1000, format='uri')),
+                                      'customerAndFindingConfirmed': BOOL}),
         'RiskDecision': {
             **obj({'decision': enum('risk_accepted', 'suppressed', 'withdrawn'), 'reason': string(1000),
                    'reviewAt': TIME}, ['decision']),
@@ -667,26 +701,4 @@ def _portal_schemas():
     }
 
 
-PAGED = ['OrganizationOverview', 'StaffUser', 'PolicyRevision', 'AuditEvent', 'CollectionRun', 'Assessment',
-         'Finding', 'FindingEvent', 'Report', 'EnrollmentKeySummary', 'Device', 'WindowsRelease']
-
-
-def api_schemas(observation, batch):
-    schemas = {
-        'ScanBatch': batch, 'Observation': observation,
-        'Problem': obj({'type': string(500), 'title': string(200), 'status': integer(400, maximum=599),
-                        'code': enum(*[code for code, _, _ in PROBLEM_CODES]), 'correlationId': string(100),
-                        'detail': string(1000), 'instance': string(500), 'minimumAgentVersion': VERSION},
-                       ['type', 'title', 'status', 'code', 'correlationId']),
-        **_agent_schemas(), **_portal_schemas(),
-    }
-    from contract_policy_templates import schemas as template_schemas
-    schemas.update(template_schemas(policy_configuration(), obj, array, enum, integer, ref, string, nullable,
-                                    safe_text, UUID, TIME, BOOL, [code for code, _, _ in PROBLEM_CODES]))
-    schemas['AssuranceSnapshot'] = contract_assurance.input_schema(obj, string, UUID, TIME_UTC, nullable, ASSURANCE_EVIDENCE)
-    schemas.update({cid.replace('-', '') + 'Evidence': value for cid, value in ASSURANCE_EVIDENCE.items()})
-    for entity in [*PAGED, 'PolicyTemplate']:
-        schemas[entity + 'Page'] = obj({'items': array(ref(entity), 100), 'nextCursor': nullable(string(2048))})
-    contract_advanced.extend(schemas, obj, array, integer, string, enum, nullable, ref, TIME, UUID, BOOL)
-    contract_portal_overview.extend(schemas, obj, array, integer, number, string, enum, nullable, ref, TIME, BOOL)
-    return schemas
+from contract_api import api_schemas

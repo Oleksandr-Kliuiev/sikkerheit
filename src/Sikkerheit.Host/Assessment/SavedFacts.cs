@@ -5,6 +5,7 @@ using Sikkerheit.Host.Agents;
 using Sikkerheit.Host.Data;
 using Sikkerheit.Host.Platform;
 using Sikkerheit.Host.M365;
+using Sikkerheit.Host.ExternalChecks;
 
 namespace Sikkerheit.Host.Assessment;
 
@@ -13,8 +14,10 @@ public sealed record SavedOutcome(Guid SubjectId, string CheckId, string? Result
 /// <summary>A bounded, consistent read of current projections. Historical/late batches cannot supply current facts.</summary>
 public sealed record SavedFacts(IReadOnlyList<Subject> Subjects, IReadOnlyList<Device> Devices,
     IReadOnlyDictionary<(Guid, string), Observation> Inputs, IReadOnlyList<SavedOutcome>? Outcomes = null,
-    IReadOnlyDictionary<Guid, Observation>? ServerInventory = null)
+    IReadOnlyDictionary<Guid, Observation>? ServerInventory = null,
+    IReadOnlyDictionary<(Guid, string), string>? SourceBindings = null)
 {
+    public IReadOnlyDictionary<string, string>? ServiceKinds { get; init; }
     public const int MaxSubjects = 5000;
     public const int MaxPairs = 100000;
     private readonly Dictionary<Guid, Device> _devices = Devices.ToDictionary(d => d.Id);
@@ -67,19 +70,29 @@ public sealed record SavedFacts(IReadOnlyList<Subject> Subjects, IReadOnlyList<D
             order by subject_id,check_id,evaluated_at desc,id desc limit {MaxPairs + 1}
             """).ToListAsync(ct);
         if (outcomes.Count > MaxPairs) TooLarge();
+        var bindings = await scope.Db.Findings.AsNoTracking().Where(f => f.OrganizationId == org && f.TechnicalState == "open"
+            && (f.CheckId.StartsWith("DNS-") || f.CheckId.StartsWith("TLS-") || f.CheckId.StartsWith("SSH-") || f.CheckId.StartsWith("WEB-"))).Select(f => new { f.SubjectId, f.CheckId, f.SourceBinding }).Take(MaxPairs + 1).ToListAsync(ct);
+        if (bindings.Count > MaxPairs) TooLarge();
         return new(subjects, devices, observations.Where(o => ids.Contains(o.SubjectId))
-            .ToDictionary(o => (o.SubjectId, o.CheckId)), outcomes.Where(o => ids.Contains(o.SubjectId)).ToList());
+            .ToDictionary(o => (o.SubjectId, o.CheckId)), outcomes.Where(o => ids.Contains(o.SubjectId)).ToList(), null,
+            bindings.ToDictionary(row => (row.SubjectId, row.CheckId), row => row.SourceBinding ?? ""))
+        { ServiceKinds = await ExternalServiceInputs.KindsAsync(scope, ct, subjects.Where(s => s.Type == "service").Select(s => s.Key).ToArray()) };
     }
 
     private static void TooLarge() => throw new ApiProblemException(ProblemCodes.SchemaViolation, "Preview exceeds bounded organization size");
 
     public RuleInput? Input(Subject subject, string checkId, DateTimeOffset now) =>
         Inputs.TryGetValue((subject.Id, checkId), out var row)
-            ? WindowsEvaluator.ToInput(row, subject) with { EvaluatedAt = now } : null;
+            ? WindowsEvaluator.ToInput(row, subject) with { EvaluatedAt = now,
+                RequiredSourceBinding = SourceBindings?.GetValueOrDefault((subject.Id, checkId)) } : null;
 
     public bool Applies(Subject subject, CheckDefinition check)
     {
         if (subject.Type != check.SubjectType) return false;
+        if (subject.Type == "service" && !ServiceControls.Applies(check.CheckId, ServiceKinds?.GetValueOrDefault(subject.Key))) return false;
+        // M365-002 has subjects only where the collector reported a privileged-role observation.
+        // Match M365Evaluator.RecalculateAsync and Coverage; missing methods on a known admin still have an input.
+        if (check.CheckId == "M365-002" && !Inputs.ContainsKey((subject.Id, check.CheckId))) return false;
         if (subject.DeviceId is not { } id) return true;
         var platform = _devices[id].Platform;
         return check.CheckId.StartsWith("WIN-", StringComparison.Ordinal) ? platform == "windows"

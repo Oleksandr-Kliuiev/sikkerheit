@@ -386,6 +386,21 @@
         "unresolvedRuleCount": 0,
         "complete": true
       }
+    },
+    {
+      "checkId": "WIN-025",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "scope": "machine",
+        "lsaProtectionMode": "uefi_lock",
+        "lsaProtectionRunning": true,
+        "wdigestUseLogonCredential": false
+      }
     }
   ]
 }

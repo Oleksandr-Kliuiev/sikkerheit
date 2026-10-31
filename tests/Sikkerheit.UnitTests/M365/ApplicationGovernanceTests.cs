@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Sikkerheit.Contracts;
 using Sikkerheit.Host.M365;
+using Sikkerheit.Host.Platform;
 
 namespace Sikkerheit.UnitTests.M365;
 
@@ -36,6 +38,34 @@ public sealed class ApplicationGovernanceTests
         var graph = new GraphClient(http, new Tokens(), new GraphLimiter(new RateStore(), TimeProvider.System), TimeProvider.System, new GraphRetryPolicy());
         var result = await new ApplicationGovernanceCollector(graph, TimeProvider.System).CollectAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
         Assert.False(result["complete"]!.GetValue<bool>());
+        Assert.All(result["applications"]!.AsArray(), app => Assert.False(app!["permissionsComplete"]!.GetValue<bool>()));
+    }
+
+    [Fact]
+    public async Task Partial_delegated_grants_do_not_claim_complete_permissions_for_any_app()
+    {
+        using var handler = new Handler(false, partialGrants: true);
+        using var http = new HttpClient(handler);
+        var graph = new GraphClient(http, new Tokens(), new GraphLimiter(new RateStore(), TimeProvider.System), TimeProvider.System, new GraphRetryPolicy());
+        var result = await new ApplicationGovernanceCollector(graph, TimeProvider.System).CollectAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+        Assert.False(result["complete"]!.GetValue<bool>());
+        Assert.All(result["applications"]!.AsArray(), app => Assert.False(app!["permissionsComplete"]!.GetValue<bool>()));
+        var client = result["applications"]!.AsArray().Single(a => a!["appId"]!.GetValue<string>() == App)!;
+        Assert.Contains("Files.Read.All", client["delegatedPermissions"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Unmatched_registration_does_not_claim_empty_complete_permissions_when_sources_are_partial(bool partialGrants, bool partialPrincipals)
+    {
+        using var handler = new Handler(false, partialGrants: partialGrants, partialPrincipals: partialPrincipals, unmatchedRegistration: true);
+        using var http = new HttpClient(handler);
+        var graph = new GraphClient(http, new Tokens(), new GraphLimiter(new RateStore(), TimeProvider.System), TimeProvider.System, new GraphRetryPolicy());
+        var result = await new ApplicationGovernanceCollector(graph, TimeProvider.System).CollectAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+        var app = result["applications"]!.AsArray().Single(a => a!["appId"]!.GetValue<string>() == Role)!;
+        Assert.True(app["managedLocally"]!.GetValue<bool>());
+        Assert.False(app["permissionsComplete"]!.GetValue<bool>());
     }
 
     [Fact]
@@ -49,10 +79,94 @@ public sealed class ApplicationGovernanceTests
         Assert.Null(app["ownerCount"]);
     }
 
-    private sealed class Handler(bool malformed, bool badOwner = false) : HttpMessageHandler
+    [Fact]
+    public async Task Duplicate_owner_ids_do_not_produce_a_misleading_owner_count()
     {
+        using var handler = new Handler(false, duplicateOwner: true);
+        using var http = new HttpClient(handler);
+        var graph = new GraphClient(http, new Tokens(), new GraphLimiter(new RateStore(), TimeProvider.System), TimeProvider.System, new GraphRetryPolicy());
+        var result = await new ApplicationGovernanceCollector(graph, TimeProvider.System).CollectAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+        var app = result["applications"]!.AsArray().Single(a => a!["appId"]!.GetValue<string>() == App)!;
+        Assert.Null(app["ownerCount"]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Incomplete_principals_do_not_prove_observed_permissions_complete(bool duplicatePrincipal)
+    {
+        using var handler = new Handler(false, partialPrincipals: !duplicatePrincipal, duplicatePrincipal: duplicatePrincipal);
+        using var http = new HttpClient(handler);
+        var graph = new GraphClient(http, new Tokens(), new GraphLimiter(new RateStore(), TimeProvider.System), TimeProvider.System, new GraphRetryPolicy());
+        var result = await new ApplicationGovernanceCollector(graph, TimeProvider.System).CollectAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+        Assert.False(result["complete"]!.GetValue<bool>());
+        Assert.All(result["applications"]!.AsArray(), app => Assert.False(app!["permissionsComplete"]!.GetValue<bool>()));
+        var client = result["applications"]!.AsArray().Single(a => a!["appId"]!.GetValue<string>() == App)!;
+        Assert.Contains("Mail.Read", client["applicationPermissions"]!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task Both_checks_share_one_collection_without_sharing_mutable_evidence_or_secrets()
+    {
+        using var handler = new Handler(false);
+        using var http = new HttpClient(handler);
+        var clock = TimeProvider.System;
+        var limiter = new GraphLimiter(new RateStore(), clock);
+        var tokens = new Tokens();
+        var graph = new GraphClient(http, tokens, limiter, clock, new GraphRetryPolicy());
+        var collector = new CloudExtensionCollector(graph, new DefenderEndpointClient(http, new DefenderTokens(tokens), limiter, clock),
+            new M365Options { ApplicationGovernanceEnabled = true }, new ContractSchemas(), clock,
+            new ApplicationGovernanceCollector(graph, clock));
+        var result = await collector.CollectAsync(Guid.NewGuid(), new HashSet<string> { "M365-011", "M365-012" }, null,
+            TestContext.Current.CancellationToken);
+        Assert.Equal("available", result.Modules["application_governance"]);
+        Assert.Equal(2, result.Observations.Count);
+        var permissions = Assert.Single(result.Observations, o => o["checkId"]!.GetValue<string>() == "M365-011");
+        var lifecycle = Assert.Single(result.Observations, o => o["checkId"]!.GetValue<string>() == "M365-012");
+        Assert.Equal("collected", permissions["collectionStatus"]!.GetValue<string>());
+        Assert.Equal("collected", lifecycle["collectionStatus"]!.GetValue<string>());
+        Assert.Equal(permissions["evidence"]!.ToJsonString(), lifecycle["evidence"]!.ToJsonString());
+        Assert.DoesNotContain("private-secret-canary", permissions.ToJsonString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("private-owner", permissions.ToJsonString(), StringComparison.Ordinal);
+        Assert.Equal(6, handler.Count);
+        permissions["evidence"]!["complete"] = false;
+        Assert.True(lifecycle["evidence"]!["complete"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task Denied_application_source_marks_both_checks_unavailable_without_retrying_collection()
+    {
+        using var handler = new Handler(false, forbidden: true);
+        using var http = new HttpClient(handler);
+        var clock = TimeProvider.System;
+        var limiter = new GraphLimiter(new RateStore(), clock);
+        var tokens = new Tokens();
+        var graph = new GraphClient(http, tokens, limiter, clock, new GraphRetryPolicy { Attempts = 1 });
+        var collector = new CloudExtensionCollector(graph, new DefenderEndpointClient(http, new DefenderTokens(tokens), limiter, clock),
+            new M365Options { ApplicationGovernanceEnabled = true }, new ContractSchemas(), clock,
+            new ApplicationGovernanceCollector(graph, clock));
+        var result = await collector.CollectAsync(Guid.NewGuid(), new HashSet<string> { "M365-011", "M365-012" }, null,
+            TestContext.Current.CancellationToken);
+        Assert.Equal("permission_missing", result.Modules["application_governance"]);
+        Assert.Equal(2, result.Observations.Count);
+        Assert.All(result.Observations, o =>
+        {
+            Assert.Equal("unavailable", o["collectionStatus"]!.GetValue<string>());
+            Assert.Equal("permission_denied", o["reasonCode"]!.GetValue<string>());
+            Assert.Null(o["evidence"]);
+        });
+        Assert.Equal(1, handler.Count);
+    }
+
+    private sealed class Handler(bool malformed, bool badOwner = false, bool forbidden = false, bool partialGrants = false,
+        bool partialPrincipals = false, bool unmatchedRegistration = false, bool duplicateOwner = false,
+        bool duplicatePrincipal = false) : HttpMessageHandler
+    {
+        public int Count { get; private set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            Count++;
+            if (forbidden) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("{}") });
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.Equal("graph.microsoft.com", request.RequestUri!.Host);
             var path = request.RequestUri.AbsolutePath;
@@ -70,7 +184,14 @@ public sealed class ApplicationGovernanceTests
                 $"/v1.0/applications/{App}/owners" => new JsonArray(JsonNode.Parse($$"""{"id":"{{(badOwner ? "invalid" : Client)}}","displayName":"private-owner"}""")),
                 _ => new JsonArray(),
             };
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(new JsonObject { ["value"] = items }.ToJsonString()) });
+            if (unmatchedRegistration && path == "/v1.0/applications")
+                items.Add(JsonNode.Parse($$"""{"id":"{{Role}}","appId":"{{Role}}","keyCredentials":[],"passwordCredentials":[]}"""));
+            if ((duplicateOwner && path == $"/v1.0/applications/{App}/owners") ||
+                (duplicatePrincipal && path == "/v1.0/servicePrincipals")) items.Add(items[0]!.DeepClone());
+            var body = new JsonObject { ["value"] = items };
+            if ((partialGrants && path == "/v1.0/oauth2PermissionGrants") || (partialPrincipals && path == "/v1.0/servicePrincipals"))
+                body["@odata.nextLink"] = "https://invalid.example/next";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body.ToJsonString()) });
         }
     }
     private sealed class Tokens : IGraphTokenProvider

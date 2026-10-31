@@ -72,6 +72,15 @@ def render(c):
     lines.append(string_list('WorkflowStates', c.WORKFLOW_STATES))
     lines.append(string_list('Roles', c.ROLES))
     lines.append(string_list('Languages', c.LANGUAGES))
+    for name, values in [('ReportKinds', c.REPORT_KINDS), ('SelfClosingChecks', c.SELF_CLOSING_CHECKS),
+                         ('ReportDayStates', c.REPORT_DAY_STATES), ('FixAttributions', c.FIX_ATTRIBUTIONS)]:
+        lines.append(string_list(name, values))
+    lines += ['    public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ReportGrid =',
+              '        new Dictionary<string, IReadOnlyList<string>>', '    {']
+    for family, ids in c.REPORT_GRID.items():
+        entries = ', '.join('"' + cid + '"' for cid in ids)
+        lines.append('        ["' + family + '"] = [' + entries + '],')
+    lines.append('    };')
     lines.append(string_list('AuditReads', c.AUDIT_READS))
     lines.append(string_list('CrossOrganizationOperations', c.CROSS_ORG_OPERATIONS))
     lines.append(string_list('LifecycleActions', c.LIFECYCLE_ACTIONS))

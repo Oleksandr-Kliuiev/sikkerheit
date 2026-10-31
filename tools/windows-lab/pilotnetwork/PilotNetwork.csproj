@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Sikkerheit.PilotNetwork</AssemblyName>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- BCL-only protocol reuse; no Agent project/reference/runtime mutation. -->
+    <Compile Include="../../../src/Agent/Sikkerheit.Agent/Protocol/Base64Url.cs" Link="Protocol/Base64Url.cs" />
+    <Compile Include="../../../src/Agent/Sikkerheit.Agent/Protocol/DeviceIdentity.cs" Link="Protocol/DeviceIdentity.cs" />
+  </ItemGroup>
+</Project>

@@ -5,7 +5,11 @@ import sys
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from company_observation import issues
+from company_observation import issues as monitored_issues
+
+
+def issues(state):
+    return monitored_issues(state, expectation=None)
 
 
 class ObservationTests(unittest.TestCase):

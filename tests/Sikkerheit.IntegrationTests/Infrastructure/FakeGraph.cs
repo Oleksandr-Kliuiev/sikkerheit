@@ -26,6 +26,7 @@ public sealed class FakeTenant
     public Dictionary<Guid, string> PerUserMfa { get; } = [];
     public int UsersPageSize { get; set; } = 999;
     public HashSet<string> Forbidden { get; } = [];
+    public Dictionary<string, JsonNode> ExtraResponses { get; } = [];
 
     /// <summary>An answer of identitySecurityDefaultsEnforcementPolicy in another shape than {"isEnabled": bool}.</summary>
     public JsonObject? SecurityDefaultsBody { get; set; }
@@ -146,6 +147,7 @@ public sealed class FakeGraph : HttpMessageHandler
                 return (403, new JsonObject { ["error"] = new JsonObject { ["code"] = "Authorization_RequestDenied" } });
             }
         }
+        if (tenant.ExtraResponses.TryGetValue(path, out var extra)) return (200, extra.DeepClone());
         if (path == "/organization")
         {
             return (200, Value(new JsonObject

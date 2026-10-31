@@ -27,6 +27,7 @@ public sealed partial class ModuleBoundaryTests
         ["subject"] = "Assessment", ["observation"] = "Assessment", ["assessment"] = "Assessment", ["finding"] = "Assessment",
         ["finding_event"] = "Assessment", ["risk_decision"] = "Assessment",
         ["atera_ticket_delivery"] = "Assessment",
+        ["atera_inventory_run"] = "Agents",
         ["report"] = "Reports", ["teams_digest"] = "Reports",
         ["organization_export"] = "Exports",
         ["job"] = "Jobs", ["organization_tombstone"] = "Jobs",
@@ -34,7 +35,13 @@ public sealed partial class ModuleBoundaryTests
         ["enrollment_key"] = "Agents", ["enrollment"] = "Agents", ["device"] = "Agents", ["device_presence"] = "Agents",
         ["revoked_installation"] = "Agents", ["scan_batch"] = "Agents", ["scan_request"] = "Agents",
         ["agent_challenge"] = "Agents", ["agent_session"] = "Agents",
+        ["agent_pending_registration"] = "Agents",
         ["windows_release"] = "Assessment", ["windows_release_month"] = "Assessment",
+        ["patch_branch_month"] = "Assessment", ["patch_esu_evidence"] = "Assessment",
+        ["external_asset"] = "ExternalChecks", ["external_profile"] = "ExternalChecks",
+        ["external_scope"] = "ExternalChecks", ["external_run"] = "ExternalChecks",
+        ["external_execution"] = "ExternalChecks", ["external_budget"] = "ExternalChecks",
+        ["external_schedule"] = "ExternalChecks",
     };
 
     /// <summary>The schema and its access layer belong to no module; the composition root wires the modules.</summary>

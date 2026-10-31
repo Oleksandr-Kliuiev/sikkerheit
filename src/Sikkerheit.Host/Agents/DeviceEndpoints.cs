@@ -27,6 +27,7 @@ public static class DeviceEndpoints
 
     public static void Map(IEndpointRouteBuilder org)
     {
+        DeviceCheckReviewEndpoints.Map(org);
         org.MapGet("/devices", List).RequireStaff(StaffRoles.All);
         org.MapPatch("/devices/{deviceId:guid}", Update).RequireStaff(StaffRoles.AdminOnly);
         org.MapPost("/devices/{deviceId:guid}/revoke", Revoke).RequireStaff(StaffRoles.AdminOnly);
@@ -35,7 +36,7 @@ public static class DeviceEndpoints
     }
 
     private static async Task<IResult> List(Guid organizationId, DbScopes scopes, Cursors cursors, TimeProvider clock, string? cursor,
-        string? limit, Guid? enrollmentKeyId, string? status, CancellationToken ct)
+        string? limit, Guid? enrollmentKeyId, string? status, AteraInventoryOptions ateraOptions, CancellationToken ct)
     {
         var size = OrganizationEndpoints.Limit(limit);
         if (status is not null and not ("active" or "revoked"))
@@ -68,7 +69,8 @@ public static class DeviceEndpoints
             next = cursors.Create("listDevices", organizationId, filter, [rows[^1].Id.ToString()]);
         }
         var now = clock.GetUtcNow();
-        return Results.Json(new Page<DeviceDto>(rows.Select(d => DeviceDto.From(d, now)).ToList(), next), ApiJson.Options);
+        var inventory = await AteraInventoryStore.LatestAsync(scope, ateraOptions, now, ct);
+        return Results.Json(new Page<DeviceDto>(rows.Select(d => DeviceDto.From(d, now) with { Atera = inventory.GetValueOrDefault(d.Id) }).ToList(), next), ApiJson.Options);
     }
 
     private static async Task<Device> RequireDeviceAsync(DbScope scope, Guid deviceId, bool forUpdate, CancellationToken ct) =>

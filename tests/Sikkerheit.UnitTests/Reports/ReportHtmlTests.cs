@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using Sikkerheit.Contracts;
+using Sikkerheit.Host.Platform;
 using Sikkerheit.Host.Reports;
 
 namespace Sikkerheit.UnitTests.Reports;
@@ -50,7 +52,10 @@ public sealed class ReportHtmlTests
         Assert.Contains("default-src 'none'", html, StringComparison.Ordinal);
         Assert.Contains("@media print", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<script", html, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("src=", html, StringComparison.OrdinalIgnoreCase);
+        // The only image is the embedded logo: no file or network source.
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "src=", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+        Assert.Contains("<img class=\"logo\" src=\"data:image/png;base64,", html, StringComparison.Ordinal);
+        Assert.Contains("alt=\"Vardahei IT\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("href=", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("://", html, StringComparison.Ordinal);
         Assert.Matches(language == "en" ? @"90\.0%" : @"90,0(&#xA0;|\u00A0)%", html);
@@ -61,7 +66,7 @@ public sealed class ReportHtmlTests
     {
         var html = ReportHtml.Render(Snapshot("nb", organization: "<img src=x onerror=alert(1)>",
             reason: "</td><script>alert(1)</script>\u202Egnp.exe", subjectName: "\"><svg onload=alert(1)>"));
-        Assert.DoesNotContain("<img", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<img src=x", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<script", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<svg", html, StringComparison.Ordinal);
         Assert.DoesNotContain("\u202E", html, StringComparison.Ordinal);
@@ -100,7 +105,7 @@ public sealed class ReportHtmlTests
         Assert.DoesNotContain("class=\"card good\"", html, StringComparison.Ordinal);
         Assert.Contains("sev-critical", html, StringComparison.Ordinal); // Earlier findings remain visible.
         Assert.Empty(ReportHtml.MissingTranslations(snapshot));
-        Assert.Equal(2, ReportSnapshot.CurrentVersion);
+        Assert.Equal(6, ReportSnapshot.CurrentVersion);
         var output = Environment.GetEnvironmentVariable("SIKKERHEIT_INFORMATIONAL_REPORT_ROOT");
         if (output is not null) File.WriteAllText(Path.Combine(output, "m365-" + language + ".html"), html);
     }
@@ -144,5 +149,40 @@ public sealed class ReportHtmlTests
         Assert.All(keys, key => Assert.True(ReportTexts.Has(key), key));
         Assert.All(ReportTexts.Keys, key => Assert.All(Catalog.Languages,
             language => Assert.False(string.IsNullOrWhiteSpace(ReportTexts.Get(key, language)), key + "/" + language)));
+    }
+
+    [Theory]
+    [InlineData("nb")]
+    [InlineData("nn")]
+    [InlineData("en")]
+    public void The_portal_stays_strict_and_print_has_its_own_document_policy(string language)
+    {
+        var html = ReportHtml.Render(Snapshot(language));
+        var block = Assert.Single(Regex.Matches(html, "<style>(.*?)</style>", RegexOptions.Singleline)).Groups[1].Value;
+        Assert.DoesNotContain("\r", block, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"<[^>]*\sstyle\s*=", html);
+        var directives = SecurityHeadersMiddleware.PortalPolicy.Split(';', StringSplitOptions.TrimEntries);
+        Assert.Equal("style-src 'self'", Assert.Single(directives, d => d.StartsWith("style-src ", StringComparison.Ordinal)));
+        Assert.Equal("script-src 'self'", Assert.Single(directives, d => d.StartsWith("script-src ", StringComparison.Ordinal)));
+        Assert.DoesNotContain("unsafe-inline", SecurityHeadersMiddleware.PortalPolicy, StringComparison.Ordinal);
+        Assert.Contains("sandbox allow-same-origin allow-modals; default-src 'none'", ReportEndpoints.PrintContentSecurityPolicy, StringComparison.Ordinal);
+        Assert.DoesNotContain("allow-scripts", ReportEndpoints.PrintContentSecurityPolicy, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en")] [InlineData("nb")] [InlineData("nn")]
+    public void Software_risk_details_escape_values_show_staleness_and_keep_digests_in_the_snapshot(string language)
+    {
+        var hash = new string('c', 64);
+        var snapshot = Snapshot(language) with { SoftwareRisks = [new(Guid.NewGuid(), new("device", "synthetic", "<script>device</script>"),
+            Start, "fail", "critical", false, "CISA KEV CVE-2026-12345 <script>source</script>", "fresh", "2026.10.29", hash)] };
+        var html = ReportHtml.Render(snapshot);
+        Assert.Contains("software-risks", html, StringComparison.Ordinal);
+        Assert.Contains(ReportTexts.Get("softwareRisk.stale", language), System.Net.WebUtility.HtmlDecode(html), StringComparison.Ordinal);
+        Assert.DoesNotContain("<script>", html, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("&lt;script&gt;device&lt;/script&gt;", html, StringComparison.Ordinal);
+        Assert.DoesNotContain(hash, html, StringComparison.Ordinal);
+        Assert.Contains(hash, System.Text.Json.JsonSerializer.Serialize(snapshot), StringComparison.Ordinal);
+        Assert.DoesNotContain("software-risks", ReportHtml.Render(snapshot with { SnapshotVersion = 4, SoftwareRisks = null }), StringComparison.Ordinal);
     }
 }

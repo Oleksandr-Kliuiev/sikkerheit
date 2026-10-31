@@ -12,7 +12,7 @@ using Sikkerheit.IntegrationTests.Infrastructure;
 namespace Sikkerheit.IntegrationTests;
 
 /// <summary>Opt-in full intake/evaluation workload on disposable PostgreSQL. Never targets a deployed service.</summary>
-public sealed class WindowsFleetCapacityTests(PostgresFixture postgres)
+public sealed partial class WindowsFleetCapacityTests(PostgresFixture postgres)
 {
     public static bool Enabled => Environment.GetEnvironmentVariable("SIKKERHEIT_WINDOWS_FLEET_PROFILE") == "1";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -26,6 +26,7 @@ public sealed class WindowsFleetCapacityTests(PostgresFixture postgres)
         factory.Settings["Assurance:Enabled"] = "false";
         factory.Settings["AteraTickets:Enabled"] = "false";
         var networkEnabled = Environment.GetEnvironmentVariable("SIKKERHEIT_WINDOWS_FLEET_NETWORK") == "1";
+        await using var external = FleetExternalCapacity.Configure(factory, networkEnabled);
         await using var proxy = networkEnabled ? await LoopbackHttpsProxy.StartAsync(factory, Ct) : null;
         factory.Clock.SetLocal("Europe/Oslo", 2026, 10, 14, 10);
         var admin = await StaffClient.SignInAsync(factory, "Admin");
@@ -88,6 +89,8 @@ public sealed class WindowsFleetCapacityTests(PostgresFixture postgres)
                     factory.Clock.Set(factory.Clock.GetUtcNow().AddSeconds(61));
                 }
                 admin = await StaffClient.SignInAsync(factory, "Admin");
+                if (external is not null) await external.PrepareAsync(admin, groups, Ct);
+                var externalWork = external?.DrainAsync(Ct) ?? Task.CompletedTask;
                 var reports = NetworkReportsAsync(factory, admin, groups);
                 for (var wave = 0; wave < 3; wave++)
                 {
@@ -95,6 +98,7 @@ public sealed class WindowsFleetCapacityTests(PostgresFixture postgres)
                     backlog.Add(await WaveAsync(fleet, saved, duplicate: false));
                 }
                 await reports;
+                await externalWork;
             }
             var final = await InventoryAsync(scopes);
             Assert.Equal(400, final.Devices);
@@ -132,6 +136,7 @@ public sealed class WindowsFleetCapacityTests(PostgresFixture postgres)
                 firstWave = first, repeatWave = repeated, secondWave = second, backlogWaves = backlog,
                 previousObservationRowsPreserved = oldIds.Count, allOrganizationScopesIsolated = true,
                 duplicateBatches = 0, duplicateObservations = 0, duplicateAssessments = 0,
+                externalCapacity = external is null ? null : await external.ResultAsync(Ct),
                 onboarding = "Outside measured waves; fixture clock staggered to preserve anonymous rate limits",
                 limits = new[] { "Synthetic Windows evidence", networkEnabled ? "Loopback TCP/TLS reverse proxy, not deployed Caddy" : "ASP.NET TestServer, not network throughput",
                     "Local Mac/PostgreSQL, not VPS capacity", "No real M365, Atera or customer endpoints" },
@@ -156,7 +161,7 @@ public sealed class WindowsFleetCapacityTests(PostgresFixture postgres)
         foreach (var organization in organizations.Take(4))
         {
             var answer = await admin.PostAsync($"/api/v1/organizations/{organization}/reports", new
-            { periodStart = FakeAgent.Time(period.Start), periodEnd = FakeAgent.Time(period.End), format = "html" }, "Report");
+            { periodStart = FakeAgent.Time(period.Start), periodEnd = FakeAgent.Time(period.End), format = "html", kind = "weekly" }, "Report");
             Assert.Equal(HttpStatusCode.Accepted, answer.Status);
             ids.Add((organization, answer.Body.GetProperty("id").GetGuid()));
         }

@@ -10,6 +10,42 @@
 
 Колонки «Объект» и «Режим по умолчанию» в таблицах ниже совпадают с этими полями каталога.
 
+## Внешние сервисы TLS, SSH и HTTP
+
+TLS-*, SSH-* и WEB-* — optional P2 server controls с subjectType=service. Subject.key — стабильный UUID внешнего service asset; displayName — canonical service/host/port. Никакой tenant/device identity не создаётся. Defaults informational/freshness72h не добавляют контроль в сохранённые activeCheckIds автоматически. Policy не даёт разрешение на scan: отдельно нужен approved scope/profile. RuleEngine version1.0.6.
+
+| ID | Проверка и данные | Объект | Режим по умолчанию | Условие оценки | Severity при fail | Ограничения |
+| --- | --- | --- | --- | --- | --- | --- |
+| TLS-001 | Certificate chain trusted | service | informational | trusted=true в квалифицированной trust store | warning | Не доказывает доверие каждого клиентского устройства |
+| TLS-002 | Certificate hostname matches | service | informational | matches=true для утверждённого hostname/SNI | warning | Другая virtual host identity не подменяет service asset |
+| TLS-003 | Certificate notAfter | service | informational | До expiry больше minimumValidityDays, default14 | warning | Null/неизмеренный expiry не даёт pass; точные секунды сохраняются |
+| TLS-004 | TLS1.0/1.1/1.2/1.3 handshakes | service | informational | TLS1.0/1.1=false и TLS1.2 либо1.3=true | warning | Null обязательного legacy flag не даёт pass; не client simulation |
+| TLS-005 | Weak ciphers in qualified tested set | service | informational | weakCipherCount=0 в квалифицированном наборе | warning | GOST unsupported и отсутствие client simulation явно видны; это не полный аудит всех cipher capabilities |
+| SSH-001 | Offered weak algorithms | service | informational | weakAlgorithmCount=0 | warning | Неизвестная классификация даёт unknown; hostKeyMinimumBits только factual, без эквивалентности RSA/Ed25519 |
+| WEB-001 | Directory index at root | service | informational | matched=true/content либо protocol подтверждает экспозицию и даёт fail | warning | Нет crawl; no-match/false/null/version-only всегда unknown |
+| WEB-002 | Exposed symbolic Git HEAD | service | informational | matched=true/content либо protocol подтверждает экспозицию и даёт fail | warning | Один GET /.git/HEAD; credentials/repository не скачиваются; no-match не закрывает finding |
+| WEB-003 | Public registry catalog response | service | informational | matched=true/content либо protocol подтверждает экспозицию и даёт fail | warning | Имена repositories отбрасываются; назначение публичного registry оценивается отдельно |
+
+Оценка использует только свежий managed_runner конкретного контроля. Operator-provided, stale/future/missing, unavailable/failed/cancelled и partial facts дают unknown, а не чистый результат. Положительный частичный факт может подтвердить конкретный fail; отсутствие Nuclei finding не является negative evidence. WEB никогда не даёт pass в этой версии, даже если импорт заявляет matched=false. Version-only finding не подтверждает экспозицию. Неизмеренный GOST не запрещает использование остальных независимо измеренных TLS-фактов и не превращается в утверждение о полном TLS coverage.
+
+HTTPS asset применим к TLS и WEB, HTTP — только WEB, SSH — только SSH, TLS/SMTP STARTTLS/IMAP STARTTLS — к TLS. Остальные пары не добавляются в denominator. Сервис определяется server asset, не scanner input. Последний terminal attempt выбирается отдельно по adapter/check по server createdAt/runUUID. Pending и старый поздний receipt не подменяют новую проекцию; новый failed/cancelled не восстанавливает старый pass. Последний подтверждённый fail сохраняет sourceBinding через unknown; pass другого scope/profile не закрывает finding. Retired asset и отключённая policy закрывают соответственно как subject_retired/policy_changed, не как подтверждённое исправление.
+
+## Независимые проверки доменов
+
+DNS-* относятся к P2, source=server, subjectType=domain. Subject.key — UUID внешнего domain asset; canonical hostname — displayName. M365 connection и агент не нужны. Настройки optional для прежних policy, informational по умолчанию; каждый DNS control явно включается в activeCheckIds. Изменение RuleEngine для этих проверок — 1.0.5; SYS-009 сохраняет прежнюю отдельную семантику.
+
+| ID | Проверка и данные | Объект | Режим по умолчанию | Условие оценки | Severity при fail | Ограничения |
+| --- | --- | --- | --- | --- | --- | --- |
+| DNS-001 | SPF presence/validity, lookupCount, allAction и authorization | domain | informational | Валидная policy до 10 DNS terms, допустимое завершение, полный pass-set analysis и отсутствие чрезмерно широких разрешённых сетей | warning | requireHardFail=true; минимальный IPv4 prefix 8, IPv6 32; macros/ptr/limit могут дать unknown; confirmed broad range даёт fail и при неполном анализе |
+| DNS-002 | DMARC requested policy и legacyPercentage | domain | informational | Валидная quarantine/reject policy и допустимый legacy pct | warning | requireReject=false, minimumLegacyPercentage=100; наследование sp/np и t учитываются parser; поведение получателей не проверяется |
+| DNS-003 | MTA-STS TXT/HTTPS policy и MX coverage | domain | informational | policyPresent=true, valid=true и mode=enforce | warning | Не выполняет SMTP connection или delivery test; отсутствие MX не подменяет unknown на pass |
+| DNS-004 | TLS-RPT TXT | domain | informational | Единственная валидная опубликованная policy | warning | Не подтверждает фактическую доставку отчётов |
+| DNS-005 | DNSSEC trust chain | domain | informational | validated=true от квалифицированного adapter | warning | Текущий checkdmarc worker возвращает unsupported; AD flag не становится доказательством цепочки |
+
+Оценка использует свежий managed_runner result соответствующего контроля. Manual operator_provided, failed/cancelled/error/skipped/unsupported, missing/future/stale observations дают unknown; старые отчёты без новых необходимых SPF/DMARC facts не дают pass. Окно freshness по умолчанию 72 часа, граница включительна. Частичный run может подтвердить конкретный fail либо свежий полный результат выполненного контроля, но не закрывает невыполненные controls. DKIM явно not_checked; DNS-* не являются полным mail protection или тестовым проникновением.
+
+Current projection выбирает terminal attempt каждого check по server createdAt, затем run UUID; pending не вытесняет свежий terminal result, поздний старый импорт не заменяет более новый attempt, а новая неудача не воскрешает прежний pass. Scope/profile/asset revision связываются серверным sourceBinding. Finding хранит binding последнего подтверждённого fail через последующие unknown. Pass другого binding остаётся unknown и при повторении; исправление требует свежего полного контроля в том же scope/profile. Retired domain закрывает открытый finding как subject_retired, а отключение control — policy_changed, не как исправление. Rule/policy recalculation и freshness sweep используют этот же read model; immutable reports сохраняют полученные оценки.
+
 ## Охват, резервные копии, приложения и почта
 
 Организационные SYS-004…009 относятся к серверной части P1 и имеют subjectType=organization: они не требуют регистрации каждого ПК или агента Windows. Объект организации отделён от tenant, поэтому отсутствие регистрации устройства или подключения M365 не скрывает проблему охвата. Новые настройки optional для старых политик и informational по умолчанию. SYS-* вычисляются сервером, без activeCheckIds; M365-011/012 включаются отдельно.
@@ -390,6 +426,7 @@ Intune/MDE ограничены 2000 устройствами; превышен�
 | WIN-022 | VBS, HVCI и Credential Guard | device | informational | В assessed: заданные защиты действительно running | critical | Win32_DeviceGuard; configured не считается running |
 | WIN-023 | SMBv1 client и устаревшие службы | device | informational | В assessed: SMBv1 client выключен; заданные RemoteRegistry/TlntSvr/SNMP отсутствуют либо disabled и stopped | warning | Фиксированный allowlist; без сканирования портов и смены конфигурации |
 | WIN-024 | Широкие сетевые условия активных разрешающих правил Windows Firewall для административных TCP-портов | device | informational | В assessed: нет кандидатов для Public/Any, полный ActiveStore и разобранные фильтры; иначе warning либо unknown | warning | Порты 445/3389/5985/5986; без сканирования, адресов, имён правил и обещания внешней доступности |
+| WIN-025 | Защита процесса LSA и настройка WDigest | device | informational | В assessed: фактически работающая LSA protection и отключённый UseLogonCredential согласно policy; неизвестные обязательные факты не дают pass | critical | Только registry и PROCESS_QUERY_LIMITED_INFORMATION; без чтения памяти процесса, паролей, ключей или изменения настроек |
 | SYS-001 | Свежий полный сбор: `lastFullScanAt`, `lastSeenAt` | device | informational | Всегда informational: истинно, если последний полный сбор не старше окна свежести SYS-001 | — | Вычисляется сервером; выключенный ПК не получает fail |
 | SYS-002 | Версия ОС на обслуживании Microsoft | device | assessed | По подразделу «Жизненный цикл ОС» | critical | Вычисляется сервером по последнему collected WIN-011 в окне свежести; ОС вне матрицы агента даёт unknown, а не fail |
 | SYS-003 | Уровень установленных исправлений ОС | device | assessed | По подразделу «Правило SYS-003 и каталог выпусков» | по отставанию | Вычисляется сервером по WIN-011 и сверенным месяцам каталога выпусков |
@@ -514,6 +551,10 @@ WIN-015 читает uninstall registry в 64/32-bit views HKLM и загруж�
 
 WIN-016 использует локально проверенный снимок каталога политики: revision, publishedAt, точные name/publisher/architecture, latestVersion, CPE и CVE с числовыми диапазонами. Неполный каталог, неоднозначное/отсутствующее сопоставление, неизвестный формат версии и каталог старше `maxCatalogAgeDays` (7) дают unknown/partial_data. Сравнение числовых компонентов, не строк; границы inclusive/exclusive различаются. Противоречивые границы отклоняются при сохранении политики и не дают pass при оценке. Известная CVE даёт critical, новая стабильная версия — warning; это сравнение версии, без утверждения о доступности обновления через RMM. Каталог CVE не является доказательством отсутствия всех уязвимостей.
 
+Необязательный `catalog.kev` дополняет уже применимые CVE сведениями CISA Known Exploited Vulnerabilities. Связь только по точному CVE ID после прежнего сопоставления продукта и диапазона версии; KEV не задаёт собственную применимость и не создаёт дополнительный finding. Сохраняются canonical source URL, catalogVersion, dateReleased, retrievedAt и SHA-256 исходного feed; в политику входят не более500 минимизированных совпадений. Повторные или не относящиеся к CVE каталога ID и невозможные даты отклоняются. Обновление/откат выбирает явный immutable snapshot и требует review новой policy revision; возраст исходного vendor/NVD каталога не сбрасывается.
+
+Отсутствие записи или недоступный KEV не снимает найденную CVE и не превращает unknown в pass. Future snapshot не украшает прошлую оценку; stale snapshot показывается как исторический с датой, а не свежая intelligence. Возраст KEV проверяется независимо по release/retrieval и `maxCatalogAgeDays`. Known ransomware/forensic triage относятся к записи CVE, не доказывают компрометацию устройства; федеральные dueDate не становятся сроками клиента. Общая critical/warning оценка WIN-016 не меняется из-за KEV.
+
 WIN-017 читает только локальные настройки Defender через WMI: Tamper Protection, MAPS, DisableBlockAtFirstSeen, PUA, число исключений и ASR GUID/action. PUA audit и ASR audit/warn не равны block. Содержимое исключений не передаётся. При отсутствии провайдера/свойства неизвестное не заменяется безопасным значением; requiredAsrRuleIds задаётся явно.
 
 WIN-018 читает машинные InactivityTimeoutSecs/UAC и NetUserModalsGet для локальных min length/lockout; это не результирующая политика домена, конкретного пользователя, Windows Hello или screen saver. WIN-019 читает системную Audit Policy API по GUID; default требует success/failure Logon `0cce9215-69ae-11d9-bed3-505054503030`. Per-user override не подтверждён. WIN-020 ограничен 200 локальными SID и флагами enabled/passwordRequired/passwordExpires; default проверяет Guest RID 501 и passwordRequired, но не passwordExpires и не пароль.
@@ -631,14 +672,15 @@ SYS-003 сравнивает установленный уровень испр�
 
 - **Уровень устройства** — `securityMonth` сверенной записи ветки B с точным совпадением UBR; без точного совпадения — наибольший `securityMonth` сверенных записей ветки, кроме `hotpatch`, с UBR не выше u.
 - **Ожидаемый месяц** E(t) — последний месяц M, у которого дата второго вторника + `graceDays` (14) ≤ дата t в UTC.
-- **Отставание** — число месяцев с записью `security_monthly` ветки B после уровня устройства и не позже E(t). Ветка, обслуживание которой закончилось, новых месяцев не получает, поэтому отставание не растёт: устаревшую ОС оценивает SYS-002.
+- **Отставание** — число месяцев с записью `security_monthly` ветки B после уровня устройства и не позже E(t). Выпуски ESU учитываются только при подтверждённой применимости к устройству; окончание обычного обслуживания отдельно оценивает SYS-002.
 
 Правило:
 
 1. Нет collected WIN-011 в окне свежести — unknown/`os_inventory_missing`.
 2. Ветки нет в каталоге (например, Insider) — unknown/`build_not_in_catalog`.
 3. `verifiedThroughMonth` раньше E(t) — unknown/`release_catalog_stale`: месяц, срок grace которого наступил, ещё не сверен.
-4. Отставание 0 — pass; от 1 до `criticalBehindMonths` − 1 — fail warning; не меньше `criticalBehindMonths` (2) — fail critical. UBR ниже самой ранней записи ветки даёт отставание не меньше `criticalBehindMonths`.
+4. Нет подтверждённого уровня устройства, полного покрытия каждого месяца ветки или проверенного права устройства на необходимые выпуски ESU — unknown/`partial_data`. Покрытие требует сверки конкретного KB и явной аттестации отсутствия выпуска; один глобальный `verifiedThroughMonth` не подтверждает полноту ветки. Неизвестный UBR ниже самой ранней записи не превращается в fail или pass.
+5. Только при подтверждённом покрытии и применимости: отставание 0 — pass; от 1 до `criticalBehindMonths` − 1 — fail warning; не меньше `criticalBehindMonths` (2) — fail critical. Подтверждения и их отзыв вводит Admin; ESU привязывается к устройству и интервалам, а при восстановлении подтверждения помещаются в карантин до повторной проверки.
 
 Внеочередные выпуски отставание не увеличивают: месяц считается один раз, и hotpatch даёт тот же уровень, что обычный выпуск своего месяца. Explanation называет build и UBR, уровень устройства, ожидаемый месяц, KB недостающего выпуска безопасности ветки и число пропущенных месяцев, а при доступном внеочередном выпуске безопасности с `autoOffered` — и его KB. Обновление, которое установлено, но ждёт перезагрузки, UBR ещё не меняет и даёт отставание вместе с WIN-007. SYS-003 не оценивает обновления Office, драйверов и стороннего ПО.
 
@@ -717,3 +759,9 @@ MAC-010 всегда informational: версии и время двух изве
 LIN-001 использует byte thresholds: warnFreeBytes не меньше criticalFreeBytes. LIN-002/007/008 оценивают только известное enabled и required; required=false означает not_applicable. Остальные LIN-проверки всегда informational. Ошибка/отказ/неизвестный формат означают unavailable, а не enabled=false или безопасное состояние. Отсутствие EFI, overlay/network root или неизвестная topology означают unsupported. LIN-002 охватывает только root volume и не подтверждает защиту прочих дисков/boot. `dm_crypt` не выдаётся за подтверждённый LUKS.
 
 LIN-003 не охватывает произвольные nftables/iptables rules; LIN-004 не раскрывает пользовательские Match-блоки. LIN-005 не доказывает установку последних патчей; отсутствующие значения остаются null. LIN-006 считает профили без передачи имён/процессов. LIN-011 передаёт только count и признаки групп, без account names; sudoers, nested groups и эффективные права отдельно. LIN-012 описывает конфигурацию, не полноту/неизменность логов. Linux не выводит безопасное состояние из недоступного источника.
+
+### Защита учётных данных WIN-025
+
+WIN-025 читает RunAsPPL и UseLogonCredential в 64-bit HKLM. RunAsPPL отражает настройку (disabled, uefi_lock, without_uefi_lock, not_configured либо unknown), но не доказывает активную защиту. lsaProtectionRunning берётся отдельно из GetProcessInformation(ProcessProtectionLevelInfo) после проверки полного пути открытого процесса: LSA_LIGHT подтверждает true, NONE — false, отказ/другой уровень/неоднозначный процесс — null. Доступ ограничен PROCESS_QUERY_LIMITED_INFORMATION; память процесса, токены и секреты не читаются, привилегии не включаются.
+
+wdigestUseLogonCredential отражает конфигурацию, а не наличие паролей в памяти: DWORD0/1 даёт false/true; читаемое отсутствие на Windows8.1+ даёт документированный default false. Отказ доступа, неизвестный тип или значение сохраняют null. Новая проверка первоначально квалифицируется только для native Windows x64; другие архитектуры возвращают unsupported. requireLsaProtection и requireWdigestDisabled по умолчанию true; по умолчанию режим informational. В assessed известное нарушение даёт critical даже при другом неизвестном факте; pass требует всех обязательных измерений, а отсутствие требований даёт unknown.

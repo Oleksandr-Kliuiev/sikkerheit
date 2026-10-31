@@ -17,6 +17,46 @@ public sealed class MigrationUpgradeTests(PostgresFixture postgres)
     private static readonly SchemaMigrator Migrator = new(NullLogger<SchemaMigrator>.Instance);
 
     [Fact]
+    public async Task Adding_kind_preserves_a_preexisting_ready_report_and_allows_a_monday_month_beside_it()
+    {
+        var (app, owner, org, _, _) = await HistoricalAsync();
+        await OwnerSqlAsync(owner, $$"""
+            begin;
+            select app.set_scope('{{org}}');
+            insert into report (organization_id,id,period_start,period_end,timezone,language,format,state,
+                                blob_key,snapshot,created_at)
+            values ('{{org}}','00000000-0000-4000-8000-000000000099','2027-01-31T23:00:00Z','2027-02-07T23:00:00Z',
+                    'Europe/Oslo','nb','html','ready','preserved.html',
+                    '{"snapshotVersion":2,"preserved":"before-kind"}'::jsonb,'2027-03-01T09:00:00Z');
+            commit;
+            """);
+        await Migrator.MigrateAsync(owner, PostgresFixture.AppRole, Ct);
+        await using var source = NpgsqlDataSource.Create(app);
+        await using (var scope = await new DbScopes(source).OrganizationAsync(org, Ct))
+        {
+            var row = await scope.Db.Reports.SingleAsync(Ct);
+            Assert.Equal("weekly", row.Kind);
+            Assert.Equal("ready", row.State);
+            Assert.Equal("preserved.html", row.BlobKey);
+            Assert.Equal("before-kind", JsonNode.Parse(row.Snapshot!)!["preserved"]!.GetValue<string>());
+        }
+        await OwnerSqlAsync(owner, $"""
+            begin;
+            select app.set_scope('{org}');
+            insert into report (organization_id,id,kind,period_start,period_end,timezone,language,format,state,created_at)
+            values ('{org}','00000000-0000-4000-8000-000000000100','monthly',
+                    '2027-01-31T23:00:00Z','2027-02-28T23:00:00Z','Europe/Oslo','nb','html','queued','2027-03-01T09:00:00Z');
+            commit;
+            """);
+        await using var final = await new DbScopes(source).OrganizationAsync(org, Ct);
+        Assert.Equal(2, await final.Db.Reports.CountAsync(Ct));
+        Assert.Equal(1, await final.Db.Reports.CountAsync(r => r.Kind == "weekly", Ct));
+        // A pre-kind binary would see two rows for its old lookup; do not claim a blind binary downgrade is safe.
+        Assert.Equal(2, await final.Db.Reports.CountAsync(r => r.Language == "nb"
+            && r.PeriodStart == DateTimeOffset.Parse("2027-01-31T23:00:00Z"), Ct));
+    }
+
+    [Fact]
     public async Task Concurrent_upgrade_and_repeated_start_preserve_customer_data_versions_and_isolation()
     {
         var (app, owner, org, other, configuration) = await HistoricalAsync();

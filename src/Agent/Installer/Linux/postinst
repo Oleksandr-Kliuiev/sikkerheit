@@ -7,6 +7,32 @@ case "$1" in
   if [ ! -e /var/lib/sikkerheit-agent/.package-owned ]; then
    printf '%s\n' no.vardahei.sikkerheit.linux-agent > /var/lib/sikkerheit-agent/.package-owned
   fi
+  # A failed preinst may invoke abort-upgrade: leave any pending copy untouched.
+  if [ "$1" = configure ]; then
+   pending=/var/lib/sikkerheit-agent/.operator-config-pending
+   config=/opt/sikkerheit/agent/appsettings.json
+   temporary=/opt/sikkerheit/agent/.operator-config-new
+   [ ! -L "$pending" ] && [ ! -L "$config" ] && [ ! -L "$temporary" ] || exit 1
+   if [ -e "$temporary" ] && { [ ! -e "$pending" ] || [ -e "$config" ]; }; then exit 1; fi
+   if [ -e "$pending" ]; then
+    [ -f "$pending" ] && [ "$(stat -c %u "$pending")" = 0 ] && [ "$(stat -c %h "$pending")" = 1 ] && [ "$(stat -c %a "$pending")" = 600 ] || exit 1
+    if [ -e "$config" ]; then
+     [ -f "$config" ] && [ "$(stat -c %u "$config")" = 0 ] && [ "$(stat -c %h "$config")" = 1 ] || exit 1
+     [ -z "$(find "$config" -maxdepth 0 -perm /022 -print)" ] || exit 1
+     cmp -s -- "$config" "$pending" || exit 1
+    else
+     if [ -e "$temporary" ]; then
+      [ -f "$temporary" ] && [ "$(stat -c %u "$temporary")" = 0 ] && [ "$(stat -c %h "$temporary")" = 1 ] && [ "$(stat -c %a "$temporary")" = 600 ] || exit 1
+      cmp -s -- "$temporary" "$pending" || exit 1
+     else
+      install -m 600 -o root -g root -- "$pending" "$temporary"
+     fi
+     mv -- "$temporary" "$config"
+    fi
+    cmp -s -- "$pending" "$config" || exit 1
+    rm -- "$pending"
+   fi
+  fi
   systemctl daemon-reload
   if [ -z "${2-}" ]; then
    systemctl enable sikkerheit-agent.service
@@ -14,8 +40,9 @@ case "$1" in
   elif [ -f /var/lib/sikkerheit-agent/.upgrade-running ] && [ ! -L /var/lib/sikkerheit-agent/.upgrade-running ]; then
    running=$(cat /var/lib/sikkerheit-agent/.upgrade-running)
    case "$running" in 0|1) ;; *) exit 1;; esac
-   rm -- /var/lib/sikkerheit-agent/.upgrade-running
+   # Keep the marker until start succeeds; dpkg can then retry configure safely.
    if [ "$running" = 1 ]; then systemctl start sikkerheit-agent.service; fi
+   rm -- /var/lib/sikkerheit-agent/.upgrade-running
   fi
  ;;
 esac

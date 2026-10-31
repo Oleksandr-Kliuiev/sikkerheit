@@ -18,6 +18,7 @@ public static class AteraDeliveryStore
             join lateral (select id from finding_event x where x.organization_id = f.organization_id
                 and x.finding_id = f.id and x.event_type in ('opened','reopened') order by x.occurred_at desc, x.id desc limit 1) e on true
             where f.organization_id = @org and f.technical_state = 'open' and f.assessment_result = 'fail'
+                and f.atera_ticket_url is null
                 and f.quality = 'fresh_fail' and f.workflow_state not in ('risk_accepted','suppressed')
                 and f.check_id = any(@checks)
                 and not exists (select 1 from atera_ticket_delivery d where d.organization_id=f.organization_id and d.opening_event_id=e.id)
@@ -60,6 +61,7 @@ public static class AteraDeliveryStore
                 where d.organization_id=@org and d.state='pending' and d.customer_id=@customer
                     and f.check_id=any(@checks)
                     and f.technical_state='open' and f.quality='fresh_fail' and f.assessment_result='fail'
+                    and f.atera_ticket_url is null
                     and f.workflow_state not in ('risk_accepted','suppressed')
                     and d.opening_event_id=(select x.id from finding_event x where x.organization_id=f.organization_id
                         and x.finding_id=f.id and x.event_type in ('opened','reopened') order by x.occurred_at desc,x.id desc limit 1)

@@ -29,4 +29,14 @@ function Assert-AgentPayload([string]$Directory, [ValidateSet('x64','arm64')][st
     if (-not $deps.runtimeTarget.name.EndsWith('/win-' + $Architecture, [StringComparison]::Ordinal)) {
         throw 'Published dependency RID does not match the candidate'
     }
+    $tray = Join-Path $Directory 'Tray'
+    if (Test-Path $tray) {
+        if ((Get-AgentPeArchitecture (Join-Path $tray 'Sikkerheit.Agent.Tray.exe')) -ne $Architecture) { throw 'Tray apphost architecture mismatch' }
+        $trayDeps = Get-Content -LiteralPath (Join-Path $tray 'Sikkerheit.Agent.Tray.deps.json') -Raw | ConvertFrom-Json
+        if (-not $trayDeps.runtimeTarget.name.EndsWith('/win-' + $Architecture, [StringComparison]::Ordinal)) { throw 'Tray dependency RID mismatch' }
+        foreach ($file in @('System.Windows.Forms.dll', 'coreclr.dll', 'Sikkerheit.Agent.Status.dll')) {
+            if (-not (Test-Path (Join-Path $tray $file))) { throw 'Incomplete self-contained tray payload' }
+        }
+        if ((Get-AgentPeArchitecture (Join-Path $tray 'coreclr.dll')) -ne $Architecture) { throw 'Tray runtime architecture mismatch' }
+    }
 }

@@ -397,6 +397,9 @@
           "System.Management": "[10.0.13, )"
         }
       },
+      "sikkerheit.agent.status": {
+        "type": "Project"
+      },
       "sikkerheit.contracts": {
         "type": "Project",
         "dependencies": {

@@ -18,7 +18,7 @@ class Archives(unittest.TestCase):
     def archive(self,unsafe=None):
         data=io.BytesIO()
         with tarfile.open(fileobj=data,mode='w:xz') as out:
-            for name in ('.','./opt','./usr','./usr/lib','./usr/lib/systemd','./usr/lib/systemd/system','./opt/sikkerheit','./opt/sikkerheit/agent'):
+            for name in [*(f'./{path}' if path != '.' else '.' for path in sorted(m.SHARED)), './opt/sikkerheit', './opt/sikkerheit/agent']:
                 t=tarfile.TarInfo(name);t.type=tarfile.DIRTYPE;t.mode=0o755;out.addfile(t)
             name=unsafe or './opt/sikkerheit/agent/agent.dll';t=tarfile.TarInfo(name);t.mode=0o644;t.size=7;out.addfile(t,io.BytesIO(b'payload'))
         return b'!<arch>\n'+ar_item('debian-binary',b'2.0\n')+ar_item('control.tar.xz',b'control-unchanged')+ar_item('data.tar.xz',data.getvalue())

@@ -39,6 +39,7 @@ internal static class MacAgentHost
             if (args.Length == 2 && args[0] == "--keychain-self-test") return KeychainLab.Run(args[1]);
             if (args.Length != 0) throw new InvalidOperationException("Use --collect <new private file> or launchd service configuration");
             var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
+            MacAgentConfiguration.AddPackageAndOperatorSettings(builder.Configuration);
             builder.Configuration.AddEnvironmentVariables("SIKKERHEIT_");
             var options = builder.Configuration.GetSection(AgentOptions.Section).Get<AgentOptions>() ?? new AgentOptions();
             options.DataDirectory = MacDataDirectory.SystemPath;
@@ -61,7 +62,10 @@ internal static class MacAgentHost
                 new ProcessProbe(time), time, AgentVersion(), AgentPlatforms.MacOS),
                 sp.GetRequiredService<ILogger<AgentEngine>>()));
             builder.Services.AddHostedService<AgentWorker>();
+            builder.Services.AddSingleton<Sikkerheit.Agent.Status.ILocalStatusPublisher>(sp => new PosixStatusPublisher(options.PublicStatusEnabled, sp.GetRequiredService<ILogger<PosixStatusPublisher>>()));
             using var host = builder.Build();
+            using var verificationSignal = MacVerificationSignal.Register(() =>
+                host.Services.GetRequiredService<AgentEngine>().RequestLocalVerification());
             host.Run();
             return 0;
         }

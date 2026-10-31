@@ -19,7 +19,11 @@ def evidence(obj, integer, boolean, nullable, enum, string, time):
         'MAC-010': obj({'configurationVersion': nullable(string(64, pattern=r'^[0-9]+(?:\.[0-9]+)*$')),
                         'configurationInstalledAt': nullable(time),
                         'payloadVersion': nullable(string(64, pattern=r'^[0-9]+(?:\.[0-9]+)*$')),
-                        'payloadInstalledAt': nullable(time), 'automaticSecurityUpdatesEnabled': nullable(boolean)}),
+                        'payloadInstalledAt': nullable(time), 'automaticSecurityUpdatesEnabled': nullable(boolean),
+                        'configurationBundleVersion': nullable(string(64, pattern=r'^[0-9]+(?:\.[0-9]+)*$')),
+                        'payloadBundleVersion': nullable(string(64, pattern=r'^[0-9]+(?:\.[0-9]+)*$'))},
+                       ['configurationVersion', 'configurationInstalledAt', 'payloadVersion', 'payloadInstalledAt',
+                        'automaticSecurityUpdatesEnabled']),
     }
 
 

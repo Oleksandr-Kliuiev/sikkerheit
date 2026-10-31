@@ -13,6 +13,10 @@ describe('verified close', () => {
     expect(verificationRoute({ checkId: 'WIN-002', subject: subject('volume', 'C:', 'dev-1') })).toEqual({ kind: 'device', deviceId: 'dev-1' });
     expect(verificationRoute({ checkId: 'SYS-002', subject: subject('device', 'dev-2') })).toEqual({ kind: 'device', deviceId: 'dev-2' });
     expect(verificationRoute({ checkId: 'SYS-005', subject: subject('organization', 'org') })).toEqual({ kind: 'scheduled' });
+    expect(verificationRoute({ checkId: 'DNS-001', subject: subject('domain', 'asset') })).toEqual({ kind: 'external' });
+    for (const checkId of ['TLS-001', 'SSH-001', 'WEB-001'] as const) {
+      expect(verificationRoute({ checkId, subject: subject('service', 'asset') })).toEqual({ kind: 'external' });
+    }
   });
 
   it('calls a resolution verified only when the source changed', () => {

@@ -49,7 +49,7 @@ public sealed class OfflinePilotRehearsalTests(PostgresFixture postgres)
 
         await host.MoveToAsync(2026, 10, 12, 9);
         var report = await host.Admin.PostAsync($"/api/v1/organizations/{org}/reports", new {
-            periodStart = "2026-10-04T22:00:00Z", periodEnd = "2026-10-11T22:00:00Z", format = "html" }, "Report");
+            periodStart = "2026-10-04T22:00:00Z", periodEnd = "2026-10-11T22:00:00Z", format = "html", kind = "weekly" }, "Report");
         Assert.Equal(HttpStatusCode.Accepted, report.Status);
         await host.RunJobsAsync();
         var reportFile = await host.Admin.DownloadAsync($"/api/v1/organizations/{org}/reports/{report.Body.GetProperty("id").GetGuid()}/download");

@@ -16,6 +16,7 @@ $Output=[IO.Path]::GetFullPath($Output)
 . (Join-Path $PSScriptRoot 'Database.ps1')
 . (Join-Path $PSScriptRoot 'Tables.ps1')
 . (Join-Path $PSScriptRoot 'Product.ps1')
+. (Join-Path $PSScriptRoot 'Tray.ps1')
 $working=Join-Path ([IO.Path]::GetTempPath()) ('Sikkerheit-Msi-'+[Guid]::NewGuid().ToString('N'))
 [void](New-Item -ItemType Directory -Path $working)
 $script:Installer=$null;$script:Database=$null
@@ -58,6 +59,7 @@ try {
         $fileVersion=[string]$script:Installer.FileVersion($file.FullName,0)
         $language=[string]$script:Installer.FileVersion($file.FullName,1)
         Add-MsiRow File @('File','Component_','FileName','FileSize','Version','Language','Attributes','Sequence') @($id,$component,('F'+$sequence+'|'+$file.Name),[int]$file.Length,$fileVersion,$language,512,$sequence)
+        if($relative -ceq 'Tray\Sikkerheit.Agent.Tray.exe'){Add-AgentTray -FileId $id -ComponentId $component}
         if(-not $fileVersion){
             $hash=$script:Installer.FileHash($file.FullName,0)
             Add-MsiRow MsiFileHash @('File_','Options','HashPart1','HashPart2','HashPart3','HashPart4') @($id,0,[int]$hash.IntegerData(1),[int]$hash.IntegerData(2),[int]$hash.IntegerData(3),[int]$hash.IntegerData(4))

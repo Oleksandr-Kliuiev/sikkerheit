@@ -46,13 +46,14 @@ public sealed class AnalysisAndCompatibilityTests(PostgresFixture postgres)
         var current = await agent.CheckInAsync(p => { p["supportedCheckIds"] = new JsonArray("WIN-011", "WIN-999"); return p; });
         Assert.Equal(HttpStatusCode.OK, current.Status);
         Assert.Equal(1, current.Body.GetProperty("activeCheckIds").GetArrayLength());
-        Assert.Equal(23, current.Body.GetProperty("unsupportedCheckIds").GetArrayLength());
+        Assert.Empty(current.Body.GetProperty("unsupportedCheckIds").EnumerateArray());
         var invalid = await agent.CheckInAsync(p => { p["supportedCheckIds"] = new JsonArray("MAC-009"); return p; });
         Assert.Equal("schema_violation", invalid.Code);
         var quality = await host.Admin.GetAsync($"/api/v1/organizations/{host.Org}/collection-quality", "CollectionQuality");
         var device = quality.Body.GetProperty("devices")[0];
         Assert.True(device.GetProperty("capabilitiesDeclared").GetBoolean());
-        Assert.Equal(23, device.GetProperty("unsupportedCheckIds").GetArrayLength());
+        Assert.Equal(Sikkerheit.Contracts.AgentPlatforms.Checks("windows").Count() - 1,
+            device.GetProperty("unsupportedCheckIds").GetArrayLength());
     }
 
     [Fact]

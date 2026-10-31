@@ -10,7 +10,7 @@ namespace Sikkerheit.Host.Reports;
 public sealed record ReportSubject(string Type, string Key, string? Name);
 
 public sealed record ReportEvent(Guid FindingId, string CheckId, ReportSubject Subject, string EventType, string Cause,
-    string Severity, DateTimeOffset OccurredAt);
+    string Severity, DateTimeOffset OccurredAt, Guid? AssessmentId = null);
 
 public sealed record ReportOpenFinding(Guid FindingId, string CheckId, ReportSubject Subject, string Severity,
     string WorkflowState, DateTimeOffset OpenedAt, bool NewInPeriod);
@@ -44,13 +44,19 @@ public sealed record ReportSnapshot(
     IReadOnlyList<int> PolicyVersions, ReportConnection Connection, ReportLastRun? LastRun, IReadOnlyList<ReportRunCount> Runs,
     IReadOnlyList<ReportEvent> Events, IReadOnlyList<ReportOpenFinding> OpenAtEnd, IReadOnlyList<ReportDecision> Decisions,
     IReadOnlyList<ReportUnavailable> Unavailable, CoverageResult Coverage, bool DetailsExpired,
-    IReadOnlyList<ReportInformation>? InformationalChecks = null, bool? M365AssessmentDisabled = null)
+    IReadOnlyList<ReportInformation>? InformationalChecks = null, bool? M365AssessmentDisabled = null,
+    string Kind = "weekly", MonthlyReportData? Monthly = null, IReadOnlyList<ReportExternalEvidence>? ExternalEvidence = null,
+    IReadOnlyList<ReportSoftwareRisk>? SoftwareRisks = null)
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 6;
+
+    public string PeriodKey => IsoWeek;
 
     public IEnumerable<string> CheckIds =>
         Events.Select(e => e.CheckId).Concat(OpenAtEnd.Select(o => o.CheckId)).Concat(Decisions.Select(d => d.CheckId))
             .Concat(Unavailable.Select(u => u.CheckId)).Concat(InformationalChecks?.Select(i => i.CheckId) ?? [])
+            .Concat(ExternalEvidence?.Select(i => i.CheckId) ?? [])
+            .Concat(SoftwareRisks is { Count: > 0 } ? ["WIN-016"] : [])
             .Distinct(StringComparer.Ordinal);
 }
 
@@ -79,12 +85,14 @@ public static class ReportBuilder
             .Select(g => new ReportUnavailable(g.Key.CheckId, g.Key.ReasonCode, g.Count()))
             .OrderBy(u => u.CheckId, StringComparer.Ordinal).ThenBy(u => u.ReasonCode, StringComparer.Ordinal).ToList();
         return new ReportSnapshot(ReportSnapshot.CurrentVersion, report.Id, org, organization.Name, report.Timezone,
-            report.Language, ReportPeriod.Key(year, week), start, end, now,
+            report.Language, ReportService.PeriodKey(report), start, end, now,
             await PolicyVersionsAsync(scope, org, start, end, ct), connection, await LastRunAsync(scope, org, end, ct),
             await RunsAsync(scope, org, start, end, ct), events, open, decisions, unavailable, coverage,
-            now - end > EvidenceRetention,
+            now - (report.Kind == "monthly" ? start : end) > EvidenceRetention,
             await InformationalReportData.ReadAsync(scope, org, coverage, report.Language, ct),
-            await InformationalReportData.AssessmentDisabledAsync(scope, org, end, ct));
+            await InformationalReportData.AssessmentDisabledAsync(scope, org, end, ct), report.Kind,
+            ExternalEvidence: await ExternalReportData.ReadAsync(scope, org, start, end, coverage, events, open, report.Language, ct),
+            SoftwareRisks: await SoftwareRiskReportData.ReadAsync(scope, org, coverage, report.Language, ct));
     }
 
     private static ReportSubject Subject(FindingSubject subject) => new(subject.Type, subject.Key, subject.Name);
@@ -134,7 +142,7 @@ public static class ReportBuilder
     private static async Task<IReadOnlyList<ReportEvent>> EventsAsync(DbScope scope, Guid org, DateTimeOffset start,
         DateTimeOffset end, CancellationToken ct) =>
         (await FindingHistory.StateEventsAsync(scope, org, start, end, ct))
-        .Select(e => new ReportEvent(e.FindingId, e.CheckId, Subject(e.Subject), e.EventType, e.Cause, e.Severity, e.OccurredAt))
+        .Select(e => new ReportEvent(e.FindingId, e.CheckId, Subject(e.Subject), e.EventType, e.Cause, e.Severity, e.OccurredAt, e.AssessmentId))
         .ToList();
 
     /// <summary>Findings open at periodEnd, reconstructed from events: state, workflow and severity before the end.</summary>

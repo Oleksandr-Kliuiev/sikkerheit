@@ -1,0 +1,42 @@
+{
+  "id": "sikkerheit-docker-catalog",
+  "info": {
+    "name": "Unauthenticated registry catalog response",
+    "author": "Sikkerheit",
+    "severity": "medium",
+    "description": "One GET detects a registry catalog-shaped response. Repository names and response content are discarded.",
+    "tags": "sikkerheit,exposure,reviewed"
+  },
+  "http": [
+    {
+      "method": "GET",
+      "path": [
+        "{{BaseURL}}/v2/_catalog"
+      ],
+      "redirects": false,
+      "matchers-condition": "and",
+      "matchers": [
+        {
+          "type": "status",
+          "status": [
+            200
+          ]
+        },
+        {
+          "type": "word",
+          "part": "header",
+          "words": [
+            "application/json"
+          ]
+        },
+        {
+          "type": "regex",
+          "part": "body",
+          "regex": [
+            "\"repositories\"\\s*:\\s*\\["
+          ]
+        }
+      ]
+    }
+  ]
+}

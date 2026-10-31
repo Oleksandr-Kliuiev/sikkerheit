@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "sikkerheit-isolated-storage-plan-v1",
+  "approved": false,
+  "persistentVmApproved": false,
+  "runId": null,
+  "vmUuid": null,
+  "targetHostname": "SELECTED-OWNED-X64-VM",
+  "driveLetter": "T",
+  "vhdMaximumBytes": 268435456,
+  "msiSha256": "e0eee1b36156c0f975716311762437d20d77563190be076c3fe94723d9a76235",
+  "agentSha256": "4139cf44729a394067723fd7fd19dfcf713acff6662982efdb6100cfa2a2ac17",
+  "executableSha256": "d1c251f0a3d8c969c23d9e81e6b07e23a53b76ec152a6dfd2d35d97f41bd098a",
+  "sourceTreeSha256": "1a044ad29325075efacfabb138a3d3a892baa7c5a74e6631ad4389bbaa42ba0c",
+  "ownerMarkerProvisioned": false,
+  "installedServiceDataBindingProvisioned": false,
+  "serviceConfigurationRollbackCaptured": false,
+  "nativeWindowsQualified": false,
+  "installedWriterFaultObserved": false,
+  "faultMatrixQualified": false,
+  "crashDuringWriteSupported": false,
+  "remainingGaps": [
+    "No persistent VM has been selected or inspected; marker/configuration/rollback must be provisioned under separate approval.",
+    "Service must already be stopped and explicitly bound to the owned VHD data directory; these primitives never change or control the service.",
+    "New-VHD/Get-VHD/Mount-VHD/Dismount-VHD must already be available. No OS feature or dependency is installed.",
+    "Actual installed-writer SQLite fault codes, integrity, queue/sequence and restart proofs are still required.",
+    "Crash-at-write is unsupported without a trustworthy observable uncommitted transaction barrier.",
+    "This is primitive code preparation, not an orchestrated eleven-fault driver or a native qualification."
+  ]
+}
