@@ -234,6 +234,7 @@ public static class M365Rules
         }
         if (caAvailable && policies.Any(p => p.GetProperty("state").GetString() == "enabled"))
         {
+            if (MfaScopeDiagnostics.ReviewSimulation(e) is { } simulated) return simulated;
             if (MfaScopeDiagnostics.Review(policies) is { } diagnostic) return diagnostic;
             return RuleOutcome.Unknown("enforcement_unconfirmed", "m365-003.unknown.conditional_policies");
         }

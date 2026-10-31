@@ -29,6 +29,9 @@ public sealed record CollectorOptions
     /// <summary>Per-user MFA via Graph beta (H-MFA1); when off the module is skipped and M365-003 cannot use it.</summary>
     public bool PerUserMfa { get; init; } = true;
 
+    /// <summary>Privileged users simulated through Conditional Access What If per collection; 0 turns the simulation off.</summary>
+    public int WhatIfPrivilegedUsers { get; init; }
+
     /// <summary>M365-007 and AuditLog.Read.All are deferred (owner decision after the external review).</summary>
     public bool SignInActivity { get; init; }
 
@@ -124,6 +127,7 @@ public sealed partial class M365Collector(GraphClient graph, ContractSchemas sch
             await CollectAuthorizationPolicyAsync(tenantId, run, deadline.Token);
             await Step("per_user_mfa");
             await CollectPerUserMfaAsync(tenantId, policy, run, deadline.Token);
+            await CollectWhatIfAsync(tenantId, policy, run, deadline.Token);
         }
         catch (GraphTokenException error)
         {
@@ -206,6 +210,8 @@ public sealed partial class M365Collector(GraphClient graph, ContractSchemas sch
         public JsonArray LegacyPolicies { get; } = [];
         public JsonArray? GrantPolicies { get; set; }
         public JsonObject? PerUserMfa { get; set; }
+        public Dictionary<Guid, string> PerUserStates { get; } = [];
+        public JsonObject? WhatIf { get; set; }
         public Dictionary<Guid, HashSet<string>> RoleMembers { get; } = [];
     }
 
@@ -544,13 +550,16 @@ public sealed partial class M365Collector(GraphClient graph, ContractSchemas sch
                 {
                     case "enforced":
                         enforced++;
+                        run.PerUserStates[user] = "enforced";
                         break;
                     case "disabled":
                         notRequired++;
+                        run.PerUserStates[user] = "disabled";
                         break;
                     case "enabled":
                         // Not proof of enforcement until SP-01 confirms it; the rule gives unknown (03, F01).
                         enabled++;
+                        run.PerUserStates[user] = "enabled";
                         break;
                     default:
                         unknown++;

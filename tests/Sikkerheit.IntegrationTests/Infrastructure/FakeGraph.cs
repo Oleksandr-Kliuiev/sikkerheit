@@ -24,6 +24,9 @@ public sealed class FakeTenant
     public List<JsonObject> ConditionalAccessPolicies { get; } = [];
     public List<string> GrantPolicies { get; } = ["ManagePermissionGrantsForSelf.microsoft-user-default-legacy"];
     public Dictionary<Guid, string> PerUserMfa { get; } = [];
+
+    /// <summary>Conditional Access What If answers by (user, application id); a missing key answers an empty list.</summary>
+    public Dictionary<(Guid User, string Application), JsonArray> WhatIf { get; } = [];
     public int UsersPageSize { get; set; } = 999;
     public HashSet<string> Forbidden { get; } = [];
     public Dictionary<string, JsonNode> ExtraResponses { get; } = [];
@@ -132,6 +135,17 @@ public sealed class FakeGraph : HttpMessageHandler
                 responses.Add(new JsonObject { ["id"] = item["id"]!.GetValue<string>(), ["status"] = status, ["body"] = payload });
             }
             return Json(200, new JsonObject { ["responses"] = responses });
+        }
+        if (request.Method == HttpMethod.Post && relative == "/identity/conditionalAccess/evaluate")
+        {
+            if (tenant.Forbidden.Any(f => relative.StartsWith(f, StringComparison.Ordinal)))
+            {
+                return Json(403, new JsonObject { ["error"] = new JsonObject { ["code"] = "Authorization_RequestDenied" } });
+            }
+            var evaluation = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
+            var key = (Guid.Parse(evaluation["signInIdentity"]!["userId"]!.GetValue<string>()),
+                evaluation["signInContext"]!["includeApplications"]![0]!.GetValue<string>());
+            return Json(200, new JsonObject { ["value"] = (tenant.WhatIf.GetValueOrDefault(key) ?? []).DeepClone() });
         }
         var (code, json) = Answer(tenant, path, request.RequestUri.Query);
         return Json(code, json);
@@ -273,6 +287,18 @@ public sealed class FakeGraph : HttpMessageHandler
 
 public static class ConditionalAccess
 {
+    public const string ExchangeOnline = "00000002-0000-0ff1-ce00-000000000000";
+    public const string SharePointOnline = "00000003-0000-0ff1-ce00-000000000000";
+
+    /// <summary>One What If result row; grant controls are the built-in ones only.</summary>
+    public static JsonObject WhatIfRow(string state, bool applies, params string[] controls) => new()
+    {
+        ["id"] = Guid.NewGuid().ToString(), ["displayName"] = "SYNTHETIC-POLICY-NAME", ["state"] = state, ["policyApplies"] = applies,
+        ["analysisReasons"] = "notSet",
+        ["grantControls"] = controls.Length == 0 ? null
+            : new JsonObject { ["operator"] = "OR", ["builtInControls"] = new JsonArray(controls.Select(c => (JsonNode)c).ToArray()) },
+    };
+
     public static JsonObject MfaPolicy(string state, bool allUsers = true, string[]? excludeUsers = null) => new()
     {
         ["id"] = Guid.NewGuid().ToString(), ["displayName"] = "Require MFA", ["state"] = state,

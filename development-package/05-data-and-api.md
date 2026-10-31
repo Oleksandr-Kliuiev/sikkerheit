@@ -773,7 +773,7 @@ MAC-поля PolicyConfiguration.checks необязательны, чтобы �
 
 ### Совместимые расширения параметров и evidence пилота
 
-`checks.M365-002.parameters.phishingResistantRegistrationRequired` необязателен, default false; старые immutable revisions не переписываются. `M365-003.mfaPolicies[].scopeDiagnostics` необязателен; его закрытые поля — excludedPrivilegedRoleTemplateIds, includedGroupCount, emptyIncludedGroupCount, unresolvedIncludedGroupCount. Значения — диагностика области, не индивидуальное доказательство enforcement.
+`checks.M365-002.parameters.phishingResistantRegistrationRequired` необязателен, default false; старые immutable revisions не переписываются. `M365-003.mfaPolicies[].scopeDiagnostics` необязателен; его закрытые поля — excludedPrivilegedRoleTemplateIds, includedGroupCount, emptyIncludedGroupCount, unresolvedIncludedGroupCount. Значения — диагностика области, не индивидуальное доказательство enforcement. `M365-003.whatIf` необязателен; закрытые поля — evaluatedUsers, uncoveredUsers, unconfirmedUsers, scenarios (целые 0…) и complete (boolean); отсутствие поля означает, что симуляция не выполнялась.
 
 WIN-024, MAC-009 и MAC-010 имеют device subject; их policy entries необязательны для прежних revisions. Новые defaults включают их в informational. MAC-010 assessed запрещён схемой. MAC-009 parameters: maxLockSeconds (1…86400, default 900), maxPasswordDelaySeconds (0…86400, default 60). MAC-008 по-прежнему обязательна при включении любой MAC-проверки. Дополнительные свойства evidence закрыты отдельными схемами, platform binding/лимиты пакета/RLS/история применяются без исключений. Поля также доступны в переносимых platform templates и в сохранённом информационном отчёте.
 

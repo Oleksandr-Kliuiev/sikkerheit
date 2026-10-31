@@ -107,7 +107,11 @@ builder.Services.AddSingleton(m365);
 builder.Services.AddSingleton(new GraphRetryPolicy());
 builder.Services.AddSingleton<IGraphRateStore, PostgresGraphRateStore>();
 builder.Services.AddSingleton<GraphLimiter>();
-builder.Services.AddSingleton(new CollectorOptions { PerUserMfa = m365.PerUserMfa });
+builder.Services.AddSingleton(new CollectorOptions
+{
+    PerUserMfa = m365.PerUserMfa,
+    WhatIfPrivilegedUsers = Math.Clamp(m365.WhatIfPrivilegedUsers, 0, 100),
+});
 builder.Services.AddHttpClient<GraphClient>().ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
 {
     AllowAutoRedirect = false,

@@ -967,6 +967,47 @@
                   "unknown"
                 ],
                 "description": "Счётчики per-user MFA включённых member-пользователей вне excludedUserIds и без роли синхронизации: required — enforced, notRequired — disabled, enabled — enabled (до подтверждения в SP-01 не принуждение), unknown — отсутствующее или нераспознанное состояние, а без поля enabled — и enabled. null — модуль per_user_mfa не выполнялся."
+              },
+              "whatIf": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "evaluatedUsers": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Привилегированные активные пользователи, для которых выполнен What If."
+                  },
+                  "uncoveredUsers": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Пользователи, у которых в симулированном сценарии нет применяемой enabled-политики с MFA или блокировкой, а per-user MFA известно как не принуждаемое (disabled)."
+                  },
+                  "unconfirmedUsers": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Пользователи без применяемой политики, у которых per-user MFA включено, неизвестно или не читалось: пробел не утверждается."
+                  },
+                  "scenarios": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "Число выполненных симуляций (пользователь × приложение)."
+                  },
+                  "complete": {
+                    "type": "boolean",
+                    "description": "true — все симуляции получены и разобраны; false — ответ неполон и не доказывает ни пробел, ни его отсутствие."
+                  }
+                },
+                "required": [
+                  "evaluatedUsers",
+                  "uncoveredUsers",
+                  "unconfirmedUsers",
+                  "scenarios",
+                  "complete"
+                ]
               }
             },
             "required": [

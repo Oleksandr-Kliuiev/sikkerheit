@@ -178,8 +178,36 @@ def _ca_policy():
     return obj(properties, required)
 
 
+def _what_if():
+    return obj({
+        'evaluatedUsers': integer(0, maximum=100, description='Привилегированные активные пользователи, для которых '
+                                                              'выполнен What If.'),
+        'uncoveredUsers': integer(0, maximum=100, description=(
+            'Пользователи, у которых в симулированном сценарии нет применяемой enabled-политики с MFA или блокировкой, '
+            'а per-user MFA известно как не принуждаемое (disabled).')),
+        'unconfirmedUsers': integer(0, maximum=100, description=(
+            'Пользователи без применяемой политики, у которых per-user MFA включено, неизвестно или не читалось: '
+            'пробел не утверждается.')),
+        'scenarios': integer(0, maximum=1000, description='Число выполненных симуляций (пользователь × приложение).'),
+        'complete': {**BOOL, 'description': ('true — все симуляции получены и разобраны; false — ответ неполон и не '
+                                              'доказывает ни пробел, ни его отсутствие.')}})
+
+
 def _legacy_policy():
     return obj({**_scope(), 'coversExchangeActiveSync': BOOL, 'coversOtherClients': BOOL})
+
+
+_M365_003_PROPERTIES = {'securityDefaults': enum('enabled', 'disabled'),
+                     'conditionalAccess': enum('available', 'license_missing'),
+                     'mfaPolicies': array(_ca_policy(), 200, description='Политики CA с grant control mfa или '
+                                                                         'authentication strength в любом state.'),
+                     'perUserMfa': {**nullable(obj({'required': integer(0), 'notRequired': integer(0),
+                                                    'unknown': integer(0), 'enabled': integer(0)},
+                                                   ['required', 'notRequired', 'unknown'])), 'description': (
+                         'Счётчики per-user MFA включённых member-пользователей вне excludedUserIds и без роли '
+                         'синхронизации: required — enforced, notRequired — disabled, enabled — enabled (до '
+                         'подтверждения в SP-01 не принуждение), unknown — отсутствующее или нераспознанное '
+                         'состояние, а без поля enabled — и enabled. null — модуль per_user_mfa не выполнялся.')}}
 
 
 GRAPH_EVIDENCE = {
@@ -194,17 +222,8 @@ GRAPH_EVIDENCE = {
                          'при Entra ID P2). Нет поля — активации не отделялись.')),
                      'assignment': enum('direct', 'group', 'direct_and_group', 'none'), 'methodKinds': _methods()},
                     ['accountEnabled', 'userType', 'roleTemplateIds', 'assignment', 'methodKinds']),
-    'M365-003': obj({'securityDefaults': enum('enabled', 'disabled'),
-                     'conditionalAccess': enum('available', 'license_missing'),
-                     'mfaPolicies': array(_ca_policy(), 200, description='Политики CA с grant control mfa или '
-                                                                         'authentication strength в любом state.'),
-                     'perUserMfa': {**nullable(obj({'required': integer(0), 'notRequired': integer(0),
-                                                    'unknown': integer(0), 'enabled': integer(0)},
-                                                   ['required', 'notRequired', 'unknown'])), 'description': (
-                         'Счётчики per-user MFA включённых member-пользователей вне excludedUserIds и без роли '
-                         'синхронизации: required — enforced, notRequired — disabled, enabled — enabled (до '
-                         'подтверждения в SP-01 не принуждение), unknown — отсутствующее или нераспознанное '
-                         'состояние, а без поля enabled — и enabled. null — модуль per_user_mfa не выполнялся.')}}),
+    'M365-003': obj({**_M365_003_PROPERTIES, 'whatIf': _what_if()},
+                    list(_M365_003_PROPERTIES)),
     'M365-004': obj({'securityDefaults': enum('enabled', 'disabled'),
                      'conditionalAccess': enum('available', 'license_missing'),
                      'legacyBlockPolicies': array(_legacy_policy(), 200, description=(

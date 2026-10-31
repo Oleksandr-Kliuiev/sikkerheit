@@ -21,6 +21,13 @@ public sealed class M365Options
     public string? CertificatePasswordFile { get; set; }
 
     public bool PerUserMfa { get; set; } = true;
+
+    /// <summary>
+    /// Conditional Access What If simulations for up to this many privileged users per collection (0 = off, at most 100).
+    /// Two simulations per user (Exchange Online and SharePoint Online in a browser) through Policy.Read.All; the result only
+    /// refines the M365-003 explanation and never changes its status.
+    /// </summary>
+    public int WhatIfPrivilegedUsers { get; set; }
     public bool IntuneEnabled { get; set; }
     public bool DefenderEndpointEnabled { get; set; }
     public bool SecureScoreEnabled { get; set; }

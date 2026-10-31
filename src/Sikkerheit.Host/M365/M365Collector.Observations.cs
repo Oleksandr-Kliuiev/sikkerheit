@@ -72,13 +72,7 @@ public sealed partial class M365Collector
             var failure = licensesFailure ?? sdFailure ?? caFailure ?? pumFailure;
             result.Add(failure is not null
                 ? Unavailable("M365-003", tenantSubject, observedAt, failure)
-                : Collected("M365-003", tenantSubject, observedAt, new JsonObject
-                {
-                    ["securityDefaults"] = run.SecurityDefaults == true ? "enabled" : "disabled",
-                    ["conditionalAccess"] = conditionalAccess,
-                    ["mfaPolicies"] = (JsonArray)run.MfaPolicies.DeepClone(),
-                    ["perUserMfa"] = run.PerUserMfa?.DeepClone(),
-                }));
+                : Collected("M365-003", tenantSubject, observedAt, MfaEvidence(run, conditionalAccess)));
         }
         if (policy.ActiveCheckIds.Contains("M365-004"))
         {
