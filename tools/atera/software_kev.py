@@ -169,13 +169,36 @@ def enrich(catalog, snapshot):
     return result
 
 
+def compare(previous, current, now=None, max_age_days=14):
+    """Report-only difference between two verified snapshots; neither input nor any policy is modified."""
+    require(isinstance(max_age_days, int) and not isinstance(max_age_days, bool) and 1 <= max_age_days <= 365, 'invalid_kev_max_age')
+    old = {entry['id']: entry for entry in previous['entries']}
+    new = {entry['id']: entry for entry in current['entries']}
+    released = instant(current['dateReleased'])
+    age = ((now or datetime.now(timezone.utc)) - released).total_seconds() / 86400
+    return {'previousCatalogVersion': previous['catalogVersion'], 'catalogVersion': current['catalogVersion'],
+        'changed': previous['sha256'] != current['sha256'], 'addedCves': sorted(new.keys() - old.keys()),
+        'removedCves': sorted(old.keys() - new.keys()),
+        'changedCves': sorted(i for i in new.keys() & old.keys() if new[i] != old[i]),
+        'catalogAgeDays': round(max(age, 0), 2), 'stale': age > max_age_days,
+        'olderThanPrevious': released < instant(previous['dateReleased'])}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__); commands = parser.add_subparsers(dest='action', required=True)
+    monitor = commands.add_parser('check', help='fetch a new immutable snapshot and report differences; publishes nothing')
+    monitor.add_argument('--directory', type=Path, required=True); monitor.add_argument('--previous', type=Path, required=True)
+    monitor.add_argument('--max-age-days', type=int, default=14)
     download = commands.add_parser('fetch'); download.add_argument('--directory', type=Path, required=True)
     builder = commands.add_parser('enrich')
     for name in ('snapshot', 'catalog', 'output'): builder.add_argument('--' + name, type=Path, required=True)
     args = parser.parse_args()
-    if args.action == 'fetch':
+    if args.action == 'check':
+        previous = load(args.previous)
+        report = compare(previous, fetch(args.directory), max_age_days=args.max_age_days)
+        # Review stays explicit: the new directory is only a candidate, never a "latest" link or policy input.
+        print(json.dumps({'snapshotSaved': True, 'policyPublished': False, **report}))
+    elif args.action == 'fetch':
         value = fetch(args.directory)
         print(json.dumps({'snapshotSaved': True, 'catalogVersion': value['catalogVersion'], 'entries': len(value['entries']), 'sha256': value['sha256']}))
     else:

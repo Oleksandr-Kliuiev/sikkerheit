@@ -13,6 +13,14 @@ python3 -I tools/atera/software_kev.py enrich --snapshot /absolute/new/immutable
 
 Новый каталог сохраняет исходные bytes `raw.json`, их SHA-256 и минимизированный `snapshot.json`. Оба сверяются при каждом чтении; старый retrieval timestamp не становится новым от одного повторного чтения. Каталог immutable: существующие directory/output не перезаписываются. Не завершившийся fetch/cache не становится принятым snapshot. Никакой общей mutable ссылки «latest» или фоновой записи policy нет.
 
+Для регулярного контроля свежести есть `check`: он делает тот же один явный GET в **новый** каталог и сравнивает его с ранее принятым snapshot, ничего не публикуя:
+
+```sh
+python3 -I tools/atera/software_kev.py check --directory /absolute/new/candidate --previous /absolute/accepted-snapshot --max-age-days 14
+```
+
+Вывод — JSON: `changed`, `addedCves`/`removedCves`/`changedCves`, `catalogAgeDays`, `stale`, `olderThanPrevious`, `policyPublished=false`. Новый каталог остаётся кандидатом: он не становится «latest», не входит в policy и не заменяет принятый snapshot без явных `enrich` и review. Запуск по расписанию (cron/systemd) не развёрнут и требует отдельного согласования.
+
 Второй шаг не обращается к сети и не меняет исходный каталог. Он связывает только точные CVE IDs, уже включённые в reviewed product advisories; не делает fuzzy product/CPE matching. До500 уникальных совпадений; переполнение отклоняется без усечения. Vendor/NVD `publishedAt` и диапазоны версий не меняются. Полный enriched content получает новую revision. Явный выбор прежнего snapshot воспроизводит прежний enriched draft и позволяет review отката; он не публикуется автоматически.
 
 Импортировать новый draft в существующий клиентский редактор политики, проверить revision/source/retrieval/hash, impact и сохранить новую policy revision. Shared templates защищают весь клиентский catalog от массовой замены. Сервер повторно проверяет закрытую схему и семантику: KEV IDs уникальны и относятся к advisories, даты допустимы. Ни импорт, ни review сами не устанавливают обновления.

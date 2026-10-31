@@ -86,6 +86,47 @@ class SoftwareKevTests(unittest.TestCase):
         for field, bad in [('sourceUrl', 'https://attacker.test'), ('sha256', 'unknown'), ('entries', value['entries'] * 2)]:
             with self.subTest(field=field), self.assertRaises(kev.KevFailure): kev.validate_enrichment(value | {field: bad})
 
+    def newer(self, mutate):
+        body = document(); body['catalogVersion'] = '2026.10.30'; body['dateReleased'] = '2026-10-30T07:00:00Z'
+        mutate(body); body['count'] = len(body['vulnerabilities'])
+        return self.snapshot(body)
+
+    def test_check_reports_added_removed_changed_cves_without_modifying_snapshots(self):
+        old = self.snapshot(); before = copy.deepcopy(old)
+        def mutate(body):
+            body['vulnerabilities'][0]['knownRansomwareCampaignUse'] = 'Known'
+            extra = copy.deepcopy(body['vulnerabilities'][0]); extra['cveID'] = 'CVE-2026-99999'
+            body['vulnerabilities'].append(extra)
+        new = self.newer(mutate); now = datetime(2026, 10, 31, tzinfo=timezone.utc)
+        with patch('software_kev.http.client.HTTPSConnection') as network:
+            report = kev.compare(old, new, now); network.assert_not_called()
+        self.assertTrue(report['changed']); self.assertEqual(['CVE-2026-99999'], report['addedCves'])
+        self.assertEqual([], report['removedCves']); self.assertEqual(['CVE-2026-12345'], report['changedCves'])
+        self.assertFalse(report['stale']); self.assertFalse(report['olderThanPrevious']); self.assertEqual(before, old)
+        removed = kev.compare(new, old, now); self.assertEqual(['CVE-2026-99999'], removed['removedCves'])
+        self.assertTrue(removed['olderThanPrevious'])
+
+    def test_check_flags_an_unchanged_or_stale_catalog_and_rejects_an_unbounded_age_window(self):
+        old = self.snapshot(); late = datetime(2026, 12, 1, tzinfo=timezone.utc)
+        report = kev.compare(old, old, late)
+        self.assertFalse(report['changed']); self.assertTrue(report['stale']); self.assertEqual([], report['addedCves'])
+        for bad in (0, 366, True, '14'):
+            with self.subTest(value=bad), self.assertRaises(kev.KevFailure): kev.compare(old, old, late, bad)
+
+    def test_check_command_saves_only_a_new_candidate_and_never_publishes_policy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp); previous = root / 'previous'; previous.mkdir()
+            (previous/'raw.json').write_bytes(json.dumps(document()).encode()); (previous/'snapshot.json').write_text(json.dumps(self.snapshot()))
+            fetched = self.newer(lambda body: None)
+            with patch.object(kev, 'fetch', return_value=fetched) as download, \
+                    patch.object(sys, 'argv', ['software_kev.py', 'check', '--directory', str(root/'new'), '--previous', str(previous)]), \
+                    patch('builtins.print') as output:
+                kev.main()
+            download.assert_called_once_with(root / 'new')
+            printed = json.loads(output.call_args.args[0])
+            self.assertTrue(printed['snapshotSaved']); self.assertFalse(printed['policyPublished'])
+            self.assertEqual('2026.10.30', printed['catalogVersion'])
+
     def test_public_fetch_refuses_redirect_and_does_not_write_a_cache(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(kev.http.client, 'HTTPSConnection') as factory:
             factory.return_value.getresponse.return_value.status = 302
