@@ -106,6 +106,14 @@ def usage(credential):
             'bucketCount': len(buckets), 'unfinishedUploads': 0, 'requests': calls}
 
 
+def window_allowed(settings):
+    """Original 14-day window, or the owner-approved 70-day extension recorded in the plan."""
+    window = timestamp(settings['endsAt']) - timestamp(settings['startsAt'])
+    return window == timedelta(days=14) or (
+        window == timedelta(days=70) and settings.get('extension', {}).get('approvedBy') == 'owner'
+        and timestamp(settings['recoveryUntil']) > timestamp(settings['endsAt']))
+
+
 def check(root):
     root = Path(root)
     settings = private_json(root / 'backup-credentials/pilot-plan.json')
@@ -113,7 +121,7 @@ def check(root):
     if not timestamp(settings['startsAt']) <= now < timestamp(settings['endsAt']):
         raise ValueError('pilot_window_closed')
     if (settings['accountId'] != ACCOUNT or settings['backupBucket'] != B2_BUCKET or settings['backupPrefix'] != PREFIX
-            or timestamp(settings['endsAt']) - timestamp(settings['startsAt']) != timedelta(days=14)
+            or not window_allowed(settings)
             or settings['maxAccountBytes'] != 8_000_000_000 or settings['uploadReserveBytes'] < 256_000_000
             or settings['maxPayloadBytes'] > 64_000_000 or settings['maxActiveRepositoryBytes'] > 128_000_000):
         raise ValueError('guard_settings_refused')

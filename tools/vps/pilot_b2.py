@@ -15,6 +15,9 @@ import b2_preflight as b2
 
 READ_OPS = {'b2_authorize_account', 'b2_list_buckets', 'b2_list_file_versions',
             'b2_list_unfinished_large_files', 'b2_list_parts'}
+# The 2026-11-01 extension creates new keys beside the originals (their expiry cannot be changed).
+OUTPUT, SUFFIX, MAX_DAYS = 'b2', '20261022', 70
+RECEIVED, FAILURE = 'b2-request-received.json', 'b2-provision-failure.json'
 KINDS = {
     'writer': ['listBuckets', 'listFiles', 'readFiles', 'writeFiles'],
     'recovery': ['listBuckets', 'listFiles', 'readFiles'],
@@ -63,7 +66,7 @@ def provision(key_id, key_secret, progress=None):
     progress = {} if progress is None else progress
     progress['phase'] = 'owner_authorization'
     value = plan()
-    output = WORK / 'b2'
+    output = WORK / OUTPUT
     output.mkdir(mode=0o700, exist_ok=False)
     auth = authorize({'keyId': key_id, 'applicationKey': key_secret})
     storage = auth['apiInfo']['storageApi']
@@ -83,9 +86,9 @@ def provision(key_id, key_secret, progress=None):
         progress['phase'] = kind + '_creation'
         deadline = timestamp(value['recoveryUntil'] if kind == 'recovery' else value['endsAt'])
         seconds = int((deadline - datetime.now(timezone.utc)).total_seconds())
-        if not 300 < seconds <= 70 * 86400:
+        if not 300 < seconds <= MAX_DAYS * 86400:
             raise ValueError('key_duration_refused')
-        payload = {'accountId': auth['accountId'], 'keyName': 'sikkerheit-company-pilot-' + kind + '-20261022',
+        payload = {'accountId': auth['accountId'], 'keyName': 'sikkerheit-company-pilot-' + kind + '-' + SUFFIX,
                    'capabilities': capabilities, 'validDurationInSeconds': seconds}
         if kind != 'monitor':
             payload.update(bucketIds=[B2_ID], namePrefix=PREFIX)
@@ -168,7 +171,8 @@ def serve():
                        '</style><main>'
                        '<h1>Ограниченные доступы B2 для пилота</h1><p>Только этот Mac (127.0.0.1). '
                        'Введите существующую Master-пару B2. Она используется в памяти для создания '
-                       'writer/monitor на 14 дней и read-only recovery на 70 дней; Master не сохраняется.</p>'
+                       'writer/monitor до ' + plan()['endsAt'][:10] + ' и read-only recovery до '
+                       + plan()['recoveryUntil'][:10] + '; Master не сохраняется.</p>'
                        '<p>Bucket sikkerheit-test-backup-20261018, новый prefix company-m365-pilot-20261022/. '
                        'Нет удаления версий, изменения bucket или платных подписок. Пароль аккаунта и MFA сюда не вводить.</p>'
                        '<form method="post" autocomplete="off">'
@@ -212,11 +216,11 @@ def serve():
                        '<h1>Запрос принят</h1><p>Создание доступов начато. Повторно нажимать кнопку не нужно.</p></html>')
             def work():
                 try:
-                    private_write(WORK / 'b2-request-received.json', {'received': True, 'masterStored': False})
+                    private_write(WORK / RECEIVED, {'received': True, 'masterStored': False})
                     provision(form['keyId'][0], form['keySecret'][0], progress)
                     print(json.dumps({'b2Provisioned': True, 'masterStored': False}), flush=True)
                 except Exception as error:
-                    private_write(WORK / 'b2-provision-failure.json', {'errorType': type(error).__name__,
+                    private_write(WORK / FAILURE, {'errorType': type(error).__name__,
                                   'safeCode': str(error) if isinstance(error, ValueError) and str(error).startswith('b2_') else 'stopped',
                                   'automaticRetryAllowed': False})
                     progress.update(phase='stopped_for_inspection', failed=True)
@@ -235,5 +239,10 @@ def serve():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--serve-owner-input', action='store_true', required=True)
-    parser.parse_args()
+    parser.add_argument('--extension', action='store_true', help='create new keys for the owner-approved extension')
+    if parser.parse_args().extension:
+        if not (WORK / 'extension/pilot-plan.json').exists():
+            raise SystemExit('extension plan missing')
+        OUTPUT, SUFFIX, MAX_DAYS = 'b2-extension', '20261101', 100
+        RECEIVED, FAILURE = 'b2-extension-request-received.json', 'b2-extension-provision-failure.json'
     serve()

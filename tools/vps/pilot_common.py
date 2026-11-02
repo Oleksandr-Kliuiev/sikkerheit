@@ -11,6 +11,7 @@ AWS_BUCKET = 'sikkerheit-company-pilot-journal-20261022-926804199556'
 B2_BUCKET = 'sikkerheit-test-backup-20261018'
 B2_ID = 'd2130a7ba86b520ba8130118'
 PREFIX = 'company-m365-pilot-20261022/'
+EXTENSION = WORK / 'extension/pilot-plan.json'
 
 
 def private_write(path, value):
@@ -54,4 +55,17 @@ def plan():
             or value['backupBucket'] != B2_BUCKET or value['backupPrefix'] != PREFIX
             or timestamp(value['endsAt']) - timestamp(value['startsAt']) != timedelta(days=14)):
         raise ValueError('pilot_plan_mismatch')
+    if EXTENSION.exists():
+        return extended_plan(value, private_json(EXTENSION))
     return value
+
+
+def extended_plan(original, extended):
+    """Owner-approved 2026-11-01 extension: same plan, 70-day write window, longer recovery tail."""
+    unchanged = ('endsAt', 'recoveryUntil', 'extension')
+    if ({k: v for k, v in extended.items() if k not in unchanged} != {k: v for k, v in original.items() if k not in unchanged}
+            or timestamp(extended['endsAt']) - timestamp(original['startsAt']) != timedelta(days=70)
+            or timestamp(extended['recoveryUntil']) <= timestamp(extended['endsAt'])
+            or extended.get('extension', {}).get('approvedBy') != 'owner'):
+        raise ValueError('pilot_extension_mismatch')
+    return extended
