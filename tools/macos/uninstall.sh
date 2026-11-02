@@ -28,6 +28,11 @@ while /bin/launchctl print system/no.vardahei.sikkerheit.agent >/dev/null 2>&1; 
     /bin/sleep 1
     attempt=$((attempt + 1))
 done
+# The operator's configuration is not payload: keep it for a later reinstall (postinstall restores it).
+if [ -f "$base/bin/appsettings.json" ] && [ ! -L "$base/bin/appsettings.json" ]; then
+    /bin/rm -f "$base/appsettings.json.preserved"
+    /bin/mv "$base/bin/appsettings.json" "$base/appsettings.json.preserved"
+fi
 /bin/rm -rf "$base/bin"
 /bin/rm -f "$base/verify-now.sh"
 /bin/rm -f /Library/LaunchDaemons/no.vardahei.sikkerheit.agent.plist
@@ -35,4 +40,4 @@ if [ -d "$ui" ]; then /bin/rm -rf "$ui"; fi
 /bin/rm -f "$startup"
 /usr/sbin/pkgutil --forget no.vardahei.sikkerheit.agent >/dev/null 2>&1 || true
 /usr/sbin/pkgutil --forget no.vardahei.sikkerheit.desktop >/dev/null 2>&1 || true
-echo 'Service and payload removed; private state and Keychain preserved.'
+echo 'Service and payload removed; private state, Keychain and operator configuration preserved.'

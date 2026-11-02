@@ -27,6 +27,16 @@ if [ '@INCLUDE_UI@' = 1 ]; then
         [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /Applications/Sikkerheit.app/Contents/Info.plist)" = no.vardahei.sikkerheit.desktop ] || exit 1
     fi
 fi
+# Older packages shipped bin/appsettings.json, so Installer removes it when a newer package no longer
+# does. Keep the operator's file outside bin; postinstall puts it back only if the file is still absent.
+config="$base/bin/appsettings.json"
+keep="$base/appsettings.json.preserved"
+if [ -f "$config" ] && [ ! -L "$config" ]; then
+    /bin/rm -f "$keep"
+    /bin/cp -p "$config" "$keep"
+    /usr/sbin/chown root:wheel "$keep"
+    /bin/chmod go-w "$keep"
+fi
 # Only our own label. Failure is expected on a first install; never target other daemons.
 if /bin/launchctl print system/no.vardahei.sikkerheit.agent >/dev/null 2>&1; then
     /bin/launchctl bootout system/no.vardahei.sikkerheit.agent

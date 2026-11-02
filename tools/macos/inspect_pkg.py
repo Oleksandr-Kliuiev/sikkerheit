@@ -85,6 +85,8 @@ def inspect(package):
         startup = plistlib.loads((core / 'Payload/Library/LaunchAgents' / (DESKTOP + '.plist')).read_bytes())
         require(startup == {'Label': DESKTOP, 'ProgramArguments': ['/Applications/Sikkerheit.app/Contents/MacOS/Sikkerheit', '--background'],
                            'RunAtLoad': True, 'LimitLoadToSessionType': 'Aqua', 'ProcessType': 'Interactive'}, 'Unexpected user startup')
+        for script in ('preinstall', 'postinstall'):
+            require('appsettings.json.preserved' in (core / 'Scripts' / script).read_text(), 'Operator configuration is not preserved across upgrade')
         for file in (core / 'Scripts').glob('*'):
             require('@RUNTIME@' not in file.read_text() and '@INCLUDE_UI@' not in file.read_text(), 'Unexpanded installer script')
         payloads = {}

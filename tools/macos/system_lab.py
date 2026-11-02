@@ -71,12 +71,17 @@ def assert_payload_matches(actual, expected, operator_hash=None):
     actual = dict(actual)
     expected = dict(expected)
     if operator_hash is not None:
-        if actual.pop('appsettings.json', None) != operator_hash:
-            raise RuntimeError('Operator configuration missing or changed')
+        found = actual.pop('appsettings.json', None)
+        if found is None:
+            raise RuntimeError('Operator configuration missing')
+        if found != operator_hash:
+            raise RuntimeError('Operator configuration changed')
         # Older baseline packages may include this path; verify the operator bytes, not package defaults.
         expected.pop('appsettings.json', None)
     if actual != expected:
-        raise RuntimeError('Installed payload differs from verified package')
+        # File names only (no contents) so a failed run says which files differ.
+        names = sorted(k for k in actual.keys() | expected.keys() if actual.get(k) != expected.get(k))
+        raise RuntimeError('Installed payload differs from verified package: ' + ', '.join(names))
 
 
 def package_payload(package):
@@ -128,8 +133,8 @@ def main():
     lifecycle = False
     lifecycle_id = str(uuid.uuid4())
     proof = args.output / "keychain-lifecycle-proof.json"
-    def verify_installed(package, stage):
-        assert_payload_matches(payload_hashes(BASE / 'bin'), expected[package], operator_hash)
+    def verify_installed(package, stage, pin_operator_config=True):
+        assert_payload_matches(payload_hashes(BASE / 'bin'), expected[package], operator_hash if pin_operator_config else None)
         receipt = plistlib.loads(run(['/usr/sbin/pkgutil', '--pkg-info-plist', LABEL]).encode())
         if receipt['pkg-version'] != metadata[package]['version']:
             raise RuntimeError('Installed receipt version mismatch')
@@ -201,8 +206,11 @@ def main():
         wait_running()
         if snapshot() != original:
             raise RuntimeError('State changed after rollback installation')
-        verify_installed(baseline, 'rollback')
-        if operator_hash: checks.append('rollback_operator_config_preserved')
+        # A legacy package ships appsettings.json, so reinstalling it necessarily replaces the operator file.
+        legacy_baseline = 'appsettings.json' in expected[baseline]
+        verify_installed(baseline, 'rollback', pin_operator_config=not legacy_baseline)
+        if operator_hash:
+            checks.append('rollback_legacy_package_replaced_config_as_expected' if legacy_baseline else 'rollback_operator_config_preserved')
         run([BINARY, '--system-keychain-lifecycle', 'verify', lifecycle_id, proof])
         checks.append('pkg_rollback_state_keychain_preserved')
         run([BINARY, '--system-keychain-lifecycle', 'delete', lifecycle_id, proof])
@@ -229,6 +237,9 @@ def main():
     except Exception as error:
         # No command stdout/stderr, hardware identifiers, key material or config values are included.
         result['errorType'] = type(error).__name__
+        if isinstance(error, RuntimeError):
+            # Only this script's own static messages; subprocess errors may carry command output.
+            result['errorMessage'] = str(error)
         result['failedAfter'] = checks[-1] if checks else 'preflight'
     finally:
         if lifecycle and BINARY.exists():

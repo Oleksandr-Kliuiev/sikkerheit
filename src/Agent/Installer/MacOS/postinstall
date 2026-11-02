@@ -10,6 +10,18 @@ if [ "$arm" = 1 ]; then [ "$expected" = osx-arm64 ]; else [ "$expected" = osx-x6
 /usr/sbin/chown root:wheel "$base" "$base/bin" "$base/data"
 /bin/chmod 755 "$base" "$base/bin"
 /bin/chmod 700 "$base/data"
+config="$base/bin/appsettings.json"
+keep="$base/appsettings.json.preserved"
+if [ -f "$keep" ] && [ ! -L "$keep" ]; then
+    # Restore the operator's configuration (from preinstall or uninstall.sh) unless a package supplied its own.
+    if [ ! -e "$config" ] && [ ! -L "$config" ]; then
+        /bin/mv "$keep" "$config"
+        /usr/sbin/chown root:wheel "$config"
+        /bin/chmod go-w "$config"
+    else
+        /bin/rm -f "$keep"
+    fi
+fi
 /usr/sbin/chown root:wheel /Library/LaunchDaemons/no.vardahei.sikkerheit.agent.plist
 /bin/chmod 644 /Library/LaunchDaemons/no.vardahei.sikkerheit.agent.plist
 /bin/launchctl bootstrap system /Library/LaunchDaemons/no.vardahei.sikkerheit.agent.plist
