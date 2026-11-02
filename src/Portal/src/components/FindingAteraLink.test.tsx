@@ -45,7 +45,7 @@ it('shows a reference to Readers without editing or making external requests', (
   expect(screen.queryByRole('button')).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
   expect(screen.getByText(/have not been checked through the API/)).toBeTruthy();
-  expect(screen.getByText(/If this finding returns/)).toBeTruthy();
+  expect(screen.getByText(/If this issue returns/)).toBeTruthy();
 });
 
 it('removes only the reference, without an Atera request or a workflow mutation', async () => {

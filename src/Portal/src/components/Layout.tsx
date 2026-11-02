@@ -48,13 +48,16 @@ export function Layout() {
   const summary = useMemo(() => summarize(organizations.data ?? [], now), [organizations.data, now]);
   useEffect(() => {
     const parts = pathname.split('/').filter(Boolean);
+    const customer = parts[0] === 'organizations' && parts[1]
+      ? organizations.data?.find((item) => item.organization.id === parts[1])?.organization.name : undefined;
+    const tab = `tabs.${parts[2] ?? 'overview'}`;
     const title = parts[0] === 'organizations' && parts[1]
-      ? `${t('nav.organizations')} — ${t(`tabs.${parts[2] ?? 'overview'}`)}`
+      ? `${customer ?? t('nav.organizations')} — ${t(tab) === tab ? t('nav.organizations') : t(tab)}`
       : t(parts[0] === 'findings' ? 'nav.findings' : parts[0] === 'staff' ? 'nav.staff' : parts[0] === 'overview' ? 'nav.overview'
         : parts[0] === 'reports' ? 'nav.reports'
         : parts[0] === 'policy-templates' ? 'library.title' : parts[0] === 'windows-releases' ? 'nav.releases' : 'nav.organizations');
     document.title = `${title} — ${t('app.name')}`;
-  }, [pathname, t]);
+  }, [pathname, t, organizations.data]);
   // ⌘K / Ctrl+K opens «Søk eller gå til» anywhere in the portal; the same keys close it again.
   const [palette, setPalette] = useState(false);
   useEffect(() => {

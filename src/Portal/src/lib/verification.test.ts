@@ -9,7 +9,7 @@ const event = (eventType: FindingEvent['eventType'], cause: FindingEvent['cause'
 describe('verified close', () => {
   it('asks the source that can prove the fix', () => {
     expect(verificationRoute({ checkId: 'M365-002', subject: subject('user', 'u-1') })).toEqual({ kind: 'collection' });
-    expect(verificationRoute({ checkId: 'SYS-009', subject: subject('organization', 'org') })).toEqual({ kind: 'collection' });
+    expect(verificationRoute({ checkId: 'SYS-009', subject: subject('organization', 'org') })).toEqual({ kind: 'scheduled' });
     expect(verificationRoute({ checkId: 'WIN-002', subject: subject('volume', 'C:', 'dev-1') })).toEqual({ kind: 'device', deviceId: 'dev-1' });
     expect(verificationRoute({ checkId: 'SYS-002', subject: subject('device', 'dev-2') })).toEqual({ kind: 'device', deviceId: 'dev-2' });
     expect(verificationRoute({ checkId: 'SYS-005', subject: subject('organization', 'org') })).toEqual({ kind: 'scheduled' });

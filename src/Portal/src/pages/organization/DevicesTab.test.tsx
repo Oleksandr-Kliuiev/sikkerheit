@@ -24,7 +24,7 @@ const key: EnrollmentKeySummary = {
 const calls: { method: string; path: string; body: unknown }[] = [];
 
 function respond(devices: Device[], keys: EnrollmentKeySummary[], nextCursor: string | null = null,
-  pending: unknown[] = []) {
+  pending: unknown[] = [], findings: unknown[] = []) {
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     calls.push({ method, path, body: init?.body ? JSON.parse(init.body as string) : undefined });
@@ -43,6 +43,8 @@ function respond(devices: Device[], keys: EnrollmentKeySummary[], nextCursor: st
     }
     if (path.endsWith('/check-review')) return json({ deviceId: devices[0]?.id, informationalOnly: true, software: null,
       updates: { status: 'unknown', sourceAt: null, rawCount: null, groups: [], rebootRequired: null, rebootObservedAt: null }, xProtect: null });
+    if (path.includes('/policy-revisions')) return json({ items: [], nextCursor: null });
+    if (path.includes('/findings')) return json({ items: findings, nextCursor: null });
     if (path.includes('/devices')) {
       return json({ items: devices, nextCursor });
     }
@@ -132,6 +134,20 @@ describe('DevicesTab', () => {
     expect(screen.getByRole('button', { name: 'PC-OLA' })).toBeTruthy();
     expect(screen.queryByText('Enrollment keys')).toBeNull();
     expect(calls.some((call) => call.path.includes('/enrollment-keys'))).toBe(false);
+  });
+
+  it('marks a silent PC and counts the open problems of each PC, a volume included', async () => {
+    const fresh = device({ id: '88888888-8888-4888-8888-888888888888', displayName: 'PC-FERSK', lastFullScanAt: new Date().toISOString() });
+    const silent = device({ displayName: 'PC-STILLE', lastFullScanAt: '2026-01-01T07:00:00Z' });
+    const finding = (severity: string, deviceId: string, type: string) => ({ severity, subject: { type, key: 'k', displayName: null, deviceId } });
+    respond([fresh, silent], [key], null, [], [finding('critical', silent.id, 'volume'), finding('warning', silent.id, 'device')]);
+    view(['Technician']);
+    const silentRow = (await screen.findByRole('button', { name: 'PC-STILLE' })).closest('tr')!;
+    const freshRow = screen.getByRole('button', { name: 'PC-FERSK' }).closest('tr')!;
+    expect(within(silentRow).getByText('Stale')).toBeTruthy();
+    expect(within(freshRow).getByText('Fresh')).toBeTruthy();
+    await waitFor(() => expect(within(silentRow).getByText('Critical: 1 · warnings: 1')).toBeTruthy());
+    expect(within(freshRow).getByText('none')).toBeTruthy();
   });
 
   it('lets an Admin resolve an identity conflict with the decision that fits its kind', async () => {

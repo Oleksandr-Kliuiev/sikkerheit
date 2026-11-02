@@ -7,6 +7,8 @@ export function CollectionSources({ organizationId }: { organizationId: string }
   const { t, locale } = useI18n();
   const connection = useConnection(organizationId); const runs = useRuns(organizationId);
   const latest = runs.data?.items[0];
+  // A customer without a tenant has no Microsoft 365 areas to read; the PC data quality follows below.
+  if (connection.data?.status === 'not_connected' && !latest) return null;
   return <Section title={t('connection.modules')}>
     <ErrorMessage error={connection.error ?? runs.error} />
     {(connection.isPending || runs.isPending) && <Loading />}

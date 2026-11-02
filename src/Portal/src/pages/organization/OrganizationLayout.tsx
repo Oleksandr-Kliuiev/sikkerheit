@@ -1,5 +1,5 @@
-import { Suspense, useEffect } from 'react';
-import { Link, NavLink, Outlet, useParams } from 'react-router';
+import { Suspense, useEffect, useRef } from 'react';
+import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router';
 import { useOrganization, useOrganizations } from '../../api/hooks';
 import { CustomerStateBadge } from '../../components/CustomerCard';
 import { ScreenBoundary } from '../../components/ErrorBoundary';
@@ -7,9 +7,11 @@ import { Icon } from '../../components/Icon';
 import { Badge, ErrorMessage, Loading } from '../../components/ui';
 import { M365AssessmentNotice } from '../../components/M365AssessmentNotice';
 import { useI18n } from '../../i18n/i18n';
+import { useAuth } from '../../lib/auth';
 import { formatDateTime } from '../../lib/format';
 import { rememberHeroCustomer } from '../../lib/motion';
 import { customerState } from '../../lib/overview';
+import { useNarrow } from '../../lib/use-narrow';
 import { useNow } from '../../lib/use-now';
 
 export function useOrganizationId(): string {
@@ -26,7 +28,46 @@ export function OrganizationLayout() {
   const now = useNow();
   // Going back to the customers or the overview, this customer's card or tile takes the header's place.
   useEffect(() => rememberHeroCustomer(id), [id]);
-  const tabs = ['overview', 'findings', 'assessments', 'devices', 'external-checks', 'password-audit', 'quality', 'reports', 'policy', 'settings'] as const;
+  const { isAdmin } = useAuth();
+  const { pathname } = useLocation();
+  const more = useRef<HTMLDetailsElement>(null);
+  // The daily work in the row; the rest one step away under «Mer» (on a phone also Rapporter and Policy, so nothing
+  // hides behind a sideways scroll). Settings hold only Admin actions.
+  const narrow = useNarrow();
+  const daily = ['overview', 'findings', 'devices', 'reports', 'policy'];
+  const primary = narrow ? daily.slice(0, 3) : daily;
+  const secondary = [...(narrow ? daily.slice(3) : []), 'assessments', 'quality', 'external-checks', 'password-audit',
+    ...(isAdmin ? ['settings'] : [])];
+  const path = (tab: string) => (tab === 'overview' ? `/organizations/${id}` : `/organizations/${id}/${tab}`);
+  const current = secondary.find((tab) => pathname === path(tab) || pathname.startsWith(`${path(tab)}/`));
+  const tabRow = useRef<HTMLDivElement>(null);
+  // The menu closes after a choice, on a click outside and on Escape; on a narrow screen the row scrolls to the tab of
+  // the page (sideways only, the page itself does not move).
+  useEffect(() => {
+    if (more.current) more.current.open = false;
+    const row = tabRow.current;
+    const active = row?.querySelector<HTMLElement>('a.active');
+    if (!row || !active) return;
+    const bounds = row.getBoundingClientRect();
+    const tab = active.getBoundingClientRect();
+    if (tab.left < bounds.left || tab.right > bounds.right) row.scrollLeft += tab.left - bounds.left - (bounds.width - tab.width) / 2;
+  }, [pathname, organization.data]);
+  useEffect(() => {
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      const menu = more.current;
+      if (!menu?.open) return;
+      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !menu.contains(event.target as Node)) {
+        menu.open = false;
+        if (event instanceof KeyboardEvent) menu.querySelector('summary')?.focus();
+      }
+    };
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('click', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, []);
   return (
     <>
       <ErrorMessage error={organization.error} onRetry={() => void organization.refetch()} />
@@ -56,12 +97,24 @@ export function OrganizationLayout() {
               </p>
             </div>
           </div>
-          <nav className="tabs" aria-label={organization.data.name}>
-            {tabs.map((tab) => (
-              <NavLink key={tab} to={tab === 'overview' ? `/organizations/${id}` : `/organizations/${id}/${tab}`} end>
-                {t(`tabs.${tab}`)}
-              </NavLink>
-            ))}
+          <nav className="tabs-row" aria-label={organization.data.name}>
+            <div className="tabs" ref={tabRow}>
+              {primary.map((tab) => (
+                <NavLink key={tab} to={path(tab)} end>{t(`tabs.${tab}`)}</NavLink>
+              ))}
+              {current && <NavLink to={path(current)} end>{t(`tabs.${current}`)}</NavLink>}
+            </div>
+            {/* Closes when focus leaves it, so it never covers the control that gets focus next (WCAG 2.4.11). */}
+            <details className="tab-more" ref={more} onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false;
+            }}>
+              <summary>{t('tabs.more')}<Icon name="chevron" className="tab-more-chevron" /></summary>
+              <ul className="tab-more-menu">
+                {secondary.map((tab) => (
+                  <li key={tab}><NavLink to={path(tab)} end>{t(`tabs.${tab}`)}</NavLink></li>
+                ))}
+              </ul>
+            </details>
           </nav>
           <M365AssessmentNotice organizationId={id} />
           <ScreenBoundary>

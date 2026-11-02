@@ -32,7 +32,7 @@ it('previews current assignments and sends no changes until the reviewed batch i
   expect(await screen.findByRole('heading', { name: 'Review bulk changes' })).toBeTruthy();
   expect(screen.getByText('Fjord AS')).toBeTruthy();
   expect(fetch.mock.calls.filter(([, init]) => init?.method === 'PATCH')).toHaveLength(0);
-  await userEvent.click(screen.getByRole('button', { name: 'Apply to 1 findings' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Apply to 1 issues' }));
   await waitFor(() => expect(screen.getByText('Applied')).toBeTruthy());
   const writes = fetch.mock.calls.filter(([, init]) => init?.method === 'PATCH');
   expect(writes).toHaveLength(1);

@@ -67,8 +67,7 @@ export function App() {
           <Route path="organizations" element={<OrganizationsPage />} />
           <Route path="organizations/:organizationId" element={<OrganizationLayout />}>
             <Route index element={<OverviewTab />} />
-            <Route path="policy-templates" element={<PolicyTemplateLibrary />} />
-          <Route path="findings" element={<FindingsTab />} />
+            <Route path="findings" element={<FindingsTab />} />
             <Route path="assessments" element={<AssessmentsTab />} />
             <Route path="devices" element={<DevicesTab />} />
             <Route path="password-audit" element={<PasswordAuditTab />} />

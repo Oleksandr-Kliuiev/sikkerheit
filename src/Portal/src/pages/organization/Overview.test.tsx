@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { CollectionRun, CurrentStaff, TenantConnection } from '../../api/types';
+import type { CollectionRun, CurrentStaff, OrganizationOverview, TenantConnection } from '../../api/types';
 import { I18nProvider } from '../../i18n/i18n';
 import { AuthProvider } from '../../lib/auth';
 import { OverviewTab } from './Overview';
@@ -17,10 +17,17 @@ const connection: TenantConnection = { status: 'active', entraTenantId: 'tenant'
 const queued: CollectionRun = { id: 'run-1', trigger: 'manual', state: 'queued', queuedAt: newAt,
   startedAt: null, completedAt: null, failureCode: null, capabilities: [], progress: null };
 
+const overview: OrganizationOverview = {
+  organization: { id: 'org-1', name: 'Example AS', timezone: 'Europe/Oslo', reportLanguage: 'en', status: 'active', deletionDueAt: null, createdAt: oldAt },
+  m365Status: 'active', lastCollectedAt: oldAt, openCritical: 0, openWarning: 0, activeDevices: 0, coverageAt: 1, freshDevices: 0,
+  lastDeviceDataAt: null, devicePlatforms: [],
+};
+
 function setup(initial: CollectionRun[] = [], finishOnFirstRead = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  client.setQueryData(['organizations'], ['cached overview']);
+  client.setQueryData(['organizations'], [overview]);
   client.setQueryData(['connection', 'other'], connection);
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
   let currentConnection = connection;
   let runs = initial;
   let reads = 0;
@@ -35,13 +42,18 @@ function setup(initial: CollectionRun[] = [], finishOnFirstRead = false) {
       return Response.json({ items: runs, nextCursor: null });
     }
     if (url.includes('/m365-connection')) { reads++; return Response.json(currentConnection); }
+    // The other cards of the overview: no PCs, no open findings, no reports yet.
+    if (['/devices', '/policy-revisions', '/findings', '/reports'].some((part) => url.includes(part))) return Response.json({ items: [], nextCursor: null });
+    if (url.startsWith('/api/v1/organizations?')) return Response.json({ items: [overview], nextCursor: null });
     throw new Error('Unexpected test request');
   }));
   const staff = { entraUserId: 'tech', roles: ['Technician'], csrfToken: 'synthetic' } as CurrentStaff;
   render(<QueryClientProvider client={client}><I18nProvider initial="en"><MemoryRouter initialEntries={['/organizations/org-1']}>
     <AuthProvider staff={staff}><Routes><Route path="/organizations/:organizationId" element={<OverviewTab />} /></Routes></AuthProvider>
   </MemoryRouter></I18nProvider></QueryClientProvider>);
-  return { client, reads: () => reads, finish };
+  // The overview is read by the customer header (an active query): it is refetched at once, so the request is what counts.
+  const invalidated = (key: unknown[]) => invalidate.mock.calls.some(([filters]) => JSON.stringify(filters?.queryKey) === JSON.stringify(key));
+  return { client, reads: () => reads, finish, invalidated };
 }
 
 it.each(['completed', 'partial', 'failed'] as const)('refreshes connection and overview and clears the queued notice on %s', async (state) => {
@@ -54,7 +66,7 @@ it.each(['completed', 'partial', 'failed'] as const)('refreshes connection and o
   const lastCollection = screen.getByText('Last collection').nextElementSibling?.textContent;
   expect(lastCollection).toContain('11:56');
   expect(lastCollection).toContain(state.charAt(0).toUpperCase() + state.slice(1));
-  expect(test.client.getQueryState(['organizations'])?.isInvalidated).toBe(true);
+  expect(test.invalidated(['organizations'])).toBe(true);
   expect(test.client.getQueryState(['connection', 'other'])?.isInvalidated).toBe(false);
   const reads = test.reads();
   await test.client.refetchQueries({ queryKey: ['runs', 'org-1'] });

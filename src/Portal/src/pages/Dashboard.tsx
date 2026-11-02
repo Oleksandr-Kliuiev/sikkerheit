@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import { useFindings, useOrganizations, useWeeklySummary, type FindingFilters } from '../api/hooks';
 import type { Finding } from '../api/types';
-import { FindingDrawer } from '../components/FindingDrawer';
+import { FindingDrawer, subjectText } from '../components/FindingDrawer';
 import { FreshnessLine } from '../components/FreshnessLine';
 import { Icon, severityIcon, type IconName } from '../components/Icon';
 import { ErrorMessage, Loading } from '../components/ui';
@@ -14,13 +14,16 @@ import { useAuth } from '../lib/auth';
 import { focusNeighbour, neighboursOf } from '../lib/focus';
 import { formatDateTime, isoWeek } from '../lib/format';
 import { heroCustomerId, rememberHeroCustomer, useCountUp } from '../lib/motion';
-import { customerState, dueFirst, isNew, newestFirst, summarize, type CollectionIssue, type CustomerState } from '../lib/overview';
+import { customerState, dueFirst, isNew, newestFirst, summarize, type CollectionIssue, type CollectionIssueKind, type CustomerState } from '../lib/overview';
 import { useNow } from '../lib/use-now';
 
 const newCriticalFilters: FindingFilters = { technicalState: ['open'], severity: ['critical'], workflowState: ['new'] };
 const overdueFilters: FindingFilters = { technicalState: ['open'], overdue: 'true' };
 const mineFilters: FindingFilters = { technicalState: ['open'], assignedTo: 'me' };
-const states: CustomerState[] = ['critical', 'warning', 'gap', 'ok'];
+const states: CustomerState[] = ['critical', 'warning', 'gap', 'setup', 'ok'];
+const issueIcon: Record<CollectionIssueKind, IconName> = {
+  disconnected: 'plug', consent_pending: 'plug', stale: 'clock', devices_stale: 'laptop', no_sources: 'plug',
+};
 
 /** The day's work across all customers: what needs a person now, built only from operations the API already has. */
 export function DashboardPage() {
@@ -49,7 +52,7 @@ export function DashboardPage() {
   const newToday = critical.filter((finding) => isNew(finding, now)).length;
   const mineCount = firstPage(mine).length;
   const mineMore = Boolean(mine.data?.pages[0]?.nextCursor);
-  const freshShare = summary && summary.connected > 0 ? Math.round((summary.fresh / summary.connected) * 100) : null;
+  const freshShare = summary && summary.monitored > 0 ? Math.round((summary.fresh / summary.monitored) * 100) : null;
   const active = (organizations.data ?? []).filter((item) => item.organization.status === 'active');
   const pointedCustomer = active.find((item) => item.organization.id === pointed);
   const today = new Date(now);
@@ -84,30 +87,37 @@ export function DashboardPage() {
       </button>
     </li>
   );
-  const issueRow = (issue: CollectionIssue) => (
-    <li key={issue.organizationId}>
-      <Link className="attention-item" to={`/organizations/${encodeURIComponent(issue.organizationId)}`}>
-        <span className="attention-icon tone-unknown"><Icon name={issue.kind === 'stale' ? 'clock' : 'plug'} /></span>
-        <span className="attention-body">
-          <span className="attention-title">{t(`overview.issue.${issue.kind}`)}</span>
-          <span className="attention-meta">{issue.name} · {issue.lastCollectedAt
-            ? t('overview.lastCollected', { time: formatDateTime(issue.lastCollectedAt, locale) }) : t('overview.neverCollected')}</span>
-        </span>
-        <Icon name="chevron" className="attention-chevron" />
-      </Link>
-    </li>
-  );
+  const issueRow = (issue: CollectionIssue) => {
+    const devices = issue.kind === 'devices_stale';
+    // For silent PCs the newest scan of the healthy ones would mislead: the device list names each silent PC.
+    const when = issue.kind === 'no_sources' || devices ? null
+      : (issue.lastCollectedAt ? t('overview.lastCollected', { time: formatDateTime(issue.lastCollectedAt, locale) }) : t('overview.neverCollected'));
+    // PCs open on the device list of the customer, where the silent ones are marked; the rest on the customer.
+    const path = `/organizations/${encodeURIComponent(issue.organizationId)}${devices ? '/devices' : ''}`;
+    return (
+      <li key={`${issue.organizationId}/${issue.kind}`}>
+        <Link className="attention-item" to={path}>
+          <span className="attention-icon tone-unknown"><Icon name={issueIcon[issue.kind]} /></span>
+          <span className="attention-body">
+            <span className="attention-title">{t(`overview.issue.${issue.kind}`, { stale: issue.staleDevices ?? 0, devices: issue.devices ?? 0 })}</span>
+            <span className="attention-meta">{when ? `${issue.name}\u00a0· ${when}` : issue.name}</span>
+          </span>
+          <Icon name="chevron" className="attention-chevron" />
+        </Link>
+      </li>
+    );
+  };
   const groups: { key: string; label: string; items: ReactNode[]; more?: ReactNode }[] = [
     {
       key: 'critical', label: t('overview.groupCritical'),
       items: critical.slice(0, 5).map((finding) => findingRow(finding,
-        `${names.get(finding.organizationId) ?? '—'} · ${finding.checkId} · ${t('overview.opened', { time: formatDateTime(finding.openedAt, locale) })}`)),
+        `${names.get(finding.organizationId) ?? '—'}\u00a0· ${subjectText(finding, t)}\u00a0· ${t('overview.opened', { time: formatDateTime(finding.openedAt, locale) })}`)),
       more: critical.length > 5 ? <Link className="inline-link" to="/findings?view=new">{t('overview.showAll')}</Link> : undefined,
     },
     {
       key: 'overdue', label: t('overview.groupOverdue'),
       items: late.slice(0, 5).map((finding) => findingRow(finding,
-        `${names.get(finding.organizationId) ?? '—'} · ${finding.checkId} · ${t('overview.due', { time: formatDateTime(finding.dueAt, locale) })}`)),
+        `${names.get(finding.organizationId) ?? '—'}\u00a0· ${subjectText(finding, t)}\u00a0· ${t('overview.due', { time: formatDateTime(finding.dueAt, locale) })}`)),
       more: late.length > 5 ? <Link className="inline-link" to="/findings?view=overdue">{t('overview.showAll')}</Link> : undefined,
     },
     { key: 'collection', label: t('overview.groupCollection'), items: (summary?.issues ?? []).slice(0, 6).map(issueRow) },
@@ -135,7 +145,7 @@ export function DashboardPage() {
           foot={thisWeek ? t('overview.verifiedFoot', { count: thisWeek.closedOther }) : ''} />
         <Stat to="/organizations" tone={summary && summary.missingData === 0 ? 'good' : 'warn'} icon="clock" label={t('overview.statFresh')}
           value={freshShare ?? undefined} suffix="%" empty={summary !== null && freshShare === null}
-          foot={summary ? t('overview.freshFoot', { fresh: summary.fresh, connected: summary.connected }) : ''} />
+          foot={summary ? t('overview.freshFoot', { fresh: summary.fresh, monitored: summary.monitored }) : ''} />
       </section>
       <div className="overview-grid">
         <section className="card attention" aria-labelledby="attention-heading">

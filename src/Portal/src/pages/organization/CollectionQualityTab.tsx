@@ -49,7 +49,7 @@ export function CollectionQualityTab() {
       <Notice>{t('quality.qualificationHelp')}</Notice>
       <div className="quality-list quality-scroll" role="region" aria-label={t('quality.qualification')} tabIndex={0}>{data.qualification.map(row => <details className="quality-row" key={row.checkId}>
         <summary><code>{row.checkId}</code> {t(`check.${row.checkId}`)} · {row.contexts.length}</summary>
-        {row.contexts.length === 0 ? <p>{t('quality.notRecorded')}</p> : row.contexts.map(context => <p key={context.evidence}>
+        {row.contexts.length === 0 ? <p>{t('quality.notRecorded')}</p> : row.contexts.map(context => <p key={`${context.environment}|${context.executionContext}|${context.evidence}`}>
           {context.environment} · {context.executionContext}<br /><span className="help">{context.evidence}</span></p>)}
         <dl className="quality-grid">{(['positiveNativeCase', 'negativeNativeCase', 'missingNativeCase'] as const).map(key =>
           <div className="quality-stat" key={key}><dt>{t(`quality.${key}`)}</dt><dd>{t(`quality.case.${row[key]}`)}</dd></div>)}</dl>

@@ -527,6 +527,8 @@ input[type='radio'] {
 .tile-warning { background: var(--warn-mark); }
 .tile-critical { background: var(--bad-mark); }
 .tile-gap { background: repeating-linear-gradient(135deg, var(--unknown-mark) 0 2px, var(--unknown-soft) 2px 5px); box-shadow: inset 0 0 0 1px var(--unknown-mark); }
+/* Not set up: nothing is watched yet, so the tile is an empty outline rather than a state colour. */
+.tile-setup { background: var(--surface); border: 1.5px dashed var(--unknown-mark); }
 
 .tile-info {
   min-height: 40px;
@@ -1680,6 +1682,7 @@ input[type='radio'] {
 .customer-card-critical { --state-mark: var(--bad-mark); }
 .customer-card-warning { --state-mark: var(--warn-mark); }
 .customer-card-gap { --state-mark: var(--unknown-mark); }
+.customer-card-setup { --state-mark: var(--line-2); }
 .customer-card-ok,
 .customer-card-inactive { --state-mark: var(--line-2); }
 
@@ -1754,6 +1757,31 @@ input[type='radio'] {
 
 .cc-meta-part {
   white-space: nowrap;
+}
+
+/* One line per source of the customer (Microsoft 365, PCs); the icon names the source, the words carry the state. */
+.cc-sources {
+  display: grid;
+  gap: 4px;
+}
+
+.cc-source {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.cc-source .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.cc-source-warn,
+.cc-source-warn .icon {
+  color: var(--warn);
 }
 
 .cc-status {
@@ -2388,4 +2416,213 @@ button.download-option {
 .download-option-hint {
   color: var(--muted);
   font-size: 13px;
+}
+
+/* Customer overview: the most important open problems and the silent PCs as short lists under their facts. */
+.summary-subheading {
+  margin: 18px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.summary-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary-list > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.45;
+}
+
+.summary-list.compact {
+  gap: 4px;
+  margin-top: 8px;
+}
+
+/* A line of words (a PC, its platform and its last data), not a mark beside a title: it wraps as one text. */
+.summary-list.compact > li {
+  display: block;
+}
+
+.summary-mark {
+  display: grid;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 7px;
+}
+
+.summary-mark .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.summary-item {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.summary-item-title {
+  justify-self: start;
+  font-weight: 650;
+  text-align: start;
+}
+
+/* Customer tabs: the daily work in one row, the rest under «Mer» (a menu outside the scrolling row, so it is not clipped). */
+.tabs-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs-row .tabs {
+  /* «Mer» follows the last tab instead of standing at the far end of the row. */
+  flex: 0 1 auto;
+  min-width: 0;
+  /* The row draws the line; the tabs lie on it, so the active underline covers it without a 1 px vertical overflow. */
+  margin-bottom: -1px;
+  overflow-y: hidden;
+  border-bottom: 0;
+}
+
+.tabs-row .tabs a {
+  margin-bottom: 0;
+}
+
+.tab-more {
+  position: relative;
+  flex: none;
+}
+
+.tab-more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0 12px 0 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tab-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tab-more > summary:hover,
+.tab-more[open] > summary {
+  color: var(--ink-2);
+}
+
+.tab-more-chevron {
+  width: 16px;
+  height: 16px;
+  transform: rotate(90deg);
+  transition: transform var(--t-2) var(--e-std);
+}
+
+.tab-more[open] .tab-more-chevron {
+  transform: rotate(-90deg);
+}
+
+.tab-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 220px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  list-style: none;
+}
+
+.tab-more-menu a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tab-more-menu a:hover {
+  background: var(--surface-2);
+}
+
+.tab-more-menu a.active {
+  color: var(--ink);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* PCs on a phone: one card per PC (name on top, the labelled facts under it) instead of a table that hides its columns. */
+@media (max-width: 759px) {
+  .device-table {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .device-table table,
+  .device-table tbody {
+    display: block;
+  }
+
+  .device-table thead {
+    display: none;
+  }
+
+  .device-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  .device-table tbody tr > * {
+    padding: 0;
+    border: 0;
+  }
+
+  .device-table tbody th {
+    grid-column: 1 / -1;
+  }
+
+  .device-table td::before {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+    content: attr(data-label);
+  }
+}
+
+/* The row clips its children (sideways scroll): the focus ring of a tab is drawn inside it. */
+.tabs-row .tabs a:focus-visible {
+  outline-offset: -3px;
 }

@@ -1,6 +1,6 @@
-/** Synthetic portal API for tools/portal/audit_overview_queue.mjs: 40 customers and 16 findings in Norwegian. A requested
+/** Synthetic portal API for tools/portal/audit_overview_queue.mjs: 40 customers and 17 findings in Norwegian. A requested
  * collection reads its modules one by one for about 4.5 s (progress, then «Vurderer funn») and then resolves the
- * customer's Graph-checked findings (M365 and SYS-007..009), except M365-005, so both the verified close and «still
+ * customer's Graph-checked findings (M365; the mail checks SYS-007..009 read a snapshot file), except M365-005, so both the verified close and «still
  * failing» can be played. The weekly summary and the reports of a week follow the contract shapes. No backend, no
  * Microsoft traffic.
  */
@@ -60,6 +60,7 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
   const orgs = names.map((name, index) => ({
     organization: { id: id(index + 1), name, timezone: 'Europe/Oslo', reportLanguage: 'nb', status: 'active', deletionDueAt: null, createdAt: iso(3000) },
     m365Status: 'active', lastCollectedAt: iso(6 + (index % 4)), openCritical: 0, openWarning: 0, activeDevices: 4 + (index * 7) % 20, coverageAt: 0.98,
+    freshDevices: 4 + (index * 7) % 20, lastDeviceDataAt: iso(3 + (index % 5)), devicePlatforms: index % 3 === 0 ? ['windows', 'macos'] : ['windows'],
   }));
   orgs[10].m365Status = 'disconnected'; orgs[10].lastCollectedAt = iso(80);
   orgs[13].lastCollectedAt = iso(96);
@@ -74,6 +75,7 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
   const device = (n, name) => ({ type: 'device', key: id(900 + n), displayName: name, deviceId: id(900 + n) });
   const rows = [
     ['M365-002', 'critical', 1, 'Anders Berg mangler registrert MFA-metode', user('u1', 'Anders Berg'), 'new', null, null, 6],
+    ['M365-003', 'critical', 15, 'MFA er ikke påkrevd for alle brukere', tenant(), 'new', null, null, 8],
     ['SYS-009', 'critical', 9, 'DMARC mangler for e-postdomenet', { type: 'organization', key: 'org', displayName: null, deviceId: null }, 'new', null, null, 5],
     ['WIN-002', 'critical', 2, 'BitLocker er av på RESEPSJON-02', { type: 'volume', key: 'C:', displayName: 'RESEPSJON-02 C:', deviceId: id(902) }, 'new', null, null, 30],
     ['M365-004', 'critical', 7, 'Eldre autentisering er ikke blokkert', tenant(), 'in_progress', 'ola', iso(-20), 60],
@@ -152,8 +154,8 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false 
         progress: { phase: 'assessing', module: null, modulesTotal: MODULES.length } });
     } else if (run.state !== 'completed') {
       Object.assign(run, { state: 'completed', completedAt: new Date().toISOString(), progress: null });
-      // The fix holds for the Graph-checked findings of this customer (SYS-007..009 are derived from Graph data).
-      for (const f of findings) if (f.organizationId === orgId && (f.checkId.startsWith('M365-') || /^SYS-00[789]$/.test(f.checkId)) && f.checkId !== 'M365-005') resolve(f);
+      // The fix holds for the Graph-checked findings of this customer; SYS-007..009 wait for their scheduled assessment.
+      for (const f of findings) if (f.organizationId === orgId && f.checkId.startsWith('M365-') && f.checkId !== 'M365-005') resolve(f);
     }
   }
 

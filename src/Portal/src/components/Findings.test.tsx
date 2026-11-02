@@ -32,8 +32,8 @@ afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 it('selects only loaded rows and never silently includes an unloaded page in bulk changes', async () => {
   const fetch = view('Technician');
   await screen.findByText('Missing MFA 1');
-  await userEvent.click(screen.getByLabelText('Select up to 50 loaded findings'));
-  expect(screen.getByText('Selected: 2 (maximum 50). Only selected findings are changed.')).toBeTruthy();
+  await userEvent.click(screen.getByLabelText('Select up to 50 loaded issues'));
+  expect(screen.getByText('Selected: 2 (maximum 50). Only selected issues are changed.')).toBeTruthy();
   await screen.findByRole('option', { name: 'Technician' });
   await userEvent.selectOptions(screen.getByLabelText('Assignee'), 'worker');
   await userEvent.click(screen.getByRole('button', { name: 'Review selected changes' }));
@@ -44,7 +44,7 @@ it('selects only loaded rows and never silently includes an unloaded page in bul
 it('does not offer bulk mutations to readers', async () => {
   view('Reader');
   await screen.findByText('Missing MFA 1');
-  expect(screen.queryByLabelText('Select up to 50 loaded findings')).toBeNull();
+  expect(screen.queryByLabelText('Select up to 50 loaded issues')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Review selected changes' })).toBeNull();
 });
 

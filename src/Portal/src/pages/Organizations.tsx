@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router';
 import { post } from '../api/client';
 import { useOrganizations } from '../api/hooks';
-import type { Organization } from '../api/types';
+import type { Organization, OrganizationOverview } from '../api/types';
 import { CustomerCard } from '../components/CustomerCard';
 import { FreshnessLine } from '../components/FreshnessLine';
 import { Icon } from '../components/Icon';
@@ -12,16 +12,28 @@ import { Button, Dialog, Empty, ErrorMessage, Field, Loading } from '../componen
 import { useI18n, type Language } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
 import { heroCustomerId, rememberHeroCustomer } from '../lib/motion';
-import { customerState, summarize, type CustomerState } from '../lib/overview';
+import { customerState, isFresh, sourcesOf, summarize, type CustomerState } from '../lib/overview';
 import { useNow } from '../lib/use-now';
 
 export function connectionTone(status: string) {
   return status === 'active' ? 'good' : status === 'consent_pending' ? 'info' : status === 'disconnected' ? 'bad' : 'neutral';
 }
 
-const filters = ['all', 'critical', 'warning', 'gap', 'ok'] as const;
+const filters = ['all', 'critical', 'warning', 'gap', 'setup', 'ok'] as const;
 type CustomerFilter = (typeof filters)[number];
-const rank: Record<CustomerState, number> = { critical: 0, warning: 1, gap: 2, ok: 3 };
+const rank: Record<CustomerState, number> = { critical: 0, warning: 1, gap: 2, setup: 3, ok: 4 };
+
+/** «Mangler ferske data» lists every watched customer with a missing or old source, also one with open findings: the
+ * freshness line counts them all and links here. The other filters follow the state of the card. */
+function matches(item: OrganizationOverview, state: CustomerState, filter: CustomerFilter, now: number): boolean {
+  if (filter === 'all') return true;
+  if (item.organization.status !== 'active') return false;
+  if (filter === 'gap') {
+    const sources = sourcesOf(item);
+    return (sources.m365 || sources.devices) && !isFresh(item, now);
+  }
+  return state === filter;
+}
 
 /**
  * The customers as cards, the ones that need a person first. The state filter lives in the address (?state=gap from
@@ -48,7 +60,7 @@ export function OrganizationsPage() {
   const inactiveCount = cards.length - activeCards.length;
   const visibleCards = includeInactive ? cards : activeCards;
   const q = query.trim().toLocaleLowerCase();
-  const shown = visibleCards.filter(({ item, state }) => (filter === 'all' || (item.organization.status === 'active' && state === filter))
+  const shown = visibleCards.filter(({ item, state }) => matches(item, state, filter, now)
     && (!q || item.organization.name.toLocaleLowerCase().includes(q)));
   const critical = summary?.critical ?? 0;
 
@@ -114,7 +126,7 @@ export function OrganizationsPage() {
                 {filters.map((value) => (
                   <button key={value} type="button" className="segment" aria-pressed={filter === value} onClick={() => choose(value)}>
                     {value === 'all' ? t('orgs.filterAll') : t(`overview.state.${value}`)}
-                    <span className="count-pill">{value === 'all' ? visibleCards.length : activeCards.filter(({ state }) => state === value).length}</span>
+                    <span className="count-pill">{value === 'all' ? visibleCards.length : activeCards.filter(({ item, state }) => matches(item, state, value, now)).length}</span>
                   </button>
                 ))}
               </div>

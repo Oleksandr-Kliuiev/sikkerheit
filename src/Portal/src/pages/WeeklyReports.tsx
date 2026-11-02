@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { post } from '../api/client';
 import { org, useWeekReports } from '../api/hooks';
@@ -12,6 +12,7 @@ import { Button, Empty, ErrorMessage, Loading, Notice, useProblemText } from '..
 import { useI18n } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
 import { formatPercent } from '../lib/format';
+import { useNarrow } from '../lib/use-narrow';
 import { useNow } from '../lib/use-now';
 import { parseWeekKey, primaryReport, shiftWeek, weekOf, weekRange, weekReportStatus, type WeekReportStatus } from '../lib/weekly';
 
@@ -23,22 +24,6 @@ const statusLook: Record<WeekReportStatus, { tone: string; icon: IconName }> = {
   failed: { tone: 'bad', icon: 'warning' },
   missing: { tone: 'neutral', icon: 'report' },
 };
-
-const PHONE = '(max-width: 759px)';
-
-/** True on a phone: the chosen report then opens under its row instead of beside the list. */
-function useNarrow(): boolean {
-  const query = () => typeof window.matchMedia === 'function' && window.matchMedia(PHONE).matches;
-  const [narrow, setNarrow] = useState(query);
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia(PHONE);
-    const change = () => setNarrow(media.matches);
-    media.addEventListener('change', change);
-    return () => media.removeEventListener('change', change);
-  }, []);
-  return narrow;
-}
 
 /** The state of a customer's report in words with its mark, never colour alone. */
 function StatusBadge({ status }: { status: WeekReportStatus }) {

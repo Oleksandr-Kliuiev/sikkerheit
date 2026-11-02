@@ -128,24 +128,25 @@ async function flow() {
 
   // Overview (reduced motion now): a verified finding leaves «Trenger oppmerksomhet», focus goes to its neighbour.
   await page.goto(`${base}/overview`, { waitUntil: 'networkidle' });
-  const dmarc = 'DMARC mangler for e-postdomenet';
-  await page.locator('.attention-item', { hasText: dmarc }).first().click();
+  // A Graph check: a new Microsoft 365 collection can prove the fix (mail checks wait for their hourly assessment).
+  const mfa = 'MFA er ikke påkrevd for alle brukere';
+  await page.locator('.attention-item', { hasText: mfa }).first().click();
   const panel = page.locator('dialog[open]');
   await panel.getByRole('button', { name: /Be om ny innsamling/ }).click();
   await panel.locator('.verify-good').waitFor({ timeout: 15000 });
   await page.keyboard.press('Escape');
   await page.waitForTimeout(1500);
-  check('overview: the finding left the list', await page.locator('.attention-item', { hasText: dmarc }).count() === 0);
+  check('overview: the finding left the list', await page.locator('.attention-item', { hasText: mfa }).count() === 0);
   check('overview: focus on the neighbour item', await page.evaluate(() => document.activeElement?.matches('.attention-item') === true), await focused());
   await page.screenshot({ path: resolve(out, 'flow-5-overview-dark.png') });
 
   // A figure opens its queue preset.
-  await page.getByRole('link', { name: /^Kritiske avvik/ }).click();
+  await page.getByRole('link', { name: /^Kritiske problemer/ }).click();
   await page.waitForURL('**/findings?view=critical');
   await page.locator('tbody tr').first().waitFor();
   const critical = api.findings.filter((finding) => finding.severity === 'critical' && finding.technicalState === 'open').length;
   const rows = await page.locator('tbody tr').count();
-  check('«Kritiske avvik» opens the critical queue', rows === critical, `${rows} of ${critical}`);
+  check('«Kritiske problemer» opens the critical queue', rows === critical, `${rows} of ${critical}`);
   await context.close();
 }
 
@@ -188,7 +189,7 @@ async function concept() {
   await page.getByRole('button', { name: 'Alvorlighet', exact: true }).click();
 
   // «Ta sakene» for two new findings, then «Angre».
-  const rows = ['Anders Berg mangler registrert MFA-metode', 'DMARC mangler for e-postdomenet'];
+  const rows = ['DMARC mangler for e-postdomenet', 'BitLocker er av på RESEPSJON-02'];
   for (const title of rows) await page.getByRole('checkbox', { name: new RegExp(title) }).check();
   await page.locator('.bulk-bar').waitFor();
   await page.screenshot({ path: resolve(out, 'bulk-selected.png') });
@@ -250,8 +251,9 @@ async function reports() {
   await page.locator('.toast', { hasText: 'Rapporten for Solbakken Barnehage er satt i kø.' }).waitFor();
   await page.locator('.rep-row', { hasText: 'Solbakken Barnehage' }).locator('.badge', { hasText: 'Klar' }).waitFor({ timeout: 12000 });
   check('an asked report becomes ready in the list', true);
-  check('a ready report downloads through the service', /^\/api\/v1\/organizations\/[^/]+\/reports\/[^/]+\/download$/
-    .test(await page.locator('.rep-preview a[download]').getAttribute('href')));
+  // The download menu offers the HTML report and the CSV table; both go through the service.
+  check('a ready report downloads through the service', /^\/api\/v1\/organizations\/[^/]+\/reports\/[^/]+\/download\?format=html$/
+    .test(await page.locator('.rep-preview a[download][href*="format=html"]').getAttribute('href')));
   const week = new URL(page.url()).searchParams.get('week');
   await page.getByRole('link', { name: 'Forrige uke' }).click();
   await page.waitForURL(/week=\d{4}-W\d{2}/);
@@ -318,7 +320,7 @@ async function customerLifecycle() {
   const toggle = page.getByRole('checkbox', { name: 'Vis inaktive kunder (2)' });
   check('inactive customers hidden by default', await cards.count() === 40 && !await toggle.isChecked());
   const gap = page.getByRole('button', { name: /^Mangler ferske data\s*3$/ });
-  const critical = page.getByRole('button', { name: /^Kritisk\s*5$/ });
+  const critical = page.getByRole('button', { name: /^Kritisk\s*6$/ });
   check('monitoring counters exclude inactive customers', await gap.count() === 1 && await critical.count() === 1);
   await gap.click();
   await page.waitForURL(url => url.searchParams.get('state') === 'gap');
@@ -335,12 +337,12 @@ async function customerLifecycle() {
       && await inactive.locator('meter').count() === 0 && await inactive.getByText('Deaktivert', { exact: true }).count() === 1
       && await inactive.getByText('Planlagt sletting', { exact: true }).count() === 1);
   const neutral = page.locator('.customer-card-ok').first();
-  check('zero findings have a neutral badge', await neutral.locator('.badge-neutral', { hasText: 'Ingen åpne avvik' }).count() === 1
+  check('zero findings have a neutral badge', await neutral.locator('.badge-neutral', { hasText: 'Ingen åpne problemer' }).count() === 1
     && await neutral.locator('.badge-good').count() === 0);
   await critical.click();
   await page.waitForURL(url => url.searchParams.get('state') === 'critical');
-  await page.waitForFunction(() => document.querySelectorAll('.customer-card').length === 5);
-  check('severity filters include only active customers', await cards.count() === 5 && await inactive.count() === 0);
+  await page.waitForFunction(() => document.querySelectorAll('.customer-card').length === 6);
+  check('severity filters include only active customers', await cards.count() === 6 && await inactive.count() === 0);
   await page.goto(`${base}/organizations/${api.id(9001)}`, { waitUntil: 'networkidle' });
   check('inactive header does not show a freshness alarm', !((await page.locator('.customer-hero').textContent()).includes('Mangler ferske data'))
     && await page.locator('.customer-hero .badge', { hasText: 'Deaktivert' }).count() === 1);

@@ -11,7 +11,8 @@ import { DashboardPage } from './Dashboard';
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 const organization = (id: string, name: string, patch: object) => ({
   organization: { id, name, timezone: 'Europe/Oslo', reportLanguage: 'nb', status: 'active', deletionDueAt: null, createdAt: hoursAgo(900) },
-  m365Status: 'active', lastCollectedAt: hoursAgo(5), openCritical: 0, openWarning: 0, activeDevices: 12, coverageAt: 1, ...patch,
+  m365Status: 'active', lastCollectedAt: hoursAgo(5), openCritical: 0, openWarning: 0, activeDevices: 12, coverageAt: 1,
+  freshDevices: 12, lastDeviceDataAt: hoursAgo(4), devicePlatforms: ['windows'], ...patch,
 });
 const week = (n: number, opened: number, verified: number, closedOther = 0, complete = true) =>
   ({ week: `2026-W${String(n).padStart(2, '0')}`, complete, opened, verified, openedOther: 0, closedOther });
@@ -31,6 +32,8 @@ beforeEach(() => {
         organization('org-a', 'Fjord AS', { openCritical: 1, openWarning: 2 }),
         organization('org-b', 'Breheim Bygg', { m365Status: 'disconnected', lastCollectedAt: hoursAgo(80) }),
         organization('org-c', 'Lysvik Regnskap', {}),
+        // PCs only: Microsoft 365 is not part of the agreement, one of three PCs is silent.
+        organization('org-d', 'Fjell Legekontor', { m365Status: 'not_connected', lastCollectedAt: null, activeDevices: 3, freshDevices: 2 }),
       ], nextCursor: null });
     }
     if (url.includes('severity=critical')) return Response.json({ items: [critical], nextCursor: null });
@@ -51,17 +54,19 @@ function view(role: 'Technician' | 'Reader') {
 
 it('puts the work that needs a person first and never calls missing data «in order»', async () => {
   view('Technician');
-  expect(await screen.findByRole('link', { name: /^Critical findings: 1\. New in the last day: 1/ })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: /^Critical issues: 1\. New in the last day: 1/ })).toBeTruthy();
   expect(screen.getByRole('link', { name: /^Warnings: 2/ })).toBeTruthy();
   expect(await screen.findByRole('link', { name: /^Verified fixed: 3\. This week · other closures not counted: 2/ })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'My findings: 0' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'My issues: 0' })).toBeTruthy();
   const attention = screen.getByRole('region', { name: 'Needs attention' });
   expect(within(attention).getByText('Two admins without MFA')).toBeTruthy();
   expect(within(attention).getByText('Microsoft 365 access is broken')).toBeTruthy();
-  expect(screen.getByText(/customers without fresh Microsoft 365 data: 1 of 3/)).toBeTruthy();
+  expect(within(attention).getByText('1 of 3 PCs without fresh data')).toBeTruthy();
+  expect(screen.getByText(/2 of 4 monitored customers lack fresh data/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Fjell Legekontor: No fresh data' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Fjord AS: Critical' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Breheim Bygg: No fresh data' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Lysvik Regnskap: No open findings' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Lysvik Regnskap: No open issues' })).toBeTruthy();
 });
 
 it('shows readers the verified fixes of the week and no personal queue', async () => {

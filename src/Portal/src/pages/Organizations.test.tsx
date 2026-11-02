@@ -15,6 +15,7 @@ function customer(id: string, name: string, status: 'active' | 'disabled' | 'del
     m365Status: status === 'active' ? 'active' : 'not_connected',
     lastCollectedAt: status === 'active' ? new Date().toISOString() : null,
     openCritical: status === 'active' ? 0 : 9, openWarning: 0, activeDevices: 0, coverageAt: null,
+    freshDevices: 0, lastDeviceDataAt: null, devicePlatforms: [],
   } as OrganizationOverview;
 }
 
@@ -49,7 +50,7 @@ it('keeps inactive customers out of monitoring counters and the default list', a
   expect(screen.queryByRole('link', { name: /^Retired customer/ })).toBeNull();
   expect(screen.getByRole('button', { name: /^No fresh data\s*0$/ })).toBeTruthy();
   expect(screen.getByRole('button', { name: /^Critical\s*0$/ })).toBeTruthy();
-  expect(screen.getByText('Customers: 1 · critical findings: 0')).toBeTruthy();
+  expect(screen.getByText('Customers: 1 · critical issues: 0')).toBeTruthy();
   expect((screen.getByRole('checkbox', { name: 'Show inactive customers (2)' }) as HTMLInputElement).checked).toBe(false);
 });
 
@@ -94,7 +95,7 @@ it('can reveal archived customers even when there are no active customers', asyn
 it('describes zero findings neutrally without a green compliance badge', async () => {
   view();
   const card = await screen.findByRole('link', { name: /^ZZ Active customer/ });
-  const badge = within(card).getByText('No open findings');
+  const badge = within(card).getByText('No open issues');
   expect(badge.classList.contains('badge-neutral')).toBe(true);
   expect(card.querySelector('.badge-good')).toBeNull();
   expect(within(card).queryByText('In order')).toBeNull();

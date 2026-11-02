@@ -22,7 +22,7 @@ interface Result {
 
 // Check names come from the portal's own strings (check.<ID>), so searching them needs no request.
 const checkIds = Object.keys(dictionaries.nb).filter((key) => /^check\.[A-Z][A-Z0-9]*-\d+$/.test(key)).map((key) => key.slice('check.'.length));
-const rank: Record<CustomerState, number> = { critical: 0, warning: 1, gap: 2, ok: 3 };
+const rank: Record<CustomerState, number> = { critical: 0, warning: 1, gap: 2, setup: 3, ok: 4 };
 const LIMIT = 8;
 
 /** The shortcut shown beside «Søk eller gå til»: ⌘K on Apple devices, Ctrl K elsewhere. */

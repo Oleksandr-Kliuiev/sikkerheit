@@ -2,13 +2,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { idempotencyKey, patch, post } from '../../api/client';
-import { org, useDevices, useEnrollmentKeys } from '../../api/hooks';
+import { org, useDevices, useEnrollmentKeys, useOpenFindings, usePolicyRevisions } from '../../api/hooks';
 import type { Device, DeviceDecision, EnrollmentKey, EnrollmentKeySummary, Organization, ScanRequest } from '../../api/types';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
 import { decisionsFor, deviceTone } from '../../lib/devices';
+import { isDeviceFresh, platformName } from '../../lib/device-freshness';
 import { formatDateTime } from '../../lib/format';
+import { useNow } from '../../lib/use-now';
 import { useOrganizationId } from './OrganizationLayout';
 import { RevokeDevicesByKey } from './RevokeDevicesByKey';
 import { AteraInventory } from './AteraInventory';
@@ -29,16 +31,37 @@ export function DevicesTab() {
   );
 }
 
+/** Open findings per PC: a finding of a volume belongs to its PC as well (subject.deviceId). */
+function countsByDevice(findings: { subject: { deviceId?: string | null }; severity: string }[]) {
+  const counts = new Map<string, { critical: number; warning: number }>();
+  for (const finding of findings) {
+    const deviceId = finding.subject.deviceId;
+    if (!deviceId) continue;
+    const entry = counts.get(deviceId) ?? { critical: 0, warning: 0 };
+    if (finding.severity === 'critical') entry.critical += 1; else entry.warning += 1;
+    counts.set(deviceId, entry);
+  }
+  return counts;
+}
+
 function DevicesCard({ organization }: { organization: Organization }) {
-  const { t, locale } = useI18n();
+  const { t, locale, language } = useI18n();
   const id = useOrganizationId();
   const { isAdmin } = useAuth();
+  const open = useOpenFindings(id, language);
+  const counts = countsByDevice(open.data ?? []);
   const keys = useEnrollmentKeys(id, isAdmin);
   const [keyId, setKeyId] = useState('');
   const [status, setStatus] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
+  const now = useNow();
+  const policy = usePolicyRevisions(id).data?.items[0]?.configuration;
   const devices = useDevices(id, { status, enrollmentKeyId: keyId });
-  const items = devices.data?.pages.flatMap((page) => page.items) ?? [];
+  // Active PCs without fresh data first: with thirty PCs the silent one must not hide in the middle.
+  const items = (devices.data?.pages.flatMap((page) => page.items) ?? []).map((device, index) => ({ device, index }))
+    .sort((a, b) => Number(b.device.status === 'active' && !isDeviceFresh(b.device, policy, now))
+      - Number(a.device.status === 'active' && !isDeviceFresh(a.device, policy, now)) || a.index - b.index)
+    .map(({ device }) => device);
   const current = items.find((device) => device.id === selected) ?? null;
   return (
     <Section title={t('devices.title')} id="devices-title">
@@ -67,49 +90,51 @@ function DevicesCard({ organization }: { organization: Organization }) {
       <ErrorMessage error={devices.error} onRetry={() => void devices.refetch()} />
       {devices.data && items.length === 0 && <Empty>{t('devices.empty')}</Empty>}
       {items.length > 0 && (
-        <div className="table-wrap">
+        <div className="table-wrap device-table">
           <table className="table">
             <thead>
               <tr>
                 <th scope="col">{t('devices.name')}</th>
                 <th scope="col">{t('devices.status')}</th>
-                <th scope="col">{t('devices.identity')}</th>
-                <th scope="col">{t('devices.agent')}</th>
+                <th scope="col">{t('devices.data')}</th>
+                <th scope="col">{t('devices.openFindings')}</th>
                 <th scope="col">{t('devices.lastSeen')}</th>
-                <th scope="col">{t('devices.lastFullScan')}</th>
+                <th scope="col">{t('devices.agent')}</th>
               </tr>
             </thead>
             <tbody>
-              {items.map((device) => (
-                <tr key={device.id} className="clickable" onClick={() => setSelected(device.id)}>
-                  <th scope="row" className="wrap">
-                    <button type="button" className="link-button" onClick={() => setSelected(device.id)}>
-                      {device.displayName}
-                    </button> <span className="muted">{device.platform === 'macos' ? 'macOS' : device.platform === 'linux' ? 'Linux' : 'Windows'}</span>
-                  </th>
-                  <td>
-                    <Badge tone={deviceTone(device)}>{t(`deviceStatus.${device.status}`)}</Badge>
-                    {device.dormant && device.status === 'active' && (
-                      <>
-                        {' '}
-                        <Badge tone="warn">{t('devices.dormant')}</Badge>
-                      </>
-                    )}
-                    {device.clockStatus === 'inconsistent' && (
-                      <>
-                        {' '}
-                        <Badge tone="warn">{t('clock.inconsistent')}</Badge>
-                      </>
-                    )}
-                  </td>
-                  <td>
-                    <Badge tone={device.identityState === 'ok' ? 'neutral' : 'bad'}>{t(`identity.${device.identityState}`)}</Badge>
-                  </td>
-                  <td>{device.agentVersion ?? '—'}</td>
-                  <td>{formatDateTime(device.lastSeenAt, locale)}</td>
-                  <td>{formatDateTime(device.lastFullScanAt, locale)}</td>
-                </tr>
-              ))}
+              {items.map((device) => {
+                const active = device.status === 'active';
+                const fresh = isDeviceFresh(device, policy, now);
+                const count = counts.get(device.id);
+                return (
+                  <tr key={device.id} className="clickable" onClick={() => setSelected(device.id)}>
+                    <th scope="row" className="wrap">
+                      <button type="button" className="link-button" onClick={() => setSelected(device.id)}>
+                        {device.displayName}
+                      </button> <span className="muted">{platformName(device.platform)}</span>
+                    </th>
+                    <td data-label={t('devices.status')}>
+                      <Badge tone={deviceTone(device)}>{t(`deviceStatus.${device.status}`)}</Badge>
+                      {device.dormant && active && <>{' '}<Badge tone="warn">{t('devices.dormant')}</Badge></>}
+                      {device.clockStatus === 'inconsistent' && <>{' '}<Badge tone="warn">{t('clock.inconsistent')}</Badge></>}
+                      {device.identityState !== 'ok' && <>{' '}<Badge tone="bad">{t(`identity.${device.identityState}`)}</Badge></>}
+                    </td>
+                    <td data-label={t('devices.data')}>
+                      {/* Fresh: a full scan inside the agent window of the policy; a silent PC is never shown as fine. */}
+                      {active && <><Badge tone={fresh ? 'good' : 'warn'}>{t(fresh ? 'devices.fresh' : 'devices.stale')}</Badge>{' '}</>}
+                      <span className="muted">{device.lastFullScanAt ? formatDateTime(device.lastFullScanAt, locale) : t('devices.noScan')}</span>
+                    </td>
+                    <td data-label={t('devices.openFindings')}>
+                      {!active ? '—' : open.isPending ? '…' : count
+                        ? t('orgs.counts', { critical: count.critical, warning: count.warning })
+                        : t('devices.noOpenFindings')}
+                    </td>
+                    <td data-label={t('devices.lastSeen')}>{formatDateTime(device.lastSeenAt, locale)}</td>
+                    <td data-label={t('devices.agent')}>{device.agentVersion ?? '—'}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -155,7 +180,7 @@ function DeviceDialog({ device, organization, onClose }: { device: Device; organ
   const active = device.status === 'active';
   const decisions = decisionsFor(device.identityConflict);
   return (
-    <Dialog open onClose={onClose} wide title={`${device.displayName} · ${device.platform === 'macos' ? 'macOS' : device.platform === 'linux' ? 'Linux' : 'Windows'}`}
+    <Dialog open onClose={onClose} wide title={`${device.displayName} · ${platformName(device.platform)}`}
       footer={<Button onClick={onClose}>{t('common.close')}</Button>}>
       <Facts
         items={[

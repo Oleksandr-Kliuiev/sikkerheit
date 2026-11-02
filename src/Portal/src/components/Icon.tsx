@@ -26,6 +26,8 @@ const paths = {
   search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m20 20-4.9-4.9" /></>,
   report: <><path d="M6.5 3.5h7.5l4 4v13h-11.5z" /><path d="M14 3.5V7.5h4" /><path d="M9.5 12.5h5M9.5 16h5" /></>,
   download: <><path d="M12 4v11" /><path d="m7.5 10.5 4.5 4.5 4.5-4.5" /><path d="M5 19.5h14" /></>,
+  cloud: <path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.9 8.6 4.5 4.5 0 0 1 17 18.5z" />,
+  laptop: <><rect x="4.5" y="5" width="15" height="10" rx="1" /><path d="M2.5 19h19" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;

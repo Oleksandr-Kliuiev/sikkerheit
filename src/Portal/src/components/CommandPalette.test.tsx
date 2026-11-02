@@ -16,6 +16,7 @@ const pages: PalettePage[] = [
 const customer = (id: string, name: string, openCritical: number, openWarning = 0) => ({
   organization: { id, name, timezone: 'Europe/Oslo', reportLanguage: 'nb', status: 'active', createdAt: '2026-01-01T00:00:00Z' },
   m365Status: 'active', lastCollectedAt: new Date().toISOString(), openCritical, openWarning, activeDevices: 4, coverageAt: 1,
+  freshDevices: 4, lastDeviceDataAt: new Date().toISOString(), devicePlatforms: ['windows'],
 });
 
 function Where() {

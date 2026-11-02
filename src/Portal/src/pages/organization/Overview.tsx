@@ -1,21 +1,193 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { idempotencyKey, post } from '../../api/client';
-import { org, useConnection, useRuns } from '../../api/hooks';
-import type { CollectionRun, ConsentStart, Page, TenantConnection } from '../../api/types';
+import { org, useConnection, useDevices, useOpenFindings, useOrganizations, usePolicyRevisions, useReports, useRuns } from '../../api/hooks';
+import type { CollectionRun, ConsentStart, Finding, OrganizationOverview, Page, TenantConnection } from '../../api/types';
+import { FindingDrawer } from '../../components/FindingDrawer';
+import { Icon, severityIcon } from '../../components/Icon';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
-import { formatDateTime } from '../../lib/format';
+import { platformName, silentDevices } from '../../lib/device-freshness';
+import { formatDate, formatDateTime, formatPercent } from '../../lib/format';
+import { sourcesOf } from '../../lib/overview';
+import { useNow } from '../../lib/use-now';
 import { connectionTone } from '../Organizations';
 import { useOrganizationId } from './OrganizationLayout';
 
+/**
+ * The customer at a glance: what needs doing, then one card per source the customer has (PCs with the agent, Microsoft
+ * 365) with the source the customer actually uses first, and the latest report. Collections of Microsoft 365 are shown
+ * only when the tenant is part of the monitoring.
+ */
 export function OverviewTab() {
+  const id = useOrganizationId();
+  const { isAdmin } = useAuth();
+  const item = useOrganizations().data?.find((entry) => entry.organization.id === id);
+  const sources = item ? sourcesOf(item) : { m365: true, devices: false };
+  const pcsFirst = sources.devices && !sources.m365;
+  // Without a tenant the card only says «not connected»: an Admin can connect from it, the others read that in Status.
+  const connection = (sources.m365 || isAdmin) && <ConnectionCard />;
   return (
-    <div className="grid-2">
-      <ConnectionCard />
-      <RunsCard />
+    <div className="stack">
+      {item && <SummaryCard item={item} />}
+      <div className="grid-2">
+        {pcsFirst ? <><DevicesSummaryCard item={item} />{connection}</> : <>{connection}<DevicesSummaryCard item={item} /></>}
+      </div>
+      <div className="grid-2">
+        <ReportsSummaryCard />
+        {sources.m365 && <RunsCard />}
+      </div>
     </div>
+  );
+}
+
+/** Active checks of the policy that apply to the sources the customer has, per source (Microsoft 365 and each platform). */
+function checksInUse(configuration: unknown, item: OrganizationOverview): { label: string; count: number }[] {
+  const ids = Array.isArray((configuration as { activeCheckIds?: unknown } | undefined)?.activeCheckIds)
+    ? ((configuration as { activeCheckIds: unknown[] }).activeCheckIds.filter((id): id is string => typeof id === 'string')) : [];
+  const count = (test: (id: string) => boolean) => ids.filter(test).length;
+  const rows: { label: string; count: number }[] = [];
+  if (sourcesOf(item).m365) rows.push({ label: 'Microsoft 365', count: count((id) => id.startsWith('M365-')) });
+  // SYS-001…003 are computed by the service for each Windows PC (presence, Windows version, updates).
+  if (item.devicePlatforms.includes('windows')) rows.push({ label: 'Windows', count: count((id) => id.startsWith('WIN-') || /^SYS-00[1-3]$/.test(id)) });
+  if (item.devicePlatforms.includes('macos')) rows.push({ label: 'macOS', count: count((id) => id.startsWith('MAC-')) });
+  if (item.devicePlatforms.includes('linux')) rows.push({ label: 'Linux', count: count((id) => id.startsWith('LIN-')) });
+  return rows.filter((row) => row.count > 0);
+}
+
+/** Open problems of the assessed checks with the most important first, coverage, sources and checks in one place. */
+function SummaryCard({ item }: { item: OrganizationOverview }) {
+  const { t, locale, language } = useI18n();
+  const id = useOrganizationId();
+  const open = useOpenFindings(id, language);
+  const policy = usePolicyRevisions(id).data?.items[0]?.configuration;
+  const [selected, setSelected] = useState<Finding | null>(null);
+  const top = [...(open.data ?? [])]
+    .sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical') || Date.parse(b.openedAt) - Date.parse(a.openedAt))
+    .slice(0, 5);
+  const sources = sourcesOf(item);
+  const sourceNames = [sources.devices && t('summary.sourcePcs', { count: item.activeDevices }),
+    sources.m365 ? 'Microsoft 365' : t('summary.m365Off')].filter(Boolean).join('\u00a0· ');
+  const checks = checksInUse(policy, item);
+  const path = `/organizations/${encodeURIComponent(id)}`;
+  return (
+    <Section title={t('summary.title')} id="summary-title"
+      actions={<Link className="inline-link" to={`${path}/findings`}>
+        {t('summary.allFindings', { count: item.openCritical + item.openWarning })}</Link>}>
+      <Facts items={[
+        [t('summary.problems'), t('orgs.counts', { critical: item.openCritical, warning: item.openWarning })],
+        [t('summary.coverage'), <span key="coverage">{formatPercent(item.coverageAt, locale, t('common.noData'))}
+          <span className="muted">{'\u00a0· '}{t('summary.coverageHelp')}</span></span>],
+        [t('summary.sources'), sources.m365 || sources.devices ? sourceNames : t('summary.noSources')],
+        ...(checks.length > 0 ? [[t('summary.checks'), <Link key="checks" className="inline-link" to={`${path}/policy`}>
+          {checks.map((row) => `${row.label}\u00a0${row.count}`).join('\u00a0· ')}</Link>]] as [string, ReactNode][] : []),
+      ]} />
+      <ErrorMessage error={open.error} onRetry={() => void open.refetch()} />
+      {open.data && top.length === 0 && <p className="muted">{t('summary.noOpen')}</p>}
+      {top.length > 0 && (
+        <>
+          <h3 className="summary-subheading">{t('summary.top')}</h3>
+          <ul className="summary-list">
+            {top.map((finding) => (
+              <li key={finding.id}>
+                <span className={`summary-mark tone-${finding.severity === 'critical' ? 'bad' : 'warn'}`}><Icon name={severityIcon(finding.severity)} /></span>
+                {/* The title opens the issue; what it concerns and since when go on their own line under it. */}
+                <span className="summary-item">
+                  <button type="button" className="link-button summary-item-title" onClick={() => setSelected(finding)}>
+                    <span className="visually-hidden">{t(`severity.${finding.severity}`)}: </span>{finding.title}
+                  </button>
+                  <span className="muted">{finding.subject.displayName ?? finding.subject.key}
+                    {'\u00a0· '}{t('overview.opened', { time: formatDateTime(finding.openedAt, locale) })}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {selected && <FindingDrawer organizationId={id} findingId={selected.id} onClose={() => setSelected(null)} />}
+    </Section>
+  );
+}
+
+/** The PCs with the agent: how many, how fresh, which ones are silent, how many are linked to Atera. */
+function DevicesSummaryCard({ item }: { item: OrganizationOverview | undefined }) {
+  const { t, locale } = useI18n();
+  const { isAdmin } = useAuth();
+  const id = useOrganizationId();
+  const now = useNow();
+  const devices = useDevices(id, { status: 'active' });
+  const policy = usePolicyRevisions(id).data?.items[0]?.configuration;
+  const active = devices.data?.pages.flatMap((page) => page.items) ?? [];
+  const silent = silentDevices(active, policy, now);
+  const byPlatform = ['windows', 'macos', 'linux'].map((platform) => [platform, active.filter((d) => d.platform === platform).length] as const)
+    .filter(([, count]) => count > 0).map(([platform, count]) => `${platformName(platform)}\u00a0${count}`).join('\u00a0· ');
+  const atera = active.filter((device) => device.atera);
+  const ateraProblems = atera.filter((device) => device.atera?.status !== 'imported').length;
+  const devicesPath = `/organizations/${encodeURIComponent(id)}/devices`;
+  return (
+    <Section title={t('pcs.title')} id="pcs-title"
+      actions={active.length > 0 && <Link className="inline-link" to={devicesPath}>{t('pcs.all')}</Link>}>
+      {devices.isPending && <Loading />}
+      <ErrorMessage error={devices.error} onRetry={() => void devices.refetch()} />
+      {devices.data && active.length === 0 && (
+        <>
+          <p className="muted">{t('pcs.none')}</p>
+          {isAdmin && <p><Link className="inline-link" to={devicesPath}>{t('pcs.noneAdmin')}</Link></p>}
+        </>
+      )}
+      {active.length > 0 && (
+        <>
+          <Facts items={[
+            [t('pcs.active'), `${active.length}\u00a0· ${byPlatform}`],
+            [t('pcs.fresh'), t('pcs.freshValue', { fresh: active.length - silent.length, count: active.length })],
+            [t('pcs.lastData'), formatDateTime(item?.lastDeviceDataAt ?? null, locale)],
+            ...(atera.length > 0 ? [[t('pcs.atera'), ateraProblems > 0
+              ? t('pcs.ateraProblems', { linked: atera.length, count: active.length, problems: ateraProblems })
+              : t('pcs.freshValue', { fresh: atera.length, count: active.length })]] as [string, string][] : []),
+          ]} />
+          {silent.length > 0 && (
+            <Notice tone="warn">
+              <div>
+                <strong>{t('overview.issue.devices_stale', { stale: silent.length, devices: active.length })}.</strong> {t('pcs.silentHelp')}
+                <ul className="summary-list compact">
+                  {silent.slice(0, 5).map((device) => (
+                    <li key={device.id}><Link className="inline-link" to={devicesPath}>{device.displayName}</Link>
+                      <span className="muted">{'\u00a0· '}{platformName(device.platform)}{'\u00a0· '}{device.lastFullScanAt
+                        ? t('pcs.silentSince', { time: formatDateTime(device.lastFullScanAt, locale) }) : t('devices.noScan')}
+                      {'\u00a0· '}{t('pcs.silentSeen', { time: formatDateTime(device.lastSeenAt, locale) })}</span></li>
+                  ))}
+                </ul>
+              </div>
+            </Notice>
+          )}
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** The latest report of the customer, so the overview answers «what did the customer get from us last». */
+function ReportsSummaryCard() {
+  const { t, locale } = useI18n();
+  const id = useOrganizationId();
+  const reports = useReports(id);
+  const latest = reports.data?.items.find((report) => report.state === 'ready');
+  return (
+    <Section title={t('reports.title')} id="reports-summary-title"
+      actions={<Link className="inline-link" to={`/organizations/${encodeURIComponent(id)}/reports`}>{t('reportsCard.open')}</Link>}>
+      {reports.isPending && <Loading />}
+      <ErrorMessage error={reports.error} />
+      {reports.data && !latest && <p className="muted">{t('reportsCard.none')}</p>}
+      {latest && (
+        <Facts items={[
+          [t('reportsCard.last'), `${t(latest.kind === 'monthly' ? 'reports.monthly' : 'reports.weekly')}\u00a0· ${formatDate(latest.periodStart, locale)}–${formatDate(new Date(Date.parse(latest.periodEnd) - 60_000).toISOString(), locale)}`],
+          [t('reportsCard.summary'), latest.summary
+            ? t('orgs.counts', { critical: latest.summary.openCritical, warning: latest.summary.openWarning }) : t('common.noData')],
+        ]} />
+      )}
+    </Section>
   );
 }
 
@@ -72,11 +244,11 @@ function ConnectionCard() {
           {data.status === 'not_connected' && <p className="muted">{t('connection.notConnectedLead')}</p>}
           {data.entraTenantId && (
             <Facts items={[
-              [t('connection.tenant'), [data.tenantDisplayName, data.primaryDomain].filter(Boolean).join(' · ') || data.entraTenantId],
-              ['Tenant ID', <code key="id">{data.entraTenantId}</code>],
+              [t('connection.tenant'), [data.tenantDisplayName, data.primaryDomain].filter(Boolean).join('\u00a0· ') || data.entraTenantId],
+              [t('connection.tenantId'), <code key="id">{data.entraTenantId}</code>],
               [t('connection.connectedAt'), formatDateTime(data.connectedAt, locale)],
               [t('connection.lastCollection'), data.lastCollectionState
-                ? `${formatDateTime(data.lastCollectedAt, locale)} · ${t(`runState.${data.lastCollectionState}`)}`
+                ? `${formatDateTime(data.lastCollectedAt, locale)}\u00a0· ${t(`runState.${data.lastCollectionState}`)}`
                 : t('common.never')],
               [t('connection.entraP1'), data.entraP1 === null ? t('common.unknown') : data.entraP1 ? t('common.yes') : t('common.no')],
             ]} />
@@ -225,7 +397,7 @@ function RunsCard() {
               </tr>
             </thead>
             <tbody>
-              {runs.data.items.map((run) => (
+              {runs.data.items.slice(0, 5).map((run) => (
                 <tr key={run.id}>
                   <td>{formatDateTime(run.queuedAt, locale)}</td>
                   <td>{t(`trigger.${run.trigger}`)}</td>
@@ -233,9 +405,9 @@ function RunsCard() {
                     <Badge tone={run.state === 'completed' ? 'good' : run.state === 'failed' ? 'bad' : run.state === 'partial' ? 'warn' : 'info'}>
                       {t(`runState.${run.state}`)}
                     </Badge>
-                    {run.failureCode && <span className="muted"> · {t(`runFailure.${run.failureCode}`)}</span>}
+                    {run.failureCode && <span className="muted">{'\u00a0· '}{t(`runFailure.${run.failureCode}`)}</span>}
                     {run.state === 'running' && run.progress && (
-                      <span className="muted"> · {run.progress.phase === 'assessing' || !run.progress.module
+                      <span className="muted">{'\u00a0· '}{run.progress.phase === 'assessing' || !run.progress.module
                         ? t(`runPhase.${run.progress.phase}`)
                         : t('runs.progress', { module: t(`module.${run.progress.module}`), done: run.capabilities.length,
                           total: run.progress.modulesTotal })}</span>
