@@ -9,6 +9,8 @@
 
 Обновление 2026-11-01, вечер: владелец изменил решение 31 октября — сервер остаётся на этом VPS, окно записи продлено до 31 декабря 2026, recovery до 31 января 2027. Таймеры `pilot-end` и `m365-observation-end` перенесены на 31 декабря, остановка импорта Atera — тоже. Выполнено и проверено в ту же ночь: [vps-continued-operation-2026-11-01.md](vps-continued-operation-2026-11-01.md).
 
+Обновление 2026-11-02: на VPS выкачен образ `a7561f77…` — портал и отчёты по реальным источникам клиента (Microsoft 365 и ПК), снимок отчёта v7. Миграций по-прежнему 22; окно записи, таймеры и остановка импорта Atera не менялись. Протокол — [2026-11-02-integrations-release.md](../reports/2026-11-02-integrations-release.md).
+
 ## Три новых сборщика прошли привилегированный read-only прогон — 2026-10-23
 
 [Протокол](../reports/2026-10-23-privileged-new-collectors.md): WIN-024 под LocalSystem на Windows x64 и MAC-009/010 под root на ARM64 Mac mini collected, 13/13 + 22/22 OS-reference comparisons, 0 replacements/abandoned; console UID501, baseline и SHA проверены. Свои задачи/каталоги/процессы очищены. На mini отсутствующая screensaver preference/два receipts остаются null; root CLI не подтверждает launchd/реальную блокировку/MDM/актуальность XProtect. Следующий этап — отдельно согласованные installed-agent/lifecycle/4h и остальные architecture/network gates. VPS/tenant/режимы/расписание не менялись. Ниже — исходный статус локальной реализации до этих запусков.
