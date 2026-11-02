@@ -46,9 +46,10 @@ public sealed record ReportSnapshot(
     IReadOnlyList<ReportUnavailable> Unavailable, CoverageResult Coverage, bool DetailsExpired,
     IReadOnlyList<ReportInformation>? InformationalChecks = null, bool? M365AssessmentDisabled = null,
     string Kind = "weekly", MonthlyReportData? Monthly = null, IReadOnlyList<ReportExternalEvidence>? ExternalEvidence = null,
-    IReadOnlyList<ReportSoftwareRisk>? SoftwareRisks = null)
+    IReadOnlyList<ReportSoftwareRisk>? SoftwareRisks = null, ReportMonitoring? Monitoring = null)
 {
-    public const int CurrentVersion = 6;
+    /// <summary>v7: the sources the client has at period end (Monitoring) and the integration-aware layout.</summary>
+    public const int CurrentVersion = 7;
 
     public string PeriodKey => IsoWeek;
 
@@ -92,7 +93,8 @@ public static class ReportBuilder
             await InformationalReportData.ReadAsync(scope, org, coverage, report.Language, ct),
             await InformationalReportData.AssessmentDisabledAsync(scope, org, end, ct), report.Kind,
             ExternalEvidence: await ExternalReportData.ReadAsync(scope, org, start, end, coverage, events, open, report.Language, ct),
-            SoftwareRisks: await SoftwareRiskReportData.ReadAsync(scope, org, coverage, report.Language, ct));
+            SoftwareRisks: await SoftwareRiskReportData.ReadAsync(scope, org, coverage, report.Language, ct),
+            Monitoring: await ReportMonitoringData.ReadAsync(scope, org, end, coverage, ct));
     }
 
     private static ReportSubject Subject(FindingSubject subject) => new(subject.Type, subject.Key, subject.Name);

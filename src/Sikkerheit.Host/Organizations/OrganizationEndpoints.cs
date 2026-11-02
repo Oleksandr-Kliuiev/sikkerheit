@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Sikkerheit.Contracts;
+using Sikkerheit.Host.Agents;
 using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Data;
 using Sikkerheit.Host.Exports;
@@ -82,7 +84,7 @@ public static class OrganizationEndpoints
                 var organization = new OrganizationDto(
                     reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
                     reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5), reader.GetFieldValue<DateTimeOffset>(6));
-                items.Add(new OrganizationOverviewDto(organization, "not_connected", null, 0, 0, 0, null));
+                items.Add(new OrganizationOverviewDto(organization, "not_connected", null, 0, 0, 0, null, 0, null, []));
             }
         }
         var connections = await TenantConnections.StatesAsync(scope, ct);
@@ -104,12 +106,20 @@ public static class OrganizationEndpoints
         {
             items.RemoveAt(size);
         }
-        // coverageAt now — the same calculation as the report (05 «Отчёт и покрытие»).
+        // coverageAt now — the same calculation as the report (05 «Отчёт и покрытие»); PCs by the current policy.
         var now = clock.GetUtcNow();
         for (var i = 0; i < items.Count; i++)
         {
-            var coverage = await Coverage.AtAsync(scope, items[i].Organization.Id, now, ct);
-            items[i] = items[i] with { CoverageAt = coverage.CoverageAt };
+            var id = items[i].Organization.Id;
+            var coverage = await Coverage.AtAsync(scope, id, now, ct);
+            var (_, configuration) = await Policies.AtAsync(scope, id, now, ct);
+            using var policy = JsonDocument.Parse(configuration);
+            var devices = DeviceFreshness.Summarize(await Devices.ActiveAsync(scope, id, ct), policy.RootElement, now);
+            items[i] = items[i] with
+            {
+                CoverageAt = coverage.CoverageAt, ActiveDevices = devices.Active, FreshDevices = devices.Fresh,
+                LastDeviceDataAt = devices.LastFullScanAt, DevicePlatforms = devices.Platforms,
+            };
         }
         if (hasMore)
         {

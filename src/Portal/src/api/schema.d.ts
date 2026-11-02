@@ -1668,6 +1668,15 @@ export interface components {
             activeDevices: number;
             /** @description coverageAt на момент запроса по всем обязательным парам организации; null — нет пар. */
             coverageAt: number | null;
+            /** @description Активные устройства, чей последний полный скан моложе окна свежести агентских проверок их платформы в текущей политике (наименьшее freshnessWindowHours активных проверок; без них — 72 ч). Не больше activeDevices. */
+            freshDevices: number;
+            /**
+             * Format: date-time
+             * @description Самый поздний полный скан активных устройств; null — сканов нет.
+             */
+            lastDeviceDataAt: string | null;
+            /** @description Платформы активных устройств в порядке windows, macos, linux; пусто — устройств нет. */
+            devicePlatforms: ("windows" | "macos" | "linux")[];
         };
         OrganizationCreate: {
             name: string;

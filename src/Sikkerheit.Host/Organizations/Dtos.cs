@@ -15,7 +15,8 @@ public sealed record OrganizationDto(
 
 public sealed record OrganizationOverviewDto(
     OrganizationDto Organization, string M365Status, DateTimeOffset? LastCollectedAt, int OpenCritical,
-    int OpenWarning, int ActiveDevices, double? CoverageAt);
+    int OpenWarning, int ActiveDevices, double? CoverageAt, int FreshDevices, DateTimeOffset? LastDeviceDataAt,
+    IReadOnlyList<string> DevicePlatforms);
 
 public sealed record OrganizationCreateBody(string Name, string Timezone, string ReportLanguage);
 

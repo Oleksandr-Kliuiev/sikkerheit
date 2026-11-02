@@ -109,7 +109,7 @@ public sealed class NativeCredentialFactsReplayTests(PostgresFixture postgres)
         var id = request.Body.GetProperty("id").GetGuid();
         var saved = await host.ReadAsync(s => s.Db.Reports.AsNoTracking().SingleAsync(r => r.Id == id, AgentHost.Ct));
         var snapshot = JsonSerializer.Deserialize<ReportSnapshot>(saved.Snapshot!, Json)!;
-        Assert.Equal(6, snapshot.SnapshotVersion);
+        Assert.Equal(7, snapshot.SnapshotVersion);
         if (assessed) Assert.Contains(snapshot.OpenAtEnd, r => r.CheckId == "WIN-025");
         else
         {

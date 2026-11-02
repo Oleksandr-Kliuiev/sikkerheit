@@ -5,7 +5,8 @@ namespace Sikkerheit.Host.Reports;
 /// <summary>Allowlisted summaries for immutable snapshots. Scope UUIDs, hashes and DNS records stay out of the report.</summary>
 internal static class DomainReportFacts
 {
-    internal static IReadOnlyList<ReportFact> Read(string checkId, string? evidence, string language)
+    /// <param name="legacyLabels">Labels as rendered before snapshot v7, for facts read again from an older snapshot.</param>
+    internal static IReadOnlyList<ReportFact> Read(string checkId, string? evidence, string language, bool legacyLabels = false)
     {
         string T(string key) => ReportTexts.Get(key, language);
         if (evidence is null) return [new(T("fact.unavailable"), T("unknownValue"))];
@@ -41,7 +42,10 @@ internal static class DomainReportFacts
         {
             Field(f, "policy", "Policy", true);
             if (f.TryGetProperty("legacyPercentage", out var percentage) && percentage.ValueKind == JsonValueKind.Object)
-            { Field(percentage, "valid", "PercentageValid"); Field(percentage, "value", "Percentage"); }
+            {
+                var label = legacyLabels ? "Percentage" : "PercentageShare";
+                Field(percentage, "valid", label + "Valid"); Field(percentage, "value", label);
+            }
         }
         if (checkId == "DNS-003") Field(f, "mode", "Mode", true);
         return rows;

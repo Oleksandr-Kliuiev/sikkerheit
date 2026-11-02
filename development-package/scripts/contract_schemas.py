@@ -522,7 +522,14 @@ def _portal_schemas():
             'organization': ref('Organization'), 'm365Status': enum(*CONNECTION_STATUSES),
             'lastCollectedAt': nullable(TIME), 'openCritical': integer(0), 'openWarning': integer(0),
             'activeDevices': integer(0), 'coverageAt': {**nullable(number(0, 1)), 'description': (
-                'coverageAt на момент запроса по всем обязательным парам организации; null — нет пар.')}}),
+                'coverageAt на момент запроса по всем обязательным парам организации; null — нет пар.')},
+            'freshDevices': integer(0, description=(
+                'Активные устройства, чей последний полный скан моложе окна свежести агентских проверок их платформы '
+                'в текущей политике (наименьшее freshnessWindowHours активных проверок; без них — 72 ч). '
+                'Не больше activeDevices.')),
+            'lastDeviceDataAt': {**nullable(TIME), 'description': 'Самый поздний полный скан активных устройств; null — сканов нет.'},
+            'devicePlatforms': array(enum('windows', 'macos', 'linux'), 3, unique=True, description=(
+                'Платформы активных устройств в порядке windows, macos, linux; пусто — устройств нет.'))}),
         'OrganizationCreate': obj({'name': safe_text(120), 'timezone': TIMEZONE_CREATE,
                                    'reportLanguage': enum(*LANGUAGES)}),
         'OrganizationUpdate': {**obj({'name': safe_text(120), 'timezone': TIMEZONE,

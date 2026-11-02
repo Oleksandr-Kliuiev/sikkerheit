@@ -40,7 +40,9 @@ internal static class DomainTexts
         ["domain.spf_fallback"] = ("SPF-avslutningen er svakere enn policyen krever.", "SPF-avslutninga er svakare enn policyen krev.", "The SPF fallback is weaker than the policy requires."),
         ["domain.spf_broad"] = ("Et bekreftet tillatt IP-område er bredere enn policyen tillater.", "Eit stadfesta tillate IP-område er vidare enn policyen tillèt.", "A confirmed authorized IP range is broader than the policy allows."),
         ["domain.dmarc_policy"] = ("DMARC mangler, er ugyldig eller ber om en svakere behandling enn policyen krever.", "DMARC manglar, er ugyldig eller ber om ei svakare handsaming enn policyen krev.", "DMARC is missing, invalid or requests weaker handling than the policy requires."),
-        ["domain.dmarc_sampling"] = ("Legacy pct er ugyldig eller lavere enn policyen tillater for eldre mottakere.", "Legacy pct er ugyldig eller lågare enn policyen tillèt for eldre mottakarar.", "Legacy pct is invalid or below the policy threshold for older receivers."),
+        ["domain.dmarc_sampling"] = ("Den eldre pct-verdien i DMARC (andel meldinger policyen gjelder for) er ugyldig eller lavere enn policyen tillater for eldre mottakere.",
+            "Den eldre pct-verdien i DMARC (delen av meldingane policyen gjeld for) er ugyldig eller lågare enn policyen tillèt for eldre mottakarar.",
+            "The legacy DMARC pct value (share of messages the policy applies to) is invalid or below the policy threshold for older receivers."),
         ["domain.mta_sts"] = ("MTA-STS mangler, er ugyldig, dekker ikke MX eller bruker ikke enforce.", "MTA-STS manglar, er ugyldig, dekkjer ikkje MX eller brukar ikkje enforce.", "MTA-STS is missing, invalid, does not cover MX or is not in enforce mode."),
         ["domain.configuration"] = ("Et bekreftet konfigurasjonsavvik er funnet i denne kontrollen.", "Eit stadfesta konfigurasjonsavvik er funne i denne kontrollen.", "This check found a confirmed configuration failure."),
     };

@@ -30,7 +30,8 @@ public sealed partial class ReportHtml
             Pair(T("external.policy"), row.EvaluatedPolicyVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
             Pair(T("external.rules"), row.RuleVersion);
             if (row.Evidence is { } evidence)
-                foreach (var fact in NativeReportFacts.Read(row.CheckId, evidence.GetRawText(), _lang)) Pair(fact.Label, fact.Value);
+                foreach (var fact in NativeReportFacts.Read(row.CheckId, evidence.GetRawText(), _lang, legacyLabels: !Integrated))
+                    Pair(fact.Label, fact.Value);
             _html.Append("</dl><p class=\"note\">").Append(E(T("external.details." + row.SourceDetails))).Append("</p>");
             if (row.Result is "fail" or "unknown")
                 _html.Append("<p>").Append(E(row.Recommendation)).Append("</p>");

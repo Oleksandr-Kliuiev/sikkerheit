@@ -45,8 +45,13 @@ internal static class DomainReportTexts
         ["fact.domainIpv4Prefix"] = ("Minste bekreftede IPv4-prefikslengde", "Minste stadfesta IPv4-prefikslengd", "Minimum confirmed IPv4 prefix length"),
         ["fact.domainIpv6Prefix"] = ("Minste bekreftede IPv6-prefikslengde", "Minste stadfesta IPv6-prefikslengd", "Minimum confirmed IPv6 prefix length"),
         ["fact.domainPolicy"] = ("Ønsket DMARC-policy", "Ønskt DMARC-policy", "Requested DMARC policy"),
+        // Labels of snapshots before v7, kept so that their facts render as they were delivered.
         ["fact.domainPercentage"] = ("Legacy pct", "Legacy pct", "Legacy pct"),
         ["fact.domainPercentageValid"] = ("Legacy pct gyldig", "Legacy pct gyldig", "Legacy pct valid"),
+        // pct is a deprecated DMARC tag: the share of messages the policy is applied to.
+        ["fact.domainPercentageShare"] = ("Andel meldinger policyen gjelder for (pct, utgått)",
+            "Del av meldingane policyen gjeld for (pct, utgått)", "Share of messages the policy applies to (pct, deprecated)"),
+        ["fact.domainPercentageShareValid"] = ("Gyldig pct-verdi", "Gyldig pct-verdi", "Valid pct value"),
         ["fact.domainMode"] = ("MTA-STS-modus", "MTA-STS-modus", "MTA-STS mode"),
         ["fact.domainValidated"] = ("DNSSEC-kjede validert", "DNSSEC-kjede validert", "DNSSEC chain validated"),
         ["domain.value.managed_runner"] = ("Administrert kontroll", "Administrert kontroll", "Managed execution"),

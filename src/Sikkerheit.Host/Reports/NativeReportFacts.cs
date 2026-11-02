@@ -6,11 +6,11 @@ namespace Sikkerheit.Host.Reports;
 /// <summary>Bounded, allowlisted summaries of the saved observation; no policy evaluation or raw JSON/identities.</summary>
 public static class NativeReportFacts
 {
-    public static IReadOnlyList<ReportFact> Read(string checkId, string? evidence, string language)
+    public static IReadOnlyList<ReportFact> Read(string checkId, string? evidence, string language, bool legacyLabels = false)
     {
         if (checkId.StartsWith("M365-", StringComparison.Ordinal)) return CloudReportFacts.Read(checkId, evidence, language);
         if (checkId.StartsWith("LIN-", StringComparison.Ordinal)) return LinuxReportFacts.Read(checkId, evidence, language);
-        if (checkId.StartsWith("DNS-", StringComparison.Ordinal)) return DomainReportFacts.Read(checkId, evidence, language);
+        if (checkId.StartsWith("DNS-", StringComparison.Ordinal)) return DomainReportFacts.Read(checkId, evidence, language, legacyLabels);
         if (Assessment.ServiceControls.IsControl(checkId)) return ServiceReportFacts.Read(checkId, evidence, language);
         if (!checkId.StartsWith("WIN-", StringComparison.Ordinal) && !checkId.StartsWith("MAC-", StringComparison.Ordinal)) return [];
         string T(string key) => ReportTexts.Get(key, language);
@@ -78,7 +78,7 @@ public static class NativeReportFacts
                 Add("productSample", Get("products").ValueKind != JsonValueKind.Array ? unknown : Items("products").Length == 0 ? T("value.none")
                     : string.Join("; ", Items("products").Take(10).Select(p => Value(p.GetProperty("name"))+" "+Value(p.GetProperty("version")))));
                 break;
-            case "WIN-016": Add("inventory", "WIN-015"); break;
+            case "WIN-016": Add("inventory", T("information.WIN-015")); break;
             case "WIN-017":
                 Field("tamper", "tamperProtected"); Field("cloud", "cloudProtection"); Field("firstSeen", "blockAtFirstSeen"); Field("pua", "puaProtection"); Field("exclusions", "exclusionCount");
                 Add("asr", Get("asrRules").ValueKind == JsonValueKind.Array ? Items("asrRules").Length+" / "+Items("asrRules").Count(r => r.GetProperty("action").GetString()=="block") : unknown); break;

@@ -31,6 +31,12 @@ public sealed partial class MonthlyReportHtml
         && Copy.Values.SelectMany(v => v.Keys).All(texts.ContainsKey);
     public static string Render(ReportSnapshot snapshot) => new MonthlyReportHtml(snapshot).Build();
 
+    /// <summary>v7: the sheets follow the sources the client has (see ReportHtml); older snapshots keep their bytes.</summary>
+    private bool Integrated => _s.SnapshotVersion >= 7;
+
+    /// <summary>The PCs at month end, or null when the snapshot does not know them (before v7).</summary>
+    private IReadOnlyList<ReportDevice>? Pcs => Integrated ? _s.Monitoring?.Devices : null;
+
     private static string Resource(string name)
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Sikkerheit.Host.Reports.Monthly." + name)
@@ -68,7 +74,7 @@ public sealed partial class MonthlyReportHtml
             .Append("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:\">")
             .Append("<meta name=\"referrer\" content=\"no-referrer\"><title>").Append(E(T("title") + " — " + _s.OrganizationName + " — " + MonthTitle))
             .Append("</title><style>").Append(ReportHtml.TechnicalStyleFor(_s)).Append(Css).Append(IntegrationCss)
-            .Append("</style></head><body><main class=\"report\">");
+            .Append(Integrated ? SourcesCss : "").Append("</style></head><body><main class=\"report\">");
         Sheet(1, Overview);
         Sheet(2, Work);
         Sheet(3, Coverage);
@@ -132,17 +138,25 @@ public sealed partial class MonthlyReportHtml
             .GroupBy(p => p.SubjectKey).ToArray();
         var fresh = _m.Days.LastOrDefault()?.FreshDevices ?? pc.Count(g => g.Any(p => p.Fresh && p.ObservedAt is not null));
         var deviceCount = _m.Days.LastOrDefault()?.Devices ?? pc.Length;
-        _html.Append("<div class=\"kpis\">");
+        if (Pcs is { } pcs)
+        {
+            // The same month-end list as page 3 and the answers below; no PC tile for a client without PCs.
+            (fresh, deviceCount) = (pcs.Count(d => d.Fresh), pcs.Count);
+        }
+        var showPcs = Pcs is null || deviceCount > 0;
+        _html.Append(showPcs ? "<div class=\"kpis\">" : "<div class=\"kpis kpis-3\">");
         Kpi(T("k.crit"), summary.OpenCritical.ToString(CultureInfo.InvariantCulture));
         Kpi(T("k.fixed"), _m.Fixes.Count(f => f.Attribution == "technician").ToString(CultureInfo.InvariantCulture));
         Kpi(T("k.new"), summary.Opened.ToString(CultureInfo.InvariantCulture));
-        Kpi(T("k.pcs"), fresh + " / " + deviceCount);
+        if (showPcs) Kpi(T("k.pcs"), fresh + " / " + deviceCount);
         _html.Append("</div>");
         Section(T("decisions.title"), () =>
         {
             var decisions = _s.OpenAtEnd.Where(o => o.CheckId is "SYS-002" or "SYS-001"
                 && o.WorkflowState is "new" or "in_progress").ToArray();
-            if (decisions.Length == 0) { Note(T("decisions.none")); return; }
+            // A PC silent for more than a week needs the client: switch it on or tell us it is gone.
+            var silent = Integrated ? ReportMonitoringData.NeedAnswer(_s) : [];
+            if (decisions.Length == 0 && silent.Count == 0) { Note(T("decisions.none")); return; }
             _html.Append("<ul class=\"decisions\">");
             foreach (var group in decisions.GroupBy(o => o.CheckId))
             {
@@ -154,11 +168,38 @@ public sealed partial class MonthlyReportHtml
                 if (group.Key == "SYS-002") Note(T("d.win10.note"));
                 _html.Append("</div></li>");
             }
+            if (silent.Count > 0) MissingPcs(silent);
             _html.Append("</ul>");
             Note(T("monthly.appendix"));
         });
         Trend();
     }
+
+    private void MissingPcs(IReadOnlyList<ReportDevice> silent)
+    {
+        string Item(ReportDevice d) => d.LastDataAt is { } at
+            ? T("d.missingMany.item", ("host", d.Name), ("date", Date(at)))
+            : T("d.missingMany.itemNever", ("host", d.Name), ("date", Date(d.EnrolledAt)));
+        _html.Append("<li class=\"decision\">").Append(Icon("unknown")).Append("<div class=\"decision-body\"><h3>");
+        if (silent.Count == 1)
+        {
+            var d = silent[0];
+            _html.Append(E(d.LastDataAt is { } at ? T("d.missing.title", ("host", d.Name), ("date", Date(at)))
+                : T("d.missing.never", ("host", d.Name), ("date", Date(d.EnrolledAt))))).Append("</h3><p>").Append(E(T("d.missing.body")));
+        }
+        else
+        {
+            var list = string.Join(", ", silent.Take(MaxNames).Select(Item));
+            if (silent.Count > MaxNames) list += ", " + T("monthly.moreSilent", ("n", silent.Count - MaxNames));
+            _html.Append(E(T("d.missingMany.title", ("n", silent.Count)))).Append("</h3><p>").Append(E(list)).Append("</p><p>")
+                .Append(E(T("d.missingMany.body")));
+        }
+        _html.Append("</p><p class=\"rec\"><strong>").Append(E(T("d.missing.rec"))).Append("</strong> ").Append(E(T("d.missing.recText")))
+            .Append("</p></div></li>");
+    }
+
+    /// <summary>Names on a client sheet; the appendix lists every PC, so a sheet keeps its A4 page.</summary>
+    private const int MaxNames = 6;
 
     private void Kpi(string label, string value) => _html.Append("<div class=\"kpi\"><p class=\"kpi-label\">")
         .Append(E(label)).Append("</p><p class=\"kpi-value\">").Append(E(value)).Append("</p></div>");
@@ -182,6 +223,12 @@ public sealed partial class MonthlyReportHtml
             var groups = _s.OpenAtEnd.OrderBy(o => o.WorkflowState == "in_progress" ? 0 : o.WorkflowState == "new" ? 1 : 2)
                 .ThenBy(o => o.Severity == "critical" ? 0 : 1)
                 .GroupBy(o => (o.CheckId, o.WorkflowState, o.Severity)).ToArray();
+            if (Integrated && groups.Length == 0)
+            {
+                // An empty list said in words; page 1 keeps «unknown is not OK» next to it.
+                Note(T("open.none"));
+                return;
+            }
             _html.Append("<ul class=\"fixes one\">");
             foreach (var group in groups.Take(5))
             {
@@ -224,6 +271,11 @@ public sealed partial class MonthlyReportHtml
     {
         Section(T("cov.title"), () =>
         {
+            if (Integrated)
+            {
+                Sources();
+                return;
+            }
             var pc = (_m.Days.LastOrDefault()?.Coverage ?? _s.Coverage).Rows.Where(p => p.ActiveAtEnd && p.SubjectType == "device").GroupBy(p => p.SubjectKey).ToArray();
             var users = _m.Days.LastOrDefault()?.Users ?? _s.Coverage.Rows.Count(p => p.ActiveAtEnd && p.CheckId == "M365-001");
             var fresh = _m.Days.LastOrDefault()?.FreshDevices ?? pc.Count(g => g.Any(p => p.Fresh && p.ObservedAt.HasValue));
@@ -251,7 +303,7 @@ public sealed partial class MonthlyReportHtml
                     .Append(row.States[i] == "unknown" ? "partial" : row.States[i]).Append("\" title=\"")
                     .Append(E(Date(_m.Days[i].Date) + ": " + StateLabel(row.States[i]))).Append("\"></span>");
                 _html.Append("</div><div class=\"ssum\"><span>").Append(E(StateLabel(row.States.LastOrDefault() ?? "unknown") + " " +
-                        T(row.SinceTruncated ? "monthly.sinceAtLeast" : "held.since", ("date", row.Since.ToString(
+                        T(!row.SinceTruncated ? "held.since" : Integrated ? "monthly.sinceAtLeastInline" : "monthly.sinceAtLeast", ("date", row.Since.ToString(
                             row.Since.Year == TimeZoneInfo.ConvertTime(_s.PeriodStart, _zone).Year ? "d MMM" : "d MMM yyyy", _culture)))))
                     .Append("</span><span class=\"small muted\">").Append(E(Ranges(row))).Append("</span></div></div>");
             }
@@ -283,6 +335,9 @@ public sealed partial class MonthlyReportHtml
     {
         "check" => "<svg class=\"ico\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M3.2 8.6l3 3 6.6-7.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         "critical" => "<svg class=\"ico crit\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 1.6l6.9 12.2H1.1z\" fill=\"currentColor\"/><path d=\"M8 6.1v3.4\" stroke=\"var(--on-mark)\" stroke-width=\"1.7\"/><circle cx=\"8\" cy=\"11.6\" r=\"0.95\" fill=\"var(--on-mark)\"/></svg>",
+        // Unknown: a dashed ring, the same idea as the hatched «ukjent» cells; never a check mark.
+        "unknown" => "<svg class=\"ico unknown\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-dasharray=\"2.4 1.8\"/><circle cx=\"8\" cy=\"8\" r=\"1.7\" fill=\"currentColor\"/></svg>",
+        "neutral" => "<svg class=\"ico neutral\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 8h8\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/></svg>",
         _ => "<svg class=\"ico warn\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6.8\" fill=\"currentColor\"/><path d=\"M8 4.5v4.2\" stroke=\"var(--on-mark)\" stroke-width=\"1.7\"/></svg>",
     };
 

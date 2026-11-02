@@ -18,7 +18,11 @@ public sealed class DomainReportFactsTests
         var rows = NativeReportFacts.Read("DNS-002", evidence, language);
         Assert.Contains(rows, row => row.Label == ReportTexts.Get("fact.domainProvenance", language) &&
             row.Value == ReportTexts.Get("domain.value.operator_provided", language));
-        Assert.Contains(rows, row => row.Label == ReportTexts.Get("fact.domainPercentage", language) && row.Value == "25");
+        Assert.Contains(rows, row => row.Label == ReportTexts.Get("fact.domainPercentageShare", language) && row.Value == "25");
+        Assert.DoesNotContain(rows, row => row.Label.Contains("Legacy", StringComparison.Ordinal));
+        // Facts read again for an assessed result in a snapshot before v7 keep the labels that report was delivered with.
+        Assert.Contains(NativeReportFacts.Read("DNS-002", evidence, language, legacyLabels: true),
+            row => row.Label == ReportTexts.Get("fact.domainPercentage", language) && row.Value == "25");
         Assert.Contains(rows, row => row.Value == ReportTexts.Get("domain.value.not_checked", language));
         Assert.DoesNotContain("private-", JsonSerializer.Serialize(rows), StringComparison.Ordinal);
         Assert.DoesNotContain(rows, row => row.Label.StartsWith("fact.", StringComparison.Ordinal) || row.Value.StartsWith("domain.", StringComparison.Ordinal));
