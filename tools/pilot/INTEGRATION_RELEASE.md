@@ -46,4 +46,6 @@ Capture scope JSON: `schemaVersion=sikkerheit-integration-capture-v1`, `approved
 
 Backup является same-VPS копией с проверенным restore/rehearsal. Это не offsite/disaster proof и не автоматическое разрешение восстановить live БД после новых ACK. Политика WIN-025 меняется отдельной явно согласованной фазой только после server acceptance. Physical MSI/identity/four-hour observer не запускаются этим контроллером.
 
+Перезакрепление 2026-11-02: `prepare_integration_release.py` закреплён на образ `a7561f77…a25d` (исходник `a2b49fa`), протокол — [2026-11-02-integrations-release.md](../../docs/reports/2026-11-02-integrations-release.md). Живая compose-конфигурация уже содержит overlay `atera-stopat-20261101/compose.stopat.json`; контроллер берёт команду из labels контейнера и добавляет свой overlay последним, поэтому дата остановки импорта Atera сохраняется.
+
 Проверки: `python3 -I -m unittest discover -s tools/pilot/tests -p 'test_integration_release*.py'`. Синтетические unit/model tests не заменяют native capture, rehearsal и acceptance конкретного VPS.

@@ -12,9 +12,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from integration_release_artifacts import file_sha, image_graph
 from integration_release_guards import ENV_DELTA, IDENTIFIER, inventory, need, source_delta
 
-MANIFEST = 'sha256:7765c883e7a5f43c85e9b3faaa0590707a804bb8c476cd7c803833cc252fa4c4'
-CONFIG = 'sha256:2c23495c8914a4ed73bf858cdf980e9aede6967445c81c55e5c3de15649667f3'
-IMAGE_ARCHIVE_SHA = '99716b2f3a8800278e549308f75d2e01ab3c08b9b48f5c28dc4f66371060ffa7'
+# Pinned per release (INTEGRATION_RELEASE.md). 2026-11-02: portal/report integrations image from a2b49fa;
+# the 30 October image 7765c883 (config 2c23495c, archive 99716b2f) is in git history.
+MANIFEST = 'sha256:a7561f7794de623f927944a24ad98898b11338f94506febfade2757bea40a25d'
+CONFIG = 'sha256:a272c4494c74b9054c0cff818d3a5bf053e015cad605269e7f8edd782abed16e'
+IMAGE_ARCHIVE_SHA = '46224b5659fe5b6d323d2ac0da9f8e0a150b676bb40759eea1f5c44d137d4445'
 MODULES = ('integration_release_capture.py', 'integration_release_io.py', 'integration_release_guards.py',
            'integration_release_pins.json', 'integration_release_artifacts.py', 'integration_release_runtime.py',
            'integration_release_remote.py', 'report_delivery_release_remote.py')
