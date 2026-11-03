@@ -331,6 +331,14 @@ AssuranceSnapshot={schemaVersion:assurance-v1, organizationId, revision, collect
 
 Поля expectedWorkloadIds, expectedMailboxIds, expectedDomains, allowedForwardingMailboxIds, allowedSmtpMailboxIds и allowedApplicationIds относятся к клиенту и запрещены в общих шаблонах. При применении optional check к старой политике сервер сначала восстанавливает полные defaults, затем накладывает переносимые настройки. Частный expected scope и исключения остаются у клиента. Пустые списки не подтверждают охват и не являются автоматическим разрешением всех объектов.
 
+### Загрузка доказательств бэкапа
+
+Кроме файлов на сервере, SYS-005 и SYS-006 читают документы `backup-evidence-v1`, загруженные `uploadBackupEvidence` с ключом загрузки организации (`04`, «Ключ загрузки доказательств бэкапа»). Для каждого ключа хранится последний документ (`backup_evidence_upload`, FORCE RLS, экспорт и удаление вместе с организацией); документ с более ранним `observedAt` не заменяет сохранённый. Источник оценки — объединение последних документов активных ключей: `observedAt` — самый ранний из них, `complete` — только если полны все. Если для организации задан файл BackupSnapshotFile, используется он.
+
+Restore-тест записывает техник (`createBackupRestoreTest`, таблица `backup_restore_test`): по каждому заданию берётся самая поздняя запись, и она заполняет `lastRestoreTestAt`/`lastRestoreTestResult`, если источник их не сообщает или сообщает более раннюю дату. Свежесть снимка задаёт ежедневная загрузка, возраст теста — его дата, поэтому полугодовой тест не упирается в `maxSnapshotAgeHours`.
+
+В журналах Windows нет срока хранения и признака immutable. Их задаёт техник параметром SYS-005 `declaredWorkloads`; заявленное значение дополняет только пустое значение источника. Без заявления задание из журнала даёт unknown, а не pass.
+
 ## Интеграция с Atera PSA
 
 Интеграция опциональна, по умолчанию отключена. Настройки сервера `AteraTickets` задают Enabled, LiveWritesApproved, ApiContractApproved, защищённый ApiKeyFile и явное отображение organizationId → CustomerId/TechnicianId/CheckIds. Один CustomerId не может обслуживать две организации. Поля enum и прочие обязательные поля CreateFields проверяются по текущему API Atera; клиентские CustomerID/TicketTitle/TechnicianContactID/FirstComment нельзя переопределить. Только включённый jobs worker запускает цикл раз в пять минут.
@@ -375,6 +383,7 @@ API агента (P2) обслуживается на hostname агента то
 | createAgentSession | POST `/api/v1/agent/sessions` | Подпись nonce ключом устройства | Каждый вызов — новый токен; прежний действует до срока | 201 AgentSession |
 | agentCheckIn | POST `/api/v1/agent/check-ins` | Bearer-токен сессии | Последняя запись выигрывает | 200 Configuration |
 | submitScan | POST `/api/v1/agent/scans` | Bearer-токен сессии | `Idempotency-Key` = `scanId`; повтор — те же байты с новым заголовком `Sikkerheit-Sent-At`, ответ — прежний receipt | 200 ScanReceipt |
+| uploadBackupEvidence | POST `/api/v1/agent/backup-evidence` | `Authorization: BackupUpload <key>` — ключ загрузки организации, не ключ регистрации | Последний документ ключа заменяет прежний; документ со `observedAt` старше сохранённого его не заменяет | 204 |
 
 Анонимные операции `createAgentChallenge`, `enrollAgent`, `requestPendingRegistration`, `claimPendingRegistration` и `createAgentSession` ограничены 60 запросами в минуту с одного IP-адреса и 1 200 в минуту на сервис; регистрации ключом, кроме того, — 20 в час и 200 в сутки на ключ организации (`04`, «Ключ регистрации организации»). Заявки без ключа ограничены 120 в час с IP и 1 000 одновременно ожидающих. Превышение — 429 `rate_limited` с `Retry-After`, а полная очередь — 503 `temporarily_unavailable`.
 
@@ -485,6 +494,7 @@ Check-in сравнивает `CheckIn.observedAt` со временем сер�
 | identity_conflict | 409 | enrollAgent, agentCheckIn, submitScan | Признак машины не совпадает с устройством; в enrollAgent также — новый ключ устройства без подписи прежним | identity_stop |
 | organization_inactive | 403 | enrollAgent, createAgentSession, agentCheckIn, submitScan | Организация disabled или deletion_scheduled | suspend_until_active |
 | enrollment_key_invalid | 401 | enrollAgent | Ключ регистрации неизвестен или отозван | await_enrollment_key |
+| upload_key_invalid | 401 | uploadBackupEvidence | Ключ загрузки неизвестен или отозван, либо организация неактивна | — |
 | challenge_invalid | 401 | enrollAgent, createAgentSession | Nonce неизвестен, истёк, использован, другого purpose или deviceId; подпись не проверяется | new_challenge |
 | session_invalid | 401 | agentCheckIn, submitScan | Токен сессии неизвестен или истёк | renew_session |
 | device_unknown | 401 | createAgentSession | Устройства с этим deviceId нет | reenroll |
@@ -588,6 +598,11 @@ Check-in сравнивает `CheckIn.observedAt` со временем сер�
 | createEnrollmentKey | POST `{org}/enrollment-keys` | A | Секрет показывается один раз; не больше двух активных ключей | 201 EnrollmentKey |
 | listEnrollmentKeys | GET `{org}/enrollment-keys` | A | cursor, без секрета; число устройств по ключу | 200 EnrollmentKeySummaryPage |
 | revokeEnrollmentKey | POST `{org}/enrollment-keys/{keyId}/revoke` | A | Идемпотентно; сначала журнал безопасности | 204 |
+| createBackupUploadKey | POST `{org}/backup-upload-keys` | A | Секрет показывается один раз; не больше 20 активных ключей, обычно один на сервер с бэкапом | 201 BackupUploadKey |
+| listBackupUploadKeys | GET `{org}/backup-upload-keys` | A | cursor, без секрета; время последней загрузки и число заданий по ключу | 200 BackupUploadKeySummaryPage |
+| revokeBackupUploadKey | POST `{org}/backup-upload-keys/{keyId}/revoke` | A | Идемпотентно; сначала журнал безопасности; документ ключа больше не участвует в SYS-005/SYS-006 | 204 |
+| listBackupWorkloads | GET `{org}/backup-workloads` | A, T, R | Задания из последних документов активных ключей и последний restore-тест по каждому; не оценка | 200 BackupWorkloadList |
+| createBackupRestoreTest | POST `{org}/backup-restore-tests` | A, T | testedAt не в будущем; запись неизменяема; последняя по заданию — источник restore-полей SYS-006, если их не сообщает источник бэкапа | 201 BackupRestoreTest |
 | listPendingRegistrations | GET `/api/v1/pending-registrations` | A | Только ожидающие заявки за последние 24 часа; до 100 | 200 PendingRegistrationList |
 | approvePendingRegistration | POST `{org}/pending-registrations/{requestId}/approve` | A | `verificationCode` из read-only вывода Atera сверяется на сервере с ключом заявки; полный код в списке портала не раскрывается; аудит; одно решение | 204 |
 | getDeviceCheckReview | GET `{org}/devices/{deviceId}/check-review` | A, T, R | Полная принятая agent projection, текущие timestamps, отдельные vendor/Atera источники | 200 DeviceCheckReview |

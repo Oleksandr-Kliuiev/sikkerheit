@@ -186,6 +186,7 @@ public static class OrganizationExports
             await OrganizationLifecycle.ExportAsync(scope, TableAsync, ct);
             await TenantConnections.ExportAsync(scope, TableAsync, ct);
             await AssessmentData.ExportAsync(scope, TableAsync, ct);
+            await BackupUploads.ExportAsync(scope, TableAsync, ct);
             await AgentData.ExportAsync(scope, TableAsync, ct);
             await ExternalData.ExportAsync(scope, TableAsync, ct);
             await ReportService.ExportAsync(scope, TableAsync, ct);

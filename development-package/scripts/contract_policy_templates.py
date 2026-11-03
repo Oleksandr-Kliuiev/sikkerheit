@@ -17,7 +17,7 @@ PROTECTED = {'M365-002': ['privilegedRoleTemplateIds'], 'M365-006': ['allowedPer
              'WIN-003': ['approvedProviders', 'defenderApproved'], 'WIN-005': ['approvedFirewallProviders'],
              'WIN-008': ['allowedDomainRids', 'allowedSids'], 'M365-009': ['expectedEntraDeviceIds'],
              'WIN-016': ['catalog']}
-PROTECTED.update({'SYS-005': ['expectedWorkloadIds'], 'SYS-006': ['expectedWorkloadIds'],
+PROTECTED.update({'SYS-005': ['expectedWorkloadIds', 'declaredWorkloads'], 'SYS-006': ['expectedWorkloadIds'],
     'SYS-007': ['expectedMailboxIds', 'allowedForwardingMailboxIds'],
     'SYS-008': ['expectedMailboxIds', 'allowedSmtpMailboxIds'], 'SYS-009': ['expectedDomains'],
     'M365-011': ['allowedApplicationIds']})

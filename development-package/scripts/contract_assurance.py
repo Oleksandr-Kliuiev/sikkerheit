@@ -50,7 +50,10 @@ def parameters(obj, string, integer, boolean, array):
         'SYS-004': obj({'maxSnapshotAgeHours': age(), 'requireIntune': b(False), 'requireDefender': b(False)}),
         'SYS-005': obj({'maxSnapshotAgeHours': age(), 'expectedWorkloadIds': ids(),
             'maxBackupAgeHours': integer(1, maximum=8760, default=48),
-            'minimumRetentionDays': integer(1, maximum=36500, default=30), 'requireImmutable': b(False)}),
+            'minimumRetentionDays': integer(1, maximum=36500, default=30), 'requireImmutable': b(False),
+            # Event logs carry no retention: the technician declares it per workload; source values win.
+            'declaredWorkloads': array(obj({'id': string(120, pattern=r'^[A-Za-z0-9_.:-]+$'),
+                'retentionDays': integer(0, maximum=36500), 'immutable': {'type': ['boolean', 'null']}}), 2000, default=[])}),
         'SYS-006': obj({'maxSnapshotAgeHours': age(), 'expectedWorkloadIds': ids(),
             'maxRestoreTestAgeDays': integer(1, maximum=3650, default=90)}),
         'SYS-007': obj({'maxSnapshotAgeHours': age(), 'expectedMailboxIds': ids(), 'allowedForwardingMailboxIds': ids()}),

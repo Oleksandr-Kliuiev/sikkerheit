@@ -25,6 +25,9 @@ SECURITY = {
                                     'проверяет срок, статус устройства и организации по БД, без кэша.'},
 }
 
+from contract_backup_upload import SECURITY as _BACKUP_SECURITY  # noqa: E402
+SECURITY.update(_BACKUP_SECURITY)
+
 ERROR_DESCRIPTION = 'Problem с безопасным кодом из каталога Problem.code (05) и correlationId.'
 AGENT_SETS = {
     'createAgentChallenge': ['400', '413', '415', '422', '429', '503'],
@@ -491,6 +494,8 @@ def build_paths():
     paths = {}
     for part in (_organization_paths, _m365_paths, _finding_paths, _device_paths, _release_paths, _agent_paths, _template_paths):
         paths.update(part())
+    from contract_backup_upload import paths as backup_paths
+    paths.update(backup_paths(operation, ORG_PATH, AGENT_PATH, ORG, PAGE, pathparam, ADMIN_ROLES, READ_ROLES, WORK_ROLES))
     from contract_external_checks import paths as external_paths
     paths.update(external_paths(operation, ORG_PATH, ORG, PAGE, pathparam, IF_MATCH,
                                 READ_ROLES, ADMIN_ROLES, WORK_ROLES))

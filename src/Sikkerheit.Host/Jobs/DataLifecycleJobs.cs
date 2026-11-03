@@ -69,6 +69,7 @@ public static class OrganizationDeletion
         await OrganizationExports.DeleteOrganizationDataAsync(scope, ct);
         await ExternalData.DeleteOrganizationDataAsync(scope, ct);
         await AssessmentData.DeleteOrganizationDataAsync(scope, ct);
+        await BackupUploads.DeleteOrganizationDataAsync(scope, ct);
         await AgentData.DeleteOrganizationDataAsync(scope, ct);
         await TenantConnections.DeleteOrganizationDataAsync(scope, ct);
         await Idempotency.DeleteOrganizationDataAsync(scope, ct);

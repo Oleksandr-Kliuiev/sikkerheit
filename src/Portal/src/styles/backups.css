@@ -1,0 +1,74 @@
+/* Backups tab: on narrow screens the rows are cards, so each row's controls stay in view. */
+.backup-cards {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.backup-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.backup-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.backup-card-title {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.backup-card-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.backup-card-facts div { display: grid; gap: 4px; min-width: 0; }
+.backup-card-facts dt { color: var(--muted); font-size: 0.8125rem; }
+.backup-card-facts dd { margin: 0; }
+
+.backup-card-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.backup-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.backup-check input { width: 20px; height: 20px; margin: 0; flex: 0 0 auto; }
+
+.backup-choice {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.backup-choice legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
+
+/* Server and product on one line each, separated by a dot that never starts a line. */
+.backup-source { display: inline-flex; flex-wrap: wrap; gap: 0 8px; }
+.backup-source > span { white-space: nowrap; }
+.backup-source > span + span::before { content: "·"; margin-right: 8px; }

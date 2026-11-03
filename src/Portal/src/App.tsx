@@ -18,6 +18,7 @@ import { DashboardPage } from './pages/Dashboard';
 
 // Pages of the daily work load with the portal; settings, policy and admin pages load on their first visit.
 const AssessmentsTab = lazy(() => import('./pages/organization/AssessmentsTab').then((module) => ({ default: module.AssessmentsTab })));
+const BackupsTab = lazy(() => import('./pages/organization/BackupsTab').then((module) => ({ default: module.BackupsTab })));
 const DevicesTab = lazy(() => import('./pages/organization/DevicesTab').then((module) => ({ default: module.DevicesTab })));
 const PolicyTab = lazy(() => import('./pages/organization/PolicyTab').then((module) => ({ default: module.PolicyTab })));
 const ReportsTab = lazy(() => import('./pages/organization/ReportsTab').then((module) => ({ default: module.ReportsTab })));
@@ -70,6 +71,7 @@ export function App() {
             <Route path="findings" element={<FindingsTab />} />
             <Route path="assessments" element={<AssessmentsTab />} />
             <Route path="devices" element={<DevicesTab />} />
+            <Route path="backups" element={<BackupsTab />} />
             <Route path="password-audit" element={<PasswordAuditTab />} />
             <Route path="external-checks" element={<ExternalChecksTab />} />
             <Route path="quality" element={<CollectionQualityTab />} />

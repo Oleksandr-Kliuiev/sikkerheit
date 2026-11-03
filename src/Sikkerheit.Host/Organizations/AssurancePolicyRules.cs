@@ -12,7 +12,9 @@ internal static class AssurancePolicyRules
             var parameters = check.Value.GetProperty("parameters");
             foreach (var field in parameters.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.Array))
             {
-                var values = field.Value.EnumerateArray().Select(v => v.GetString()!).ToArray();
+                // declaredWorkloads holds objects: its identifiers are their ids.
+                var values = field.Value.EnumerateArray()
+                    .Select(v => v.ValueKind == JsonValueKind.Object ? v.GetProperty("id").GetString()! : v.GetString()!).ToArray();
                 if (values.Distinct(StringComparer.OrdinalIgnoreCase).Count() != values.Length)
                     invalid.Add(check.Name + "." + field.Name + " has ambiguous duplicate identifiers");
                 if ((field.Name.Contains("Mailbox", StringComparison.Ordinal) || field.Name == "allowedApplicationIds")

@@ -46,8 +46,9 @@ public static class OrganizationAssuranceInputs
         return document.RootElement.Clone();
     }
 
+    /// <param name="declaredWorkloads">SYS-005 declaredWorkloads of the current policy: retention for uploaded workloads.</param>
     public static async Task<Dictionary<string, JsonObject?>> LoadAsync(DbScope scope, AssuranceCustomerOptions options,
-        ContractSchemas schemas, DateTimeOffset now, CancellationToken ct)
+        ContractSchemas schemas, DateTimeOffset now, CancellationToken ct, JsonElement? declaredWorkloads = null)
     {
         var result = Enumerable.Range(4, 6).ToDictionary(n => $"SYS-{n:000}", _ => (JsonObject?)null);
         foreach (var (path, part) in new[] { (options.BackupSnapshotFile ?? options.SnapshotFile, "backup"),
@@ -66,6 +67,12 @@ public static class OrganizationAssuranceInputs
                     && snapshot.GetProperty("mail").GetProperty("tenantId").GetGuid() == tenant)
                     foreach (var id in new[] { "SYS-007", "SYS-008", "SYS-009" }) result[id] = JsonNode.Parse(snapshot.GetProperty("mail").GetRawText())!.AsObject();
             }
+        }
+        // Without a configured backup file, the last uploaded documents of the active keys are the source (05).
+        if ((options.BackupSnapshotFile ?? options.SnapshotFile) is null
+            && await BackupUploads.EvidenceAsync(scope, declaredWorkloads, ct) is { } uploaded)
+        {
+            foreach (var id in new[] { "SYS-005", "SYS-006" }) result[id] = JsonNode.Parse(uploaded.ToJsonString())!.AsObject();
         }
         if (options.AteraInventoryFile is { } inventory)
             result["SYS-004"] = await CoverageAsync(scope, await ReadAsync(inventory, ct), options, now, ct);

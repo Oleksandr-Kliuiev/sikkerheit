@@ -93,7 +93,7 @@ public sealed class AssuranceTemplateTests
             ["M365-002"] = ["privilegedRoleTemplateIds"], ["M365-006"] = ["allowedPermissionGrantPolicies"],
             ["WIN-003"] = ["approvedProviders", "defenderApproved"], ["WIN-005"] = ["approvedFirewallProviders"],
             ["WIN-008"] = ["allowedDomainRids", "allowedSids"], ["WIN-016"] = ["catalog"], ["M365-009"] = ["expectedEntraDeviceIds"],
-            ["M365-011"] = ["allowedApplicationIds"], ["SYS-005"] = ["expectedWorkloadIds"], ["SYS-006"] = ["expectedWorkloadIds"],
+            ["M365-011"] = ["allowedApplicationIds"], ["SYS-005"] = ["expectedWorkloadIds", "declaredWorkloads"], ["SYS-006"] = ["expectedWorkloadIds"],
             ["SYS-007"] = ["expectedMailboxIds", "allowedForwardingMailboxIds"], ["SYS-008"] = ["expectedMailboxIds", "allowedSmtpMailboxIds"], ["SYS-009"] = ["expectedDomains"],
         };
         foreach (var member in schema.GetProperty("properties").GetProperty("checks").GetProperty("properties").EnumerateObject())

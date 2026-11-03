@@ -199,7 +199,7 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, v
   const className = ['dialog', wide ? 'dialog-wide' : '', variant === 'drawer' ? 'dialog-drawer' : '', closing ? 'dialog-closing' : '']
     .filter(Boolean).join(' ');
   return (
-    <dialog ref={ref} className={className} aria-labelledby={titleId} onClose={onClose}
+    <dialog ref={ref} className={className} aria-labelledby={open ? titleId : undefined} onClose={onClose}
       onCancel={(event) => {
         event.preventDefault();
         requestClose();

@@ -166,6 +166,7 @@ PROBLEM_CODES = [
     ('identity_conflict', 409, 'identity_stop'),
     ('organization_inactive', 403, 'suspend_until_active'),
     ('enrollment_key_invalid', 401, 'await_enrollment_key'),
+    ('upload_key_invalid', 401, '—'),
     ('challenge_invalid', 401, 'new_challenge'),
     ('session_invalid', 401, 'renew_session'),
     ('device_unknown', 401, 'reenroll'),
@@ -260,7 +261,7 @@ QUERY_VALIDATED_OPERATIONS = ['getFindingWeeklySummary', 'listReportsAcrossOrgan
 DOWNLOAD_OPERATIONS = ['downloadReport', 'printReport', 'downloadOrganizationExport']
 # Restrictive security actions written to the append-only security log before commit (04, 06).
 # organization.cancel_deletion is permissive, but it is logged too: replay must not execute a cancelled deletion.
-SECURITY_LOG_ACTIONS = ['device.revoke', 'enrollment_key.revoke', 'organization.disable',
+SECURITY_LOG_ACTIONS = ['device.revoke', 'enrollment_key.revoke', 'backup_upload_key.revoke', 'organization.disable',
                         'organization.schedule_deletion', 'organization.cancel_deletion', 'organization.delete',
                         'm365.disconnect']
 # Classes of members of the local Administrators group (03 «Правило WIN-008»).

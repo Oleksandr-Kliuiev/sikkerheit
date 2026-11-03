@@ -585,7 +585,8 @@
         "expectedWorkloadIds": [],
         "maxBackupAgeHours": 48,
         "minimumRetentionDays": 30,
-        "requireImmutable": false
+        "requireImmutable": false,
+        "declaredWorkloads": []
       },
       "notApplicableEditionIds": []
     },

@@ -4796,6 +4796,148 @@
         "reasonCode": "partial_data"
       },
       "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-301",
+      "rule": "Неизвестный или отозванный ключ загрузки, как и ключ неактивной организации, не принимает документ.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "uploadBackupEvidence с отозванным sikb_-ключом.",
+      "expectedError": {
+        "http": 401,
+        "code": "upload_key_invalid"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-302",
+      "rule": "Документ другой организации не принимается ключом этой организации.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "Ключ организации A, organizationId=B в теле.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-303",
+      "rule": "Ключ загрузки хранится только как SHA-256 и не заменяет ключ регистрации: enrollAgent его не принимает.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Ключ загрузки доказательств бэкапа"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "enrollAgent с Authorization: Enrollment sikb_….",
+      "expectedError": {
+        "http": 401,
+        "code": "enrollment_key_invalid"
+      },
+      "acceptance": "AT-12"
+    },
+    {
+      "id": "INV-304",
+      "rule": "Документ с более ранним observedAt, чем сохранённый для ключа, не заменяет более новый.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "Повтор вчерашнего документа после сегодняшнего.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-305",
+      "rule": "Документ отозванного ключа не участвует в SYS-005/SYS-006.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Ключ отозван, его последний документ остался в таблице.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-306",
+      "rule": "Заявленный техником срок хранения дополняет только пустое значение источника; без него журнал не даёт pass.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "Задание из журнала с retentionDays=null без declaredWorkloads.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-307",
+      "rule": "Загруженные документы хранятся в области организации под FORCE RLS, экспортируются и удаляются с организацией.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P1",
+      "enforcement": "db_rls",
+      "negativeExample": "Документ организации A виден в области B.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-308",
+      "rule": "Restore-тест с testedAt в будущем не записывается и не подтверждает восстановление.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "createBackupRestoreTest с testedAt через сутки.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-309",
+      "rule": "Более новый неудачный restore-тест перекрывает прежний успешный: SYS-006 даёт fail.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "success 1 марта, failed 2 марта по тому же заданию.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "fail"
+      },
+      "acceptance": "AT-05"
     }
   ]
 }

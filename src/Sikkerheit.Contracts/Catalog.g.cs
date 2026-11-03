@@ -136,7 +136,7 @@ public static partial class Catalog
     public static readonly IReadOnlyList<string> CrossOrganizationOperations = ["listOrganizations", "createOrganization", "listFindingsAcrossOrganizations", "listStaff", "listPolicyTemplates", "createPolicyTemplate", "getPolicyTemplate", "listPolicyTemplateRevisions", "createPolicyTemplateRevision", "previewPolicyTemplate", "getCurrentStaff", "listWindowsReleases", "importWindowsReleases", "verifyWindowsReleaseMonth", "createPatchBranchAttestation", "revokePatchBranchAttestation", "listPatchBranchAttestations", "getFindingWeeklySummary", "listReportsAcrossOrganizations", "listPendingRegistrations"];
     public static readonly IReadOnlyList<string> LifecycleActions = ["disable", "enable", "schedule_deletion", "cancel_deletion"];
     public static readonly IReadOnlyList<string> RetentionPurgeOrder = ["risk_decision", "finding_event", "assessment", "finding", "observation", "collection_run", "scan_batch", "scan_request", "atera_inventory_run", "external_run", "external_budget", "subject", "device_presence", "device", "revoked_installation"];
-    public static readonly IReadOnlyList<string> SecurityLogActions = ["device.revoke", "enrollment_key.revoke", "organization.disable", "organization.schedule_deletion", "organization.cancel_deletion", "organization.delete", "m365.disconnect"];
+    public static readonly IReadOnlyList<string> SecurityLogActions = ["device.revoke", "enrollment_key.revoke", "backup_upload_key.revoke", "organization.disable", "organization.schedule_deletion", "organization.cancel_deletion", "organization.delete", "m365.disconnect"];
     public static readonly IReadOnlyList<string> AlwaysInformational = ["WIN-011", "WIN-015", "SYS-001", "MAC-006", "MAC-007", "MAC-008", "MAC-010", "LIN-003", "LIN-004", "LIN-005", "LIN-006", "LIN-009", "LIN-010", "LIN-011", "LIN-012"];
     public static readonly IReadOnlyList<string> OsFamilies = ["home_pro", "enterprise_education", "ltsc", "iot_ltsc"];
     public static readonly IReadOnlyList<string> ReleaseKinds = ["security_monthly", "security_oob", "nonsecurity_oob", "preview", "hotpatch"];
@@ -171,6 +171,7 @@ public static partial class Catalog
         ["identity_conflict"] = new("identity_conflict", 409, "identity_stop"),
         ["organization_inactive"] = new("organization_inactive", 403, "suspend_until_active"),
         ["enrollment_key_invalid"] = new("enrollment_key_invalid", 401, "await_enrollment_key"),
+        ["upload_key_invalid"] = new("upload_key_invalid", 401, "—"),
         ["challenge_invalid"] = new("challenge_invalid", 401, "new_challenge"),
         ["session_invalid"] = new("session_invalid", 401, "renew_session"),
         ["device_unknown"] = new("device_unknown", 401, "reenroll"),
@@ -214,6 +215,7 @@ public static class ProblemCodes
     public const string IdentityConflict = "identity_conflict";
     public const string OrganizationInactive = "organization_inactive";
     public const string EnrollmentKeyInvalid = "enrollment_key_invalid";
+    public const string UploadKeyInvalid = "upload_key_invalid";
     public const string ChallengeInvalid = "challenge_invalid";
     public const string SessionInvalid = "session_invalid";
     public const string DeviceUnknown = "device_unknown";

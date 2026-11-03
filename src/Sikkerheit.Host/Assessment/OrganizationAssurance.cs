@@ -64,7 +64,7 @@ public static class OrganizationAssurance
     }
 }
 
-public sealed class OrganizationAssuranceWorker(DbScopes scopes, AssuranceOptions options, ContractSchemas schemas,
+public sealed partial class OrganizationAssuranceWorker(DbScopes scopes, AssuranceOptions options, ContractSchemas schemas,
     TimeProvider clock, ILogger<OrganizationAssuranceWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -83,14 +83,17 @@ public sealed class OrganizationAssuranceWorker(DbScopes scopes, AssuranceOption
         if (!options.Enabled) return;
         if (options.Customers.Count > 200 || options.Customers.Values.Where(c => c.AteraCustomerId is not null)
             .GroupBy(c => c.AteraCustomerId).Any(g => g.Count() != 1)) throw new InvalidOperationException("Assurance customer mappings must be unique");
-        foreach (var (org, customer) in options.Customers)
+        var uploads = await BackupUploads.OrganizationsAsync(scopes, ct);
+        var organizations = options.Customers.Keys.Concat(uploads.Where(o => !options.Customers.ContainsKey(o))).ToList();
+        foreach (var org in organizations)
         {
+            var customer = options.Customers.GetValueOrDefault(org) ?? new AssuranceCustomerOptions();
             await using var scope = await scopes.OrganizationAsync(org, ct);
             if (await OrganizationLifecycle.FindAsync(scope, forUpdate: true, ct) is not { Status: "active" }) continue;
             var policy = await Policies.CurrentAsync(scope, ct);
             if (policy is null) continue;
             Dictionary<string, JsonObject?> facts;
-            try { facts = await OrganizationAssuranceInputs.LoadAsync(scope, customer, schemas, clock.GetUtcNow(), ct); }
+            try { facts = await OrganizationAssuranceInputs.LoadAsync(scope, customer, schemas, clock.GetUtcNow(), ct, Declared(policy)); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
                 or JsonException or FormatException or KeyNotFoundException)
             {
@@ -100,5 +103,14 @@ public sealed class OrganizationAssuranceWorker(DbScopes scopes, AssuranceOption
             await OrganizationAssurance.WriteAsync(scope, policy, facts, schemas, clock.GetUtcNow(), "source_change", ct);
             await scope.CommitAsync(ct);
         }
+    }
+
+    /// <summary>SYS-005 declaredWorkloads of the policy, if the check is in it.</summary>
+    private static JsonElement? Declared(PolicyRevision policy)
+    {
+        using var document = JsonDocument.Parse(policy.Configuration);
+        return document.RootElement.GetProperty("checks").TryGetProperty("SYS-005", out var check)
+            && check.TryGetProperty("parameters", out var parameters) && parameters.TryGetProperty("declaredWorkloads", out var declared)
+            ? declared.Clone() : null;
     }
 }

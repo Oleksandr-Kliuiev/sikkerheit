@@ -39,7 +39,7 @@ export function useMe() {
 }
 
 /** All pages of a cursor list; the service caps a page at 100 records. */
-async function all<T>(path: string, maxPages = 20): Promise<T[]> {
+export async function all<T>(path: string, maxPages = 20): Promise<T[]> {
   const items: T[] = [];
   let cursor: string | null = null;
   for (let pageNo = 0; pageNo < maxPages; pageNo++) {

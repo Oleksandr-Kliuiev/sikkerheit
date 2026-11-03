@@ -1063,6 +1063,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/backup-workloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Задания бэкапа из загруженных документов */
+        get: operations["listBackupWorkloads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/backup-restore-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Запись restore-теста техником
+         * @description testedAt не позже текущего времени и не раньше 3650 суток. Последняя запись по заданию — источник lastRestoreTestAt/lastRestoreTestResult для SYS-006, если источник бэкапа их не сообщает. Запись не меняется и не удаляется, кроме удаления данных организации.
+         */
+        post: operations["createBackupRestoreTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/backup-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Загрузка результатов заданий бэкапа ключом организации
+         * @description Тело больше 262144 байт — 413. Неизвестный, отозванный ключ или ключ неактивной организации — 401 upload_key_invalid; organizationId другой организации — 422 validation_failed. Сохраняется последний документ ключа; SYS-005/SYS-006 читают объединение последних документов активных ключей (05, «Загрузка доказательств бэкапа»).
+         */
+        post: operations["uploadBackupEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/backup-upload-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ключи загрузки без секрета */
+        get: operations["listBackupUploadKeys"];
+        put?: never;
+        /**
+         * Ключ загрузки доказательств бэкапа
+         * @description Не больше 20 активных ключей; обычно один на сервер с бэкапом.
+         */
+        post: operations["createBackupUploadKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/backup-upload-keys/{keyId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Отзыв ключа загрузки
+         * @description Документ отозванного ключа перестаёт участвовать в SYS-005/SYS-006 со следующего цикла.
+         */
+        post: operations["revokeBackupUploadKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/external-checks/schedules": {
         parameters: {
             query?: never;
@@ -1470,7 +1568,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "invalid_json" | "unsupported_media_type" | "payload_too_large" | "schema_violation" | "unsupported_schema_version" | "unexpected_subject" | "duplicate_observation" | "unknown_policy_version" | "batch_too_old" | "batch_time_inconsistent" | "agent_version_unsupported" | "idempotency_conflict" | "sequence_conflict" | "identity_conflict" | "organization_inactive" | "enrollment_key_invalid" | "challenge_invalid" | "session_invalid" | "device_unknown" | "device_revoked" | "rate_limited" | "temporarily_unavailable" | "session_required" | "csrf_failed" | "forbidden" | "not_found" | "invalid_cursor" | "revision_mismatch" | "if_match_required" | "workflow_transition_forbidden" | "lifecycle_transition_forbidden" | "connection_state_conflict" | "tenant_conflict" | "consent_not_granted" | "resource_not_ready" | "validation_failed" | "policy_inputs_missing";
+            code: "invalid_json" | "unsupported_media_type" | "payload_too_large" | "schema_violation" | "unsupported_schema_version" | "unexpected_subject" | "duplicate_observation" | "unknown_policy_version" | "batch_too_old" | "batch_time_inconsistent" | "agent_version_unsupported" | "idempotency_conflict" | "sequence_conflict" | "identity_conflict" | "organization_inactive" | "enrollment_key_invalid" | "upload_key_invalid" | "challenge_invalid" | "session_invalid" | "device_unknown" | "device_revoked" | "rate_limited" | "temporarily_unavailable" | "session_required" | "csrf_failed" | "forbidden" | "not_found" | "invalid_cursor" | "revision_mismatch" | "if_match_required" | "workflow_transition_forbidden" | "lifecycle_transition_forbidden" | "connection_state_conflict" | "tenant_conflict" | "consent_not_granted" | "resource_not_ready" | "validation_failed" | "policy_inputs_missing";
             correlationId: string;
             detail?: string;
             instance?: string;
@@ -3307,7 +3405,8 @@ export interface components {
                  *         "expectedWorkloadIds": [],
                  *         "maxBackupAgeHours": 48,
                  *         "minimumRetentionDays": 30,
-                 *         "requireImmutable": false
+                 *         "requireImmutable": false,
+                 *         "declaredWorkloads": []
                  *       },
                  *       "notApplicableEditionIds": []
                  *     }
@@ -3331,6 +3430,12 @@ export interface components {
                         minimumRetentionDays: number;
                         /** @default false */
                         requireImmutable: boolean;
+                        /** @default [] */
+                        declaredWorkloads: {
+                            id: string;
+                            retentionDays: number;
+                            immutable: boolean | null;
+                        }[];
                     };
                     /** @default [] */
                     notApplicableEditionIds: string[];
@@ -7350,7 +7455,7 @@ export interface components {
             after: components["schemas"]["PolicyConfiguration"] | null;
             previewToken: string | null;
             /** @enum {string|null} */
-            problemCode: "invalid_json" | "unsupported_media_type" | "payload_too_large" | "schema_violation" | "unsupported_schema_version" | "unexpected_subject" | "duplicate_observation" | "unknown_policy_version" | "batch_too_old" | "batch_time_inconsistent" | "agent_version_unsupported" | "idempotency_conflict" | "sequence_conflict" | "identity_conflict" | "organization_inactive" | "enrollment_key_invalid" | "challenge_invalid" | "session_invalid" | "device_unknown" | "device_revoked" | "rate_limited" | "temporarily_unavailable" | "session_required" | "csrf_failed" | "forbidden" | "not_found" | "invalid_cursor" | "revision_mismatch" | "if_match_required" | "workflow_transition_forbidden" | "lifecycle_transition_forbidden" | "connection_state_conflict" | "tenant_conflict" | "consent_not_granted" | "resource_not_ready" | "validation_failed" | "policy_inputs_missing" | null;
+            problemCode: "invalid_json" | "unsupported_media_type" | "payload_too_large" | "schema_violation" | "unsupported_schema_version" | "unexpected_subject" | "duplicate_observation" | "unknown_policy_version" | "batch_too_old" | "batch_time_inconsistent" | "agent_version_unsupported" | "idempotency_conflict" | "sequence_conflict" | "identity_conflict" | "organization_inactive" | "enrollment_key_invalid" | "upload_key_invalid" | "challenge_invalid" | "session_invalid" | "device_unknown" | "device_revoked" | "rate_limited" | "temporarily_unavailable" | "session_required" | "csrf_failed" | "forbidden" | "not_found" | "invalid_cursor" | "revision_mismatch" | "if_match_required" | "workflow_transition_forbidden" | "lifecycle_transition_forbidden" | "connection_state_conflict" | "tenant_conflict" | "consent_not_granted" | "resource_not_ready" | "validation_failed" | "policy_inputs_missing" | null;
         };
         PolicyTemplatePreview: {
             /** Format: uuid */
@@ -9273,6 +9378,111 @@ export interface components {
                 reasonCode: "permission_denied" | "timeout" | "network_error" | "tool_error";
                 facts: null;
             })[];
+        };
+        BackupEvidenceWorkload: {
+            id: string;
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            /** Format: date-time */
+            lastAttemptAt: string | null;
+            /** @enum {string} */
+            lastAttemptStatus: "success" | "failed" | "running" | "unknown";
+            retentionDays: number | null;
+            immutable: boolean | null;
+            /** Format: date-time */
+            lastRestoreTestAt: string | null;
+            /** @enum {string} */
+            lastRestoreTestResult: "success" | "failed" | "unknown";
+        };
+        /** @description Результаты заданий бэкапа одного источника (tools/assurance/Collect-BackupEvidence.ps1 или адаптер провайдера). organizationId должен совпасть с организацией ключа. Пути, имена файлов, пользователей и тексты событий не передаются. */
+        BackupEvidenceDocument: {
+            /** @constant */
+            schemaVersion: "backup-evidence-v1";
+            /** Format: uuid */
+            organizationId: string;
+            provider: string;
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            workloads: components["schemas"]["BackupEvidenceWorkload"][];
+        };
+        BackupUploadKeyCreate: {
+            label: string;
+        };
+        BackupUploadKey: {
+            /** Format: uuid */
+            id: string;
+            /** @description Секрет; показывается один раз, хранится только SHA-256. */
+            uploadKey: string;
+            label: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BackupUploadKeySummary: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            keyPrefix: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            lastObservedAt: string | null;
+            workloads: number;
+        };
+        BackupUploadKeySummaryPage: {
+            items: components["schemas"]["BackupUploadKeySummary"][];
+            nextCursor: string | null;
+        };
+        /** @description Задание из последнего документа активного ключа загрузки; restore-тест — последний записанный техником для этого задания. Не оценка: SYS-005/SYS-006 учитывают ещё ожидаемые задания и сроки. */
+        BackupWorkload: {
+            id: string;
+            /** Format: uuid */
+            keyId: string;
+            keyLabel: string;
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            /** Format: date-time */
+            lastAttemptAt: string | null;
+            /** @enum {string} */
+            lastAttemptStatus: "success" | "failed" | "running" | "unknown";
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            /** Format: date-time */
+            lastRestoreTestAt: string | null;
+            /** @enum {string} */
+            lastRestoreTestResult: "success" | "failed" | "unknown";
+        };
+        BackupWorkloadList: {
+            items: components["schemas"]["BackupWorkload"][];
+        };
+        BackupRestoreTestCreate: {
+            workloadIds: string[];
+            /** Format: date-time */
+            testedAt: string;
+            /** @enum {string} */
+            result: "success" | "failed";
+            note: string | null;
+        };
+        BackupRestoreTest: {
+            /** Format: uuid */
+            id: string;
+            workloadIds: string[];
+            /** Format: date-time */
+            testedAt: string;
+            /** @enum {string} */
+            result: "success" | "failed";
+            note: string | null;
+            /** Format: uuid */
+            recordedBy: string;
+            /** Format: date-time */
+            recordedAt: string;
         };
     };
     responses: never;
@@ -16232,6 +16442,614 @@ export interface operations {
             };
             /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listBackupWorkloads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupWorkloadList"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createBackupRestoreTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupRestoreTestCreate"];
+            };
+        };
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRestoreTest"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    uploadBackupEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupEvidenceDocument"];
+            };
+        };
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listBackupUploadKeys: {
+        parameters: {
+            query?: {
+                /** @description Непрозрачный cursor, связанный с запросом и фильтром; иначе 400 invalid_cursor. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupUploadKeySummaryPage"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createBackupUploadKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupUploadKeyCreate"];
+            };
+        };
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupUploadKey"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revokeBackupUploadKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

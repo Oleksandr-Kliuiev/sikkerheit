@@ -65,7 +65,7 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
     public const string AppliedAction = "restore.replay_applied";
     public static readonly TimeSpan ReplayMargin = TimeSpan.FromMinutes(5);
 
-    private static readonly string[] AgentActions = ["device.revoke", "enrollment_key.revoke"];
+    private static readonly string[] AgentActions = ["device.revoke", "enrollment_key.revoke", "backup_upload_key.revoke"];
 
     private static readonly string[] LifecycleActions =
         ["organization.disable", "organization.schedule_deletion", "organization.cancel_deletion", "organization.delete"];
@@ -175,6 +175,7 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
             "organization.cancel_deletion" => OrganizationLifecycle.ReplayCancelDeletion(organization),
             "device.revoke" => await AgentReplay.RevokeDeviceAsync(scope, record, run.Now, ct),
             "enrollment_key.revoke" => await AgentReplay.RevokeKeyAsync(scope, record, ct),
+            "backup_upload_key.revoke" => await BackupUploads.ReplayRevokeAsync(scope, record, ct),
             _ => await TenantConnections.DisconnectAsync(scope, run.Now, ct),
         };
         if (!applied)
@@ -391,12 +392,15 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
                 problems.Add($"organization {organizationId} still has an open Microsoft 365 connection after m365.disconnect");
             }
         }
-        foreach (var record in records.Where(r => r.Action is "device.revoke" or "enrollment_key.revoke" && organizations.ContainsKey(r.OrganizationId)))
+        foreach (var record in records.Where(r => AgentActions.Contains(r.Action) && organizations.ContainsKey(r.OrganizationId)))
         {
             await using var scope = await scopes.OrganizationAsync(record.OrganizationId, ct);
-            var satisfied = record.Action == "device.revoke"
-                ? await AgentReplay.InstallationRevokedAsync(scope, record, ct)
-                : await AgentReplay.KeyRevokedAsync(scope, record, ct);
+            var satisfied = record.Action switch
+            {
+                "device.revoke" => await AgentReplay.InstallationRevokedAsync(scope, record, ct),
+                "backup_upload_key.revoke" => await BackupUploads.RevokedAsync(scope, record, ct),
+                _ => await AgentReplay.KeyRevokedAsync(scope, record, ct),
+            };
             if (!satisfied)
             {
                 problems.Add($"{record.Action} {record.Id} of organization {record.OrganizationId} is not in effect after the restore");

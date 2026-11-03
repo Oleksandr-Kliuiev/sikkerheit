@@ -17,7 +17,8 @@ SAFE_TEXT_SAMPLE = 'Ærlig Vern æøå®'
 AGENT_PREFIX = '/api/v1/agent/'
 AGENT_HOST = 'https://agent.example.invalid'
 BOOTSTRAP = {'createAgentChallenge': [{}], 'enrollAgent': [{'EnrollmentKey': []}],
-             'requestPendingRegistration': [{}], 'claimPendingRegistration': [{}], 'createAgentSession': [{}]}
+             'requestPendingRegistration': [{}], 'claimPendingRegistration': [{}], 'createAgentSession': [{}],
+             'uploadBackupEvidence': [{'BackupUploadKey': []}]}
 STANDALONE = ['observation', 'batch', 'graph_observation', 'graph_collection']
 
 
@@ -386,6 +387,8 @@ def _check_security(report, path, method, op, schemes):
             report.check('CsrfToken' in alternative, 'contract', f'{name}: mutation without CsrfToken')
         if 'EnrollmentKey' in alternative:
             report.check(name == 'enrollAgent', 'contract', f'{name}: EnrollmentKey outside enrollAgent')
+        if 'BackupUploadKey' in alternative:
+            report.check(name == 'uploadBackupEvidence', 'contract', f'{name}: BackupUploadKey outside uploadBackupEvidence')
     if path.startswith(AGENT_PREFIX):
         expected = BOOTSTRAP.get(name, [{'AgentSession': []}])
         report.check(op['security'] == expected, 'contract', f'{name}: agent security')

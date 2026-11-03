@@ -192,7 +192,8 @@
       "catalog"
     ],
     "SYS-005": [
-      "expectedWorkloadIds"
+      "expectedWorkloadIds",
+      "declaredWorkloads"
     ],
     "SYS-006": [
       "expectedWorkloadIds"
@@ -1000,7 +1001,38 @@
           "minimum": 1,
           "maximum": 36500
         },
-        "requireImmutable": {}
+        "requireImmutable": {},
+        "declaredWorkloads": {
+          "maxItems": 2000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9_.:-]+$"
+              },
+              "retentionDays": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 36500
+              },
+              "immutable": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "retentionDays",
+              "immutable"
+            ]
+          }
+        }
       }
     },
     "SYS-006": {
