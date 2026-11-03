@@ -1161,6 +1161,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ревизии клиента */
+        get: operations["listRevisions"];
+        put?: never;
+        /**
+         * Новый черновик ревизии
+         * @description Номер N-ГГГГ: порядковый в году окончания периода в timezone организации. Рекомендации прошлых ревизий в статусах open и in_progress переносятся в черновик.
+         */
+        post: operations["createRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/revisions/{revisionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ревизия с показателями
+         * @description У черновика показатели считаются на periodEnd при каждом чтении; у финальной ревизии — сохранённые при финализации.
+         */
+        get: operations["getRevision"];
+        /**
+         * Сохранить черновик ревизии
+         * @description Финальная ревизия не меняется: 409 workflow_transition_forbidden.
+         */
+        put: operations["updateRevision"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/revisions/{revisionId}/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Финализация ревизии
+         * @description Считает и сохраняет показатели на periodEnd и делает ревизию неизменяемой; periodEnd не позже текущего времени. Числа хранятся, пока клиент на обслуживании, и удаляются только с данными организации.
+         */
+        post: operations["finalizeRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/revisions/{revisionId}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Отчёт ревизии для печати
+         * @description Финальная ревизия — только из снимка, сохранённого при финализации; черновик — из текущих данных с пометкой «utkast». Каждое чтение пишет revision.download. Та же CSP и изоляция, что у printReport.
+         */
+        get: operations["printRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/external-checks/schedules": {
         parameters: {
             query?: never;
@@ -9484,6 +9569,127 @@ export interface components {
             /** Format: date-time */
             recordedAt: string;
         };
+        RevisionChecklistItem: {
+            /** @enum {string} */
+            key: "network" | "wifi" | "nas" | "ups" | "servers" | "vpn" | "ad_review" | "m365_review" | "restore_test" | "response_plan" | "segmentation" | "server_room" | "m365_backup";
+            /** @enum {string} */
+            status: "ok" | "attention" | "not_checked" | "not_applicable";
+            note: string | null;
+        };
+        RevisionDevice: {
+            /** @enum {string} */
+            kind: "switch" | "router" | "firewall" | "wifi" | "nas" | "ups" | "server" | "vpn" | "other";
+            name: string;
+            model: string | null;
+            version: string | null;
+            /** @enum {string} */
+            action: "checked" | "updated" | "not_updated" | "not_possible";
+            note: string | null;
+        };
+        RevisionRecommendation: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            /** @enum {string} */
+            status: "open" | "in_progress" | "done" | "dropped";
+            /** Format: uuid */
+            createdInRevisionId: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        RevisionRecommendationInput: {
+            /** Format: uuid */
+            id: string | null;
+            text: string;
+            /** @enum {string} */
+            status: "open" | "in_progress" | "done" | "dropped";
+        };
+        /** @description Пары проверки на конец периода: pass, fail и unknown (нет свежих или полных данных) отдельно. unknown никогда не входит в pass. manual — число прошлой ревизии, внесённое техником. */
+        RevisionMetric: {
+            /** @enum {string} */
+            checkId: "SYS-003" | "SYS-002" | "WIN-002" | "WIN-003" | "WIN-008" | "M365-001" | "M365-003" | "M365-007" | "DNS-002" | "SYS-004" | "SYS-005" | "SYS-006";
+            pass: number;
+            fail: number;
+            unknown: number;
+            manual: boolean;
+        };
+        RevisionMetricInput: {
+            /** @enum {string} */
+            checkId: "SYS-003" | "SYS-002" | "WIN-002" | "WIN-003" | "WIN-008" | "M365-001" | "M365-003" | "M365-007" | "DNS-002" | "SYS-004" | "SYS-005" | "SYS-006";
+            pass: number;
+            fail: number;
+            unknown: number;
+        };
+        RevisionPerformer: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+        };
+        /** @description periodStart обязателен только для первой ревизии клиента; у следующих он равен концу прошлой финальной ревизии и задаётся сервером (иначе 422). Одновременно — один черновик (иначе 409). */
+        RevisionCreate: {
+            /** Format: date-time */
+            periodStart: string | null;
+            /** Format: date-time */
+            periodEnd: string;
+            performerIds: string[];
+        };
+        /** @description Полная замена черновика. Каждая открытая рекомендация организации должна прийти со своим id, иначе 422: рекомендация не исчезает молча. previousMetrics принимаются только для первой ревизии. Показатели этой ревизии считает сервер. */
+        RevisionUpdate: {
+            /** Format: date-time */
+            periodEnd: string;
+            performerIds: string[];
+            work: string[];
+            checklist: components["schemas"]["RevisionChecklistItem"][];
+            devices: components["schemas"]["RevisionDevice"][];
+            recommendations: components["schemas"]["RevisionRecommendationInput"][];
+            previousMetrics: components["schemas"]["RevisionMetricInput"][];
+        };
+        Revision: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** @enum {string} */
+            state: "draft" | "final";
+            /** Format: date-time */
+            periodStart: string;
+            /** Format: date-time */
+            periodEnd: string;
+            performerIds: string[];
+            work: string[];
+            checklist: components["schemas"]["RevisionChecklistItem"][];
+            devices: components["schemas"]["RevisionDevice"][];
+            performers: components["schemas"]["RevisionPerformer"][];
+            recommendations: components["schemas"]["RevisionRecommendation"][];
+            metrics: components["schemas"]["RevisionMetric"][];
+            previousMetrics: components["schemas"]["RevisionMetric"][];
+            previousNumber: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: date-time */
+            finalizedAt: string | null;
+            /** Format: uuid */
+            finalizedBy: string | null;
+            revision: number;
+        };
+        RevisionSummary: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** @enum {string} */
+            state: "draft" | "final";
+            /** Format: date-time */
+            periodStart: string;
+            /** Format: date-time */
+            periodEnd: string;
+            /** Format: date-time */
+            finalizedAt: string | null;
+        };
+        RevisionSummaryPage: {
+            items: components["schemas"]["RevisionSummary"][];
+            nextCursor: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -17050,6 +17256,652 @@ export interface operations {
             };
             /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listRevisions: {
+        parameters: {
+            query?: {
+                /** @description Непрозрачный cursor, связанный с запросом и фильтром; иначе 400 invalid_cursor. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionSummaryPage"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevisionCreate"];
+            };
+        };
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    /** @description Текущая ревизия в кавычках. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateRevision: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Текущая ревизия в кавычках. Устаревшая: 412 revision_mismatch; отсутствует: 428 if_match_required. */
+                "If-Match": string;
+            };
+            path: {
+                organizationId: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevisionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    /** @description Текущая ревизия в кавычках. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    finalizeRevision: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Текущая ревизия в кавычках. Устаревшая: 412 revision_mismatch; отсутствует: 428 if_match_required. */
+                "If-Match": string;
+            };
+            path: {
+                organizationId: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    /** @description Текущая ревизия в кавычках. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    printRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Приватная выдача после проверки организации и роли. */
+            200: {
+                headers: {
+                    /** @description inline; filename="revision-<revisionId>.html" */
+                    "Content-Disposition"?: string;
+                    /** @description Отдельная CSP документа; только same-origin печать, без скриптов/форм/внешних ресурсов. */
+                    "Content-Security-Policy"?: "sandbox allow-same-origin allow-modals; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+                    /** @description Встраивание только своим порталом. */
+                    "X-Frame-Options"?: "SAMEORIGIN";
+                    /** @description Не передавать адрес отчёта. */
+                    "Referrer-Policy"?: "no-referrer";
+                    /** @description Запрет MIME sniffing. */
+                    "X-Content-Type-Options"?: "nosniff";
+                    /** @description Без кэширования. */
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

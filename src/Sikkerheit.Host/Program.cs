@@ -300,6 +300,7 @@ PolicyTemplateApplications.Map(app);
 ConnectionEndpoints.Map(app);
 AgentEndpoints.Map(app);
 BackupUploads.Map(app);
+Revisions.Map(app);
 ReleaseCatalog.Map(app);
 PatchQualificationEndpoints.Map(app);
 Sikkerheit.Host.ExternalChecks.ExternalEndpoints.Map(app);

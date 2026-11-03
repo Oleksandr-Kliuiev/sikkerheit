@@ -9,6 +9,17 @@ export async function printReport(downloadHref: string) {
     throw new Error('Invalid report URL');
   }
   url.pathname = url.pathname.replace(/\/download$/, '/print');
+  await printFrame(url);
+}
+
+/** Print a revision of a customer (a draft live, a final one from its stored snapshot) through the same frame. */
+export async function printRevision(organizationId: string, revisionId: string) {
+  const uuid = /^[0-9a-f-]{36}$/i;
+  if (!uuid.test(organizationId) || !uuid.test(revisionId)) throw new Error('Invalid revision');
+  await printFrame(new URL(`/api/v1/organizations/${organizationId}/revisions/${revisionId}/print`, window.location.origin));
+}
+
+async function printFrame(url: URL) {
   const frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
   frame.setAttribute('aria-hidden', 'true');

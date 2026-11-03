@@ -4938,6 +4938,102 @@
         "result": "fail"
       },
       "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-310",
+      "rule": "Финальная ревизия неизменяема: сохранение черновика после финализации отклоняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "updateRevision финальной ревизии с актуальным If-Match.",
+      "expectedError": {
+        "http": 409,
+        "code": "workflow_transition_forbidden"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-311",
+      "rule": "Показатели ревизии считает сервер: клиент не передаёт их в черновике.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "schema",
+      "negativeExample": "RevisionUpdate с полем metrics.",
+      "expectedError": {
+        "http": 422,
+        "code": "schema_violation"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-312",
+      "rule": "Открытая рекомендация не исчезает молча: черновик без неё не сохраняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "updateRevision без рекомендации прошлой ревизии в статусе open.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-313",
+      "rule": "Следующая ревизия начинается в конце прошлой финальной; второй черновик не создаётся.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "createRevision с собственным periodStart после финальной ревизии.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-314",
+      "rule": "Пара без свежих, полных или вовсе без данных считается unknown, а не pass.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "ПК без наблюдения SYS-003 к periodEnd.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "missing_observation"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-315",
+      "rule": "Ревизии хранятся в области организации под FORCE RLS, экспортируются и удаляются только с организацией.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "db_rls",
+      "negativeExample": "Ревизия организации A видна в области B.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-01"
     }
   ]
 }

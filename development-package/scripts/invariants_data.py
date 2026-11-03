@@ -693,5 +693,5 @@ from importlib import import_module
 for module in ('invariants_mfa_expansion', 'invariants_pilot_expansion', 'invariants_linux',
                'invariants_portal_overview', 'invariants_report_delivery', 'invariants_monthly_report',
                'invariants_atera_inventory', 'invariants_external_checks', 'invariants_windows_hardening', 'invariants_service',
-               'invariants_backup_upload'):
+               'invariants_backup_upload', 'invariants_revision'):
     BLOCKS.extend(import_module(module).BLOCKS)

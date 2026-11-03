@@ -36,7 +36,7 @@ export function OrganizationLayout() {
   const narrow = useNarrow();
   const daily = ['overview', 'findings', 'devices', 'reports', 'policy'];
   const primary = narrow ? daily.slice(0, 3) : daily;
-  const secondary = [...(narrow ? daily.slice(3) : []), 'backups', 'assessments', 'quality', 'external-checks', 'password-audit',
+  const secondary = [...(narrow ? daily.slice(3) : []), 'revisions', 'backups', 'assessments', 'quality', 'external-checks', 'password-audit',
     ...(isAdmin ? ['settings'] : [])];
   const path = (tab: string) => (tab === 'overview' ? `/organizations/${id}` : `/organizations/${id}/${tab}`);
   const current = secondary.find((tab) => pathname === path(tab) || pathname.startsWith(`${path(tab)}/`));
@@ -102,7 +102,7 @@ export function OrganizationLayout() {
               {primary.map((tab) => (
                 <NavLink key={tab} to={path(tab)} end>{t(`tabs.${tab}`)}</NavLink>
               ))}
-              {current && <NavLink to={path(current)} end>{t(`tabs.${current}`)}</NavLink>}
+              {current && <NavLink to={path(current)}>{t(`tabs.${current}`)}</NavLink>}
             </div>
             {/* Closes when focus leaves it, so it never covers the control that gets focus next (WCAG 2.4.11). */}
             <details className="tab-more" ref={more} onBlur={(event) => {

@@ -1,0 +1,169 @@
+/* Revision tab and editor (docs/dev/revision-report-plan.md, stage 2): rows of fields that stack on narrow screens. */
+.revision-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.revision-row {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.revision-row:first-child { border-top: 0; }
+
+.revision-link,
+.revision-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.revision-back { justify-self: start; }
+
+@media (max-width: 600px) {
+  .revision-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .revision-period { grid-column: 1 / -1; grid-row: 2; }
+}
+
+.revision-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.revision-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 240px);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.revision-choice {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.revision-choice legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
+
+.revision-metrics,
+.revision-items {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.revision-items-wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
+.revision-metrics { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+
+.revision-metric,
+.revision-item {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.revision-metric-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.revision-bad { color: var(--bad); font-weight: 600; }
+.revision-warn { color: var(--warn); font-weight: 600; }
+.revision-item-title { overflow-wrap: anywhere; }
+
+.revision-item-grid,
+.revision-previous-grid,
+.revision-check-grid,
+.revision-recommendation-grid {
+  display: grid;
+  align-items: end;
+  gap: 12px 16px;
+}
+
+.revision-item-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.revision-previous-grid { grid-template-columns: repeat(3, minmax(0, 160px)); }
+.revision-check-grid { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); }
+.revision-recommendation-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 200px); max-width: 880px; }
+
+.revision-item-grid .field,
+.revision-previous-grid .field,
+.revision-check-grid .field,
+.revision-recommendation-grid .field,
+.revision-work-row .field { min-width: 0; margin: 0; }
+
+.revision-item-grid :is(input, select),
+.revision-previous-grid :is(input, select),
+.revision-check-grid :is(input, select),
+.revision-recommendation-grid :is(input, select),
+.revision-work-row input { width: 100%; max-width: none; }
+
+@media (max-width: 600px) {
+  .revision-previous-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .revision-check-grid,
+  .revision-recommendation-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.revision-work {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.revision-work-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.revision-work-row .button-link { min-height: 40px; }
+
+/* Save and complete stay in reach while the long form scrolls. */
+.revision-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.revision-bar-text { min-width: 0; flex: 1 1 200px; }
+.revision-bar-problem { color: var(--bad); font-weight: 600; }
+.revision-bar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.revision-bar > .message { flex-basis: 100%; }
+
+/* On a phone the bar stays above the fixed tab bar instead of sliding under it. */
+@media (max-width: 759px) {
+  .revision-bar { bottom: calc(66px + env(safe-area-inset-bottom) + 8px); }
+}

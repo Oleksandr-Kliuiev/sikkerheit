@@ -190,6 +190,7 @@ public static class OrganizationExports
             await AgentData.ExportAsync(scope, TableAsync, ct);
             await ExternalData.ExportAsync(scope, TableAsync, ct);
             await ReportService.ExportAsync(scope, TableAsync, ct);
+            await Revisions.ExportAsync(scope, TableAsync, ct);
             await AuditLog.ExportAsync(scope, TableAsync, ct);
             var ready = await ReportService.ReadyAsync(scope, ct);
             foreach (var report in ready)

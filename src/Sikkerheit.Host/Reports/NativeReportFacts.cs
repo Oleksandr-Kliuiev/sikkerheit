@@ -10,6 +10,7 @@ public static class NativeReportFacts
     {
         if (checkId.StartsWith("M365-", StringComparison.Ordinal)) return CloudReportFacts.Read(checkId, evidence, language);
         if (checkId.StartsWith("LIN-", StringComparison.Ordinal)) return LinuxReportFacts.Read(checkId, evidence, language);
+        if (checkId is "SYS-005" or "SYS-006") return BackupReportFacts.Read(checkId, evidence, language);
         if (checkId.StartsWith("DNS-", StringComparison.Ordinal)) return DomainReportFacts.Read(checkId, evidence, language, legacyLabels);
         if (Assessment.ServiceControls.IsControl(checkId)) return ServiceReportFacts.Read(checkId, evidence, language);
         if (!checkId.StartsWith("WIN-", StringComparison.Ordinal) && !checkId.StartsWith("MAC-", StringComparison.Ordinal)) return [];

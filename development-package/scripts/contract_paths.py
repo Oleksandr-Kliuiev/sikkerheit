@@ -496,6 +496,17 @@ def build_paths():
         paths.update(part())
     from contract_backup_upload import paths as backup_paths
     paths.update(backup_paths(operation, ORG_PATH, AGENT_PATH, ORG, PAGE, pathparam, ADMIN_ROLES, READ_ROLES, WORK_ROLES))
+    from contract_revision import paths as revision_paths
+    paths.update(revision_paths(operation, ORG_PATH, ORG, PAGE, pathparam, IF_MATCH, _add_etag, READ_ROLES, WORK_ROLES))
+    print_report = paths[ORG_PATH + '/reports/{reportId}/print']['get']['responses']['200']['headers']
+    paths[ORG_PATH + '/revisions/{revisionId}/print'] = {'get': _download(
+        operation('printRevision', 'Отчёт ревизии для печати', 'P1', 'portal', 200, roles=READ_ROLES,
+                  parameters=ORG + [pathparam('revisionId')], description=(
+                      'Финальная ревизия — только из снимка, сохранённого при финализации; черновик — из текущих данных '
+                      'с пометкой «utkast». Каждое чтение пишет revision.download. Та же CSP и изоляция, что у printReport.')),
+        'text/html', {'type': 'string'},
+        {**print_report, 'Content-Disposition': header(string(200, pattern=r'^inline; filename="revision-[0-9a-fA-F-]{36}\.html"$'),
+                                                       'inline; filename="revision-<revisionId>.html"')})}
     from contract_external_checks import paths as external_paths
     paths.update(external_paths(operation, ORG_PATH, ORG, PAGE, pathparam, IF_MATCH,
                                 READ_ROLES, ADMIN_ROLES, WORK_ROLES))

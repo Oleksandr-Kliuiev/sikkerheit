@@ -30,7 +30,7 @@ public sealed partial class ModuleBoundaryTests
         ["backup_upload_key"] = "Assessment", ["backup_evidence_upload"] = "Assessment",
         ["backup_restore_test"] = "Assessment",
         ["atera_inventory_run"] = "Agents",
-        ["report"] = "Reports", ["teams_digest"] = "Reports",
+        ["report"] = "Reports", ["teams_digest"] = "Reports", ["revision"] = "Reports", ["revision_recommendation"] = "Reports",
         ["organization_export"] = "Exports",
         ["job"] = "Jobs", ["organization_tombstone"] = "Jobs",
         ["audit_event"] = "Operations", ["idempotency_record"] = "Operations",

@@ -339,6 +339,14 @@ Restore-тест записывает техник (`createBackupRestoreTest`, �
 
 В журналах Windows нет срока хранения и признака immutable. Их задаёт техник параметром SYS-005 `declaredWorkloads`; заявленное значение дополняет только пустое значение источника. Без заявления задание из журнала даёт unknown, а не pass.
 
+## Полугодовая ревизия
+
+Ревизия (`revision`) — черновик, затем неизменяемая финальная запись; таблицы `revision` и `revision_recommendation` под FORCE RLS, экспортируются и удаляются только вместе с организацией (решение владельца 6: числа хранятся, пока клиент на обслуживании). Номер `N-ГГГГ` — порядковый в году окончания периода в timezone организации. Период следующей ревизии начинается в конце прошлой финальной; у первой начало задаёт техник. Одновременно у клиента один черновик.
+
+Показатели — пары проверок `METRIC_CHECKS` на конец периода из того же покрытия, что и недельный отчёт: pass, fail и unknown отдельно; unknown (нет свежих, полных или вовсе нет данных) никогда не входит в pass. Черновик считает их при каждом чтении, финализация сохраняет их вместе со снимком отчёта (`snapshot`: ревизия, имя, язык и timezone организации), и финальный отчёт строится только из снимка. Для первой ревизии техник может внести числа прошлой ревизии из прежней книги (`manual=true`).
+
+Рекомендации принадлежат организации и переходят в следующий черновик, пока они `open` или `in_progress`. Сохранение черновика без одной из них — 422: статус меняется только явно (`done`, `dropped`).
+
 ## Интеграция с Atera PSA
 
 Интеграция опциональна, по умолчанию отключена. Настройки сервера `AteraTickets` задают Enabled, LiveWritesApproved, ApiContractApproved, защищённый ApiKeyFile и явное отображение organizationId → CustomerId/TechnicianId/CheckIds. Один CustomerId не может обслуживать две организации. Поля enum и прочие обязательные поля CreateFields проверяются по текущему API Atera; клиентские CustomerID/TicketTitle/TechnicianContactID/FirstComment нельзя переопределить. Только включённый jobs worker запускает цикл раз в пять минут.
@@ -595,6 +603,12 @@ Check-in сравнивает `CheckIn.observedAt` со временем сер�
 | createReport | POST `{org}/reports` | A, T | Только завершённая неделя или календарный месяц; один отчёт на kind, период и язык: повтор возвращает существующий, `failed` ставит в генерацию заново, `ready` не меняет | 202 Report |
 | downloadReport | GET `{org}/reports/{reportId}/download` | A, T, R | Аудит каждого чтения; `format=html` (по умолчанию) или `csv`, иное — 422 `validation_failed` | 200 `text/html` или `text/csv` |
 | printReport | GET `{org}/reports/{reportId}/print` | A, T, R | Аудит каждого чтения; отдельный документ для печати исходного готового HTML, не генерация | 200 `text/html`, inline, собственная CSP |
+| listRevisions | GET `{org}/revisions` | A, T, R | cursor; черновик и финальные ревизии | 200 RevisionSummaryPage |
+| createRevision | POST `{org}/revisions` | A, T | Один черновик; periodStart только у первой ревизии; переносит открытые рекомендации | 201 Revision |
+| getRevision | GET `{org}/revisions/{revisionId}` | A, T, R | ETag; у черновика показатели на periodEnd, у финальной — сохранённые | 200 Revision |
+| updateRevision | PUT `{org}/revisions/{revisionId}` | A, T | If-Match; полная замена черновика; финальная — 409 | 200 Revision |
+| finalizeRevision | POST `{org}/revisions/{revisionId}/finalize` | A, T | If-Match; сохраняет показатели и делает ревизию неизменяемой | 200 Revision |
+| printRevision | GET `{org}/revisions/{revisionId}/print` | A, T, R | Аудит каждого чтения; финальная — из снимка финализации, черновик — с пометкой «utkast»; CSP как у printReport | 200 `text/html`, inline |
 | createEnrollmentKey | POST `{org}/enrollment-keys` | A | Секрет показывается один раз; не больше двух активных ключей | 201 EnrollmentKey |
 | listEnrollmentKeys | GET `{org}/enrollment-keys` | A | cursor, без секрета; число устройств по ключу | 200 EnrollmentKeySummaryPage |
 | revokeEnrollmentKey | POST `{org}/enrollment-keys/{keyId}/revoke` | A | Идемпотентно; сначала журнал безопасности | 204 |
