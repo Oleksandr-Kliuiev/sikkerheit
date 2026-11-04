@@ -227,7 +227,15 @@
     "d.missingMany.item": "{host} (siste data {date})",
     "d.missingMany.itemNever": "{host} (ingen data siden registreringen {date})",
     "open.none": "Ingen åpne problemer er registrert ved månedsslutt.",
-    "monthly.sinceAtLeastInline": "minst siden {date}"
+    "monthly.sinceAtLeastInline": "minst siden {date}",
+    "cov.backup": "Sikkerhetskopi",
+    "cov.backupDesc": "jobber med vellykket kopi innenfor fristen ved slutten av måneden",
+    "monthly.backupFailed": "{job}: problem, siste vellykkede kopi {date}",
+    "monthly.backupUnknown": "{job}: ikke målt, siste kjente kopi {date}",
+    "monthly.backupNever": "{job}: ingen vellykket kopi registrert",
+    "monthly.moreJobs": "og {n} jobber til",
+    "monthly.restoreTested": "Siste test av gjenoppretting: {date}",
+    "monthly.restoreNone": "Ingen test av gjenoppretting registrert."
   },
   "nn": {
     "chrome.draft": "Utkast til månadsrapport",
@@ -457,7 +465,15 @@
     "d.missingMany.item": "{host} (siste data {date})",
     "d.missingMany.itemNever": "{host} (ingen data sidan registreringa {date})",
     "open.none": "Ingen opne problem er registrerte ved slutten av månaden.",
-    "monthly.sinceAtLeastInline": "minst sidan {date}"
+    "monthly.sinceAtLeastInline": "minst sidan {date}",
+    "cov.backup": "Tryggingskopi",
+    "cov.backupDesc": "jobbar med vellukka kopi innanfor fristen ved slutten av månaden",
+    "monthly.backupFailed": "{job}: problem, siste vellukka kopi {date}",
+    "monthly.backupUnknown": "{job}: ikkje målt, siste kjende kopi {date}",
+    "monthly.backupNever": "{job}: ingen vellukka kopi registrert",
+    "monthly.moreJobs": "og {n} jobbar til",
+    "monthly.restoreTested": "Siste test av gjenoppretting: {date}",
+    "monthly.restoreNone": "Ingen test av gjenoppretting registrert."
   },
   "en": {
     "chrome.draft": "Monthly report draft",
@@ -687,6 +703,14 @@
     "d.missingMany.item": "{host} (last data {date})",
     "d.missingMany.itemNever": "{host} (no data since it was registered on {date})",
     "open.none": "No open issues are recorded at month end.",
-    "monthly.sinceAtLeastInline": "at least since {date}"
+    "monthly.sinceAtLeastInline": "at least since {date}",
+    "cov.backup": "Backups",
+    "cov.backupDesc": "jobs with a successful backup within the limit at the end of the month",
+    "monthly.backupFailed": "{job}: issue, last successful backup {date}",
+    "monthly.backupUnknown": "{job}: not measured, last known backup {date}",
+    "monthly.backupNever": "{job}: no successful backup recorded",
+    "monthly.moreJobs": "and {n} more jobs",
+    "monthly.restoreTested": "Last restore test: {date}",
+    "monthly.restoreNone": "No restore test recorded."
   }
 }

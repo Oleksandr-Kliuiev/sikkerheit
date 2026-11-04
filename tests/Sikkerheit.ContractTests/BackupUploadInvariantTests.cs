@@ -6,6 +6,7 @@ using Npgsql;
 using Sikkerheit.Contracts;
 using Sikkerheit.ContractTests.Invariants;
 using Sikkerheit.Host.Assessment;
+using Sikkerheit.Host.Reports;
 using Sikkerheit.IntegrationTests.Infrastructure;
 
 namespace Sikkerheit.ContractTests;
@@ -255,6 +256,21 @@ public sealed class BackupUploadWorkerFlowTests(PostgresFixture postgres)
             Microsoft.Extensions.Logging.Abstractions.NullLogger<OrganizationAssuranceWorker>.Instance);
         await worker.RunOnceAsync(ct);
         Assert.Equal("pass", (await host.AssessmentsAsync("SYS-005", "current"))[0].Result);
+        // The weekly snapshot (v8) carries the job with the same judgment and only its product, server and name.
+        await using (var db = await host.Scopes.OrganizationAsync(host.Org, ct))
+        {
+            var organization = await db.Db.Organizations.SingleAsync(ct);
+            var end = host.Clock.GetUtcNow().AddMinutes(1);
+            var snapshot = await ReportBuilder.BuildAsync(db, organization, new()
+            {
+                Id = Guid.NewGuid(), OrganizationId = host.Org, Kind = "weekly", Timezone = organization.Timezone,
+                Language = "nn", PeriodStart = end.AddDays(-7), PeriodEnd = end,
+            }, end, ct);
+            var job = Assert.Single(snapshot.Backups!.Jobs);
+            Assert.Equal(("Veeam B&R", "K3-HV01", "daily-vms", "ok", (int?)60), (job.Product, job.Server, job.Job, job.State, job.RetentionDays));
+            Assert.True(snapshot.Backups.Fresh);
+            Assert.Contains("1 av 1 jobbar i orden", ReportHtml.Render(snapshot), StringComparison.Ordinal);
+        }
 
         await host.Admin.PostAsync($"/api/v1/organizations/{host.Org}/backup-upload-keys/{keyId}/revoke", new { });
         host.Clock.Set(host.Clock.GetUtcNow().AddMinutes(1));

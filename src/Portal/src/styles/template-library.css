@@ -23,3 +23,23 @@
 
 .template-preview-list { max-height: 640px; overflow-y: auto; margin: 16px 0; scrollbar-gutter: stable; }
 @media (max-width: 520px) { .template-editor .dialog-footer .button { flex: 1 1 100%; } }
+
+/* SYS-010 list: name, publisher and severity in one row; stacked on narrow screens. */
+.unwanted-rules { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.unwanted-rules legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
+.unwanted-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.unwanted-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px 12px;
+}
+.unwanted-row .field { min-width: 0; margin: 0; }
+.unwanted-row :is(input, select) { width: 100%; }
+.unwanted-row .button-link { min-height: 40px; }
+.unwanted-invalid { color: var(--bad); }
+@media (max-width: 760px) {
+  .unwanted-row { grid-template-columns: minmax(0, 1fr); padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+  .unwanted-row .button-link { justify-self: start; }
+}
+.template-fields > .unwanted-rules { grid-column: 1 / -1; max-width: 880px; }

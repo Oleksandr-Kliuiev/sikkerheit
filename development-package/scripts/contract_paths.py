@@ -496,6 +496,8 @@ def build_paths():
         paths.update(part())
     from contract_backup_upload import paths as backup_paths
     paths.update(backup_paths(operation, ORG_PATH, AGENT_PATH, ORG, PAGE, pathparam, ADMIN_ROLES, READ_ROLES, WORK_ROLES))
+    from contract_directory import paths as directory_paths
+    paths.update(directory_paths(operation, ORG_PATH, AGENT_PATH, ORG, WORK_ROLES))
     from contract_revision import paths as revision_paths
     paths.update(revision_paths(operation, ORG_PATH, ORG, PAGE, pathparam, IF_MATCH, _add_etag, READ_ROLES, WORK_ROLES))
     print_report = paths[ORG_PATH + '/reports/{reportId}/print']['get']['responses']['200']['headers']

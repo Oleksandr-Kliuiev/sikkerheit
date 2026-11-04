@@ -28,7 +28,7 @@ public sealed partial class ModuleBoundaryTests
         ["finding_event"] = "Assessment", ["risk_decision"] = "Assessment",
         ["atera_ticket_delivery"] = "Assessment",
         ["backup_upload_key"] = "Assessment", ["backup_evidence_upload"] = "Assessment",
-        ["backup_restore_test"] = "Assessment",
+        ["backup_restore_test"] = "Assessment", ["directory_evidence_upload"] = "Assessment",
         ["atera_inventory_run"] = "Agents",
         ["report"] = "Reports", ["teams_digest"] = "Reports", ["revision"] = "Reports", ["revision_recommendation"] = "Reports",
         ["organization_export"] = "Exports",

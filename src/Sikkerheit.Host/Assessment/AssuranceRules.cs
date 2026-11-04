@@ -25,6 +25,7 @@ internal static class AssuranceRules
         return input.CheckId switch
         {
             "SYS-005" or "SYS-006" => Backups(input.CheckId, e, p, now),
+            "SYS-011" or "SYS-012" => DirectoryRules.Evaluate(input.CheckId, e, p, now),
             "SYS-007" or "SYS-008" => Mail(input.CheckId, e, p),
             "SYS-009" => Domains(e, p),
             "M365-011" or "M365-012" => Applications(input.CheckId, e, p, now),
@@ -32,7 +33,7 @@ internal static class AssuranceRules
         };
     }
 
-    private static bool Fresh(JsonElement e, JsonElement p, DateTimeOffset now) => e.GetProperty("complete").GetBoolean()
+    internal static bool Fresh(JsonElement e, JsonElement p, DateTimeOffset now) => e.GetProperty("complete").GetBoolean()
         && e.GetProperty("observedAt").ValueKind == JsonValueKind.String
         && e.GetProperty("observedAt").GetDateTimeOffset() <= now
         && now - e.GetProperty("observedAt").GetDateTimeOffset() <= TimeSpan.FromHours(p.GetProperty("maxSnapshotAgeHours").GetInt32());
@@ -77,38 +78,54 @@ internal static class AssuranceRules
         var failed = false; var unknown = false; var count = 0;
         foreach (var key in expected)
         {
-            var matches = rows.Where(r => r.GetProperty("id").GetString()!.Equals(key, StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (matches.Length == 0) { failed = true; count++; continue; }
-            var row = matches[0];
-            var field = id == "SYS-005" ? "lastSuccessAt" : "lastRestoreTestAt";
-            var at = row.GetProperty(field);
-            if (at.ValueKind != JsonValueKind.String) unknown = true;
-            else if (at.GetDateTimeOffset() > now) unknown = true;
-            else if (now - at.GetDateTimeOffset() > (id == "SYS-005"
-                ? TimeSpan.FromHours(p.GetProperty("maxBackupAgeHours").GetInt32())
-                : TimeSpan.FromDays(p.GetProperty("maxRestoreTestAgeDays").GetInt32()))) { failed = true; count++; }
-            if (id == "SYS-006")
-            {
-                var result = row.GetProperty("lastRestoreTestResult").GetString();
-                if (result == "failed") { failed = true; count++; }
-                else if (result != "success") unknown = true;
-                continue;
-            }
-            var attempt = row.GetProperty("lastAttemptAt");
-            if (attempt.ValueKind != JsonValueKind.String || attempt.GetDateTimeOffset() > now) unknown = true;
-            else if (row.GetProperty("lastAttemptStatus").GetString() == "failed"
-                && (at.ValueKind != JsonValueKind.String || attempt.GetDateTimeOffset() >= at.GetDateTimeOffset())) { failed = true; count++; }
-            else if (row.GetProperty("lastAttemptStatus").GetString() == "unknown") unknown = true;
-            var retention = row.GetProperty("retentionDays");
-            if (retention.ValueKind != JsonValueKind.Number) unknown = true;
-            else if (retention.GetInt32() < p.GetProperty("minimumRetentionDays").GetInt32()) { failed = true; count++; }
-            if (p.GetProperty("requireImmutable").GetBoolean())
-            {
-                if (Bool(row, "immutable") is false) { failed = true; count++; }
-                else if (Bool(row, "immutable") is null) unknown = true;
-            }
+            var job = BackupJob(id, rows.FirstOrDefault(r => r.GetProperty("id").GetString()!.Equals(key, StringComparison.OrdinalIgnoreCase)), p, now);
+            failed |= job.Failed; unknown |= job.Unknown; count += job.Count;
         }
         return Outcome(failed, unknown, count);
+    }
+
+    /// <summary>
+    /// The SYS-005/SYS-006 judgment of one expected job, shared with the report so its per-job lines never disagree with the
+    /// check: "fail", "unknown" (missing, future or partial facts) or "ok". Snapshot freshness is checked by the caller.
+    /// </summary>
+    internal static string BackupJobState(string id, JsonElement? row, JsonElement p, DateTimeOffset now)
+    {
+        var job = BackupJob(id, row is { ValueKind: JsonValueKind.Object } value ? value : default, p, now);
+        return job.Failed ? "fail" : job.Unknown ? "unknown" : "ok";
+    }
+
+    private static (bool Failed, bool Unknown, int Count) BackupJob(string id, JsonElement row, JsonElement p, DateTimeOffset now)
+    {
+        if (row.ValueKind != JsonValueKind.Object) return (true, false, 1);
+        var failed = false; var unknown = false; var count = 0;
+        var field = id == "SYS-005" ? "lastSuccessAt" : "lastRestoreTestAt";
+        var at = row.GetProperty(field);
+        if (at.ValueKind != JsonValueKind.String) unknown = true;
+        else if (at.GetDateTimeOffset() > now) unknown = true;
+        else if (now - at.GetDateTimeOffset() > (id == "SYS-005"
+            ? TimeSpan.FromHours(p.GetProperty("maxBackupAgeHours").GetInt32())
+            : TimeSpan.FromDays(p.GetProperty("maxRestoreTestAgeDays").GetInt32()))) { failed = true; count++; }
+        if (id == "SYS-006")
+        {
+            var result = row.GetProperty("lastRestoreTestResult").GetString();
+            if (result == "failed") { failed = true; count++; }
+            else if (result != "success") unknown = true;
+            return (failed, unknown, count);
+        }
+        var attempt = row.GetProperty("lastAttemptAt");
+        if (attempt.ValueKind != JsonValueKind.String || attempt.GetDateTimeOffset() > now) unknown = true;
+        else if (row.GetProperty("lastAttemptStatus").GetString() == "failed"
+            && (at.ValueKind != JsonValueKind.String || attempt.GetDateTimeOffset() >= at.GetDateTimeOffset())) { failed = true; count++; }
+        else if (row.GetProperty("lastAttemptStatus").GetString() == "unknown") unknown = true;
+        var retention = row.GetProperty("retentionDays");
+        if (retention.ValueKind != JsonValueKind.Number) unknown = true;
+        else if (retention.GetInt32() < p.GetProperty("minimumRetentionDays").GetInt32()) { failed = true; count++; }
+        if (p.GetProperty("requireImmutable").GetBoolean())
+        {
+            if (Bool(row, "immutable") is false) { failed = true; count++; }
+            else if (Bool(row, "immutable") is null) unknown = true;
+        }
+        return (failed, unknown, count);
     }
 
     private static RuleOutcome Mail(string id, JsonElement e, JsonElement p)

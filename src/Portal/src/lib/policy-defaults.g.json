@@ -567,6 +567,14 @@
       },
       "notApplicableEditionIds": []
     },
+    "SYS-010": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "rules": []
+      },
+      "notApplicableEditionIds": []
+    },
     "SYS-004": {
       "assessmentMode": "informational",
       "freshnessWindowHours": 72,
@@ -626,6 +634,26 @@
       "parameters": {
         "maxSnapshotAgeHours": 24,
         "expectedDomains": []
+      },
+      "notApplicableEditionIds": []
+    },
+    "SYS-011": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxSnapshotAgeHours": 48,
+        "inactiveDays": 90,
+        "includeComputers": true,
+        "maxStaleAccounts": 0
+      },
+      "notApplicableEditionIds": []
+    },
+    "SYS-012": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxSnapshotAgeHours": 48,
+        "maxDomainAdmins": 4
       },
       "notApplicableEditionIds": []
     },

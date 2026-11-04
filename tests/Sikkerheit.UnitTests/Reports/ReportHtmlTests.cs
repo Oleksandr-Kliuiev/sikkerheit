@@ -105,7 +105,7 @@ public sealed class ReportHtmlTests
         Assert.DoesNotContain("class=\"card good\"", html, StringComparison.Ordinal);
         Assert.Contains("sev-critical", html, StringComparison.Ordinal); // Earlier findings remain visible.
         Assert.Empty(ReportHtml.MissingTranslations(snapshot));
-        Assert.Equal(7, ReportSnapshot.CurrentVersion);
+        Assert.Equal(8, ReportSnapshot.CurrentVersion);
         var output = Environment.GetEnvironmentVariable("SIKKERHEIT_INFORMATIONAL_REPORT_ROOT");
         if (output is not null) File.WriteAllText(Path.Combine(output, "m365-" + language + ".html"), html);
     }

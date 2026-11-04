@@ -7,7 +7,7 @@ DEVICE_ACTIONS = ['checked', 'updated', 'not_updated', 'not_possible']
 RECOMMENDATION_STATES = ['open', 'in_progress', 'done', 'dropped']
 # Checks whose pass/fail/unknown counts at period end are kept with a final revision (decision 6).
 METRIC_CHECKS = ['SYS-003', 'SYS-002', 'WIN-002', 'WIN-003', 'WIN-008', 'M365-001', 'M365-003', 'M365-007', 'DNS-002',
-                 'SYS-004', 'SYS-005', 'SYS-006']
+                 'SYS-004', 'SYS-005', 'SYS-006', 'SYS-010']
 NUMBER = r'^[1-9][0-9]{0,2}-[0-9]{4}$'
 
 
@@ -42,12 +42,23 @@ def extend(schemas, obj, array, integer, string, enum, nullable, ref, time, uuid
         'description': 'Полная замена черновика. Каждая открытая рекомендация организации должна прийти со своим id, '
                        'иначе 422: рекомендация не исчезает молча. previousMetrics принимаются только для первой ревизии. '
                        'Показатели этой ревизии считает сервер.'}
+    schemas['RevisionBackups'] = {**obj({'total': count, 'ok': count, 'failed': count, 'unknown': count,
+                                         'lastRestoreTestAt': nullable(time)}),
+        'description': 'Задания бэкапа из expectedWorkloadIds SYS-005 на periodEnd с оценкой задания по правилу SYS-005 '
+                       '(как снимок отчёта v8); старые или неполные данные — unknown.'}
+    schemas['RevisionDirectory'] = {**obj({'observedAt': time, 'complete': boolean, 'inactiveDays': integer(30, maximum=365),
+                                           'users': count, 'staleUsers': count, 'computers': count, 'staleComputers': count,
+                                           'admins': count}),
+        'description': 'Количества из последних документов каталога AD (SYS-011/SYS-012), без имён. users и computers — '
+                       'включённые учётные записи.'}
     schemas['Revision'] = obj({
         'id': uuid, 'number': string(8, pattern=NUMBER), 'state': enum('draft', 'final'), 'periodStart': time, **common,
         'performers': array(ref('RevisionPerformer'), 10), 'recommendations': array(ref('RevisionRecommendation'), 200),
         'metrics': array(ref('RevisionMetric'), len(METRIC_CHECKS)),
         'previousMetrics': array(ref('RevisionMetric'), len(METRIC_CHECKS)),
         'previousNumber': nullable(string(8, pattern=NUMBER)),
+        'backups': {'oneOf': [ref('RevisionBackups'), {'type': 'null'}]},
+        'directory': {'oneOf': [ref('RevisionDirectory'), {'type': 'null'}]},
         'createdAt': time, 'createdBy': uuid, 'finalizedAt': nullable(time), 'finalizedBy': nullable(uuid),
         'revision': integer(1)})
     schemas['RevisionSummary'] = obj({'id': uuid, 'number': string(8, pattern=NUMBER), 'state': enum('draft', 'final'),

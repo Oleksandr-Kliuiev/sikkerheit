@@ -50,7 +50,7 @@ public static class OrganizationAssuranceInputs
     public static async Task<Dictionary<string, JsonObject?>> LoadAsync(DbScope scope, AssuranceCustomerOptions options,
         ContractSchemas schemas, DateTimeOffset now, CancellationToken ct, JsonElement? declaredWorkloads = null)
     {
-        var result = Enumerable.Range(4, 6).ToDictionary(n => $"SYS-{n:000}", _ => (JsonObject?)null);
+        var result = OrganizationAssurance.CheckIds.ToDictionary(id => id, _ => (JsonObject?)null);
         foreach (var (path, part) in new[] { (options.BackupSnapshotFile ?? options.SnapshotFile, "backup"),
                      (options.MailSnapshotFile ?? options.SnapshotFile, "mail") }.Where(item => item.Item1 is not null))
         {
@@ -73,6 +73,11 @@ public static class OrganizationAssuranceInputs
             && await BackupUploads.EvidenceAsync(scope, declaredWorkloads, ct) is { } uploaded)
         {
             foreach (var id in new[] { "SYS-005", "SYS-006" }) result[id] = JsonNode.Parse(uploaded.ToJsonString())!.AsObject();
+        }
+        // Active Directory documents of the active upload keys: kinds, states and dates without names (05 «Данные каталога AD»).
+        if (await DirectoryUploads.EvidenceAsync(scope, ct) is { } directory)
+        {
+            foreach (var id in new[] { "SYS-011", "SYS-012" }) result[id] = JsonNode.Parse(directory.ToJsonString())!.AsObject();
         }
         if (options.AteraInventoryFile is { } inventory)
             result["SYS-004"] = await CoverageAsync(scope, await ReadAsync(inventory, ct), options, now, ct);

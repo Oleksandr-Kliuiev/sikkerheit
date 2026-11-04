@@ -3,6 +3,7 @@ import metadata from '../../lib/policy-template-fields.g.json';
 import type { PolicyConfiguration } from '../../api/types';
 import { Field } from '../../components/ui';
 import { StringListInput } from '../../components/StringListInput';
+import { UnwantedSoftwareRules, type UnwantedRule } from '../../components/UnwantedSoftwareRules';
 import { useI18n } from '../../i18n/i18n';
 import { extractTemplateContent, templateCheckIds, type TemplateScope } from '../../lib/shared-policy-templates';
 
@@ -46,6 +47,7 @@ export function TemplateFields({ configuration, scope, onChange, only }: {
         ...(portable.checks as Record<string, { parameters: Record<string, unknown> }>)[id]!.parameters } as Record<string, unknown>).map(([name, value]) => {
         const label = t(labels[name] ? `policy.${labels[name]}` : `policy.param.${name}`);
         function set(next: unknown) { update((draft) => Object.assign(draft.checks[id]!.parameters, { [name]: next })); }
+        if (id === 'SYS-010' && name === 'rules') return <UnwantedSoftwareRules key={name} rules={value as UnwantedRule[]} onChange={set} />;
         if (typeof value === 'boolean') return <label className="check" key={name}><input type="checkbox" checked={value}
           onChange={(event) => set(event.target.checked)} />{label}</label>;
         if (Array.isArray(value) && name !== 'requiredProfiles') return <Field key={name} label={label}>

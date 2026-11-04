@@ -13,9 +13,12 @@ public sealed partial class MonthlyReportHtml
         var showPcs = pcs is null || pcs.Count > 0;
         var connected = _s.Connection.Status != "not_connected";
         var outside = ReportMonitoringData.NotMonitored(_s);
-        _html.Append("<div class=\"cover-grid covers-").Append((showPcs ? 1 : 0) + (connected ? 1 : 0) + 1).Append("\">");
+        var backups = _s.SnapshotVersion >= 8 && _s.Backups is { Jobs.Count: > 0 } watched ? watched : null;
+        _html.Append("<div class=\"cover-grid covers-").Append((showPcs ? 1 : 0) + (connected ? 1 : 0) + (backups is null ? 0 : 1) + 1)
+            .Append("\">");
         if (showPcs) PcTile(pcs, last);
         if (connected) CloudTile(last);
+        if (backups is not null) BackupTile(backups);
         _html.Append("<div class=\"cover\"><h3>").Append(E(T("cov.out"))).Append("</h3>");
         if (outside.Count > 0)
         {
@@ -73,6 +76,40 @@ public sealed partial class MonthlyReportHtml
         }
         _html.Append("</div>");
     }
+
+    /// <summary>v8: the jobs the client asked us to watch; a job with old or missing facts is named, never counted as in order.</summary>
+    private void BackupTile(ReportBackups backups)
+    {
+        _html.Append("<div class=\"cover\"><h3>").Append(E(T("cov.backup"))).Append("</h3><p class=\"cover-value\">").Append(backups.Ok)
+            .Append(" / ").Append(backups.Jobs.Count).Append("</p><p class=\"small\">").Append(E(T("cov.backupDesc"))).Append("</p>");
+        var attention = backups.Jobs.Where(j => j.State != "ok").ToArray();
+        if (attention.Length > 0)
+        {
+            _html.Append("<ul>");
+            foreach (var job in attention.Take(MaxNames))
+            {
+                var name = job.Server.Length > 0 ? job.Job + " (" + job.ServerText + ")" : job.Job;
+                _html.Append("<li>").Append(Icon(job.State == "fail" ? "critical" : "unknown")).Append("<span>").Append(E(job.LastSuccessAt is { } at
+                        ? T(job.State == "fail" ? "monthly.backupFailed" : "monthly.backupUnknown", ("job", name), ("date", Date(at)))
+                        : T("monthly.backupNever", ("job", name))))
+                    .Append("</span></li>");
+            }
+            _html.Append("</ul>");
+            if (attention.Length > MaxNames) Note(T("monthly.moreJobs", ("n", attention.Length - MaxNames)));
+        }
+        if (backups.Jobs.Any(j => j.RestoreState is not null))
+        {
+            var tested = backups.Jobs.Where(j => j.RestoreTestedAt is not null).Select(j => j.RestoreTestedAt!.Value).ToArray();
+            Note(tested.Length > 0 ? T("monthly.restoreTested", ("date", Date(tested.Max()))) : T("monthly.restoreNone"));
+        }
+        _html.Append("</div>");
+    }
+
+    private const string BackupCss = """
+        .cover-grid.covers-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        @media (max-width: 760px) { .cover-grid.covers-4 { grid-template-columns: minmax(0, 1fr); } }
+        @media print { .cover-grid.covers-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        """;
 
     private string Platform(string platform) =>
         ReportTexts.Has("platform." + platform) ? ReportTexts.Get("platform." + platform, _s.Language) : platform;

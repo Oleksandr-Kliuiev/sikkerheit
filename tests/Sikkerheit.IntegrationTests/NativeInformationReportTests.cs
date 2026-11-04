@@ -217,7 +217,7 @@ public sealed class NativeInformationReportTests(PostgresFixture postgres)
         await using (var scope = await host.Scopes.OrganizationAsync(host.Org, AgentHost.Ct))
         {
             var saved = await scope.Db.Observations.Where(o => o.Source == "server" && OrganizationAssurance.CheckIds.Contains(o.CheckId)).ToArrayAsync(AgentHost.Ct);
-            Assert.Equal(6, saved.Length);
+            Assert.Equal(OrganizationAssurance.CheckIds.Length, saved.Length);
             Assert.All(saved, o => { Assert.Equal("unavailable", o.CollectionStatus); Assert.Equal("partial_data", o.ReasonCode); Assert.Null(o.Evidence); });
         }
         var report = await ReportAsync(host);

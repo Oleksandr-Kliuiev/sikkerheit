@@ -18,7 +18,7 @@ AGENT_PREFIX = '/api/v1/agent/'
 AGENT_HOST = 'https://agent.example.invalid'
 BOOTSTRAP = {'createAgentChallenge': [{}], 'enrollAgent': [{'EnrollmentKey': []}],
              'requestPendingRegistration': [{}], 'claimPendingRegistration': [{}], 'createAgentSession': [{}],
-             'uploadBackupEvidence': [{'BackupUploadKey': []}]}
+             'uploadBackupEvidence': [{'BackupUploadKey': []}], 'uploadDirectoryEvidence': [{'BackupUploadKey': []}]}
 STANDALONE = ['observation', 'batch', 'graph_observation', 'graph_collection']
 
 
@@ -388,7 +388,8 @@ def _check_security(report, path, method, op, schemes):
         if 'EnrollmentKey' in alternative:
             report.check(name == 'enrollAgent', 'contract', f'{name}: EnrollmentKey outside enrollAgent')
         if 'BackupUploadKey' in alternative:
-            report.check(name == 'uploadBackupEvidence', 'contract', f'{name}: BackupUploadKey outside uploadBackupEvidence')
+            report.check(name in ('uploadBackupEvidence', 'uploadDirectoryEvidence'), 'contract',
+                         f'{name}: BackupUploadKey outside the upload operations')
     if path.startswith(AGENT_PREFIX):
         expected = BOOTSTRAP.get(name, [{'AgentSession': []}])
         report.check(op['security'] == expected, 'contract', f'{name}: agent security')

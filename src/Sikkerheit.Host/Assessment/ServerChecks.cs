@@ -10,7 +10,8 @@ using Sikkerheit.Host.Organizations;
 namespace Sikkerheit.Host.Assessment;
 
 /// <summary>
-/// The server checks of a device — SYS-001 (freshness of the full scan), SYS-002 (OS support) and SYS-003 (patch level) —
+/// The server checks of a device — SYS-001 (freshness of the full scan), SYS-002 (OS support), SYS-003 (patch level) and SYS-010
+/// (unwanted software) —
 /// as observations with source=server and their assessments (05 «Выбор текущего состояния», step 7). They are written
 /// with each batch that moves the projection, by patch_level_sweep as time passes and after a month of the catalog is
 /// put into effect.
@@ -24,16 +25,16 @@ public static class ServerChecks
     /// projection (even when the newest batch has it unavailable); null when there is none.
     /// </summary>
     public static async Task<Observation?> InventoryAsync(DbScope scope, Guid deviceId, JsonElement configuration, DateTimeOffset now,
-        CancellationToken ct)
+        CancellationToken ct, string checkId = "WIN-011")
     {
         var org = scope.OrganizationId!.Value;
-        var window = TimeSpan.FromHours(configuration.GetProperty("checks").GetProperty("WIN-011").GetProperty("freshnessWindowHours").GetInt32());
+        var window = TimeSpan.FromHours(configuration.GetProperty("checks").GetProperty(checkId).GetProperty("freshnessWindowHours").GetInt32());
         var batches = (await Devices.ProjectionBatchesAsync(scope, deviceId, InventoryBatches, ct)).ToList();
         if (batches.Count == 0)
         {
             return null;
         }
-        var rows = await scope.Db.Observations.AsNoTracking().Where(o => o.OrganizationId == org && o.CheckId == "WIN-011"
+        var rows = await scope.Db.Observations.AsNoTracking().Where(o => o.OrganizationId == org && o.CheckId == checkId
             && o.CollectionStatus == "collected" && o.ScanBatchId != null && batches.Contains(o.ScanBatchId.Value)
             && o.ObservedAt > now - window).ToListAsync(ct);
         return rows.OrderBy(o => batches.IndexOf(o.ScanBatchId!.Value)).FirstOrDefault();
@@ -83,6 +84,17 @@ public static class ServerChecks
             var qualification = await PatchQualificationStore.ReadAsync(scope, device.Id, ct);
             Write(scope, assessor, deviceSubject, "SYS-003", ServerRules.PatchLevel(evidence.RootElement, catalog, parameters, now, qualification),
                 inventory, now, checks, previous, onlyIfChanged, inventory.ObservedAt, policy.Version, deriveCause);
+        }
+
+        // SYS-010: the client list of unwanted programs against the fresh WIN-015 inventory (03 «Правило SYS-010»).
+        // Policy revisions written before SYS-010 existed have no configuration for it and are left as they are.
+        if (checks.TryGetProperty("SYS-010", out var unwanted))
+        {
+            var software = await InventoryAsync(scope, device.Id, configuration, now, ct, "WIN-015");
+            using var softwareEvidence = software?.Evidence is { } text ? JsonDocument.Parse(text) : null;
+            Write(scope, assessor, deviceSubject, "SYS-010",
+                UnwantedSoftwareRules.Evaluate(softwareEvidence?.RootElement, unwanted.GetProperty("parameters")),
+                software, now, checks, previous, onlyIfChanged, software?.ObservedAt ?? now, policy.Version, deriveCause);
         }
         await scope.Db.SaveChangesAsync(ct);
     }

@@ -24,6 +24,7 @@ function draft(overrides: Partial<Revision> = {}): Revision {
     metrics: [{ checkId: 'SYS-003', pass: 47, fail: 10, unknown: 7, manual: false }],
     previousMetrics: [{ checkId: 'SYS-003', pass: 40, fail: 18, unknown: 0, manual: true }],
     previousNumber: null, createdAt: '2026-11-01T10:00:00Z', createdBy: me, finalizedAt: null, finalizedBy: null, revision: 3,
+    backups: { total: 7, ok: 6, failed: 1, unknown: 0, lastRestoreTestAt: '2026-09-22T10:00:00Z' }, directory: null,
     ...overrides,
   };
 }
@@ -126,6 +127,7 @@ describe('Revisions', () => {
     expect(await screen.findByText('47 of 64 in order (73 %)')).toBeDefined();
     expect(screen.getByText('Not measured: 7')).toBeDefined();
     expect(screen.getByText('Last revision (spreadsheet): 69 %')).toBeDefined();
+    expect(screen.getByText(/6 of 7 jobs in order, 1 with issues, 0 not measured/)).toBeDefined();
     await userEvent.selectOptions(within(screen.getByText('Restore test').closest('li')!).getByLabelText('Status'), 'ok');
     await userEvent.click(screen.getByRole('button', { name: 'Add equipment' }));
     const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;

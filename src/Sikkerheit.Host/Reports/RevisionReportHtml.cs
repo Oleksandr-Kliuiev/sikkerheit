@@ -74,7 +74,9 @@ public static class RevisionReportHtml
         // Checked controls, with the share in order compared with the last revision.
         html.Append("<h2>").Append(E(T("checked"))).Append("</h2><p class=\"lead\">").Append(E(T("checkedLead"))).Append("</p>");
         // Every check measured now or at the last revision, in catalogue order; a check without pairs now is not measured.
-        var checks = Revisions.MetricChecks.Where(id => r.Metrics.Any(m => m.CheckId == id) || r.PreviousMetrics.Any(m => m.CheckId == id)).ToList();
+        // With per-job backup figures the organization-level SYS-005 row («1 av 1») would only repeat them less clearly.
+        var checks = Revisions.MetricChecks.Where(id => (r.Metrics.Any(m => m.CheckId == id) || r.PreviousMetrics.Any(m => m.CheckId == id))
+            && !(id == "SYS-005" && r.Backups is not null)).ToList();
         if (checks.Count == 0) html.Append("<p>").Append(E(T("none"))).Append("</p>");
         else
         {
@@ -109,6 +111,23 @@ public static class RevisionReportHtml
             }
             html.Append("</tbody></table><p class=\"note\">").Append(E(T("notMeasuredNote"))).Append("</p>");
             if (r.PreviousMetrics.Any(p => p.Manual)) html.Append("<p class=\"note\">").Append(E(T("manualNote"))).Append("</p>");
+        }
+
+        // Backups per job and Active Directory counts (no names: owner decision 3).
+        if (r.Backups is { } backups)
+        {
+            html.Append("<h3>").Append(E(T("backups"))).Append("</h3><p>").Append(E(T("backupsLine", ("ok", backups.Ok.ToString(culture)),
+                ("all", backups.Total.ToString(culture)), ("failed", backups.Failed.ToString(culture)), ("unknown", backups.Unknown.ToString(culture)))))
+                .Append(' ').Append(E(backups.LastRestoreTestAt is { } tested ? T("restoreTested", ("date", Date(tested))) : T("restoreNone"))).Append("</p>");
+        }
+        if (r.Directory is { } directory)
+        {
+            html.Append("<h3>").Append(E(T("directory"))).Append("</h3><p>").Append(E(T("directoryLine", ("users", directory.Users.ToString(culture)),
+                ("staleUsers", directory.StaleUsers.ToString(culture)), ("days", directory.InactiveDays.ToString(culture)),
+                ("computers", directory.Computers.ToString(culture)), ("staleComputers", directory.StaleComputers.ToString(culture)),
+                ("admins", directory.Admins.ToString(culture)))));
+            if (!directory.Complete) html.Append(' ').Append(E(T("directoryPartial")));
+            html.Append("</p>");
         }
 
         // Work carried out: the technician's lines, the checklist and the equipment.

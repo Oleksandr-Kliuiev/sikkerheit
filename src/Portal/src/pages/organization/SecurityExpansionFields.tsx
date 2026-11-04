@@ -8,7 +8,7 @@ import { formatDateTime } from '../../lib/format';
 import { validKevPreview } from '../../lib/software-catalog';
 import { TemplateFields } from '../policy-templates/TemplateFields';
 
-const windows = Array.from({ length: 11 }, (_, i) => `WIN-${String(i + 15).padStart(3, '0')}`);
+const windows = [...Array.from({ length: 11 }, (_, i) => `WIN-${String(i + 15).padStart(3, '0')}`), 'SYS-010'];
 const cloud = ['M365-008', 'M365-009', 'M365-010', 'M365-011', 'M365-012'];
 const defaults = generatedDefaults as PolicyConfiguration;
 type Catalog = NonNullable<PolicyConfiguration['checks']['WIN-016']>['parameters']['catalog'];

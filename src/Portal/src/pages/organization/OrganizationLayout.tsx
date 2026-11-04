@@ -28,7 +28,7 @@ export function OrganizationLayout() {
   const now = useNow();
   // Going back to the customers or the overview, this customer's card or tile takes the header's place.
   useEffect(() => rememberHeroCustomer(id), [id]);
-  const { isAdmin } = useAuth();
+  const { isAdmin, canWork } = useAuth();
   const { pathname } = useLocation();
   const more = useRef<HTMLDetailsElement>(null);
   // The daily work in the row; the rest one step away under «Mer» (on a phone also Rapporter and Policy, so nothing
@@ -36,7 +36,7 @@ export function OrganizationLayout() {
   const narrow = useNarrow();
   const daily = ['overview', 'findings', 'devices', 'reports', 'policy'];
   const primary = narrow ? daily.slice(0, 3) : daily;
-  const secondary = [...(narrow ? daily.slice(3) : []), 'revisions', 'backups', 'assessments', 'quality', 'external-checks', 'password-audit',
+  const secondary = [...(narrow ? daily.slice(3) : []), 'revisions', 'backups', ...(canWork ? ['directory'] : []), 'assessments', 'quality', 'external-checks', 'password-audit',
     ...(isAdmin ? ['settings'] : [])];
   const path = (tab: string) => (tab === 'overview' ? `/organizations/${id}` : `/organizations/${id}/${tab}`);
   const current = secondary.find((tab) => pathname === path(tab) || pathname.startsWith(`${path(tab)}/`));

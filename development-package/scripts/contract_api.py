@@ -38,6 +38,8 @@ def api_schemas(observation, batch):
     external_checks(schemas, obj, array, integer, string, enum, nullable, ref, TIME_UTC, UUID, BOOL)
     from contract_backup_upload import extend as backup_upload
     backup_upload(schemas, obj, array, integer, string, enum, nullable, ref, TIME_UTC, UUID, BOOL, safe_text)
+    from contract_directory import extend as directory
+    directory(schemas, obj, array, integer, string, enum, nullable, ref, TIME_UTC, UUID, BOOL, safe_text)
     from contract_revision import extend as revisions
     revisions(schemas, obj, array, integer, string, enum, nullable, ref, TIME_UTC, UUID, BOOL, safe_text)
     return schemas

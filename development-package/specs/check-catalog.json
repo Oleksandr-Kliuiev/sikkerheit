@@ -661,6 +661,86 @@
       }
     },
     {
+      "checkId": "SYS-010",
+      "name": "unwanted_software",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "device",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "complete": {
+            "type": "boolean"
+          },
+          "products": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "rules": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "publisher": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "machine",
+                    "loaded_user"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "warning",
+                    "critical"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "publisher",
+                "version",
+                "scope",
+                "severity"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "complete",
+          "products",
+          "rules",
+          "matches"
+        ]
+      }
+    },
+    {
       "checkId": "SYS-004",
       "name": "device_coverage",
       "phase": "P1",
@@ -1580,6 +1660,180 @@
           "mailboxes",
           "domains"
         ]
+      }
+    },
+    {
+      "checkId": "SYS-011",
+      "name": "stale_directory_accounts",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "organization",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "domains": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "computer"
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "lastLogonAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "createdAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "privileged": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind",
+                "enabled",
+                "lastLogonAt",
+                "createdAt",
+                "privileged"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 200000
+          }
+        },
+        "required": [
+          "observedAt",
+          "complete",
+          "domains",
+          "accounts"
+        ],
+        "description": "Без имён и идентификаторов: только вид, состояние и даты учётных записей (04, «Данные каталога AD»)."
+      }
+    },
+    {
+      "checkId": "SYS-012",
+      "name": "domain_admin_count",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "organization",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "domains": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "computer"
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "lastLogonAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "createdAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "privileged": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind",
+                "enabled",
+                "lastLogonAt",
+                "createdAt",
+                "privileged"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 200000
+          }
+        },
+        "required": [
+          "observedAt",
+          "complete",
+          "domains",
+          "accounts"
+        ],
+        "description": "Без имён и идентификаторов: только вид, состояние и даты учётных записей (04, «Данные каталога AD»)."
       }
     },
     {

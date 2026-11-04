@@ -61,7 +61,7 @@ public static class RuleEngine
                 "M365-006" => M365Rules.UserConsent(observation, check.GetProperty("parameters")),
                 "M365-007" => M365Rules.InactiveAccount(observation, configuration),
                 "M365-008" or "M365-009" or "M365-010" => CloudExtensionRules.Evaluate(observation, check.GetProperty("parameters")),
-                "M365-011" or "M365-012" or "SYS-004" or "SYS-005" or "SYS-006" or "SYS-007" or "SYS-008" or "SYS-009"
+                "M365-011" or "M365-012" or "SYS-004" or "SYS-005" or "SYS-006" or "SYS-007" or "SYS-008" or "SYS-009" or "SYS-011" or "SYS-012"
                     => AssuranceRules.Evaluate(observation, check.GetProperty("parameters")),
                 "DNS-001" or "DNS-002" or "DNS-003" or "DNS-004" or "DNS-005" => DomainRules.Evaluate(observation, check),
                 _ when ServiceControls.IsControl(checkId) => ServiceRules.Evaluate(observation, check),

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Npgsql;
 using NpgsqlTypes;
@@ -26,7 +27,11 @@ public sealed record RevisionDto(Guid Id, string Number, string State, DateTimeO
     IReadOnlyList<RevisionDeviceDto> Devices, IReadOnlyList<RevisionPerformerDto> Performers,
     IReadOnlyList<RevisionRecommendationDto> Recommendations, IReadOnlyList<RevisionMetricDto> Metrics,
     IReadOnlyList<RevisionMetricDto> PreviousMetrics, string? PreviousNumber, DateTimeOffset CreatedAt, Guid CreatedBy,
-    DateTimeOffset? FinalizedAt, Guid? FinalizedBy, int Revision);
+    DateTimeOffset? FinalizedAt, Guid? FinalizedBy, int Revision, RevisionBackupsDto? Backups = null, RevisionDirectoryDto? Directory = null);
+public sealed record RevisionBackupsDto(int Total, int Ok, int Failed, int Unknown, DateTimeOffset? LastRestoreTestAt);
+public sealed record RevisionDirectoryDto(DateTimeOffset ObservedAt, bool Complete, int InactiveDays, int Users, int StaleUsers, int Computers,
+    int StaleComputers, int Admins);
+public sealed record RevisionSummaries(RevisionBackupsDto? Backups, RevisionDirectoryDto? Directory);
 public sealed record RevisionSnapshot(RevisionDto Revision, string OrganizationName, string Language, string Timezone);
 public sealed record RevisionSummaryDto(Guid Id, string Number, string State, DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd,
     DateTimeOffset? FinalizedAt);
@@ -39,7 +44,7 @@ public static class Revisions
 {
     /// <summary>The checks whose pairs are counted (contract METRIC_CHECKS).</summary>
     public static readonly string[] MetricChecks =
-        ["SYS-003", "SYS-002", "WIN-002", "WIN-003", "WIN-008", "M365-001", "M365-003", "M365-007", "DNS-002", "SYS-004", "SYS-005", "SYS-006"];
+        ["SYS-003", "SYS-002", "WIN-002", "WIN-003", "WIN-008", "M365-001", "M365-003", "M365-007", "DNS-002", "SYS-004", "SYS-005", "SYS-006", "SYS-010"];
     private static readonly string[] OpenStates = ["open", "in_progress"];
 
     public static void Map(WebApplication app)
@@ -67,14 +72,14 @@ public static class Revisions
 
     private sealed record Row(Guid Id, int Year, int Seq, DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, string State,
         Guid[] PerformerIds, string? Performers, string Work, string Checklist, string Devices, string? Metrics, string ManualPrevious,
-        DateTimeOffset CreatedAt, Guid CreatedBy, DateTimeOffset? FinalizedAt, Guid? FinalizedBy, int Revision)
+        DateTimeOffset CreatedAt, Guid CreatedBy, DateTimeOffset? FinalizedAt, Guid? FinalizedBy, int Revision, string? Summaries)
     {
         public string Number => $"{Seq}-{Year}";
     }
 
     private const string Columns = """
         id, year, seq, period_start, period_end, state, performer_ids, performers::text, work::text, checklist::text, devices::text,
-        metrics::text, manual_previous_metrics::text, created_at, created_by, finalized_at, finalized_by, revision
+        metrics::text, manual_previous_metrics::text, created_at, created_by, finalized_at, finalized_by, revision, summaries::text
         """;
 
     private static async Task<List<Row>> RowsAsync(DbScope scope, string where, CancellationToken ct, params (string, object)[] values)
@@ -92,7 +97,7 @@ public static class Revisions
             rows.Add(new Row(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetFieldValue<DateTimeOffset>(3),
                 reader.GetFieldValue<DateTimeOffset>(4), reader.GetString(5), reader.GetFieldValue<Guid[]>(6), Text(7), reader.GetString(8),
                 reader.GetString(9), reader.GetString(10), Text(11), reader.GetString(12), reader.GetFieldValue<DateTimeOffset>(13),
-                reader.GetGuid(14), Time(15), reader.IsDBNull(16) ? null : reader.GetGuid(16), reader.GetInt32(17)));
+                reader.GetGuid(14), Time(15), reader.IsDBNull(16) ? null : reader.GetGuid(16), reader.GetInt32(17), Text(18)));
         }
         return rows;
     }
@@ -140,8 +145,11 @@ public static class Revisions
 
     private static async Task<RevisionDto> DtoAsync(DbScope scope, Row row, CancellationToken ct)
     {
-        var metrics = row.Metrics is { } stored ? Read<List<RevisionMetricDto>>(stored)
-            : Metrics(await Coverage.PeriodAsync(scope, scope.OrganizationId!.Value, row.PeriodStart, row.PeriodEnd, ct));
+        // A final revision keeps what it had; a draft counts again at the end of its period on every read.
+        CoverageResult? coverage = row.Metrics is null || row.Summaries is null
+            ? await Coverage.PeriodAsync(scope, scope.OrganizationId!.Value, row.PeriodStart, row.PeriodEnd, ct) : null;
+        var metrics = row.Metrics is { } stored ? Read<List<RevisionMetricDto>>(stored) : Metrics(coverage!);
+        var summaries = row.Summaries is { } kept ? Read<RevisionSummaries>(kept) : await SummariesAsync(scope, row.PeriodEnd, coverage!, ct);
         var previous = await PreviousAsync(scope, row.PeriodStart, ct);
         var previousMetrics = previous?.Metrics is { } earlier ? Read<List<RevisionMetricDto>>(earlier)
             : Read<List<RevisionMetricInputDto>>(row.ManualPrevious).Select(m => new RevisionMetricDto(m.CheckId, m.Pass, m.Fail, m.Unknown, true)).ToList();
@@ -151,7 +159,39 @@ public static class Revisions
         return new RevisionDto(row.Id, row.Number, row.State, row.PeriodStart, row.PeriodEnd, row.PerformerIds, Read<List<string>>(row.Work),
             Read<List<RevisionChecklistItemDto>>(row.Checklist), Read<List<RevisionDeviceDto>>(row.Devices), performers,
             await RecommendationsAsync(scope, row.Id, ct), metrics, previousMetrics, previous?.Number, row.CreatedAt, row.CreatedBy,
-            row.FinalizedAt, row.FinalizedBy, row.Revision);
+            row.FinalizedAt, row.FinalizedBy, row.Revision, summaries.Backups, summaries.Directory);
+    }
+
+    /// <summary>
+    /// The backup jobs (the same per-job judgment as the report snapshot v8) and the Active Directory counts without names
+    /// (SYS-011/SYS-012 inputs) at the end of the period; null where the client has no such source.
+    /// </summary>
+    private static async Task<RevisionSummaries> SummariesAsync(DbScope scope, DateTimeOffset end, CoverageResult coverage, CancellationToken ct)
+    {
+        var org = scope.OrganizationId!.Value;
+        var jobs = await ReportBackupData.ReadAsync(scope, org, end, coverage, ct);
+        var backups = jobs is { Jobs.Count: > 0 }
+            ? new RevisionBackupsDto(jobs.Jobs.Count, jobs.Ok, jobs.Failed, jobs.Unknown, jobs.Jobs.Max(j => j.RestoreTestedAt)) : null;
+        RevisionDirectoryDto? directory = null;
+        if (await Assessment.DirectoryUploads.EvidenceAsync(scope, ct) is { } evidence)
+        {
+            var (_, configuration) = await Policies.AtAsync(scope, org, end, ct);
+            using var policy = JsonDocument.Parse(configuration);
+            var days = policy.RootElement.GetProperty("checks").TryGetProperty("SYS-011", out var check)
+                ? check.GetProperty("parameters").GetProperty("inactiveDays").GetInt32() : 90;
+            var accounts = evidence["accounts"]!.AsArray().Select(a => new Assessment.DirectoryAccount(a!["kind"]!.GetValue<string>(),
+                a["enabled"]!.GetValue<bool>(), Time(a["lastLogonAt"]), Time(a["createdAt"]), a["privileged"]!.GetValue<bool>())).ToList();
+            var enabled = accounts.Where(a => a.Enabled).ToList();
+            directory = new RevisionDirectoryDto(DateTimeOffset.Parse(evidence["observedAt"]!.GetValue<string>(), CultureInfo.InvariantCulture),
+                evidence["complete"]!.GetValue<bool>(), days, enabled.Count(a => a.Kind == "user"),
+                enabled.Count(a => a.Kind == "user" && Assessment.DirectoryRules.Stale(a, days, end)), enabled.Count(a => a.Kind == "computer"),
+                enabled.Count(a => a.Kind == "computer" && Assessment.DirectoryRules.Stale(a, days, end)),
+                enabled.Count(a => a.Kind == "user" && a.Privileged));
+        }
+        return new RevisionSummaries(backups, directory);
+
+        static DateTimeOffset? Time(System.Text.Json.Nodes.JsonNode? value) =>
+            value is null ? null : DateTimeOffset.Parse(value.GetValue<string>(), CultureInfo.InvariantCulture);
     }
 
     private static IResult Answer(HttpContext http, RevisionDto dto, int status = StatusCodes.Status200OK)
@@ -302,9 +342,10 @@ public static class Revisions
         var snapshot = new RevisionSnapshot(final, organization.Name, organization.ReportLanguage, organization.Timezone);
         await ExecuteAsync(scope, """
             update revision set state = 'final', metrics = @metrics_json, performers = @performers_json, snapshot = @snapshot_json,
+                summaries = @summaries_json,
                 finalized_at = @now, finalized_by = @by, updated_at = @now, revision = revision + 1
             where organization_id = @org and id = @id
-            """, ct, ("metrics_json", Json(draft.Metrics)), ("performers_json", Json(draft.Performers)), ("snapshot_json", Json(snapshot)),
+            """, ct, ("metrics_json", Json(draft.Metrics)), ("summaries_json", Json(new RevisionSummaries(draft.Backups, draft.Directory))), ("performers_json", Json(draft.Performers)), ("snapshot_json", Json(snapshot)),
             ("now", now), ("by", actor.EntraUserId), ("org", organizationId), ("id", row.Id));
         AuditLog.Staff(scope, actor, "revision.finalize", "revision", row.Id.ToString(), http.TraceIdentifier);
         var dto = await DtoAsync(scope, await RequireAsync(scope, row.Id, false, ct), ct);

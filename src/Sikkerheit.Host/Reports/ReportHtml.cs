@@ -234,6 +234,7 @@ public sealed partial class ReportHtml
             _html.Append("<h2>Linux</h2>\n");
             InformationalChecks("LIN-");
         }
+        Backups();
         OtherSections();
     }
 

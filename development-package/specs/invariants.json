@@ -5034,6 +5034,167 @@
         "effect": "none"
       },
       "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-316",
+      "rule": "SYS-010 не даёт pass по неполному инвентарю без совпадений.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило SYS-010"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-015 complete=false, ни одна программа не совпала с правилом.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-317",
+      "rule": "SYS-010 без свежего инвентаря WIN-015 — unknown, а не pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило SYS-010"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "Последний collected WIN-015 старше окна свежести WIN-015.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "missing_observation"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-318",
+      "rule": "Найденная по списку программа даёт fail и при неполном инвентаре.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило SYS-010"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-015 complete=false, программа PokerStars совпала с правилом critical.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "fail"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-319",
+      "rule": "Assessed SYS-010 требует WIN-015 в activeCheckIds и хотя бы одно правило.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило SYS-010"
+      },
+      "phase": "P2",
+      "enforcement": "portal_api",
+      "negativeExample": "createPolicyRevision: SYS-010 assessed, rules=[].",
+      "expectedError": {
+        "http": 422,
+        "code": "policy_inputs_missing"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-320",
+      "rule": "Документ каталога AD другой организации не принимается ключом этой организации.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Данные каталога AD"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "Ключ организации A, organizationId=B в документе directory-evidence-v1.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-321",
+      "rule": "SYS-011 и SYS-012 не дают pass по неполному или старому документу каталога.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило SYS-011 и SYS-012"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "directory-evidence-v1 complete=false, ни одной устаревшей записи.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-322",
+      "rule": "Учётная запись, созданная позже inactiveDays и ещё без входа, не считается устаревшей.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило SYS-011 и SYS-012"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "Пользователь создан 10 суток назад, lastLogonAt=null, inactiveDays=90, maxStaleAccounts=0.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "pass"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-323",
+      "rule": "Имена учётных записей AD не видны роли Reader.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Данные каталога AD"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "listDirectoryAccounts от Reader.",
+      "expectedError": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-324",
+      "rule": "Evidence оценок SYS-011 и SYS-012 не содержит имён и идентификаторов учётных записей.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Данные каталога AD"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Документ с sAMAccountName и objectGUID прошёл цикл оценки.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-325",
+      "rule": "Документы каталога AD хранятся в области организации под FORCE RLS, экспортируются и удаляются с организацией.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Данные каталога AD"
+      },
+      "phase": "P1",
+      "enforcement": "db_rls",
+      "negativeExample": "Документ организации A виден в области B.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-01"
     }
   ]
 }

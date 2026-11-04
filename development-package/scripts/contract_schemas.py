@@ -4,6 +4,8 @@ import contract_macos
 import contract_linux
 import contract_windows_extension
 import contract_windows_hardening
+import contract_unwanted_software
+import contract_directory
 import contract_assurance
 import contract_domain
 import contract_service
@@ -358,7 +360,9 @@ SERVER_EVIDENCE = {
                     'expectedSecurityMonth': nullable(MONTH), 'monthsBehind': nullable(integer(0)),
                     'missingKb': nullable(KB), 'verifiedThroughMonth': nullable(MONTH)}),
 }
+SERVER_EVIDENCE.update(contract_unwanted_software.evidence(obj, string, integer, BOOL, enum, array))
 SERVER_EVIDENCE.update({cid: ASSURANCE_EVIDENCE[cid] for cid in contract_assurance.ORG_IDS})
+SERVER_EVIDENCE.update(contract_directory.evidence(obj, integer, BOOL, nullable, enum, array, TIME_UTC))
 SERVER_EVIDENCE.update(contract_domain.evidence(obj, string, integer, BOOL, nullable, enum, TIME_UTC, UUID))
 SERVER_EVIDENCE.update(contract_service.evidence(obj, string, integer, BOOL, nullable, enum, TIME_UTC, UUID, array))
 assert list(SERVER_EVIDENCE) == SERVER_IDS, 'Server evidence must cover exactly the server checks of the catalog'
@@ -420,7 +424,9 @@ def policy_configuration():
     parameters.update(contract_pilot_expansion.parameters(obj, integer))
     parameters.update(contract_windows_extension.parameters(obj, integer, BOOL, string, array, enum, nullable, TIME_UTC))
     parameters.update(contract_windows_hardening.parameters(obj, BOOL))
+    parameters.update(contract_unwanted_software.parameters(obj, array, enum, nullable, safe_text))
     parameters.update(contract_assurance.parameters(obj, string, integer, BOOL, array))
+    parameters.update(contract_directory.parameters(obj, integer, BOOL))
     parameters.update(contract_domain.parameters(obj, integer, BOOL))
     parameters.update(contract_service.parameters(obj, integer))
     collected = GRAPH_IDS + AGENT_IDS + contract_domain.IDS + contract_service.IDS

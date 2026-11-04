@@ -3081,12 +3081,15 @@
                 "SYS-001",
                 "SYS-002",
                 "SYS-003",
+                "SYS-010",
                 "SYS-004",
                 "SYS-005",
                 "SYS-006",
                 "SYS-007",
                 "SYS-008",
                 "SYS-009",
+                "SYS-011",
+                "SYS-012",
                 "DNS-001",
                 "DNS-002",
                 "DNS-003",
@@ -3689,12 +3692,15 @@
                 "SYS-001",
                 "SYS-002",
                 "SYS-003",
+                "SYS-010",
                 "SYS-004",
                 "SYS-005",
                 "SYS-006",
                 "SYS-007",
                 "SYS-008",
                 "SYS-009",
+                "SYS-011",
+                "SYS-012",
                 "DNS-001",
                 "DNS-002",
                 "DNS-003",
@@ -4124,12 +4130,15 @@
                 "SYS-001",
                 "SYS-002",
                 "SYS-003",
+                "SYS-010",
                 "SYS-004",
                 "SYS-005",
                 "SYS-006",
                 "SYS-007",
                 "SYS-008",
                 "SYS-009",
+                "SYS-011",
+                "SYS-012",
                 "DNS-001",
                 "DNS-002",
                 "DNS-003",
@@ -12035,6 +12044,269 @@
           },
           {
             "name": "keyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/agent/directory-evidence": {
+      "post": {
+        "operationId": "uploadDirectoryEvidence",
+        "summary": "Загрузка учётных записей AD ключом организации",
+        "x-phase": "P2",
+        "security": [
+          {
+            "BackupUploadKey": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешный результат по семантике 05-data-and-api.md."
+          },
+          "400": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Seconds before retry."
+              }
+            }
+          },
+          "503": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Seconds before retry."
+              }
+            }
+          }
+        },
+        "description": "Тот же ключ загрузки организации, что и для бэкапа. Тело больше 2097152 байт — 413. Неизвестный, отозванный ключ или ключ неактивной организации — 401 upload_key_invalid; organizationId другой организации — 422 validation_failed. Хранится последний документ ключа и домена; более старый observedAt его не заменяет (05, «Данные каталога AD»).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryEvidenceDocument"
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "https://agent.example.invalid",
+            "description": "Hostname агента того же сервиса"
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/directory-accounts": {
+      "get": {
+        "operationId": "listDirectoryAccounts",
+        "summary": "Учётные записи AD с именами для техника",
+        "x-phase": "P1",
+        "security": [
+          {
+            "PortalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный результат по семантике 05-data-and-api.md.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryAccountList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Seconds before retry."
+              }
+            }
+          },
+          "503": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Seconds before retry."
+              }
+            }
+          }
+        },
+        "description": "Только Admin и Technician: имена учётных записей не показываются роли Reader и не попадают в отчёт клиенту, где остаются только количества. Каждое чтение пишется в аудит.",
+        "x-allowed-roles": [
+          "Admin",
+          "Technician"
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
             "in": "path",
             "required": true,
             "schema": {
@@ -26858,6 +27130,93 @@
                   "parameters"
                 ]
               },
+              "SYS-010": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "rules": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120,
+                              "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                            },
+                            "publisher": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 120,
+                              "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                            },
+                            "severity": {
+                              "type": "string",
+                              "enum": [
+                                "warning",
+                                "critical"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "publisher",
+                            "severity"
+                          ]
+                        },
+                        "minItems": 0,
+                        "maxItems": 200,
+                        "default": []
+                      }
+                    },
+                    "required": [
+                      "rules"
+                    ],
+                    "description": "Программа совпадает с правилом, если её имя содержит name, а издатель — publisher (без учёта регистра; publisher=null — любой издатель). Список не зависит от клиента и переносится шаблонами политики."
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ]
+              },
               "SYS-004": {
                 "type": "object",
                 "additionalProperties": false,
@@ -27403,6 +27762,158 @@
                   "parameters": {
                     "maxSnapshotAgeHours": 24,
                     "expectedDomains": []
+                  },
+                  "notApplicableEditionIds": []
+                }
+              },
+              "SYS-011": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "maxSnapshotAgeHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 48
+                      },
+                      "inactiveDays": {
+                        "type": "integer",
+                        "minimum": 30,
+                        "maximum": 365,
+                        "default": 90
+                      },
+                      "includeComputers": {
+                        "type": "boolean",
+                        "default": true
+                      },
+                      "maxStaleAccounts": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000,
+                        "default": 0
+                      }
+                    },
+                    "required": [
+                      "maxSnapshotAgeHours",
+                      "inactiveDays",
+                      "includeComputers",
+                      "maxStaleAccounts"
+                    ]
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "maxSnapshotAgeHours": 48,
+                    "inactiveDays": 90,
+                    "includeComputers": true,
+                    "maxStaleAccounts": 0
+                  },
+                  "notApplicableEditionIds": []
+                }
+              },
+              "SYS-012": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "maxSnapshotAgeHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 48
+                      },
+                      "maxDomainAdmins": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50,
+                        "default": 4
+                      }
+                    },
+                    "required": [
+                      "maxSnapshotAgeHours",
+                      "maxDomainAdmins"
+                    ]
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "maxSnapshotAgeHours": 48,
+                    "maxDomainAdmins": 4
                   },
                   "notApplicableEditionIds": []
                 }
@@ -27986,7 +28497,8 @@
               "WIN-011",
               "SYS-001",
               "SYS-002",
-              "SYS-003"
+              "SYS-003",
+              "SYS-010"
             ]
           }
         },
@@ -28496,12 +29008,15 @@
               "SYS-001",
               "SYS-002",
               "SYS-003",
+              "SYS-010",
               "SYS-004",
               "SYS-005",
               "SYS-006",
               "SYS-007",
               "SYS-008",
               "SYS-009",
+              "SYS-011",
+              "SYS-012",
               "DNS-001",
               "DNS-002",
               "DNS-003",
@@ -28843,12 +29358,15 @@
               "SYS-001",
               "SYS-002",
               "SYS-003",
+              "SYS-010",
               "SYS-004",
               "SYS-005",
               "SYS-006",
               "SYS-007",
               "SYS-008",
               "SYS-009",
+              "SYS-011",
+              "SYS-012",
               "DNS-001",
               "DNS-002",
               "DNS-003",
@@ -32705,6 +33223,80 @@
                       "freshnessWindowHours",
                       "parameters"
                     ]
+                  },
+                  "SYS-010": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "rules": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120,
+                                  "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                                },
+                                "publisher": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 120,
+                                  "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                                },
+                                "severity": {
+                                  "type": "string",
+                                  "enum": [
+                                    "warning",
+                                    "critical"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "publisher",
+                                "severity"
+                              ]
+                            },
+                            "minItems": 0,
+                            "maxItems": 200,
+                            "default": []
+                          }
+                        },
+                        "required": [
+                          "rules"
+                        ],
+                        "description": "Программа совпадает с правилом, если её имя содержит name, а издатель — publisher (без учёта регистра; publisher=null — любой издатель). Список не зависит от клиента и переносится шаблонами политики."
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ]
                   }
                 },
                 "required": [
@@ -32720,7 +33312,8 @@
                   "WIN-011",
                   "SYS-001",
                   "SYS-002",
-                  "SYS-003"
+                  "SYS-003",
+                  "SYS-010"
                 ]
               }
             },
@@ -36174,6 +36767,80 @@
                       "parameters"
                     ]
                   },
+                  "SYS-010": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "rules": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120,
+                                  "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                                },
+                                "publisher": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 120,
+                                  "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                                },
+                                "severity": {
+                                  "type": "string",
+                                  "enum": [
+                                    "warning",
+                                    "critical"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "publisher",
+                                "severity"
+                              ]
+                            },
+                            "minItems": 0,
+                            "maxItems": 200,
+                            "default": []
+                          }
+                        },
+                        "required": [
+                          "rules"
+                        ],
+                        "description": "Программа совпадает с правилом, если её имя содержит name, а издатель — publisher (без учёта регистра; publisher=null — любой издатель). Список не зависит от клиента и переносится шаблонами политики."
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ]
+                  },
                   "MAC-001": {
                     "type": "object",
                     "additionalProperties": false,
@@ -37358,6 +38025,130 @@
                       }
                     }
                   },
+                  "SYS-011": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "maxSnapshotAgeHours": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 720,
+                            "default": 48
+                          },
+                          "inactiveDays": {
+                            "type": "integer",
+                            "minimum": 30,
+                            "maximum": 365,
+                            "default": 90
+                          },
+                          "includeComputers": {
+                            "type": "boolean",
+                            "default": true
+                          },
+                          "maxStaleAccounts": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "default": 0
+                          }
+                        },
+                        "required": [
+                          "maxSnapshotAgeHours",
+                          "inactiveDays",
+                          "includeComputers",
+                          "maxStaleAccounts"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "maxSnapshotAgeHours": 48,
+                        "inactiveDays": 90,
+                        "includeComputers": true,
+                        "maxStaleAccounts": 0
+                      }
+                    }
+                  },
+                  "SYS-012": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "maxSnapshotAgeHours": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 720,
+                            "default": 48
+                          },
+                          "maxDomainAdmins": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "default": 4
+                          }
+                        },
+                        "required": [
+                          "maxSnapshotAgeHours",
+                          "maxDomainAdmins"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "maxSnapshotAgeHours": 48,
+                        "maxDomainAdmins": 4
+                      }
+                    }
+                  },
                   "DNS-001": {
                     "type": "object",
                     "additionalProperties": false,
@@ -37935,7 +38726,8 @@
                   "WIN-011",
                   "SYS-001",
                   "SYS-002",
-                  "SYS-003"
+                  "SYS-003",
+                  "SYS-010"
                 ]
               }
             },
@@ -39944,6 +40736,236 @@
           "missingKb",
           "verifiedThroughMonth"
         ]
+      },
+      "SYS010Evidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "complete": {
+            "type": "boolean"
+          },
+          "products": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "rules": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "publisher": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "machine",
+                    "loaded_user"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "warning",
+                    "critical"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "publisher",
+                "version",
+                "scope",
+                "severity"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "complete",
+          "products",
+          "rules",
+          "matches"
+        ]
+      },
+      "SYS011Evidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "domains": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "computer"
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "lastLogonAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "createdAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "privileged": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind",
+                "enabled",
+                "lastLogonAt",
+                "createdAt",
+                "privileged"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 200000
+          }
+        },
+        "required": [
+          "observedAt",
+          "complete",
+          "domains",
+          "accounts"
+        ],
+        "description": "Без имён и идентификаторов: только вид, состояние и даты учётных записей (04, «Данные каталога AD»)."
+      },
+      "SYS012Evidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "domains": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "computer"
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "lastLogonAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "createdAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "privileged": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind",
+                "enabled",
+                "lastLogonAt",
+                "createdAt",
+                "privileged"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 200000
+          }
+        },
+        "required": [
+          "observedAt",
+          "complete",
+          "domains",
+          "accounts"
+        ],
+        "description": "Без имён и идентификаторов: только вид, состояние и даты учётных записей (04, «Данные каталога AD»)."
       },
       "DNS001Evidence": {
         "type": "object",
@@ -49127,6 +50149,351 @@
           "recordedAt"
         ]
       },
+      "DirectoryUser": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "lastLogonAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "privileged": {
+            "type": "boolean"
+          },
+          "passwordNeverExpires": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "lastLogonAt",
+          "createdAt",
+          "privileged",
+          "passwordNeverExpires"
+        ]
+      },
+      "DirectoryComputer": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "lastLogonAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "operatingSystem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "lastLogonAt",
+          "createdAt",
+          "operatingSystem"
+        ]
+      },
+      "DirectoryEvidenceDocument": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schemaVersion": {
+            "type": "string",
+            "const": "directory-evidence-v1"
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253,
+            "pattern": "^[a-z0-9.-]{1,253}$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectoryUser"
+            },
+            "minItems": 0,
+            "maxItems": 5000
+          },
+          "computers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectoryComputer"
+            },
+            "minItems": 0,
+            "maxItems": 5000
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "organizationId",
+          "domain",
+          "observedAt",
+          "complete",
+          "users",
+          "computers"
+        ],
+        "description": "Учётные записи пользователей и компьютеров одного домена (tools/assurance/Collect-DirectoryEvidence.ps1 на контроллере домена). lastLogonAt — lastLogonTimestamp (реплицируется с задержкой до 14 суток); privileged — прямое или вложенное членство в Domain Admins, Enterprise Admins или Administrators домена. Пароли, хэши, группы и атрибуты сверх перечисленных не передаются."
+      },
+      "DirectoryAccount": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "user",
+              "computer"
+            ]
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253,
+            "pattern": "^[a-z0-9.-]{1,253}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "lastLogonAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "privileged": {
+            "type": "boolean"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "operatingSystem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "domain",
+          "name",
+          "enabled",
+          "lastLogonAt",
+          "createdAt",
+          "privileged",
+          "stale",
+          "operatingSystem"
+        ],
+        "description": "stale — включённая учётная запись без входа дольше inactiveDays SYS-011 (созданная позже этого срока и ещё без входа не считается)."
+      },
+      "DirectorySource": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "keyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "keyLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253,
+            "pattern": "^[a-z0-9.-]{1,253}$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "users": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "computers": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "keyId",
+          "keyLabel",
+          "domain",
+          "observedAt",
+          "complete",
+          "users",
+          "computers"
+        ]
+      },
+      "DirectoryAccountList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "inactiveDays": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 365
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectorySource"
+            },
+            "minItems": 0,
+            "maxItems": 20
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectoryAccount"
+            },
+            "minItems": 0,
+            "maxItems": 200000
+          }
+        },
+        "required": [
+          "inactiveDays",
+          "sources",
+          "items"
+        ]
+      },
       "RevisionChecklistItem": {
         "type": "object",
         "additionalProperties": false,
@@ -49347,7 +50714,8 @@
               "DNS-002",
               "SYS-004",
               "SYS-005",
-              "SYS-006"
+              "SYS-006",
+              "SYS-010"
             ]
           },
           "pass": {
@@ -49396,7 +50764,8 @@
               "DNS-002",
               "SYS-004",
               "SYS-005",
-              "SYS-006"
+              "SYS-006",
+              "SYS-010"
             ]
           },
           "pass": {
@@ -49555,7 +50924,7 @@
               "$ref": "#/components/schemas/RevisionMetricInput"
             },
             "minItems": 0,
-            "maxItems": 12
+            "maxItems": 13
           }
         },
         "required": [
@@ -49568,6 +50937,107 @@
           "previousMetrics"
         ],
         "description": "Полная замена черновика. Каждая открытая рекомендация организации должна прийти со своим id, иначе 422: рекомендация не исчезает молча. previousMetrics принимаются только для первой ревизии. Показатели этой ревизии считает сервер."
+      },
+      "RevisionBackups": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "ok": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "unknown": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "lastRestoreTestAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          }
+        },
+        "required": [
+          "total",
+          "ok",
+          "failed",
+          "unknown",
+          "lastRestoreTestAt"
+        ],
+        "description": "Задания бэкапа из expectedWorkloadIds SYS-005 на periodEnd с оценкой задания по правилу SYS-005 (как снимок отчёта v8); старые или неполные данные — unknown."
+      },
+      "RevisionDirectory": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "inactiveDays": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 365
+          },
+          "users": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "staleUsers": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "computers": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "staleComputers": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "admins": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "observedAt",
+          "complete",
+          "inactiveDays",
+          "users",
+          "staleUsers",
+          "computers",
+          "staleComputers",
+          "admins"
+        ],
+        "description": "Количества из последних документов каталога AD (SYS-011/SYS-012), без имён. users и computers — включённые учётные записи."
       },
       "Revision": {
         "type": "object",
@@ -49669,7 +51139,7 @@
               "$ref": "#/components/schemas/RevisionMetric"
             },
             "minItems": 0,
-            "maxItems": 12
+            "maxItems": 13
           },
           "previousMetrics": {
             "type": "array",
@@ -49677,7 +51147,7 @@
               "$ref": "#/components/schemas/RevisionMetric"
             },
             "minItems": 0,
-            "maxItems": 12
+            "maxItems": 13
           },
           "previousNumber": {
             "type": [
@@ -49687,6 +51157,26 @@
             "minLength": 1,
             "maxLength": 8,
             "pattern": "^[1-9][0-9]{0,2}-[0-9]{4}$"
+          },
+          "backups": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RevisionBackups"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "directory": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RevisionDirectory"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "createdAt": {
             "type": "string",
@@ -49742,6 +51232,8 @@
           "metrics",
           "previousMetrics",
           "previousNumber",
+          "backups",
+          "directory",
           "createdAt",
           "createdBy",
           "finalizedAt",

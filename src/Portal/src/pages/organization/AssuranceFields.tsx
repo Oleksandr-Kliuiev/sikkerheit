@@ -6,7 +6,7 @@ import { useI18n } from '../../i18n/i18n';
 import { TemplateFields } from '../policy-templates/TemplateFields';
 
 type CheckId = keyof PolicyConfiguration['checks'];
-const checks = Array.from({ length: 6 }, (_, i) => `SYS-${String(i + 4).padStart(3, '0')}`);
+const checks = [...Array.from({ length: 6 }, (_, i) => `SYS-${String(i + 4).padStart(3, '0')}`), 'SYS-011', 'SYS-012'];
 const privateLists: [CheckId, string][] = [
   ['SYS-005', 'expectedWorkloadIds'], ['SYS-006', 'expectedWorkloadIds'],
   ['SYS-007', 'expectedMailboxIds'], ['SYS-007', 'allowedForwardingMailboxIds'],

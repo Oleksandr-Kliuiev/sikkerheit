@@ -74,7 +74,8 @@ public sealed partial class MonthlyReportHtml
             .Append("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:\">")
             .Append("<meta name=\"referrer\" content=\"no-referrer\"><title>").Append(E(T("title") + " — " + _s.OrganizationName + " — " + MonthTitle))
             .Append("</title><style>").Append(ReportHtml.TechnicalStyleFor(_s)).Append(Css).Append(IntegrationCss)
-            .Append(Integrated ? SourcesCss : "").Append("</style></head><body><main class=\"report\">");
+            .Append(Integrated ? SourcesCss : "").Append(_s.SnapshotVersion >= 8 ? BackupCss : "")
+            .Append("</style></head><body><main class=\"report\">");
         Sheet(1, Overview);
         Sheet(2, Work);
         Sheet(3, Coverage);

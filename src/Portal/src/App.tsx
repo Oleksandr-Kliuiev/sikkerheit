@@ -20,6 +20,7 @@ import { DashboardPage } from './pages/Dashboard';
 const AssessmentsTab = lazy(() => import('./pages/organization/AssessmentsTab').then((module) => ({ default: module.AssessmentsTab })));
 const RevisionsTab = lazy(() => import('./pages/organization/RevisionsTab').then((module) => ({ default: module.RevisionsTab })));
 const RevisionEditor = lazy(() => import('./pages/organization/RevisionEditor').then((module) => ({ default: module.RevisionEditor })));
+const DirectoryTab = lazy(() => import('./pages/organization/DirectoryTab').then((module) => ({ default: module.DirectoryTab })));
 const BackupsTab = lazy(() => import('./pages/organization/BackupsTab').then((module) => ({ default: module.BackupsTab })));
 const DevicesTab = lazy(() => import('./pages/organization/DevicesTab').then((module) => ({ default: module.DevicesTab })));
 const PolicyTab = lazy(() => import('./pages/organization/PolicyTab').then((module) => ({ default: module.PolicyTab })));
@@ -74,6 +75,7 @@ export function App() {
             <Route path="assessments" element={<AssessmentsTab />} />
             <Route path="devices" element={<DevicesTab />} />
             <Route path="backups" element={<BackupsTab />} />
+            <Route path="directory" element={<DirectoryTab />} />
             <Route path="revisions" element={<RevisionsTab />} />
             <Route path="revisions/:revisionId" element={<RevisionEditor />} />
             <Route path="password-audit" element={<PasswordAuditTab />} />

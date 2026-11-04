@@ -201,7 +201,7 @@ public static class BackupUploads
         && json.GetProperty("workloads").EnumerateArray().Select(r => r.GetProperty("id").GetString()!.ToLowerInvariant())
             .Distinct(StringComparer.Ordinal).Count() == json.GetProperty("workloads").GetArrayLength();
 
-    private static async Task<(Guid OrganizationId, Guid KeyId)?> OwnerAsync(DbScopes scopes, string hash, CancellationToken ct)
+    internal static async Task<(Guid OrganizationId, Guid KeyId)?> OwnerAsync(DbScopes scopes, string hash, CancellationToken ct)
     {
         await using var platform = await scopes.PlatformAsync(ct);
         await using var command = new NpgsqlCommand("select organization_id, key_id from app.backup_upload_key_owner(@hash)",
@@ -211,9 +211,9 @@ public static class BackupUploads
         return await reader.ReadAsync(ct) ? (reader.GetGuid(0), reader.GetGuid(1)) : null;
     }
 
-    private sealed record KeyRow(Guid Id, DateTimeOffset? RevokedAt);
+    internal sealed record KeyRow(Guid Id, DateTimeOffset? RevokedAt);
 
-    private static async Task<KeyRow?> KeyAsync(DbScope scope, Guid keyId, bool forUpdate, CancellationToken ct)
+    internal static async Task<KeyRow?> KeyAsync(DbScope scope, Guid keyId, bool forUpdate, CancellationToken ct)
     {
         await using var command = new NpgsqlCommand(
             "select id, revoked_at from backup_upload_key where organization_id = @org and id = @key" + (forUpdate ? " for update" : ""),
@@ -392,11 +392,11 @@ public static class BackupUploads
             ApiJson.Options, statusCode: StatusCodes.Status201Created);
     }
 
-    // Organization data: export, deletion (uploads before keys).
+    // Organization data: export, deletion (uploads before keys); directory documents use the same keys.
     public static Task ExportAsync(DbScope scope, TableRowsWriter write, CancellationToken ct) =>
         OrganizationRows.ExportAsync(scope, [("backup_upload_key", "created_at, id"), ("backup_evidence_upload", "key_id"),
-            ("backup_restore_test", "recorded_at, id")], write, ct);
+            ("backup_restore_test", "recorded_at, id"), ("directory_evidence_upload", "key_id, domain")], write, ct);
 
     public static Task DeleteOrganizationDataAsync(DbScope scope, CancellationToken ct) =>
-        OrganizationRows.DeleteAsync(scope, ["backup_restore_test", "backup_evidence_upload", "backup_upload_key"], ct);
+        OrganizationRows.DeleteAsync(scope, ["backup_restore_test", "backup_evidence_upload", "directory_evidence_upload", "backup_upload_key"], ct);
 }

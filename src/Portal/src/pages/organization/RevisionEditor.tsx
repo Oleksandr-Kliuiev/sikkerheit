@@ -27,7 +27,7 @@ const DEVICE_KINDS: RevisionDevice['kind'][] = ['switch', 'router', 'firewall', 
 const DEVICE_ACTIONS: RevisionDevice['action'][] = ['checked', 'updated', 'not_updated', 'not_possible'];
 const RECOMMENDATION_STATES: RecommendationStatus[] = ['open', 'in_progress', 'done', 'dropped'];
 const METRIC_CHECKS: MetricCheck[] = ['SYS-003', 'SYS-002', 'WIN-002', 'WIN-003', 'WIN-008', 'M365-001', 'M365-003', 'M365-007',
-  'DNS-002', 'SYS-004', 'SYS-005', 'SYS-006'];
+  'DNS-002', 'SYS-004', 'SYS-005', 'SYS-006', 'SYS-010'];
 const MAX_WORK = 30;
 const MAX_DEVICES = 100;
 const MAX_RECOMMENDATIONS = 100;
@@ -296,6 +296,24 @@ function MetricsSection({ revision }: { revision: Revision }) {
           </ul>
         )}
       <p className="help">{t('revision.metrics.unknownNote')}</p>
+      {revision.backups && (
+        <p>
+          <strong>{t('revision.backups.title')}:</strong>{' '}
+          {t('revision.backups.line', { ok: String(revision.backups.ok), all: String(revision.backups.total),
+            failed: String(revision.backups.failed), unknown: String(revision.backups.unknown) })}{' '}
+          {revision.backups.lastRestoreTestAt
+            ? t('revision.backups.restore', { date: formatDate(revision.backups.lastRestoreTestAt, locale) })
+            : t('revision.backups.noRestore')}
+        </p>
+      )}
+      {revision.directory && (
+        <p>
+          <strong>{t('revision.directory.title')}:</strong>{' '}
+          {t('revision.directory.line', { users: String(revision.directory.users), staleUsers: String(revision.directory.staleUsers),
+            days: String(revision.directory.inactiveDays), computers: String(revision.directory.computers),
+            staleComputers: String(revision.directory.staleComputers), admins: String(revision.directory.admins) })}
+        </p>
+      )}
     </Section>
   );
 }

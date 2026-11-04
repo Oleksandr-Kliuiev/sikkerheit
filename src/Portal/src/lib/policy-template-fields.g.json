@@ -40,7 +40,8 @@
       "WIN-025",
       "SYS-001",
       "SYS-002",
-      "SYS-003"
+      "SYS-003",
+      "SYS-010"
     ],
     "macos": [
       "MAC-001",
@@ -123,6 +124,7 @@
       "SYS-001",
       "SYS-002",
       "SYS-003",
+      "SYS-010",
       "MAC-001",
       "MAC-002",
       "MAC-003",
@@ -151,6 +153,8 @@
       "SYS-007",
       "SYS-008",
       "SYS-009",
+      "SYS-011",
+      "SYS-012",
       "DNS-001",
       "DNS-002",
       "DNS-003",
@@ -960,6 +964,50 @@
         }
       }
     },
+    "SYS-010": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "rules": {
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]+$"
+              },
+              "publisher": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]+$"
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "warning",
+                  "critical"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "publisher",
+              "severity"
+            ]
+          }
+        }
+      }
+    },
     "SYS-004": {
       "modes": [
         "assessed",
@@ -1138,6 +1186,43 @@
             "maxLength": 253,
             "pattern": "^[a-z0-9.-]+$"
           }
+        }
+      }
+    },
+    "SYS-011": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxSnapshotAgeHours": {
+          "minimum": 1,
+          "maximum": 720
+        },
+        "inactiveDays": {
+          "minimum": 30,
+          "maximum": 365
+        },
+        "includeComputers": {},
+        "maxStaleAccounts": {
+          "minimum": 0,
+          "maximum": 1000
+        }
+      }
+    },
+    "SYS-012": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxSnapshotAgeHours": {
+          "minimum": 1,
+          "maximum": 720
+        },
+        "maxDomainAdmins": {
+          "minimum": 1,
+          "maximum": 50
         }
       }
     },

@@ -1161,6 +1161,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agent/directory-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Загрузка учётных записей AD ключом организации
+         * @description Тот же ключ загрузки организации, что и для бэкапа. Тело больше 2097152 байт — 413. Неизвестный, отозванный ключ или ключ неактивной организации — 401 upload_key_invalid; organizationId другой организации — 422 validation_failed. Хранится последний документ ключа и домена; более старый observedAt его не заменяет (05, «Данные каталога AD»).
+         */
+        post: operations["uploadDirectoryEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/directory-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Учётные записи AD с именами для техника
+         * @description Только Admin и Technician: имена учётных записей не показываются роли Reader и не попадают в отчёт клиенту, где остаются только количества. Каждое чтение пишется в аудит.
+         */
+        get: operations["listDirectoryAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/revisions": {
         parameters: {
             query?: never;
@@ -3450,6 +3490,27 @@ export interface components {
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
+                "SYS-010": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    /** @description Программа совпадает с правилом, если её имя содержит name, а издатель — publisher (без учёта регистра; publisher=null — любой издатель). Список не зависит от клиента и переносится шаблонами политики. */
+                    parameters: {
+                        /** @default [] */
+                        rules: {
+                            name: string;
+                            publisher: string | null;
+                            /** @enum {string} */
+                            severity: "warning" | "critical";
+                        }[];
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
                 /**
                  * @default {
                  *       "assessmentMode": "informational",
@@ -3642,6 +3703,68 @@ export interface components {
                         maxSnapshotAgeHours: number;
                         /** @default [] */
                         expectedDomains: string[];
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 48,
+                 *         "inactiveDays": 90,
+                 *         "includeComputers": true,
+                 *         "maxStaleAccounts": 0
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "SYS-011": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 48 */
+                        maxSnapshotAgeHours: number;
+                        /** @default 90 */
+                        inactiveDays: number;
+                        /** @default true */
+                        includeComputers: boolean;
+                        /** @default 0 */
+                        maxStaleAccounts: number;
+                    };
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 48,
+                 *         "maxDomainAdmins": 4
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "SYS-012": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 48 */
+                        maxSnapshotAgeHours: number;
+                        /** @default 4 */
+                        maxDomainAdmins: number;
                     };
                     /** @default [] */
                     notApplicableEditionIds: string[];
@@ -4001,7 +4124,7 @@ export interface components {
             id: string;
             subject: components["schemas"]["Subject"];
             /** @enum {string} */
-            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
+            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
             ruleId: string;
             ruleVersion: string;
             sourcePolicyVersion: number;
@@ -4033,7 +4156,7 @@ export interface components {
             /** Format: uuid */
             organizationId: string;
             /** @enum {string} */
-            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
+            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
             subject: components["schemas"]["Subject"];
             /** @enum {string} */
             technicalState: "open" | "resolved";
@@ -5167,6 +5290,25 @@ export interface components {
                         graceDays: number;
                         /** @default 2 */
                         criticalBehindMonths: number;
+                    };
+                };
+                "SYS-010": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    /** @description Программа совпадает с правилом, если её имя содержит name, а издатель — publisher (без учёта регистра; publisher=null — любой издатель). Список не зависит от клиента и переносится шаблонами политики. */
+                    parameters: {
+                        /** @default [] */
+                        rules: {
+                            name: string;
+                            publisher: string | null;
+                            /** @enum {string} */
+                            severity: "warning" | "critical";
+                        }[];
                     };
                 };
             };
@@ -6649,6 +6791,25 @@ export interface components {
                         criticalBehindMonths: number;
                     };
                 };
+                "SYS-010": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    /** @description Программа совпадает с правилом, если её имя содержит name, а издатель — publisher (без учёта регистра; publisher=null — любой издатель). Список не зависит от клиента и переносится шаблонами политики. */
+                    parameters: {
+                        /** @default [] */
+                        rules: {
+                            name: string;
+                            publisher: string | null;
+                            /** @enum {string} */
+                            severity: "warning" | "critical";
+                        }[];
+                    };
+                };
                 /**
                  * @default {
                  *       "assessmentMode": "assessed",
@@ -7230,6 +7391,62 @@ export interface components {
                     parameters: {
                         /** @default 24 */
                         maxSnapshotAgeHours: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 48,
+                 *         "inactiveDays": 90,
+                 *         "includeComputers": true,
+                 *         "maxStaleAccounts": 0
+                 *       }
+                 *     }
+                 */
+                "SYS-011": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 48 */
+                        maxSnapshotAgeHours: number;
+                        /** @default 90 */
+                        inactiveDays: number;
+                        /** @default true */
+                        includeComputers: boolean;
+                        /** @default 0 */
+                        maxStaleAccounts: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSnapshotAgeHours": 48,
+                 *         "maxDomainAdmins": 4
+                 *       }
+                 *     }
+                 */
+                "SYS-012": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 48 */
+                        maxSnapshotAgeHours: number;
+                        /** @default 4 */
+                        maxDomainAdmins: number;
                     };
                 };
                 /**
@@ -7844,6 +8061,54 @@ export interface components {
             monthsBehind: number | null;
             missingKb: string | null;
             verifiedThroughMonth: string | null;
+        };
+        SYS010Evidence: {
+            complete: boolean;
+            products: number;
+            rules: number;
+            matches: {
+                name: string;
+                publisher: string;
+                version: string;
+                /** @enum {string} */
+                scope: "machine" | "loaded_user";
+                /** @enum {string} */
+                severity: "warning" | "critical";
+            }[];
+        };
+        /** @description Без имён и идентификаторов: только вид, состояние и даты учётных записей (04, «Данные каталога AD»). */
+        SYS011Evidence: {
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            domains: number;
+            accounts: {
+                /** @enum {string} */
+                kind: "user" | "computer";
+                enabled: boolean;
+                /** Format: date-time */
+                lastLogonAt: string | null;
+                /** Format: date-time */
+                createdAt: string | null;
+                privileged: boolean;
+            }[];
+        };
+        /** @description Без имён и идентификаторов: только вид, состояние и даты учётных записей (04, «Данные каталога AD»). */
+        SYS012Evidence: {
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            domains: number;
+            accounts: {
+                /** @enum {string} */
+                kind: "user" | "computer";
+                enabled: boolean;
+                /** Format: date-time */
+                lastLogonAt: string | null;
+                /** Format: date-time */
+                createdAt: string | null;
+                privileged: boolean;
+            }[];
         };
         DNS001Evidence: {
             /** Format: uuid */
@@ -9569,6 +9834,75 @@ export interface components {
             /** Format: date-time */
             recordedAt: string;
         };
+        DirectoryUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            enabled: boolean;
+            /** Format: date-time */
+            lastLogonAt: string | null;
+            /** Format: date-time */
+            createdAt: string | null;
+            privileged: boolean;
+            passwordNeverExpires: boolean | null;
+        };
+        DirectoryComputer: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            enabled: boolean;
+            /** Format: date-time */
+            lastLogonAt: string | null;
+            /** Format: date-time */
+            createdAt: string | null;
+            operatingSystem: string | null;
+        };
+        /** @description Учётные записи пользователей и компьютеров одного домена (tools/assurance/Collect-DirectoryEvidence.ps1 на контроллере домена). lastLogonAt — lastLogonTimestamp (реплицируется с задержкой до 14 суток); privileged — прямое или вложенное членство в Domain Admins, Enterprise Admins или Administrators домена. Пароли, хэши, группы и атрибуты сверх перечисленных не передаются. */
+        DirectoryEvidenceDocument: {
+            /** @constant */
+            schemaVersion: "directory-evidence-v1";
+            /** Format: uuid */
+            organizationId: string;
+            domain: string;
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            users: components["schemas"]["DirectoryUser"][];
+            computers: components["schemas"]["DirectoryComputer"][];
+        };
+        /** @description stale — включённая учётная запись без входа дольше inactiveDays SYS-011 (созданная позже этого срока и ещё без входа не считается). */
+        DirectoryAccount: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "user" | "computer";
+            domain: string;
+            name: string;
+            enabled: boolean;
+            /** Format: date-time */
+            lastLogonAt: string | null;
+            /** Format: date-time */
+            createdAt: string | null;
+            privileged: boolean;
+            stale: boolean;
+            operatingSystem: string | null;
+        };
+        DirectorySource: {
+            /** Format: uuid */
+            keyId: string;
+            keyLabel: string;
+            domain: string;
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            users: number;
+            computers: number;
+        };
+        DirectoryAccountList: {
+            inactiveDays: number;
+            sources: components["schemas"]["DirectorySource"][];
+            items: components["schemas"]["DirectoryAccount"][];
+        };
         RevisionChecklistItem: {
             /** @enum {string} */
             key: "network" | "wifi" | "nas" | "ups" | "servers" | "vpn" | "ad_review" | "m365_review" | "restore_test" | "response_plan" | "segmentation" | "server_room" | "m365_backup";
@@ -9607,7 +9941,7 @@ export interface components {
         /** @description Пары проверки на конец периода: pass, fail и unknown (нет свежих или полных данных) отдельно. unknown никогда не входит в pass. manual — число прошлой ревизии, внесённое техником. */
         RevisionMetric: {
             /** @enum {string} */
-            checkId: "SYS-003" | "SYS-002" | "WIN-002" | "WIN-003" | "WIN-008" | "M365-001" | "M365-003" | "M365-007" | "DNS-002" | "SYS-004" | "SYS-005" | "SYS-006";
+            checkId: "SYS-003" | "SYS-002" | "WIN-002" | "WIN-003" | "WIN-008" | "M365-001" | "M365-003" | "M365-007" | "DNS-002" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-010";
             pass: number;
             fail: number;
             unknown: number;
@@ -9615,7 +9949,7 @@ export interface components {
         };
         RevisionMetricInput: {
             /** @enum {string} */
-            checkId: "SYS-003" | "SYS-002" | "WIN-002" | "WIN-003" | "WIN-008" | "M365-001" | "M365-003" | "M365-007" | "DNS-002" | "SYS-004" | "SYS-005" | "SYS-006";
+            checkId: "SYS-003" | "SYS-002" | "WIN-002" | "WIN-003" | "WIN-008" | "M365-001" | "M365-003" | "M365-007" | "DNS-002" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-010";
             pass: number;
             fail: number;
             unknown: number;
@@ -9644,6 +9978,27 @@ export interface components {
             recommendations: components["schemas"]["RevisionRecommendationInput"][];
             previousMetrics: components["schemas"]["RevisionMetricInput"][];
         };
+        /** @description Задания бэкапа из expectedWorkloadIds SYS-005 на periodEnd с оценкой задания по правилу SYS-005 (как снимок отчёта v8); старые или неполные данные — unknown. */
+        RevisionBackups: {
+            total: number;
+            ok: number;
+            failed: number;
+            unknown: number;
+            /** Format: date-time */
+            lastRestoreTestAt: string | null;
+        };
+        /** @description Количества из последних документов каталога AD (SYS-011/SYS-012), без имён. users и computers — включённые учётные записи. */
+        RevisionDirectory: {
+            /** Format: date-time */
+            observedAt: string;
+            complete: boolean;
+            inactiveDays: number;
+            users: number;
+            staleUsers: number;
+            computers: number;
+            staleComputers: number;
+            admins: number;
+        };
         Revision: {
             /** Format: uuid */
             id: string;
@@ -9663,6 +10018,8 @@ export interface components {
             metrics: components["schemas"]["RevisionMetric"][];
             previousMetrics: components["schemas"]["RevisionMetric"][];
             previousNumber: string | null;
+            backups: components["schemas"]["RevisionBackups"] | null;
+            directory: components["schemas"]["RevisionDirectory"] | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: uuid */
@@ -11596,7 +11953,7 @@ export interface operations {
                 technicalState?: "open" | "resolved";
                 freshness?: "fresh" | "stale";
                 severity?: "critical" | "warning";
-                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
+                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
                 /** @description Несколько значений через запятую, например workflowState=new,in_progress. Очередь по умолчанию — technicalState=open&workflowState=new,in_progress. */
                 workflowState?: ("new" | "in_progress" | "risk_accepted" | "suppressed")[];
                 /** @description Только задачи текущего сотрудника из серверной сессии. Включает только open, new/in_progress, действующие субъекты и активные организации; cursor связан с сотрудником. */
@@ -11875,7 +12232,7 @@ export interface operations {
                 limit?: number;
                 subjectType?: "tenant" | "user" | "device" | "volume" | "organization" | "domain" | "service";
                 subjectKey?: string;
-                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
+                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
                 /** @description current (по умолчанию) — текущие проекции; all — вся история. */
                 scope?: "current" | "all";
             };
@@ -12051,7 +12408,7 @@ export interface operations {
                 technicalState?: "open" | "resolved";
                 freshness?: "fresh" | "stale";
                 severity?: "critical" | "warning";
-                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
+                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
                 /** @description Несколько значений через запятую, например workflowState=new,in_progress. Очередь по умолчанию — technicalState=open&workflowState=new,in_progress. */
                 workflowState?: ("new" | "in_progress" | "risk_accepted" | "suppressed")[];
                 /** @description Только задачи текущего сотрудника из серверной сессии. Включает только open, new/in_progress, действующие субъекты и активные организации; cursor связан с сотрудником. */
@@ -17256,6 +17613,193 @@ export interface operations {
             };
             /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    uploadDirectoryEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectoryEvidenceDocument"];
+            };
+        };
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listDirectoryAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryAccountList"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

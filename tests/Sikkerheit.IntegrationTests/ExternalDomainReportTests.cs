@@ -29,7 +29,7 @@ public sealed class ExternalDomainReportTests(PostgresFixture postgres)
         var fixedAssessment = (await f.StateAsync()).Assessments["DNS-001"];
         var report = await ReadyAsync(f, language, kind);
         var snapshot = JsonSerializer.Deserialize<ReportSnapshot>(report.Snapshot!, ApiJson.Options)!;
-        Assert.Equal(7, snapshot.SnapshotVersion);
+        Assert.Equal(ReportSnapshot.CurrentVersion, snapshot.SnapshotVersion);
         var failure = Assert.Single(snapshot.ExternalEvidence!, e => e.AssessmentId == failed.Id);
         var fix = Assert.Single(snapshot.ExternalEvidence!, e => e.AssessmentId == fixedAssessment.Id);
         Assert.True(failure.LastConfirmedFail); Assert.False(failure.LatestAtEnd); Assert.Equal("fail", failure.Result);

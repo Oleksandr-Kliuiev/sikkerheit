@@ -9,7 +9,7 @@ namespace Sikkerheit.Host.Assessment;
 
 public static class OrganizationAssurance
 {
-    public static readonly string[] CheckIds = Enumerable.Range(4, 6).Select(n => $"SYS-{n:000}").ToArray();
+    public static readonly string[] CheckIds = [.. Enumerable.Range(4, 6).Select(n => $"SYS-{n:000}"), "SYS-011", "SYS-012"];
 
     public static async Task WriteAsync(DbScope scope, PolicyRevision policy, IReadOnlyDictionary<string, JsonObject?> facts,
         ContractSchemas schemas, DateTimeOffset now, string cause, CancellationToken ct)

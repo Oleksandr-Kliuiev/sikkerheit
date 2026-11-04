@@ -13,6 +13,8 @@ from contract_linux import CHECKS as LINUX_CHECKS, IDS as LINUX_IDS, INFORMATION
 from contract_domain import CHECKS as DOMAIN_CHECKS, IDS as DOMAIN_IDS
 from contract_service import CHECKS as SERVICE_CHECKS, IDS as SERVICE_IDS
 from contract_windows_hardening import CHECKS as HARDENING_CHECKS, IDS as HARDENING_IDS
+from contract_unwanted_software import CHECKS as UNWANTED_CHECKS
+from contract_directory import CHECKS as DIRECTORY_CHECKS, IDS as DIRECTORY_IDS
 CLOUD_IDS = CLOUD_IDS + APP_IDS
 
 # checkId, name, phase, defaultAssessmentMode, source, subjectType
@@ -56,7 +58,9 @@ CHECKS = [
     ('SYS-001', 'agent_freshness', 'P2', 'informational', 'server', 'device'),
     ('SYS-002', 'os_support_status', 'P2', 'assessed', 'server', 'device'),
     ('SYS-003', 'os_patch_level', 'P2', 'assessed', 'server', 'device'),
+    *UNWANTED_CHECKS,
     *ORG_CHECKS,
+    *DIRECTORY_CHECKS,
     *DOMAIN_CHECKS,
     *SERVICE_CHECKS,
 ]
@@ -71,7 +75,7 @@ VOLUME_IDS = [c[0] for c in CHECKS if c[5] == 'volume' and c[4] == 'agent']
 GRAPH_SUBJECTS = {c[0]: c[5] for c in CHECKS if c[4] == 'graph'}
 ALWAYS_INFORMATIONAL = ['WIN-011', 'WIN-015', 'SYS-001', 'MAC-006', 'MAC-007', 'MAC-008', 'MAC-010'] + LINUX_INFORMATIONAL
 EXTENDED_WINDOWS_IDS = ['WIN-012', 'WIN-013', 'WIN-014'] + SECURITY_WINDOWS_IDS + ['WIN-024'] + HARDENING_IDS
-OPTIONAL_CHECK_IDS = EXTENDED_WINDOWS_IDS + CLOUD_IDS + ORG_IDS + ['MAC-009', 'MAC-010'] + LINUX_IDS + DOMAIN_IDS + SERVICE_IDS
+OPTIONAL_CHECK_IDS = EXTENDED_WINDOWS_IDS + CLOUD_IDS + ORG_IDS + DIRECTORY_IDS + ['MAC-009', 'MAC-010'] + LINUX_IDS + DOMAIN_IDS + SERVICE_IDS
 
 # Application permissions of the multi-tenant Graph app (04 «Права Graph»): read-only, the first consent of P1.
 # AuditLog.Read.All (sign_in_activity, M365-007) is deferred: it comes only with a new rule version and re-consent.

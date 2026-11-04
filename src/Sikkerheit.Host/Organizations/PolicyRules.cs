@@ -43,6 +43,11 @@ public sealed class PolicyRules
         }
         if (active.Contains("WIN-016") && !active.Contains("WIN-015"))
             missing.Add("WIN-016 requires WIN-015 in the same scan");
+        if (checks.TryGetProperty("SYS-010", out var unwanted) && Mode(checks, "SYS-010") == "assessed")
+        {
+            if (!active.Contains("WIN-015")) missing.Add("SYS-010 assessed requires WIN-015");
+            if (unwanted.GetProperty("parameters").GetProperty("rules").GetArrayLength() == 0) missing.Add("SYS-010 assessed needs at least one rule");
+        }
         if (Mode(checks, "WIN-003") == "assessed")
         {
             var parameters = checks.GetProperty("WIN-003").GetProperty("parameters");
