@@ -89,6 +89,18 @@
     {
       "name": "0022_service_assessment.sql",
       "sha256": "235122274bd7887393b048ae5901b639e3790fc362b2a87d2cfef12889e297b0"
+    },
+    {
+      "name": "0023_backup_upload.sql",
+      "sha256": "03bb3862766eed15c7177a5cf9d98c92cc668cbd0aab637a7ea645a92a4f3edd"
+    },
+    {
+      "name": "0024_revision.sql",
+      "sha256": "2a04e250db86b9823c40df6002ea9a9e0f8139bb50afaa9e9b7556cd18f2ce28"
+    },
+    {
+      "name": "0025_directory.sql",
+      "sha256": "ac0554b9344d219f837161f051ead74b30b61a0b2e049ce98481f5e9ed88425a"
     }
   ]
 }

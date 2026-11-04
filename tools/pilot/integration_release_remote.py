@@ -242,8 +242,8 @@ class Release:
             self.io.run([*commands, 'up', '--detach', '--no-deps', '--no-build', '--pull', 'never', 'app'], timeout=180)
             self.r.ready(); self.final()
         self.io.save('deployment-result', {'deployed': True, 'logicalManifestId': self.identity['candidateManifestId'],
-                     'runtimeImageId': self.binding()['runtimeImageId'], 'migrationCount': 22, 'oldRowsPreservedBeforeStartup': True})
-        return {'deployed': True, 'runtimeImageId': self.binding()['runtimeImageId'], 'migrationCount': 22, 'managedEnabled': False}
+                     'runtimeImageId': self.binding()['runtimeImageId'], 'migrationCount': len(self.expected), 'oldRowsPreservedBeforeStartup': True})
+        return {'deployed': True, 'runtimeImageId': self.binding()['runtimeImageId'], 'migrationCount': len(self.expected), 'managedEnabled': False}
 
     def emergency(self):
         with (self.r.ROOT / '.maintenance.lock').open('a') as lock:
@@ -270,9 +270,9 @@ class Release:
         g.need(self.r.portal_files() == portal, 'runtime_portal_bytes_differ')
         for name in ('Sikkerheit.Host.dll', 'Sikkerheit.Contracts.dll'):
             g.need(self.io.run(['docker', 'exec', self.r.APP, 'sha256sum', '/app/' + name]).stdout.decode().split()[0] == publish[name], 'runtime_assembly_hash_differs')
-        self.io.save('final-' + uuid.uuid4().hex[:8], {'passed': True, 'image': after['image'], 'migrationCount': 22,
+        self.io.save('final-' + uuid.uuid4().hex[:8], {'passed': True, 'image': after['image'], 'migrationCount': len(self.expected),
                      'protectedStatePreserved': True, 'policyUnchanged': True, 'managedEnabled': False, 'browserRefreshEnabled': False})
-        return {'passed': True, 'image': after['image'], 'migrationCount': 22, 'protectedStatePreserved': True}
+        return {'passed': True, 'image': after['image'], 'migrationCount': len(self.expected), 'protectedStatePreserved': True}
 
 
 if __name__ == '__main__':

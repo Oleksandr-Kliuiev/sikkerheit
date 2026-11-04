@@ -6,8 +6,12 @@ import json
 from pathlib import PurePosixPath
 import re
 
-PIN_SHA = 'bc1567d206cdfd9337e372174cb2818bf8c4306ad63d640a8ba481d8638b808c'
-ENV_DELTA = {'ExternalChecks__Managed__Enabled': 'false', 'BrowserVersion__Enabled': 'false'}
+PIN_SHA = '22e92054077b14ba53a7a484a8f39a7759baec5a2a0712088ef3890271f84c08'
+# Every pinned SQL is applied in order; the live test server ran 22 of them before the 0023-0025 release.
+MIGRATION_COUNT = 25
+# 2026-11-04: Assurance__Enabled evaluates the backup and directory uploads (SYS-005/006/011/012) hourly; with no
+# Assurance__Customers it reads only organizations that have an upload key and makes no outside calls.
+ENV_DELTA = {'ExternalChecks__Managed__Enabled': 'false', 'BrowserVersion__Enabled': 'false', 'Assurance__Enabled': 'true'}
 SHA = re.compile(r'^[a-f0-9]{64}$')
 IMAGE = re.compile(r'^sha256:[a-f0-9]{64}$')
 IDENTIFIER = re.compile(r'^[a-z_][a-z0-9_]{0,62}$')
@@ -30,14 +34,14 @@ def digest(value):
 def inventory(pin_bytes):
     need(hashlib.sha256(pin_bytes).hexdigest() == PIN_SHA, 'trusted_migration_pin_file_required')
     rows = json.loads(pin_bytes)['migrationInventory']
-    need(len(rows) == 22, 'twenty_two_pinned_migrations_required')
+    need(len(rows) == MIGRATION_COUNT, 'exact_pinned_migration_count_required')
     return rows
 
 
 def migrations(actual, expected, *, prefix=False):
     need(isinstance(actual, list), 'migration_history_list_required')
     if prefix:
-        need(13 <= len(actual) <= 22 and actual == expected[:len(actual)], 'exact_known_migration_prefix_required')
+        need(13 <= len(actual) <= len(expected) and actual == expected[:len(actual)], 'exact_known_migration_prefix_required')
     else:
         need(actual == expected, 'exact_target_migrations_required')
 
@@ -68,8 +72,16 @@ def source_delta(value, approved):
     need(value.get('schemaVersion') == 'sikkerheit-reviewed-source-delta-v1' and value.get('approved') is True
          and value.get('previousImageId') == approved['previousImageId']
          and value.get('candidateImageId') == approved['candidateImageId']
-         and value.get('concurrentChangesPreserved') is True and value.get('dependenciesUnchanged') is True,
+         and value.get('concurrentChangesPreserved') is True,
          'reviewed_source_delta_preserving_concurrent_work_required')
+    # A dependency change (such as the 2026-11-04 runtime base 10.0.13 -> 10.0.14) is allowed only when each changed
+    # file is named in the review with what changed.
+    changes = value.get('reviewedDependencyChanges', [])
+    need(isinstance(changes, list) and len(changes) <= 20 and all(
+        isinstance(c, dict) and set(c) == {'path', 'change'} and isinstance(c['path'], str) and isinstance(c['change'], str)
+        and 0 < len(c['change']) <= 200 for c in changes), 'reviewed_dependency_change_list_required')
+    need((value.get('dependenciesUnchanged') is True and not changes)
+         or (value.get('dependenciesUnchanged') is False and changes), 'dependency_changes_must_be_reviewed')
     for key in ('previousSourceManifestSha256', 'candidateSourceManifestSha256'):
         need(SHA.fullmatch(value.get(key, '')) is not None, 'source_manifest_identity_required')
     need(value.get('changedPaths') is not None and isinstance(value['changedPaths'], list)

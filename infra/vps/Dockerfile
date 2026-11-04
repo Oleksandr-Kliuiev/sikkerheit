@@ -18,7 +18,7 @@ RUN dotnet restore src/Sikkerheit.Host --locked-mode
 COPY --from=portal /source/src/Sikkerheit.Host/wwwroot/ src/Sikkerheit.Host/wwwroot/
 RUN dotnet publish src/Sikkerheit.Host --no-restore -c Release -p:UseAppHost=false -o /publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.13-noble
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.14-noble
 WORKDIR /app
 COPY --chown=1654:1654 --from=build /publish/ ./
 USER 1654:1654

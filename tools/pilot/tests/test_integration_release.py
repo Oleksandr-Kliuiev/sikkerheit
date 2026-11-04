@@ -46,8 +46,12 @@ class Gates(unittest.TestCase):
         with self.assertRaises(g.GateError):g.approval(self.approved,'emergency')
         with self.assertRaises(g.GateError):g.approval(self.approved,'deploy',datetime(2100,1,1,tzinfo=timezone.utc))
 
-    def test_only_pinned_prefix_fifteen_to_twenty_two(self):
+    def test_only_pinned_prefix_up_to_the_full_inventory(self):
         g.migrations(self.pins[:15],self.pins,prefix=True);g.migrations(self.pins,self.pins)
+        # The live test server has 22; the release applies 0023-0025 after them.
+        g.migrations(self.pins[:22],self.pins,prefix=True)
+        self.assertEqual(['0023_backup_upload.sql','0024_revision.sql','0025_directory.sql'],[r['name'] for r in self.pins[22:]])
+        with self.assertRaises(g.GateError):g.migrations(self.pins[:22],self.pins)
         for rows in [self.pins[:12],self.pins[:14]+[{'name':'x','sha256':'0'*64}],list(reversed(self.pins))]:
             with self.assertRaises(g.GateError):g.migrations(rows,self.pins,prefix=True)
         with self.assertRaises(g.GateError):g.inventory(PINS+b' ')
@@ -69,6 +73,11 @@ class Gates(unittest.TestCase):
            'previousSourceManifestSha256':'1'*64,'candidateSourceManifestSha256':'2'*64,'changedPaths':['src/a.cs']}
         g.source_delta(v,self.approved)
         for change in [{'concurrentChangesPreserved':False},{'approved':False},{'changedPaths':['../../config']},{'candidateImageId':OLD}]:
+            with self.assertRaises(g.GateError):g.source_delta({**v,**change},self.approved)
+        base={'path':'infra/vps/Dockerfile','change':'aspnet runtime base 10.0.13-noble -> 10.0.14-noble'}
+        g.source_delta({**v,'dependenciesUnchanged':False,'reviewedDependencyChanges':[base]},self.approved)
+        for change in [{'dependenciesUnchanged':False},{'reviewedDependencyChanges':[base]},
+                       {'dependenciesUnchanged':False,'reviewedDependencyChanges':[{'path':'infra/vps/Dockerfile'}]}]:
             with self.assertRaises(g.GateError):g.source_delta({**v,**change},self.approved)
 
     def test_emergency_requires_full_schema_and_no_unknown_mutator(self):

@@ -12,11 +12,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from integration_release_artifacts import file_sha, image_graph
 from integration_release_guards import ENV_DELTA, IDENTIFIER, inventory, need, source_delta
 
-# Pinned per release (INTEGRATION_RELEASE.md). 2026-11-02: portal/report integrations image from a2b49fa;
-# the 30 October image 7765c883 (config 2c23495c, archive 99716b2f) is in git history.
-MANIFEST = 'sha256:a7561f7794de623f927944a24ad98898b11338f94506febfade2757bea40a25d'
-CONFIG = 'sha256:a272c4494c74b9054c0cff818d3a5bf053e015cad605269e7f8edd782abed16e'
-IMAGE_ARCHIVE_SHA = '46224b5659fe5b6d323d2ac0da9f8e0a150b676bb40759eea1f5c44d137d4445'
+# Pinned per release (INTEGRATION_RELEASE.md). 2026-11-04: backups/revision/AD image from 07aa693 (migrations 0023-0025)
+# on the aspnet 10.0.14 runtime base (GHSA-p3jp-9v83-76w9);
+# the 2 November image a7561f77 (config a272c449, archive 46224b56) and older pins are in git history.
+MANIFEST = 'sha256:a4a2b1bbafdc790ff71acb07abf3f8f09f3540fbee5fcd7d2cea594bb6ebeb02'
+CONFIG = 'sha256:521497e6995bb8b32d6b57eebfdb91d6073916bd9e2d5aceb8755204923e898f'
+IMAGE_ARCHIVE_SHA = 'b459d0cb216d3a18ee4fb44269971329b75127fae4e3c27e21c1304f5a781923'
 MODULES = ('integration_release_capture.py', 'integration_release_io.py', 'integration_release_guards.py',
            'integration_release_pins.json', 'integration_release_artifacts.py', 'integration_release_runtime.py',
            'integration_release_remote.py', 'report_delivery_release_remote.py')
@@ -35,7 +36,7 @@ def prepare(args):
         path = args.source / 'src/Sikkerheit.Host/Data/Migrations' / row['name']
         need(not path.is_symlink() and file_sha(path) == row['sha256'], 'frozen_migration_source_mismatch')
     publish = json.loads(args.publish.read_bytes())
-    need(publish['image'] == MANIFEST and len(publish['files']) == 122, 'exact_qualified_publish_map_required')
+    need(publish['image'] == MANIFEST and len(publish['files']) == 140, 'exact_qualified_publish_map_required')
     args.output.mkdir(mode=0o700, parents=True)
     for name in MODULES:
         shutil.copyfile(Path(__file__).with_name(name), args.output / name)

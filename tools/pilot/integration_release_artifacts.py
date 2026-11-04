@@ -67,7 +67,7 @@ def migrations_archive(path, target, pinned, expected_sha):
     target.mkdir(mode=0o700)
     with tarfile.open(path) as archive:
         members = archive.getmembers()
-        need(len(members) == 22 and {m.name for m in members} == {r['name'] for r in pinned}, 'exact_flat_migration_inventory_required')
+        need(len(members) == len(pinned) and {m.name for m in members} == {r['name'] for r in pinned}, 'exact_flat_migration_inventory_required')
         for row in pinned:
             member = archive.getmember(row['name'])
             need(member.isfile() and member.size <= 1024 * 1024, 'regular_migration_member_required')
