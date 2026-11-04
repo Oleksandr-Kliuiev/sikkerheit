@@ -12,6 +12,8 @@ MIGRATION_COUNT = 25
 # 2026-11-04: Assurance__Enabled evaluates the backup and directory uploads (SYS-005/006/011/012) hourly; with no
 # Assurance__Customers it reads only organizations that have an upload key and makes no outside calls.
 ENV_DELTA = {'ExternalChecks__Managed__Enabled': 'false', 'BrowserVersion__Enabled': 'false', 'Assurance__Enabled': 'true'}
+# Set by the base image itself: a new .NET patch base changes them, to the candidate image's own values only.
+IMAGE_RUNTIME_ENV = ('DOTNET_VERSION', 'ASPNET_VERSION')
 SHA = re.compile(r'^[a-f0-9]{64}$')
 IMAGE = re.compile(r'^sha256:[a-f0-9]{64}$')
 IDENTIFIER = re.compile(r'^[a-z_][a-z0-9_]{0,62}$')
@@ -125,9 +127,10 @@ def state_binding(state, expected, expected_migrations):
     need(state.get('runningJobs') == 0, 'running_jobs_block_maintenance')
 
 
-def preservation(before, after, *, operator=None):
+def preservation(before, after, *, operator=None, image_env=None):
     env = dict(row.split('=', 1) for row in before['env'])
     env.update(ENV_DELTA)
+    env.update({key: image_env[key] for key in IMAGE_RUNTIME_ENV if key in (image_env or {})})
     need(sorted(k + '=' + v for k, v in env.items()) == after['env'], 'runtime_environment_drift')
     for key in ('mounts', 'neighbors', 'networks', 'protectedHashes', 'companyPolicy'):
         need(before[key] == after[key], 'protected_state_drift_' + key)

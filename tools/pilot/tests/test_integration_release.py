@@ -87,6 +87,21 @@ class Gates(unittest.TestCase):
             with self.assertRaises(g.GateError):g.emergency_allowed(state,self.pins,NEW)
 
 
+    def test_preservation_accepts_only_the_candidate_base_runtime_versions(self):
+        state = {'mounts': [], 'neighbors': {}, 'networks': [], 'protectedHashes': {}, 'companyPolicy': {}, 'operator': {}}
+        before = {**state, 'env': ['DOTNET_VERSION=10.0.13', 'ASPNET_VERSION=10.0.13', 'Kept=1']}
+        delta = sorted(k + '=' + v for k, v in {**g.ENV_DELTA, 'Kept': '1'}.items())
+        new_base = {'DOTNET_VERSION': '10.0.14', 'ASPNET_VERSION': '10.0.14', 'PATH': '/usr/bin'}
+        after = {**state, 'env': sorted(delta + ['DOTNET_VERSION=10.0.14', 'ASPNET_VERSION=10.0.14'])}
+        g.preservation(before, after, image_env=new_base)
+        with self.assertRaisesRegex(g.GateError, 'runtime_environment_drift'):
+            g.preservation(before, after)
+        with self.assertRaisesRegex(g.GateError, 'runtime_environment_drift'):
+            g.preservation(before, after, image_env={**new_base, 'ASPNET_VERSION': '10.0.15'})
+        with self.assertRaisesRegex(g.GateError, 'runtime_environment_drift'):
+            g.preservation(before, {**after, 'env': sorted(after['env'] + ['Other=1'])}, image_env=new_base)
+
+
 class LocalIO(unittest.TestCase):
     def test_protected_capture_files_reject_oversize_symlink_and_group_write(self):
         with tempfile.TemporaryDirectory() as d:

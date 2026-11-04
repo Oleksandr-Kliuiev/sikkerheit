@@ -263,7 +263,8 @@ class Release:
         after = self.io.snapshot(); g.migrations(after['migrations'], self.expected)
         g.need(after['image'] == self.binding()['runtimeImageId'] and self.r.ready(wait=False) == 200, 'candidate_not_ready')
         operator = operator or json.loads(private_file(self.work / 'operator-after.json'))
-        g.preservation(before, after, operator=operator)
+        image = json.loads(self.io.run(['docker', 'image', 'inspect', after['image']]).stdout)[0]
+        g.preservation(before, after, operator=operator, image_env=dict(row.split('=', 1) for row in image['Config']['Env']))
         g.need(self.native_config([*self.base, '--file', str(self.overlay)]) == g.proposed_config(self.before_config, after['image']), 'final_compose_drift')
         publish = json.loads(private_file(self.work / 'publish-manifest.json'))['files']
         portal = {p.removeprefix('wwwroot/'): h for p, h in publish.items() if p.startswith('wwwroot/')}
