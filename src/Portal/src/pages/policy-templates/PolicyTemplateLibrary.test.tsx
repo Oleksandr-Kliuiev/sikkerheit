@@ -14,8 +14,8 @@ const id = '11111111-1111-4111-8111-111111111111';
 const template: PolicyTemplate = { id, revision: 1, name: 'Pilot MFA', description: 'Shared template',
   archived: false, createdAt: '2026-10-17T12:00:00Z', createdBy: id,
   content: extractTemplateContent(defaults as PolicyConfiguration, 'm365') };
-function view(role: 'Admin' | 'Reader', initial = true) {
-  let templates = initial ? [template] : [];
+function view(role: 'Admin' | 'Reader', initial = true, builtIn: PolicyTemplate[] = []) {
+  let templates = [...builtIn, ...(initial ? [template] : [])];
   const posts: { url: string; body: Record<string, unknown> }[] = [];
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(init.body as string) : undefined;
@@ -83,4 +83,15 @@ it('lets readers inspect shared templates without editing or application control
   expect(screen.queryByRole('button', { name: 'Edit template' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Apply to customers' })).toBeNull();
   expect(screen.getByText('Template settings')).toBeTruthy();
+});
+
+it('offers the built-in core template for bulk application with its explanation, but not for editing', async () => {
+  const core: PolicyTemplate = { ...template, id: 'ffffffff-0000-4000-8000-000000000001', name: 'Kjerne', description: 'Stored text',
+    content: { scope: 'core', activeCheckIds: [], checks: {} } };
+  view('Admin', true, [core]);
+  await userEvent.click(await screen.findByRole('button', { name: /^Kjerne/ }));
+  expect(screen.getByText(/Turns on the 18 checks/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Edit template' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Apply to customers' })).toBeTruthy();
+  expect(screen.getAllByText(/Core: the 18 checks/).length).toBeGreaterThan(0);
 });

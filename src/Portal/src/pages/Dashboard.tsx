@@ -6,20 +6,19 @@ import { useFindings, useOrganizations, useWeeklySummary, type FindingFilters } 
 import type { Finding } from '../api/types';
 import { FindingDrawer, subjectText } from '../components/FindingDrawer';
 import { FreshnessLine } from '../components/FreshnessLine';
+import { Rich, Term } from '../components/Hint';
 import { Icon, severityIcon, type IconName } from '../components/Icon';
+import { PageIntro } from '../components/PageIntro';
 import { ErrorMessage, Loading } from '../components/ui';
 import { WeeklyChart } from '../components/WeeklyChart';
 import { useI18n } from '../i18n/i18n';
-import { useAuth } from '../lib/auth';
 import { focusNeighbour, neighboursOf } from '../lib/focus';
 import { formatDateTime, isoWeek } from '../lib/format';
 import { heroCustomerId, rememberHeroCustomer, useCountUp } from '../lib/motion';
-import { customerState, dueFirst, isNew, newestFirst, summarize, type CollectionIssue, type CollectionIssueKind, type CustomerState } from '../lib/overview';
+import { customerState, isNew, newestFirst, summarize, type CollectionIssue, type CollectionIssueKind, type CustomerState } from '../lib/overview';
 import { useNow } from '../lib/use-now';
 
 const newCriticalFilters: FindingFilters = { technicalState: ['open'], severity: ['critical'], workflowState: ['new'] };
-const overdueFilters: FindingFilters = { technicalState: ['open'], overdue: 'true' };
-const mineFilters: FindingFilters = { technicalState: ['open'], assignedTo: 'me' };
 const states: CustomerState[] = ['critical', 'warning', 'gap', 'setup', 'ok'];
 const issueIcon: Record<CollectionIssueKind, IconName> = {
   disconnected: 'plug', consent_pending: 'plug', stale: 'clock', devices_stale: 'laptop', no_sources: 'plug',
@@ -28,15 +27,12 @@ const issueIcon: Record<CollectionIssueKind, IconName> = {
 /** The day's work across all customers: what needs a person now, built only from operations the API already has. */
 export function DashboardPage() {
   const { t, locale, language } = useI18n();
-  const { canWork, staff } = useAuth();
   const client = useQueryClient();
   const now = useNow();
   const organizations = useOrganizations();
   const summary = useMemo(() => (organizations.data ? summarize(organizations.data, now) : null), [organizations.data, now]);
   const names = useMemo(() => new Map((organizations.data ?? []).map((item) => [item.organization.id, item.organization.name])), [organizations.data]);
-  const newCritical = useFindings(null, newCriticalFilters, language, staff.entraUserId);
-  const overdue = useFindings(null, overdueFilters, language, staff.entraUserId);
-  const mine = useFindings(null, mineFilters, language, staff.entraUserId, canWork);
+  const newCritical = useFindings(null, newCriticalFilters, language);
   const weekly = useWeeklySummary();
   const thisWeek = weekly.data?.weeks.at(-1);
   const [selected, setSelected] = useState<Finding | null>(null);
@@ -46,14 +42,9 @@ export function DashboardPage() {
   const attentionHeading = useRef<HTMLHeadingElement>(null);
   const neighbours = useRef<Element[]>([]);
 
-  const firstPage = (query: typeof newCritical) => query.data?.pages[0]?.items ?? [];
-  const critical = newestFirst(firstPage(newCritical));
-  const late = dueFirst(firstPage(overdue));
+  const critical = newestFirst(newCritical.data?.pages[0]?.items ?? []);
   const newToday = critical.filter((finding) => isNew(finding, now)).length;
-  const mineCount = firstPage(mine).length;
-  const mineMore = Boolean(mine.data?.pages[0]?.nextCursor);
-  const freshShare = summary && summary.monitored > 0 ? Math.round((summary.fresh / summary.monitored) * 100) : null;
-  const active = (organizations.data ?? []).filter((item) => item.organization.status === 'active');
+  const active =(organizations.data ?? []).filter((item) => item.organization.status === 'active');
   const pointedCustomer = active.find((item) => item.organization.id === pointed);
   const today = new Date(now);
   const day = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(today);
@@ -114,15 +105,9 @@ export function DashboardPage() {
         `${names.get(finding.organizationId) ?? '—'}\u00a0· ${subjectText(finding, t)}\u00a0· ${t('overview.opened', { time: formatDateTime(finding.openedAt, locale) })}`)),
       more: critical.length > 5 ? <Link className="inline-link" to="/findings?view=new">{t('overview.showAll')}</Link> : undefined,
     },
-    {
-      key: 'overdue', label: t('overview.groupOverdue'),
-      items: late.slice(0, 5).map((finding) => findingRow(finding,
-        `${names.get(finding.organizationId) ?? '—'}\u00a0· ${subjectText(finding, t)}\u00a0· ${t('overview.due', { time: formatDateTime(finding.dueAt, locale) })}`)),
-      more: late.length > 5 ? <Link className="inline-link" to="/findings?view=overdue">{t('overview.showAll')}</Link> : undefined,
-    },
     { key: 'collection', label: t('overview.groupCollection'), items: (summary?.issues ?? []).slice(0, 6).map(issueRow) },
   ].filter((group) => group.items.length > 0);
-  const readingFindings = newCritical.isPending || overdue.isPending;
+  const readingFindings = newCritical.isPending;
   const attentionCount = groups.reduce((sum, group) => sum + group.items.length, 0);
 
   return (
@@ -135,6 +120,11 @@ export function DashboardPage() {
         <FreshnessLine summary={summary} updatedAt={organizations.dataUpdatedAt} />
       </div>
       <ErrorMessage error={organizations.error} onRetry={() => void organizations.refetch()} />
+      <PageIntro page="overview" title={t('intro.overview.title')} lines={[
+        <Rich key="1" text={t('intro.overview.1')} parts={{ verified: <Term word="verifisert" inline />, fresh: <Term word="fersk" inline /> }} />,
+        t('intro.overview.2'),
+        <Rich key="3" text={t('intro.overview.3')} parts={{ help: <Link className="inline-link" to="/help">{t('nav.help')}</Link> }} />,
+      ]} />
       <section className="stats" aria-label={t('overview.figures')}>
         <Stat to="/findings?view=critical" tone="bad" icon="critical" label={t('overview.statCritical')} value={summary?.critical}
           foot={t('overview.newToday', { count: newToday })} beacon={newToday > 0} />
@@ -143,9 +133,10 @@ export function DashboardPage() {
         {/* Fixed by the source and confirmed by a new collection; other closings are not counted as fixes (05). */}
         <Stat to="/reports" tone="good" icon="ok" label={t('overview.statVerified')} value={thisWeek?.verified}
           foot={thisWeek ? t('overview.verifiedFoot', { count: thisWeek.closedOther }) : ''} />
+        {/* «7 av 8» says what is counted; a share would hide that a single silent customer is the gap. */}
         <Stat to="/organizations" tone={summary && summary.missingData === 0 ? 'good' : 'warn'} icon="clock" label={t('overview.statFresh')}
-          value={freshShare ?? undefined} suffix="%" empty={summary !== null && freshShare === null}
-          foot={summary ? t('overview.freshFoot', { fresh: summary.fresh, monitored: summary.monitored }) : ''} />
+          value={summary?.fresh} suffix={summary ? t('overview.ofCount', { count: summary.monitored }) : ''}
+          empty={summary !== null && summary.monitored === 0} foot={summary ? t('overview.freshFootAll') : ''} />
       </section>
       <div className="overview-grid">
         <section className="card attention" aria-labelledby="attention-heading">
@@ -153,15 +144,10 @@ export function DashboardPage() {
             <h2 id="attention-heading" tabIndex={-1} ref={attentionHeading}>{t('overview.attention')}</h2>
             <span className="attention-tools">
               {!readingFindings && <span className="muted small">{t('overview.attentionCount', { count: attentionCount })}</span>}
-              {canWork && !mine.isPending && (
-                <Link className="inline-link" to="/findings?view=mine">
-                  {t('overview.mine', { count: `${mineCount}${mineMore ? '+' : ''}` })}
-                </Link>
-              )}
             </span>
           </header>
           {(readingFindings || organizations.isPending) && <Loading />}
-          <ErrorMessage error={newCritical.error ?? overdue.error} onRetry={() => { void newCritical.refetch(); void overdue.refetch(); }} />
+          <ErrorMessage error={newCritical.error} onRetry={() => void newCritical.refetch()} />
           {!readingFindings && !organizations.isPending && groups.length === 0 && (
             <div className="empty empty-cairn"><Icon name="cairn" /><p>{t('overview.nothing')}</p></div>
           )}

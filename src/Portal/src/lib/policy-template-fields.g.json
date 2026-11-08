@@ -169,7 +169,8 @@
       "WEB-001",
       "WEB-002",
       "WEB-003"
-    ]
+    ],
+    "core": []
   },
   "protectedParameters": {
     "M365-002": [
@@ -216,6 +217,157 @@
     "M365-011": [
       "allowedApplicationIds"
     ]
+  },
+  "core": {
+    "areas": [
+      "accounts",
+      "pcs",
+      "data",
+      "visibility"
+    ],
+    "controls": [
+      {
+        "slug": "mfa-required",
+        "area": "accounts",
+        "checks": [
+          "M365-003"
+        ]
+      },
+      {
+        "slug": "mfa-users",
+        "area": "accounts",
+        "checks": [
+          "M365-001"
+        ]
+      },
+      {
+        "slug": "mfa-admins",
+        "area": "accounts",
+        "checks": [
+          "M365-002"
+        ]
+      },
+      {
+        "slug": "legacy-auth",
+        "area": "accounts",
+        "checks": [
+          "M365-004"
+        ]
+      },
+      {
+        "slug": "global-admins",
+        "area": "accounts",
+        "checks": [
+          "M365-005"
+        ]
+      },
+      {
+        "slug": "app-consent",
+        "area": "accounts",
+        "checks": [
+          "M365-006"
+        ]
+      },
+      {
+        "slug": "disk-encryption",
+        "area": "pcs",
+        "checks": [
+          "WIN-002",
+          "MAC-002"
+        ]
+      },
+      {
+        "slug": "antivirus",
+        "area": "pcs",
+        "checks": [
+          "WIN-003"
+        ]
+      },
+      {
+        "slug": "av-updates",
+        "area": "pcs",
+        "checks": [
+          "WIN-004"
+        ]
+      },
+      {
+        "slug": "firewall",
+        "area": "pcs",
+        "checks": [
+          "WIN-005",
+          "MAC-003"
+        ]
+      },
+      {
+        "slug": "os-supported",
+        "area": "pcs",
+        "checks": [
+          "SYS-002"
+        ]
+      },
+      {
+        "slug": "os-updates",
+        "area": "pcs",
+        "checks": [
+          "SYS-003"
+        ]
+      },
+      {
+        "slug": "local-admins",
+        "area": "pcs",
+        "checks": [
+          "WIN-008",
+          "MAC-007"
+        ]
+      },
+      {
+        "slug": "exploited-software",
+        "area": "pcs",
+        "checks": [
+          "WIN-016"
+        ]
+      },
+      {
+        "slug": "backup",
+        "area": "data",
+        "checks": [
+          "SYS-005"
+        ]
+      },
+      {
+        "slug": "restore-test",
+        "area": "data",
+        "checks": [
+          "SYS-006"
+        ]
+      },
+      {
+        "slug": "agent-coverage",
+        "area": "visibility",
+        "checks": [
+          "SYS-004"
+        ]
+      },
+      {
+        "slug": "fresh-data",
+        "area": "visibility",
+        "checks": [
+          "SYS-001"
+        ]
+      }
+    ],
+    "prerequisites": [
+      "WIN-011",
+      "WIN-015",
+      "MAC-008"
+    ],
+    "dataPrerequisites": [
+      "WIN-011",
+      "WIN-015",
+      "MAC-008",
+      "LIN-010"
+    ],
+    "enabledReasonMax": 200
   },
   "constraints": {
     "M365-001": {

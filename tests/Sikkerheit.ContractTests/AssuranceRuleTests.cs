@@ -4,6 +4,7 @@ using Sikkerheit.Contracts;
 using Sikkerheit.ContractTests.Invariants;
 using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Organizations;
+using Sikkerheit.IntegrationTests.Infrastructure;
 
 namespace Sikkerheit.ContractTests;
 
@@ -12,7 +13,7 @@ public sealed class AssuranceRuleTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 20, 12, 0, 0, TimeSpan.Zero);
     private const string Mailbox = "11111111-1111-4111-8111-111111111111";
-    private static JsonNode Policy() => JsonNode.Parse(new PolicyRules(new ContractSchemas()).DefaultConfiguration)!;
+    private static JsonNode Policy() => JsonNode.Parse(TestPolicy.AllChecks)!;
     private static RuleOutcome Run(string id, JsonNode evidence, Action<JsonNode>? parameters = null)
     {
         var policy = Policy(); policy["checks"]![id]!["assessmentMode"] = "assessed";

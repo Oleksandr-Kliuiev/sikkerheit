@@ -10,6 +10,7 @@
     <EmbeddedResource Include="Data\Migrations\*.sql" />
     <EmbeddedResource Include="Reports\Monthly\MonthlyReport.css" />
     <EmbeddedResource Include="Reports\Monthly\MonthlyReportTexts.json" />
+    <EmbeddedResource Include="Reports\Paper\PaperReport.css" />
     <!-- Local development settings (docker database) never reach a deployment package. -->
     <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
     <InternalsVisibleTo Include="Sikkerheit.UnitTests" />

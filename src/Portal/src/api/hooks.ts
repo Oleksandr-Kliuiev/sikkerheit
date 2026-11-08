@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useI18n } from '../i18n/i18n';
 import { ApiError, get, query, request, setCsrfToken } from './client';
 import type {
   Assessment,
@@ -13,11 +14,14 @@ import type {
   Organization,
   OrganizationExport,
   OrganizationOverview,
+  OrganizationReportSettings,
   OrganizationWeekReports,
   Page,
   PolicyRevision,
   PolicyTemplate,
   Report,
+  ReportBlockCatalog,
+  ReportTemplate,
   StaffUser,
   TenantConnection,
   WindowsRelease,
@@ -55,11 +59,10 @@ export async function all<T>(path: string, maxPages = 20): Promise<T[]> {
 }
 
 /** A cursor list read page by page («Vis flere»). */
-export function usePaged<T>(key: readonly unknown[], path: string, enabled = true, refetchInterval?: number) {
+export function usePaged<T>(key: readonly unknown[], path: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: key,
     enabled,
-    refetchInterval,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => {
       const separator = path.includes('?') ? '&' : '?';
@@ -73,8 +76,8 @@ export function useOrganizations() {
   return useQuery({ queryKey: ['organizations'], queryFn: () => all<OrganizationOverview>('/api/v1/organizations') });
 }
 
-export function useOrganization(id: string) {
-  return useQuery({ queryKey: ['organization', id], queryFn: () => get<Organization>(org(id)) });
+export function useOrganization(id: string, enabled = true) {
+  return useQuery({ queryKey: ['organization', id], enabled, queryFn: () => get<Organization>(org(id)) });
 }
 
 export function useConnection(id: string) {
@@ -109,13 +112,11 @@ export interface FindingFilters {
   freshness?: string[];
   workflowState?: string[];
   checkId?: string[];
-  assignedTo?: 'me';
-  overdue?: 'true';
 }
 
-export function useFindings(organizationId: string | null, filters: FindingFilters, language: string, currentStaffId: string, enabled = true) {
+export function useFindings(organizationId: string | null, filters: FindingFilters, language: string) {
   const base = organizationId ? `${org(organizationId)}/findings` : '/api/v1/findings';
-  return usePaged<Finding>(['findings', organizationId ?? 'all', filters, language, filters.assignedTo ? currentStaffId : null], base + query({ ...filters }), enabled, filters.overdue ? 60_000 : undefined);
+  return usePaged<Finding>(['findings', organizationId ?? 'all', filters, language], base + query({ ...filters }));
 }
 
 /** poll: re-read while a scan request waits for the device's next check-in. */
@@ -150,11 +151,47 @@ export function useAssessments(organizationId: string, scope: 'current' | 'all',
   return usePaged<Assessment>(['assessments', organizationId, scope, language], `${org(organizationId)}/assessments${query({ scope })}`);
 }
 
+/** The current result of one check on one subject; its explanation says in words what is wrong there. */
+export function useCurrentAssessment(finding: Pick<Finding, 'organizationId' | 'checkId' | 'subject'>, language: string, enabled = true) {
+  const { organizationId, checkId, subject } = finding;
+  return useQuery({
+    queryKey: ['assessment-current', organizationId, checkId, subject.type, subject.key, language],
+    enabled,
+    queryFn: async () => {
+      const page = await get<Page<Assessment>>(`${org(organizationId)}/assessments${query({ scope: 'current', checkId, subjectType: subject.type, subjectKey: subject.key, limit: 1 })}`);
+      return page.items[0] ?? null;
+    },
+  });
+}
+
 export function useReports(organizationId: string) {
   return useQuery({
     queryKey: ['reports', organizationId],
     queryFn: () => get<Page<Report>>(`${org(organizationId)}/reports?limit=100`),
     refetchInterval: (q) => (q.state.data?.items.some((r) => r.state === 'queued') ? 5000 : false),
+  });
+}
+
+/** What a report can hold: the blocks of each kind, their locks and options. It only changes with a new version of the service. */
+export function useReportBlocks() {
+  return useQuery({ queryKey: ['report-blocks'], queryFn: () => get<ReportBlockCatalog>('/api/v1/report-blocks'), staleTime: 60 * 60_000 });
+}
+
+/** Report templates, the built-in ones first. The service names the built-in ones in the language of the request. */
+export function useReportTemplates(kind: ReportTemplate['kind'] | null, includeArchived = false) {
+  const { language } = useI18n();
+  return useQuery({
+    queryKey: ['report-templates', kind, includeArchived, language],
+    queryFn: () => all<ReportTemplate>(`/api/v1/report-templates${query({ kind, includeArchived: includeArchived ? 'true' : undefined })}`),
+  });
+}
+
+/** Which template the scheduled weekly report of a customer uses; null is the built-in one. */
+export function useReportSettings(organizationId: string, enabled = true) {
+  return useQuery({
+    queryKey: ['report-settings', organizationId],
+    enabled,
+    queryFn: () => get<OrganizationReportSettings>(`${org(organizationId)}/report-settings`),
   });
 }
 

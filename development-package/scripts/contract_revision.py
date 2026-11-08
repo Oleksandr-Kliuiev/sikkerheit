@@ -22,8 +22,15 @@ def extend(schemas, obj, array, integer, string, enum, nullable, ref, time, uuid
                                              'createdInRevisionId': uuid, 'updatedAt': time})
     schemas['RevisionRecommendationInput'] = obj({'id': nullable(uuid), 'text': safe_text(500),
                                                   'status': enum(*RECOMMENDATION_STATES)})
+    # informational: required in responses, the service always sends it (manual previous metrics: false).
     schemas['RevisionMetric'] = {**obj({'checkId': enum(*METRIC_CHECKS), 'pass': count, 'fail': count, 'unknown': count,
-                                        'manual': boolean}),
+                                        'manual': boolean, 'informational': {**boolean, 'description': (
+                                            'Политика клиента на конец периода только показывает проверку (informational, '
+                                            'без оценки). Счёт не меняется: её пары остаются в unknown. У черновика — по '
+                                            'политике на periodEnd, у финальной ревизии — из снимка финализации (снимок без '
+                                            'списка informational-проверок даёт false); у manual всегда false. Сервис '
+                                            'передаёт поле всегда.')}},
+                                       ['checkId', 'pass', 'fail', 'unknown', 'manual', 'informational']),
         'description': 'Пары проверки на конец периода: pass, fail и unknown (нет свежих или полных данных) отдельно. '
                        'unknown никогда не входит в pass. manual — число прошлой ревизии, внесённое техником.'}
     schemas['RevisionMetricInput'] = obj({'checkId': enum(*METRIC_CHECKS), 'pass': count, 'fail': count, 'unknown': count})

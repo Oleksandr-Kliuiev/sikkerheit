@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Sikkerheit.Contracts;
 using Sikkerheit.Host.Organizations;
 using Sikkerheit.Host.Reports;
@@ -8,8 +9,20 @@ namespace Sikkerheit.UnitTests.Reports;
 /// <summary>The worked example of 05 «Отчёт и покрытие»: coverageAt 75 %, coveragePeriod 87,5 %, compliance 50 %.</summary>
 public sealed class CoverageTests
 {
-    private static readonly JsonElement Policy =
-        JsonDocument.Parse(new PolicyRules(new ContractSchemas()).DefaultConfiguration).RootElement.Clone();
+    private static readonly JsonElement Policy = WholeCatalog();
+
+    /// <summary>The worked example covers more than the core: Microsoft 365, Windows and Mac checks are all active.</summary>
+    private static JsonElement WholeCatalog()
+    {
+        var policy = JsonNode.Parse(new PolicyRules(new ContractSchemas()).DefaultConfiguration)!;
+        policy["activeCheckIds"] = new JsonArray(Catalog.Checks.Select(c => c.CheckId)
+            .Where(id => id.StartsWith("WIN-", StringComparison.Ordinal) || id.StartsWith("MAC-", StringComparison.Ordinal)
+                         || string.CompareOrdinal(id, "M365-001") >= 0 && string.CompareOrdinal(id, "M365-007") <= 0)
+            .Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
+        // The example of the package keeps M365-004 informational in this client's policy.
+        policy["checks"]!["M365-004"]!["assessmentMode"] = "informational";
+        return JsonSerializer.SerializeToElement(policy);
+    }
 
     private static readonly DateTimeOffset End = new(2026, 10, 11, 22, 0, 0, TimeSpan.Zero);
 

@@ -175,7 +175,7 @@ public sealed class ContractHost : IAsyncDisposable
 
     public Task<StaffClient.Answer> PolicyRevisionAsync(Guid org, JsonObject configuration, int ifMatch) =>
         Admin.SendAsync(HttpMethod.Post, $"/api/v1/organizations/{org}/policy-revisions",
-            new JsonObject { ["configuration"] = configuration.DeepClone() }.ToJsonString(), null, ifMatch: $"\"{ifMatch}\"");
+            new JsonObject { ["configuration"] = TestPolicy.WithReasons((JsonObject)configuration.DeepClone()) }.ToJsonString(), null, ifMatch: $"\"{ifMatch}\"");
 
     /// <summary>A user subject with an open finding, written directly in the organization scope (no collection needed).</summary>
     public async Task<Guid> InsertFindingAsync(Guid org, string checkId = "M365-001", string technicalState = "open",

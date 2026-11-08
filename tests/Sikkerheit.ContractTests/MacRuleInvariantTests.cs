@@ -4,13 +4,14 @@ using Sikkerheit.Contracts;
 using Sikkerheit.ContractTests.Invariants;
 using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Organizations;
+using Sikkerheit.IntegrationTests.Infrastructure;
 
 namespace Sikkerheit.ContractTests;
 
 [Enforcement("evaluator")]
 public sealed class MacRuleInvariantTests
 {
-    private static JsonElement Policy => JsonDocument.Parse(new PolicyRules(new ContractSchemas()).DefaultConfiguration).RootElement;
+    private static JsonElement Policy => JsonDocument.Parse(TestPolicy.AllChecks).RootElement;
 
     [Fact]
     [Invariant("INV-209")]
@@ -65,7 +66,7 @@ public sealed class MacRuleInvariantTests
         foreach (var id in AgentPlatforms.Checks("macos"))
             checks[id] = JsonNode.Parse(Policy.GetProperty("checks").GetProperty(id).GetRawText());
         var content = JsonSerializer.SerializeToElement(new { scope = "macos", activeCheckIds = checks.Select(x => x.Key).ToArray(), checks });
-        var merged = PolicyTemplateContent.Merge(schemas, legacy, content);
+        var merged = PolicyTemplateContent.Merge(schemas, legacy, content, "Test");
         Assert.True(merged.GetProperty("checks").TryGetProperty("MAC-008", out _));
         Assert.Equal(AgentPlatforms.Checks("macos").Count(), merged.GetProperty("activeCheckIds").EnumerateArray().Count(x => x.GetString()!.StartsWith("MAC-", StringComparison.Ordinal)));
     }

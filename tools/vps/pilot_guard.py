@@ -1,4 +1,4 @@
-"""Fail closed before backup: active Free plan, pilot deadline, B2 history and upload margin."""
+"""Fail closed before backup: B2 identity, history and upload margin; window plans also Free plan and deadline."""
 import argparse
 from datetime import datetime, timezone, timedelta
 import hashlib
@@ -7,9 +7,19 @@ import http.client
 import json
 from pathlib import Path
 import ssl
+import sys
 
-from pilot_common import ACCOUNT, B2_ID, B2_BUCKET, PREFIX, private_json, timestamp
+# The VPS units run with -I, which keeps this directory off sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pilot_common import ACCOUNT, B2_ID, B2_BUCKET, PREFIX, is_permanent, permanent_settings_valid, private_json, timestamp
 from pilot_b2 import authorize, check_child, request
+
+# Warn long enough before an AWS Free plan ends for one owner to decide and upgrade.
+FREE_PLAN_WARN_DAYS = 90
+FREE_PLAN_WARN_CREDITS_USD = 25
+# Warn at 80 % of a limit: at 3 MB/day that is years before the repository limit.
+USAGE_WARN_FRACTION = 0.8
+INVENTORY_WARN_REQUESTS = 15
 
 
 def retry_timeout(operation):
@@ -114,10 +124,83 @@ def window_allowed(settings):
         and timestamp(settings['recoveryUntil']) > timestamp(settings['endsAt']))
 
 
+def expiry_value(value):
+    """Plan expiry as a UTC datetime, or None when AWS omits it or sends something unreadable."""
+    if value is None:
+        return None
+    try:
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return datetime.fromtimestamp(value, timezone.utc)
+        return timestamp(value)
+    except (AttributeError, OSError, OverflowError, TypeError, ValueError):
+        return None
+
+
+def account_plan_report(root, now):
+    """Permanent plans: FREE or PAID are both fine and credits are not a gate; only a foreign account is refused."""
+    report = {'read': False, 'type': None, 'status': None, 'expiresAt': None, 'daysLeft': None, 'creditsUsd': None}
+    try:
+        credential = private_json(root / 'backup-credentials/aws-monitor.json')
+        state = retry_timeout(lambda: account_plan(credential))
+    except Exception as error:
+        # An unreadable plan must never stop backups: they go to B2, not to AWS.
+        return report, [{'code': 'aws_plan_unreadable', 'errorType': type(error).__name__}]
+    if state.get('accountId') != ACCOUNT:
+        raise ValueError('aws_account_mismatch')
+    credits = state.get('accountPlanRemainingCredits') or {}
+    report.update(read=True, type=state.get('accountPlanType'), status=state.get('accountPlanStatus'),
+                  creditsUsd=credits.get('amount') if credits.get('unit') == 'USD' else None)
+    warnings = []
+    expires = expiry_value(state.get('accountPlanExpirationDate'))
+    if expires is not None:
+        report.update(expiresAt=expires.isoformat(), daysLeft=(expires - now).days)
+    if report['type'] == 'FREE':
+        if expires is None:
+            warnings.append({'code': 'aws_free_plan_expiry_unknown'})
+        elif report['daysLeft'] <= FREE_PLAN_WARN_DAYS:
+            warnings.append({'code': 'aws_free_plan_ending', 'expiresAt': report['expiresAt'], 'daysLeft': report['daysLeft']})
+        if report['creditsUsd'] is not None and report['creditsUsd'] < FREE_PLAN_WARN_CREDITS_USD:
+            warnings.append({'code': 'aws_free_plan_credits_low', 'creditsUsd': report['creditsUsd']})
+    elif report['type'] != 'PAID':
+        warnings.append({'code': 'aws_plan_type_unknown', 'type': report['type']})
+    if report['status'] != 'ACTIVE':
+        warnings.append({'code': 'aws_plan_not_active', 'status': report['status']})
+    return report, warnings
+
+
+def usage_warnings(inventory, settings):
+    warnings = []
+    repository, repository_limit = inventory['pilotCurrentBytes'], settings['maxActiveRepositoryBytes']
+    used, account_limit = inventory['accountBytes'] + settings['uploadReserveBytes'], settings['maxAccountBytes']
+    if repository >= USAGE_WARN_FRACTION * repository_limit:
+        warnings.append({'code': 'repository_usage_high', 'bytes': repository, 'limit': repository_limit})
+    if used >= USAGE_WARN_FRACTION * account_limit:
+        warnings.append({'code': 'account_usage_high', 'bytes': used, 'limit': account_limit})
+    if inventory['requests'] >= INVENTORY_WARN_REQUESTS:
+        warnings.append({'code': 'inventory_budget_high', 'requests': inventory['requests'], 'versions': inventory['versions']})
+    return warnings
+
+
+def check_permanent(root, settings, now):
+    if not permanent_settings_valid(settings):
+        raise ValueError('guard_settings_refused')
+    account, warnings = account_plan_report(root, now)
+    inventory = usage(private_json(root / 'backup-credentials/b2-monitor.json'))
+    if (inventory['accountBytes'] + settings['uploadReserveBytes'] > settings['maxAccountBytes']
+            or inventory['pilotCurrentBytes'] > settings['maxActiveRepositoryBytes']):
+        raise ValueError('backup_capacity_gate_closed')
+    warnings.extend(usage_warnings(inventory, settings))
+    return {**inventory, 'checkedAt': now.isoformat(), 'permanent': True, 'pilotEndsAt': None, 'accountPlan': account,
+            'accountPlanType': account['type'], 'creditsUsd': account['creditsUsd'], 'warnings': warnings,
+            'maxActiveRepositoryBytes': settings['maxActiveRepositoryBytes'], 'backupAllowed': True, 'guardImplemented': True}
+
+
 def check(root):
     root = Path(root)
     settings = private_json(root / 'backup-credentials/pilot-plan.json')
     now = datetime.now(timezone.utc)
+    if is_permanent(settings):
+        return check_permanent(root, settings, now)
     if not timestamp(settings['startsAt']) <= now < timestamp(settings['endsAt']):
         raise ValueError('pilot_window_closed')
     if (settings['accountId'] != ACCOUNT or settings['backupBucket'] != B2_BUCKET or settings['backupPrefix'] != PREFIX

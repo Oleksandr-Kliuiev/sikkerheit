@@ -16,13 +16,18 @@ public sealed record MonthlyDay(DateOnly Date, CoverageResult Coverage, IReadOnl
     int? Devices = null, int? FreshDevices = null, int? Users = null);
 public sealed record MonthlyWeek(string Key, DateTimeOffset Start, DateTimeOffset End, bool Partial,
     int Critical, int Warning, int Opened, int Verified, bool Observed = true);
-public sealed record MonthlyFix(ReportEvent Event, string Attribution);
+public sealed record MonthlyFix(ReportEvent Event, string Attribution, string? By = null);
 public sealed record MonthlyOpenWork(Guid FindingId, string? Assignee, DateTimeOffset? DueAt);
 public sealed record MonthlyGridRow(string Family, IReadOnlyList<string> Checks, IReadOnlyList<string> States,
     DateOnly Since, bool SinceTruncated);
+/// <summary>A critical issue found after the month ended and still open when the report was made (the «Etter månedsslutt» box).</summary>
+public sealed record MonthlyAfter(Guid FindingId, string CheckId, ReportSubject Subject, DateTimeOffset FoundAt);
 public sealed record MonthlyReportData(IReadOnlyList<MonthlyWeek> Trend, IReadOnlyList<MonthlyDay> Days,
     IReadOnlyList<MonthlyFix> Fixes, IReadOnlyList<MonthlyGridRow> Grid, IReadOnlyList<MonthlyOpenWork> Work,
-    int OpenAtStart, int ClosedOther, DateOnly HistoryFrom, ReportContact? Contact);
+    int OpenAtStart, int ClosedOther, DateOnly HistoryFrom, ReportContact? Contact, int? CriticalAtStart = null,
+    IReadOnlyList<MonthlyAfter>? After = null);
+/// <summary>What the weekly report adds to the snapshot: how each verified fix came about, and the shared contact line.</summary>
+public sealed record WeeklyReportData(IReadOnlyList<MonthlyFix> Fixes, ReportContact? Contact);
 
 /// <summary>Calendar-month projection. All data is read inside the report's organization transaction and then frozen.</summary>
 public static class MonthlyReport
@@ -163,9 +168,29 @@ public static class MonthlyReport
         var work = await MonthlyFindingReads.ReadAsync(scope, organization.Id, end, ct);
         var names = await StaffDirectory.NamesAsync(scope, work.Where(w => w.AssigneeId.HasValue)
             .Select(w => w.AssigneeId!.Value).Distinct().ToArray(), ct);
+        var fixes = await FixesAsync(scope, organization, snapshot, lowerBound, end, work, names, ct);
+        var openAtStart = await FindingHistory.OpenAtAsync(scope, organization.Id, start, ct);
+        // Critical issues found after the month ended: the report names them apart and they count in the next month.
+        var after = (await FindingHistory.OpenAtAsync(scope, organization.Id, snapshot.GeneratedAt, ct))
+            .Where(o => o.Severity == "critical" && o.OpenedAt >= end)
+            .OrderBy(o => o.OpenedAt)
+            .Select(o => new MonthlyAfter(o.FindingId, o.CheckId, new(o.Subject.Type, o.Subject.Key, o.Subject.Name), o.OpenedAt)).ToArray();
+        return new(trend, days.Where(d => d.Date >= monthStart).ToArray(), fixes, Grid(days, monthStart),
+            work.Select(w => new MonthlyOpenWork(w.FindingId,
+                w.AssigneeId is { } id ? names.GetValueOrDefault(id) : null, w.DueAt)).ToArray(),
+            openAtStart.Count,
+            snapshot.Events.Count(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.ClosedOther),
+            historyStart, contact, openAtStart.Count(o => o.Severity == "critical"), after);
+    }
+
+    /// <summary>Every verified fix of the snapshot with how it came about, for the weekly and the monthly report alike.</summary>
+    public static async Task<IReadOnlyList<MonthlyFix>> FixesAsync(DbScope scope, Organization organization, ReportSnapshot snapshot,
+        DateTimeOffset lowerBound, DateTimeOffset end, IReadOnlyList<MonthlyFindingWork> work, IReadOnlyDictionary<Guid, string?> names,
+        CancellationToken ct)
+    {
         var scanSignals = await MonthlyScanReads.ReadAsync(scope, organization.Id, lowerBound, end, ct);
         var stateEvents = await FindingHistory.StateEventsAsync(scope, organization.Id, lowerBound, end, ct);
-        var fixes = snapshot.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Verified)
+        return snapshot.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Verified)
             .Select(e =>
             {
                 // A signal from an earlier episode of a reopened finding is not evidence of work in this episode.
@@ -173,13 +198,17 @@ public static class MonthlyReport
                     && p.EventType is "opened" or "reopened").Select(p => p.OccurredAt).DefaultIfEmpty(lowerBound).Max();
                 var signals = work.FirstOrDefault(w => w.FindingId == e.FindingId)?.Signals ?? [];
                 signals = signals.Concat(scanSignals.Where(s => s.SubjectKey == e.Subject.Key || e.Subject.Key.StartsWith(s.SubjectKey + "/", StringComparison.Ordinal)).Select(s => s.RequestedAt)).ToArray();
-                return new MonthlyFix(e, Attribution(e.CheckId, opened, e.OccurredAt, signals));
+                var by = work.FirstOrDefault(w => w.FindingId == e.FindingId)?.AssigneeId is { } assignee ? names.GetValueOrDefault(assignee) : null;
+                return new MonthlyFix(e, Attribution(e.CheckId, opened, e.OccurredAt, signals), by);
             }).ToArray();
-        return new(trend, days.Where(d => d.Date >= monthStart).ToArray(), fixes, Grid(days, monthStart),
-            work.Select(w => new MonthlyOpenWork(w.FindingId,
-                w.AssigneeId is { } id ? names.GetValueOrDefault(id) : null, w.DueAt)).ToArray(),
-            (await FindingHistory.OpenAtAsync(scope, organization.Id, start, ct)).Count,
-            snapshot.Events.Count(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.ClosedOther),
-            historyStart, contact);
+    }
+
+    /// <summary>The fixes of a week and the contact line; read at generation like the rest of the snapshot.</summary>
+    public static async Task<WeeklyReportData> WeeklyAsync(DbScope scope, Organization organization, ReportSnapshot snapshot, ReportContact? contact, CancellationToken ct)
+    {
+        var lowerBound = snapshot.GeneratedAt - RetentionPurgeJob.History;
+        var work = await MonthlyFindingReads.ReadAsync(scope, organization.Id, snapshot.PeriodEnd, ct);
+        var names = await StaffDirectory.NamesAsync(scope, work.Where(w => w.AssigneeId.HasValue).Select(w => w.AssigneeId!.Value).Distinct().ToArray(), ct);
+        return new(await FixesAsync(scope, organization, snapshot, lowerBound, snapshot.PeriodEnd, work, names, ct), contact);
     }
 }

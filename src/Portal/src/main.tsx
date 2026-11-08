@@ -15,6 +15,8 @@ import './styles/customer-status.css';
 import './styles/backups.css';
 import './styles/revisions.css';
 import './styles/directory.css';
+import './styles/explain.css';
+import './styles/report-builder.css';
 import { AppBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/Toasts';
 import { bootPreferences, PreferencesProvider } from './lib/preferences';

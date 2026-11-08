@@ -11,7 +11,9 @@ PIN_SHA = '22e92054077b14ba53a7a484a8f39a7759baec5a2a0712088ef3890271f84c08'
 MIGRATION_COUNT = 25
 # 2026-11-04: Assurance__Enabled evaluates the backup and directory uploads (SYS-005/006/011/012) hourly; with no
 # Assurance__Customers it reads only organizations that have an upload key and makes no outside calls.
-ENV_DELTA = {'ExternalChecks__Managed__Enabled': 'false', 'BrowserVersion__Enabled': 'false', 'Assurance__Enabled': 'true'}
+# 2026-11-08: the VPS is permanent, so the Atera import no longer has a stop date; an empty value overrides the 2026-11-01 overlay.
+ENV_DELTA = {'ExternalChecks__Managed__Enabled': 'false', 'BrowserVersion__Enabled': 'false', 'Assurance__Enabled': 'true',
+             'AteraInventory__StopAt': ''}
 # Set by the base image itself: a new .NET patch base changes them, to the candidate image's own values only.
 IMAGE_RUNTIME_ENV = ('DOTNET_VERSION', 'ASPNET_VERSION')
 SHA = re.compile(r'^[a-f0-9]{64}$')

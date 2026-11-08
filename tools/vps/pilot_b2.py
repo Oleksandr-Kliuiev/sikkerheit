@@ -5,12 +5,16 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import http.client
 import json
+from pathlib import Path
 import secrets
 import ssl
+import sys
 import threading
 from urllib.parse import parse_qs
 
-from pilot_common import WORK, B2_BUCKET, B2_ID, PREFIX, plan, private_json, private_write, timestamp
+# The VPS units run with -I, which keeps this directory off sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pilot_common import WORK, B2_BUCKET, B2_ID, PREFIX, is_permanent, plan, private_json, private_write, timestamp
 import b2_preflight as b2
 
 READ_OPS = {'b2_authorize_account', 'b2_list_buckets', 'b2_list_file_versions',
@@ -62,6 +66,21 @@ def check_child(auth, kind):
     return storage
 
 
+def expiry_matches(key, deadline):
+    """A permanent key must come back without an expiry; a dated key must expire when it was asked to."""
+    expires = key.get('expirationTimestamp')
+    if deadline is None:
+        return expires is None
+    return type(expires) is int and abs(expires / 1000 - deadline.timestamp()) <= 30
+
+
+def key_terms():
+    value = plan()
+    if is_permanent(value):
+        return 'writer/monitor и read-only recovery без срока действия'
+    return 'writer/monitor до ' + value['endsAt'][:10] + ' и read-only recovery до ' + value['recoveryUntil'][:10]
+
+
 def provision(key_id, key_secret, progress=None):
     progress = {} if progress is None else progress
     progress['phase'] = 'owner_authorization'
@@ -84,12 +103,15 @@ def provision(key_id, key_secret, progress=None):
                   'keepAllVersions': True, 'encryption': 'SSE-B2', 'objectLock': True, 'bucketCount': len(buckets)})
     for kind, capabilities in KINDS.items():
         progress['phase'] = kind + '_creation'
-        deadline = timestamp(value['recoveryUntil'] if kind == 'recovery' else value['endsAt'])
-        seconds = int((deadline - datetime.now(timezone.utc)).total_seconds())
-        if not 300 < seconds <= MAX_DAYS * 86400:
-            raise ValueError('key_duration_refused')
+        deadline = None if is_permanent(value) else timestamp(value['recoveryUntil'] if kind == 'recovery' else value['endsAt'])
         payload = {'accountId': auth['accountId'], 'keyName': 'sikkerheit-company-pilot-' + kind + '-' + SUFFIX,
-                   'capabilities': capabilities, 'validDurationInSeconds': seconds}
+                   'capabilities': capabilities}
+        if deadline is not None:
+            seconds = int((deadline - datetime.now(timezone.utc)).total_seconds())
+            if not 300 < seconds <= MAX_DAYS * 86400:
+                raise ValueError('key_duration_refused')
+            # B2 refuses more than 1000 days here; leaving the field out makes a key that never expires.
+            payload['validDurationInSeconds'] = seconds
         if kind != 'monitor':
             payload.update(bucketIds=[B2_ID], namePrefix=PREFIX)
         private_write(output / (kind + '.attempt.json'), {'payload': payload, 'secretRecorded': False})
@@ -97,16 +119,19 @@ def provision(key_id, key_secret, progress=None):
         # Save the only returned secret before readback; never retry a lost create response.
         credential = {'keyId': key['applicationKeyId'], 'applicationKey': key['applicationKey'],
                       'bucket': B2_BUCKET, 'prefix': None if kind == 'monitor' else PREFIX,
-                      'endpoint': storage['s3ApiUrl'], 'expiresAt': deadline.isoformat()}
+                      'endpoint': storage['s3ApiUrl'], 'expiresAt': deadline.isoformat() if deadline else None}
+        if deadline is None:
+            credential['permanent'] = True
         private_write(output / (kind + '.json'), credential)
         if (set(key['capabilities']) != set(capabilities)
                 or key.get('bucketIds') != (None if kind == 'monitor' else [B2_ID])
                 or key.get('namePrefix') != (None if kind == 'monitor' else PREFIX)
-                or abs(key['expirationTimestamp'] / 1000 - deadline.timestamp()) > 30):
+                or not expiry_matches(key, deadline)):
             raise ValueError('created_key_scope_mismatch')
         check_child(authorize(credential), kind)
-        private_write(output / (kind + '.verified.json'), {'scopeVerified': True, 'expiresAt': deadline.isoformat(),
-                      'capabilities': capabilities, 'prefix': credential['prefix'], 'credentialOnVps': False})
+        private_write(output / (kind + '.verified.json'), {'scopeVerified': True, 'expiresAt': credential['expiresAt'],
+                      'neverExpires': deadline is None, 'capabilities': capabilities, 'prefix': credential['prefix'],
+                      'credentialOnVps': False})
     private_write(output / 'complete.json', {'created': list(KINDS), 'masterStored': False, 'bucketModified': False})
     progress.update(phase='complete', complete=True)
 
@@ -169,10 +194,9 @@ def serve():
                        'background:#174a96;color:white;font:inherit;cursor:pointer}button:hover{background:#103a78}'
                        'input:focus-visible,button:focus-visible{outline:3px solid #4278ca;outline-offset:4px}'
                        '</style><main>'
-                       '<h1>Ограниченные доступы B2 для пилота</h1><p>Только этот Mac (127.0.0.1). '
+                       '<h1>Ограниченные доступы B2</h1><p>Только этот Mac (127.0.0.1). '
                        'Введите существующую Master-пару B2. Она используется в памяти для создания '
-                       'writer/monitor до ' + plan()['endsAt'][:10] + ' и read-only recovery до '
-                       + plan()['recoveryUntil'][:10] + '; Master не сохраняется.</p>'
+                       + key_terms() + '; Master не сохраняется.</p>'
                        '<p>Bucket sikkerheit-test-backup-20261018, новый prefix company-m365-pilot-20261022/. '
                        'Нет удаления версий, изменения bucket или платных подписок. Пароль аккаунта и MFA сюда не вводить.</p>'
                        '<form method="post" autocomplete="off">'
@@ -240,7 +264,14 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--serve-owner-input', action='store_true', required=True)
     parser.add_argument('--extension', action='store_true', help='create new keys for the owner-approved extension')
-    if parser.parse_args().extension:
+    parser.add_argument('--permanent', action='store_true', help='create non-expiring keys for permanent operation')
+    args = parser.parse_args()
+    if args.permanent != is_permanent(plan()):
+        raise SystemExit('--permanent must match the plan: run pilot_permanent.py prepare, then pass --permanent')
+    if args.permanent:
+        OUTPUT, SUFFIX = 'b2-permanent', 'permanent-20261108'
+        RECEIVED, FAILURE = 'b2-permanent-request-received.json', 'b2-permanent-provision-failure.json'
+    elif args.extension:
         if not (WORK / 'extension/pilot-plan.json').exists():
             raise SystemExit('extension plan missing')
         OUTPUT, SUFFIX, MAX_DAYS = 'b2-extension', '20261101', 100

@@ -7,6 +7,7 @@ import type { CollectionRun, CurrentStaff, OrganizationOverview, TenantConnectio
 import { I18nProvider } from '../../i18n/i18n';
 import { AuthProvider } from '../../lib/auth';
 import { OverviewTab } from './Overview';
+import { unreadable } from '../../lib/readable-text';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const oldAt = '2026-10-25T01:18:00Z';
@@ -19,7 +20,7 @@ const queued: CollectionRun = { id: 'run-1', trigger: 'manual', state: 'queued',
 
 const overview: OrganizationOverview = {
   organization: { id: 'org-1', name: 'Example AS', timezone: 'Europe/Oslo', reportLanguage: 'en', status: 'active', deletionDueAt: null, createdAt: oldAt },
-  m365Status: 'active', lastCollectedAt: oldAt, openCritical: 0, openWarning: 0, activeDevices: 0, coverageAt: 1, freshDevices: 0,
+  m365Status: 'active', lastCollectedAt: oldAt, openCritical: 0, openWarning: 0, activeDevices: 0, coverageAt: 1, freshPairs: 12, requiredPairs: 12, freshDevices: 0,
   lastDeviceDataAt: null, devicePlatforms: [],
 };
 
@@ -80,6 +81,10 @@ it('refreshes an automatically polled running collection without a manual reques
   await waitFor(() => expect(test.client.getQueryData<TenantConnection>(['connection', 'org-1'])?.lastCollectedAt).toBe(newAt),
     { timeout: 3500 });
   expect(screen.queryByText('Collection is queued.')).toBeNull();
+  // Coverage is the count behind the share, the same as the report line.
+  expect(screen.getByText('12 of 12 check points have a fresh answer')).toBeTruthy();
+  // No dictionary keys, ids, contract codes or empty values in what the reader sees.
+  expect(unreadable(document.body.textContent ?? '')).toEqual([]);
 });
 
 it('refreshes a collection that finishes before the first list response after enqueue', async () => {

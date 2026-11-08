@@ -1286,6 +1286,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/report-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Каталог блоков отчётов */
+        get: operations["listReportBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Шаблоны отчётов: встроенные и сохранённые */
+        get: operations["listReportTemplates"];
+        put?: never;
+        /** Создать шаблон отчёта */
+        post: operations["createReportTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Шаблон отчёта */
+        get: operations["getReportTemplate"];
+        /**
+         * Переименовать, изменить или архивировать шаблон
+         * @description Встроенный шаблон не меняется: 409 workflow_transition_forbidden.
+         */
+        put: operations["updateReportTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/report-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Настройка недельного отчёта клиента */
+        get: operations["getOrganizationReportSettings"];
+        /**
+         * Выбрать шаблон недельного отчёта клиента
+         * @description Шаблон должен быть неархивным и вида weekly, иначе 422 validation_failed. Действует на следующий автоматический отчёт; уже созданные отчёты не меняются.
+         */
+        put: operations["updateOrganizationReportSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/reports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * HTML черновика отчёта для просмотра
+         * @description Тот же HTML, что готовый отчёт, с пометкой «Utkast», та же CSP и заголовки, что printReport. Строит из текущих данных, ничего не сохраняет; каждое чтение пишет report.preview.
+         */
+        get: operations["getReportPreview"];
+        put?: never;
+        /**
+         * Черновик отчёта из текущих данных без сохранения
+         * @description Те же период и роли, что createReport. Строка report и файл не создаются. href — адрес HTML (getReportPreview); ничего никому не отправляется.
+         */
+        post: operations["previewReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/external-checks/schedules": {
         parameters: {
             query?: never;
@@ -1900,6 +2001,10 @@ export interface components {
             lastDeviceDataAt: string | null;
             /** @description Платформы активных устройств в порядке windows, macos, linux; пусто — устройств нет. */
             devicePlatforms: ("windows" | "macos" | "linux")[];
+            /** @description Числитель coverageAt: обязательные применимые пары активных субъектов со свежим pass или fail на момент запроса; устаревший ответ, unknown и пара без данных сюда не входят. Сервис передаёт поле всегда. */
+            freshPairs: number;
+            /** @description Знаменатель coverageAt: все обязательные применимые пары активных субъектов на момент запроса; 0 — пар нет, и coverageAt равен null. Оба числа даёт та же функция, что строку отчёта о парах со свежим ответом (05, «Отчёт и покрытие»). Сервис передаёт поле всегда. */
+            requiredPairs: number;
         };
         OrganizationCreate: {
             name: string;
@@ -2025,7 +2130,7 @@ export interface components {
                 scheduledReportsEnabled: boolean;
             };
         };
-        /** @description Закрытая конфигурация policy_revision. WIN-011 обязательна в activeCheckIds; assessed без входных настроек или для отложенной M365-007, отсутствие WIN-011 и активная WIN-004 без WIN-003 дают 422 policy_inputs_missing. maxBatchAgeDays >= maxBufferDays + 1, minGlobalAdmins <= maxGlobalAdmins, пороги warning WIN-001 не ниже critical и WIN-004 warnDays <= criticalDays, иначе 422 validation_failed. У каждого обязательного поля-значения есть default; политика v1 по умолчанию — значения default этой схемы. */
+        /** @description Закрытая конфигурация policy_revision. WIN-011 обязательна в activeCheckIds; assessed без входных настроек или для отложенной M365-007, отсутствие WIN-011 и активная WIN-004 без WIN-003 дают 422 policy_inputs_missing. maxBatchAgeDays >= maxBufferDays + 1, minGlobalAdmins <= maxGlobalAdmins, пороги warning WIN-001 не ниже critical и WIN-004 warnDays <= criticalDays, иначе 422 validation_failed. У каждого обязательного поля-значения есть default; политика v1 по умолчанию — значения default этой схемы (ядро и его данные), серверные проверки вне ядра записи в checks не получают; enabledReason — причина включения проверки вне ядра. */
         PolicyConfiguration: {
             /**
              * @default [
@@ -2035,42 +2140,18 @@ export interface components {
              *       "M365-004",
              *       "M365-005",
              *       "M365-006",
-             *       "M365-007",
-             *       "WIN-001",
              *       "WIN-002",
              *       "WIN-003",
              *       "WIN-004",
              *       "WIN-005",
-             *       "WIN-006",
-             *       "WIN-007",
              *       "WIN-008",
-             *       "WIN-009",
-             *       "WIN-010",
              *       "WIN-011",
-             *       "WIN-012",
-             *       "WIN-013",
-             *       "WIN-014",
              *       "WIN-015",
              *       "WIN-016",
-             *       "WIN-017",
-             *       "WIN-018",
-             *       "WIN-019",
-             *       "WIN-020",
-             *       "WIN-021",
-             *       "WIN-022",
-             *       "WIN-023",
-             *       "WIN-024",
-             *       "WIN-025",
-             *       "MAC-001",
              *       "MAC-002",
              *       "MAC-003",
-             *       "MAC-004",
-             *       "MAC-005",
-             *       "MAC-006",
              *       "MAC-007",
-             *       "MAC-008",
-             *       "MAC-009",
-             *       "MAC-010"
+             *       "MAC-008"
              *     ]
              */
             activeCheckIds: ("M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003")[];
@@ -2108,6 +2189,7 @@ export interface components {
                         /** @default true */
                         phoneMethodsAccepted: boolean;
                     };
+                    enabledReason?: string;
                 };
                 "M365-002": {
                     /**
@@ -2144,6 +2226,7 @@ export interface components {
                         /** @default false */
                         phishingResistantRegistrationRequired?: boolean;
                     };
+                    enabledReason?: string;
                 };
                 "M365-003": {
                     /**
@@ -2165,16 +2248,18 @@ export interface components {
                          */
                         trustedLocationsExclusionAccepted: boolean;
                     };
+                    enabledReason?: string;
                 };
                 "M365-004": {
                     /**
-                     * @default informational
+                     * @default assessed
                      * @enum {string}
                      */
                     assessmentMode: "assessed" | "informational";
                     /** @default 48 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 "M365-005": {
                     /**
@@ -2190,6 +2275,7 @@ export interface components {
                         /** @default 4 */
                         maxGlobalAdmins: number;
                     };
+                    enabledReason?: string;
                 };
                 "M365-006": {
                     /**
@@ -2207,6 +2293,7 @@ export interface components {
                          */
                         allowedPermissionGrantPolicies: string[];
                     };
+                    enabledReason?: string;
                 };
                 "M365-007": {
                     /**
@@ -2220,6 +2307,7 @@ export interface components {
                         /** @default 90 */
                         inactiveDays: number;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -2245,6 +2333,7 @@ export interface components {
                         /** @default true */
                         requireEncryption: boolean;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -2273,6 +2362,7 @@ export interface components {
                         /** @default true */
                         failOnMediumRisk: boolean;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -2298,6 +2388,7 @@ export interface components {
                         /** @default 72 */
                         maxScoreAgeHours: number;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -2352,6 +2443,7 @@ export interface components {
                          */
                         riskyPermissions: string[];
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -2380,6 +2472,7 @@ export interface components {
                         /** @default 30 */
                         warnCredentialDays: number;
                     };
+                    enabledReason?: string;
                 };
                 "WIN-001": {
                     /**
@@ -2399,6 +2492,7 @@ export interface components {
                         /** @default 2147483648 */
                         criticalFreeBytes: number;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2414,6 +2508,7 @@ export interface components {
                         /** @default true */
                         encryptionRequired: boolean;
                     };
+                    enabledReason?: string;
                     /**
                      * @default [
                      *       "Core",
@@ -2426,7 +2521,7 @@ export interface components {
                 };
                 "WIN-003": {
                     /**
-                     * @default informational
+                     * @default assessed
                      * @enum {string}
                      */
                     assessmentMode: "assessed" | "informational";
@@ -2438,6 +2533,7 @@ export interface components {
                         /** @default true */
                         defenderApproved: boolean;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2455,6 +2551,7 @@ export interface components {
                         /** @default 7 */
                         criticalDays: number;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2478,6 +2575,7 @@ export interface components {
                         /** @default [] */
                         approvedFirewallProviders: string[];
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2493,6 +2591,7 @@ export interface components {
                         /** @default 7 */
                         maxSearchAgeDays: number;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2508,12 +2607,13 @@ export interface components {
                         /** @default 3 */
                         warnDays: number;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
                 "WIN-008": {
                     /**
-                     * @default informational
+                     * @default assessed
                      * @enum {string}
                      */
                     assessmentMode: "assessed" | "informational";
@@ -2533,6 +2633,7 @@ export interface components {
                         /** @default 0 */
                         maxOtherLocalAccounts: number;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2548,6 +2649,7 @@ export interface components {
                         /** @default true */
                         secureBootRequired: boolean;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2566,6 +2668,7 @@ export interface components {
                          */
                         expectedTenantId: string | null;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2578,6 +2681,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2598,6 +2702,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2618,6 +2723,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2638,6 +2744,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2658,6 +2765,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2726,6 +2834,7 @@ export interface components {
                         /** @default 7 */
                         maxCatalogAgeDays: number;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2766,6 +2875,7 @@ export interface components {
                         /** @default [] */
                         requiredAsrRuleIds: string[];
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2800,6 +2910,7 @@ export interface components {
                         /** @default true */
                         requireUac: boolean;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2840,6 +2951,7 @@ export interface components {
                          */
                         requiredFailureIds: string[];
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2868,6 +2980,7 @@ export interface components {
                         /** @default true */
                         requirePasswords: boolean;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2896,6 +3009,7 @@ export interface components {
                         /** @default 30 */
                         maxPasswordAgeDays: number;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2927,6 +3041,7 @@ export interface components {
                         /** @default false */
                         requireCredentialGuard: boolean;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2965,6 +3080,7 @@ export interface components {
                         /** @default true */
                         requireSmb1ClientDisabled: boolean;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -2985,6 +3101,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -3013,6 +3130,7 @@ export interface components {
                         /** @default true */
                         requireWdigestDisabled: boolean;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -3040,6 +3158,7 @@ export interface components {
                         /** @default 2147483648 */
                         criticalFreeBytes: number;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3062,6 +3181,7 @@ export interface components {
                         /** @default true */
                         required: boolean;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3084,6 +3204,7 @@ export interface components {
                         /** @default true */
                         required: boolean;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3106,6 +3227,7 @@ export interface components {
                         /** @default true */
                         required: boolean;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3128,6 +3250,7 @@ export interface components {
                         /** @default true */
                         required: boolean;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3145,6 +3268,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3162,6 +3286,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3179,6 +3304,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3204,6 +3330,7 @@ export interface components {
                         /** @default 60 */
                         maxPasswordDelaySeconds: number;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3221,6 +3348,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3246,6 +3374,7 @@ export interface components {
                         /** @default 2147483648 */
                         criticalFreeBytes: number;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3268,6 +3397,7 @@ export interface components {
                         /** @default true */
                         required: boolean;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3285,6 +3415,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3302,6 +3433,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3319,6 +3451,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3336,6 +3469,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3358,6 +3492,7 @@ export interface components {
                         /** @default true */
                         required: boolean;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3380,6 +3515,7 @@ export interface components {
                         /** @default true */
                         required: boolean;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3397,6 +3533,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3414,6 +3551,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3431,6 +3569,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3448,6 +3587,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 "SYS-001": {
                     /**
@@ -3458,6 +3598,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -3470,6 +3611,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -3487,9 +3629,20 @@ export interface components {
                         /** @default 2 */
                         criticalBehindMonths: number;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "rules": []
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
                 "SYS-010": {
                     /**
                      * @default informational
@@ -3508,6 +3661,7 @@ export interface components {
                             severity: "warning" | "critical";
                         }[];
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -3539,6 +3693,7 @@ export interface components {
                         /** @default false */
                         requireDefender: boolean;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -3583,6 +3738,7 @@ export interface components {
                             immutable: boolean | null;
                         }[];
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -3614,6 +3770,7 @@ export interface components {
                         /** @default 90 */
                         maxRestoreTestAgeDays: number;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -3645,6 +3802,7 @@ export interface components {
                         /** @default [] */
                         allowedForwardingMailboxIds: string[];
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -3676,6 +3834,7 @@ export interface components {
                         /** @default [] */
                         allowedSmtpMailboxIds: string[];
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -3704,6 +3863,7 @@ export interface components {
                         /** @default [] */
                         expectedDomains: string[];
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -3738,6 +3898,7 @@ export interface components {
                         /** @default 0 */
                         maxStaleAccounts: number;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -3766,6 +3927,7 @@ export interface components {
                         /** @default 4 */
                         maxDomainAdmins: number;
                     };
+                    enabledReason?: string;
                     /** @default [] */
                     notApplicableEditionIds: string[];
                 };
@@ -3796,6 +3958,7 @@ export interface components {
                         /** @default 32 */
                         minimumIpv6PrefixLength: number;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3821,6 +3984,7 @@ export interface components {
                         /** @default 100 */
                         minimumLegacyPercentage: number;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3838,6 +4002,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3855,6 +4020,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3872,6 +4038,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3889,6 +4056,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3906,6 +4074,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3928,6 +4097,7 @@ export interface components {
                         /** @default 14 */
                         minimumValidityDays: number;
                     };
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3945,6 +4115,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3962,6 +4133,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3979,6 +4151,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -3996,6 +4169,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -4013,6 +4187,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
                 /**
                  * @default {
@@ -4030,6 +4205,7 @@ export interface components {
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
+                    enabledReason?: string;
                 };
             };
         };
@@ -4187,6 +4363,11 @@ export interface components {
             reviewAt: string | null;
             /** Format: uuid */
             workflowDecidedBy: string | null;
+            /**
+             * Format: date-time
+             * @description Время последнего события reopened этой проблемы; null — повторных открытий в журнале событий нет. openedAt повторное открытие не меняет. Последнее открытие открытой проблемы хранится всегда, у закрытой проблемы событие старше срока хранения finding_event может быть удалено (04, «Сроки хранения»).
+             */
+            reopenedAt: string | null;
             ateraTicket?: {
                 /** Format: uri */
                 url: string;
@@ -4321,6 +4502,12 @@ export interface components {
             format: "html";
             /** @enum {string} */
             kind: "weekly" | "monthly";
+            composition?: components["schemas"]["ReportComposition"];
+            /**
+             * Format: uuid
+             * @description Исправление готового отчёта: создаётся следующая версия того же kind, периода и языка, прежняя остаётся готовой и отмечается как заменённая. Только ready-отчёт этого периода; иначе 422 validation_failed или 409 resource_not_ready.
+             */
+            replacesReportId?: string;
         };
         /** @description Отчёт ready неизменяем: снимок, записанный при генерации, не переписывается, а потерянный файл строится заново из снимка. Отчёт failed повторный createReport ставит в генерацию заново (05, «Отчёт и покрытие»). */
         Report: {
@@ -4346,6 +4533,27 @@ export interface components {
             summary: components["schemas"]["ReportSummary"] | null;
             /** @enum {string} */
             kind: "weekly" | "monthly";
+            /** @description Версия за этот kind, период и язык; исправление — следующая версия. */
+            version: number;
+            /**
+             * Format: uuid
+             * @description Какую готовую версию заменяет этот отчёт; null у первой версии.
+             */
+            replacesReportId: string | null;
+            /**
+             * Format: uuid
+             * @description Готовая версия, заменившая этот отчёт; сам отчёт не меняется и скачивается как прежде.
+             */
+            replacedByReportId: string | null;
+            /** @description Состав отчёта. После перехода в ready — фактический состав снимка; null — отчёт сформирован до появления состава. */
+            composition: components["schemas"]["ReportComposition"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: uuid
+             * @description Сотрудник, создавший отчёт; null у автоматического недельного отчёта.
+             */
+            createdBy: string | null;
         } & unknown;
         EnrollmentKeyCreate: {
             label: string;
@@ -4574,7 +4782,7 @@ export interface components {
                 };
                 "M365-004": {
                     /**
-                     * @default informational
+                     * @default assessed
                      * @enum {string}
                      */
                     assessmentMode: "assessed" | "informational";
@@ -4801,7 +5009,7 @@ export interface components {
                 };
                 "WIN-003": {
                     /**
-                     * @default informational
+                     * @default assessed
                      * @enum {string}
                      */
                     assessmentMode: "assessed" | "informational";
@@ -4871,7 +5079,7 @@ export interface components {
                 };
                 "WIN-008": {
                     /**
-                     * @default informational
+                     * @default assessed
                      * @enum {string}
                      */
                     assessmentMode: "assessed" | "informational";
@@ -5292,6 +5500,15 @@ export interface components {
                         criticalBehindMonths: number;
                     };
                 };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "rules": []
+                 *       }
+                 *     }
+                 */
                 "SYS-010": {
                     /**
                      * @default informational
@@ -6079,7 +6296,7 @@ export interface components {
                 };
                 "M365-004": {
                     /**
-                     * @default informational
+                     * @default assessed
                      * @enum {string}
                      */
                     assessmentMode: "assessed" | "informational";
@@ -6300,7 +6517,7 @@ export interface components {
                 };
                 "WIN-003": {
                     /**
-                     * @default informational
+                     * @default assessed
                      * @enum {string}
                      */
                     assessmentMode: "assessed" | "informational";
@@ -6370,7 +6587,7 @@ export interface components {
                 };
                 "WIN-008": {
                     /**
-                     * @default informational
+                     * @default assessed
                      * @enum {string}
                      */
                     assessmentMode: "assessed" | "informational";
@@ -6791,6 +7008,15 @@ export interface components {
                         criticalBehindMonths: number;
                     };
                 };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "rules": []
+                 *       }
+                 *     }
+                 */
                 "SYS-010": {
                     /**
                      * @default informational
@@ -7712,6 +7938,11 @@ export interface components {
                     parameters: Record<string, never>;
                 };
             };
+        } | {
+            /** @constant */
+            scope: "core";
+            activeCheckIds: string[];
+            checks: Record<string, never>;
         };
         PolicyTemplateApplicationAuditDetails: {
             /** Format: uuid */
@@ -8812,6 +9043,10 @@ export interface components {
             verified: number;
             coverageAt: number | null;
             compliance: number | null;
+            /** @description Числитель coverageAt на конец периода: пары со свежим pass или fail из снимка. null — сводка записана до появления поля; записанная сводка не пересчитывается. */
+            freshPairs: number | null;
+            /** @description Знаменатель coverageAt на конец периода: все обязательные применимые пары снимка; null — как у freshPairs. */
+            requiredPairs: number | null;
             /** @description Пары раздела «Недоступные данные» на конец периода. */
             unavailable: number;
             /**
@@ -9946,6 +10181,8 @@ export interface components {
             fail: number;
             unknown: number;
             manual: boolean;
+            /** @description Политика клиента на конец периода только показывает проверку (informational, без оценки). Счёт не меняется: её пары остаются в unknown. У черновика — по политике на periodEnd, у финальной ревизии — из снимка финализации (снимок без списка informational-проверок даёт false); у manual всегда false. Сервис передаёт поле всегда. */
+            informational: boolean;
         };
         RevisionMetricInput: {
             /** @enum {string} */
@@ -10046,6 +10283,146 @@ export interface components {
         RevisionSummaryPage: {
             items: components["schemas"]["RevisionSummary"][];
             nextCursor: string | null;
+        };
+        /** @description Один включённый блок отчёта в порядке показа. Обложка не входит в состав и показывается всегда. */
+        ReportCompositionBlock: {
+            /** @enum {string} */
+            id: "appendix" | "asks" | "comment" | "coverage" | "daily" | "done" | "evidence" | "glance" | "guide" | "held" | "limits" | "open" | "trend" | "wdecisions" | "wfixed" | "wnew" | "wopen" | "wsummary" | "wunknown";
+            /** @description Варианты объёма блока: weeks у trend, groups у done, which у open, size у appendix; иначе 422 validation_failed. */
+            options?: {
+                /** @enum {string} */
+                weeks?: "12" | "8";
+                /** @enum {string} */
+                groups?: "all" | "tech";
+                /** @enum {string} */
+                which?: "all" | "critical";
+                /** @enum {string} */
+                size?: "full" | "short";
+            };
+        };
+        /** @description Состав отчёта; закреплённые блоки обязательны, а блок asks сервис возвращает, пока в нём есть пункты. Порядок: только guide может стоять перед итоговым блоком, limits и appendix — последними. */
+        ReportComposition: {
+            blocks: components["schemas"]["ReportCompositionBlock"][];
+            /** @description Комментарий техника клиенту, только у monthly; пустой не показывается. */
+            comment?: string | null;
+        };
+        /** @description Состав шаблона: только блоки, порядок и варианты; комментария и данных клиента в шаблоне нет. */
+        ReportTemplateComposition: {
+            blocks: components["schemas"]["ReportCompositionBlock"][];
+        };
+        ReportLocalizedText: {
+            nb: string;
+            nn: string;
+            en: string;
+        };
+        ReportBlockOption: {
+            /** @enum {string} */
+            id: "weeks" | "groups" | "which" | "size";
+            label: components["schemas"]["ReportLocalizedText"];
+            values: {
+                value: string;
+                label: components["schemas"]["ReportLocalizedText"];
+            }[];
+        };
+        /** @description Блок каталога: название и фраза о том, что он показывает, на трёх языках. */
+        ReportBlockInfo: {
+            /** @enum {string} */
+            id: "appendix" | "asks" | "comment" | "coverage" | "daily" | "done" | "evidence" | "glance" | "guide" | "held" | "limits" | "open" | "trend" | "wdecisions" | "wfixed" | "wnew" | "wopen" | "wsummary" | "wunknown";
+            name: components["schemas"]["ReportLocalizedText"];
+            description: components["schemas"]["ReportLocalizedText"];
+            /**
+             * @description always — блок всегда в отчёте; has_items — нельзя убрать, пока в нём есть пункты.
+             * @enum {string|null}
+             */
+            lock: "always" | "has_items" | null;
+            lockNote: components["schemas"]["ReportLocalizedText"] | null;
+            /** @description Блок стоит в конце отчёта и не перемещается. */
+            tail: boolean;
+            options: components["schemas"]["ReportBlockOption"][];
+        };
+        /** @description Блоки вида отчёта в порядке каталога и состав по умолчанию (встроенный шаблон). */
+        ReportKindBlocks: {
+            /** @enum {string} */
+            kind: "weekly" | "monthly";
+            blocks: components["schemas"]["ReportBlockInfo"][];
+            defaultBlocks: components["schemas"]["ReportCompositionBlock"][];
+        };
+        /** @description Каталог блоков; полугодовая ревизия имеет фиксированный состав и здесь не входит. */
+        ReportBlockCatalog: {
+            kinds: components["schemas"]["ReportKindBlocks"][];
+        };
+        /** @description Имя уникально среди неархивных шаблонов этого вида и встроенных; иначе 422 validation_failed. */
+        ReportTemplateCreate: {
+            /** @enum {string} */
+            kind: "weekly" | "monthly";
+            name: string;
+            description: string;
+            composition: components["schemas"]["ReportTemplateComposition"];
+        };
+        /** @description Переименование, новый состав или архивирование. Встроенный шаблон не меняется: 409 workflow_transition_forbidden. Архивный шаблон не выбирается для нового клиента. */
+        ReportTemplateUpdate: {
+            name: string;
+            description: string;
+            composition: components["schemas"]["ReportTemplateComposition"];
+            archived: boolean;
+        };
+        /** @description Именованный состав для одного вида отчёта. Данных клиента в шаблоне нет. */
+        ReportTemplate: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "weekly" | "monthly";
+            name: string;
+            description: string;
+            composition: components["schemas"]["ReportTemplateComposition"];
+            /** @description Шаблон из кода; его нельзя изменить, только скопировать. */
+            builtIn: boolean;
+            archived: boolean;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string | null;
+            /** Format: uuid */
+            createdBy: string | null;
+        };
+        ReportTemplatePage: {
+            items: components["schemas"]["ReportTemplate"][];
+            nextCursor: string | null;
+        };
+        /** @description Настройка автоматического недельного отчёта клиента. */
+        OrganizationReportSettings: {
+            /**
+             * Format: uuid
+             * @description Шаблон недельного отчёта по расписанию; null — встроенный. Архивный шаблон заменяется встроенным при создании отчёта.
+             */
+            weeklyTemplateId: string | null;
+        };
+        /** @description Период проверяется, как в createReport. Без состава — состав по умолчанию вида. */
+        ReportPreviewRequest: {
+            /** Format: date-time */
+            periodStart: string;
+            /** Format: date-time */
+            periodEnd: string;
+            /** @enum {string} */
+            kind: "weekly" | "monthly";
+            composition?: components["schemas"]["ReportComposition"];
+        };
+        /** @description Состояние блока в этом черновике. */
+        ReportPreviewBlock: {
+            /** @enum {string} */
+            id: "appendix" | "asks" | "comment" | "coverage" | "daily" | "done" | "evidence" | "glance" | "guide" | "held" | "limits" | "open" | "trend" | "wdecisions" | "wfixed" | "wnew" | "wopen" | "wsummary" | "wunknown";
+            included: boolean;
+            /** @description Блок нельзя убрать из этого отчёта прямо сейчас. */
+            locked: boolean;
+            /** @description Сколько данных у блока в периоде; null — у блока нет счёта или он считается только при построении HTML. */
+            count: number | null;
+        };
+        /** @description Ничего не сохранено. HTML строится из текущих данных при открытии href. */
+        ReportPreview: {
+            /** @description Адрес HTML черновика внутри сервиса со своей CSP, для iframe. Живёт expiresAt и только для этого сотрудника. */
+            href: string;
+            /** Format: date-time */
+            expiresAt: string;
+            blocks: components["schemas"]["ReportPreviewBlock"][];
         };
     };
     responses: never;
@@ -13331,7 +13708,7 @@ export interface operations {
             /** @description Приватная выдача после проверки организации и роли. */
             200: {
                 headers: {
-                    /** @description attachment; filename="report-<reportId>.html|csv" */
+                    /** @description attachment; filename="<kind>-<клиент>-<период>-v<версия>.html|csv", только ASCII */
                     "Content-Disposition"?: string;
                     /** @description Отчёт без скриптов и внешних ресурсов. */
                     "Content-Security-Policy"?: "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:";
@@ -18446,6 +18823,956 @@ export interface operations {
             };
             /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listReportBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportBlockCatalog"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listReportTemplates: {
+        parameters: {
+            query?: {
+                /** @description Непрозрачный cursor, связанный с запросом и фильтром; иначе 400 invalid_cursor. */
+                cursor?: string;
+                limit?: number;
+                kind?: "weekly" | "monthly";
+                includeArchived?: "true";
+            };
+            header?: {
+                /** @description Язык title, recommendation и explanation. Принимаются nb, nn и en; без заголовка или при любом другом значении используется nb, ошибки нет. */
+                "Accept-Language"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    /** @description Язык локализованных текстов ответа. */
+                    "Content-Language"?: "nb" | "nn" | "en";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplatePage"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createReportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTemplateCreate"];
+            };
+        };
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            201: {
+                headers: {
+                    /** @description Текущая ревизия в кавычках. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplate"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getReportTemplate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Язык title, recommendation и explanation. Принимаются nb, nn и en; без заголовка или при любом другом значении используется nb, ошибки нет. */
+                "Accept-Language"?: string;
+            };
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    /** @description Язык локализованных текстов ответа. */
+                    "Content-Language"?: "nb" | "nn" | "en";
+                    /** @description Текущая ревизия в кавычках. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplate"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateReportTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Текущая ревизия в кавычках. Устаревшая: 412 revision_mismatch; отсутствует: 428 if_match_required. */
+                "If-Match": string;
+            };
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    /** @description Текущая ревизия в кавычках. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplate"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getOrganizationReportSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationReportSettings"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateOrganizationReportSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationReportSettings"];
+            };
+        };
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationReportSettings"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getReportPreview: {
+        parameters: {
+            query: {
+                /** @description Значение из ReportPreview.href; связано с сотрудником, клиентом и сроком. */
+                token: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Приватная выдача после проверки организации и роли. */
+            200: {
+                headers: {
+                    /** @description inline; filename="report-preview.html" */
+                    "Content-Disposition"?: string;
+                    /** @description Отдельная CSP документа; только same-origin печать, без скриптов/форм/внешних ресурсов. */
+                    "Content-Security-Policy"?: "sandbox allow-same-origin allow-modals; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+                    /** @description Встраивание только своим порталом. */
+                    "X-Frame-Options"?: "SAMEORIGIN";
+                    /** @description Не передавать адрес отчёта. */
+                    "Referrer-Policy"?: "no-referrer";
+                    /** @description Запрет MIME sniffing. */
+                    "X-Content-Type-Options"?: "nosniff";
+                    /** @description Без кэширования. */
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    previewReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPreview"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

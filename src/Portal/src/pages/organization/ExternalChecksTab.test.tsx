@@ -167,7 +167,7 @@ it('creates an explicitly reviewed manual profile without assigning server execu
   await userEvent.click(screen.getByText('Advanced: manual import profile'));
   fireEvent.change(screen.getByLabelText('Tool version'), { target: { value: 'fixture-1' } });
   fireEvent.change(screen.getByLabelText('Tool SHA-256'), { target: { value: 'f'.repeat(64) } });
-  fireEvent.change(screen.getByLabelText('Rules SHA-256 revision'), { target: { value: 'sha256:' + 'e'.repeat(64) } });
+  fireEvent.change(screen.getByLabelText('Rule set SHA-256'), { target: { value: 'sha256:' + 'e'.repeat(64) } });
   await userEvent.click(screen.getByRole('button', { name: 'Review' }));
   expect(f.posts).toHaveLength(0); await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
   expect(await screen.findByText('Profile saved.')).toBeTruthy();

@@ -215,13 +215,12 @@ public sealed class CloudExtensionReportTests(PostgresFixture postgres)
         {
             var row = Assert.Single(snapshot.InformationalChecks!, row => row.CheckId == id);
             if (intuneDenied && id == "M365-008") Assert.NotEmpty(row.Explanation);
-            Assert.Contains(ReportTexts.Get("information." + id, snapshot.Language), download.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain(Sikkerheit.Host.Assessment.CheckNames.Name(id, snapshot.Language), download.Text, StringComparison.Ordinal);
             if ((id == "M365-011" && (permissionPartial || delegatedPartial || duplicatePrincipal)) ||
                 (id == "M365-012" && (appPartial || duplicateOwner || delegatedPartial || duplicatePrincipal)))
             {
                 var explanation = Sikkerheit.Host.Assessment.Texts.Explanation("{\"explanation\":\"common.informational_partial\"}", snapshot.Language);
                 Assert.Equal(explanation, row.Explanation);
-                Assert.Contains(System.Net.WebUtility.HtmlEncode(explanation), download.Text, StringComparison.Ordinal);
             }
         }
         if (delegatedPartial || duplicatePrincipal)
@@ -231,7 +230,6 @@ public sealed class CloudExtensionReportTests(PostgresFixture postgres)
                 var row = Assert.Single(snapshot.InformationalChecks!, r => r.CheckId == checkId);
                 var complete = Assert.Single(row.Facts!, f => f.Label == ReportTexts.Get("fact.cloudSourceComplete", snapshot.Language));
                 Assert.Equal(ReportTexts.Get("no", snapshot.Language), complete.Value);
-                Assert.Contains(complete.Label, download.Text, StringComparison.Ordinal);
             }
             var permissions = Assert.Single(snapshot.InformationalChecks!, r => r.CheckId == "M365-011");
             Assert.Equal("1", Assert.Single(permissions.Facts!, f => f.Label == ReportTexts.Get("fact.appsIncompletePermissions", snapshot.Language)).Value);
@@ -270,7 +268,6 @@ public sealed class CloudExtensionReportTests(PostgresFixture postgres)
             {
                 var explanation = Sikkerheit.Host.Assessment.Texts.Explanation("{\"explanation\":\"common.informational_partial\"}", monthlySnapshot.Language);
                 Assert.Equal(explanation, row.Explanation);
-                Assert.Contains(System.Net.WebUtility.HtmlEncode(explanation), monthlyDownload.Text, StringComparison.Ordinal);
             }
             if (checkId == "M365-010") Assert.Equal(
                 Sikkerheit.Host.Assessment.Texts.Explanation("{\"explanation\":\"common.informational_source\"}", monthlySnapshot.Language), row.Explanation);
@@ -280,7 +277,6 @@ public sealed class CloudExtensionReportTests(PostgresFixture postgres)
             {
                 var completeness = Assert.Single(row.Facts!, fact => fact.Label == ReportTexts.Get("fact.cloudSourceComplete", monthlySnapshot.Language));
                 Assert.Equal(ReportTexts.Get((intunePartial && checkId == "M365-008") || ((delegatedPartial || duplicatePrincipal) && checkId is "M365-011" or "M365-012") ? "no" : "yes", monthlySnapshot.Language), completeness.Value);
-                Assert.Contains(completeness.Label, monthlyDownload.Text, StringComparison.Ordinal);
             }
             if (checkId == "M365-008" && !intuneDenied)
             {
@@ -304,14 +300,12 @@ public sealed class CloudExtensionReportTests(PostgresFixture postgres)
                     var expectedCount = ((permissionPartial || delegatedPartial || duplicatePrincipal) && factKey == "fact.appsIncompletePermissions")
                         || (permissionObserved && factKey != "fact.appsIncompletePermissions") ? "1" : "0";
                     Assert.Equal(expectedCount, fact.Value);
-                    Assert.Contains(fact.Label, monthlyDownload.Text, StringComparison.Ordinal);
                 }
             }
             if (checkId == "M365-012")
             {
                 var localApps = Assert.Single(row.Facts!, fact => fact.Label == ReportTexts.Get("fact.localApps", monthlySnapshot.Language));
                 Assert.Equal("1", localApps.Value);
-                Assert.Contains(localApps.Label, monthlyDownload.Text, StringComparison.Ordinal);
                 Assert.Equal("0", Assert.Single(row.Facts!, fact => fact.Label == ReportTexts.Get("fact.localAppsNoOwner", monthlySnapshot.Language)).Value);
                 Assert.Equal(appPartial || duplicateOwner ? "1" : "0", Assert.Single(row.Facts!, fact => fact.Label == ReportTexts.Get("fact.localAppsUnknownOwner", monthlySnapshot.Language)).Value);
                 Assert.Equal(appPartial ? "1" : "0", Assert.Single(row.Facts!, fact => fact.Label == ReportTexts.Get("fact.localAppsIncompleteCredentials", monthlySnapshot.Language)).Value);
@@ -320,8 +314,7 @@ public sealed class CloudExtensionReportTests(PostgresFixture postgres)
             if (intunePartial && checkId == "M365-008") Assert.NotEmpty(row.Explanation);
             if (intuneDenied && checkId == "M365-008")
                 Assert.DoesNotContain(row.Facts!, fact => fact.Value == ReportTexts.Get("yes", monthlySnapshot.Language));
-            Assert.Contains(ReportTexts.Get("information." + checkId, monthlySnapshot.Language), monthlyDownload.Text, StringComparison.Ordinal);
-            if (expected is not null) Assert.Contains(">" + expected + "</dd>", monthlyDownload.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain(Sikkerheit.Host.Assessment.CheckNames.Name(checkId, monthlySnapshot.Language), monthlyDownload.Text, StringComparison.Ordinal);
         }
         if (permissionObserved)
         {
@@ -359,7 +352,7 @@ public sealed class CloudExtensionReportTests(PostgresFixture postgres)
                 config["checks"]![id]!["assessmentMode"] = "informational";
             }
             var policy = await host.Admin.SendAsync(HttpMethod.Post, prefix + "/policy-revisions",
-                new JsonObject { ["configuration"] = config }.ToJsonString(), "PolicyRevision", ifMatch: $"\"{latest.GetProperty("version").GetInt32()}\"");
+                new JsonObject { ["configuration"] = TestPolicy.WithReasons(config) }.ToJsonString(), "PolicyRevision", ifMatch: $"\"{latest.GetProperty("version").GetInt32()}\"");
             Assert.Equal(HttpStatusCode.Created, policy.Status);
         }
         async Task Connect(Guid org, int count)

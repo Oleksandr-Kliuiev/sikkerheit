@@ -1339,14 +1339,14 @@
     },
     {
       "id": "INV-084",
-      "rule": "Периодическое задание без организации уникально по (type, periodKey): индекс NULLS NOT DISTINCT не даёт второй сводки Teams.",
+      "rule": "Периодическое задание без организации уникально по (type, periodKey): индекс NULLS NOT DISTINCT не даёт второго задания за период.",
       "sourceDoc": {
         "file": "05-data-and-api.md",
         "section": "Фоновые задания и планировщик"
       },
       "phase": "P1",
       "enforcement": "worker",
-      "negativeExample": "Два экземпляра при переключении слотов планируют teams_digest за одни сутки.",
+      "negativeExample": "Два экземпляра при переключении слотов планируют release_catalog_check за одни сутки.",
       "expectedError": {
         "effect": "single"
       },
@@ -2987,33 +2987,34 @@
     },
     {
       "id": "INV-186",
-      "rule": "Сводка Teams за период отмечается в teams_digest после принятия webhook: повтор задания с отметкой ничего не отправляет.",
+      "rule": "Новая ревизия, которая включает проверку вне ядра и его данных, не активную в предыдущей ревизии, несёт непустой enabledReason этой проверки; проверка, активная в предыдущей ревизии, причины не требует.",
       "sourceDoc": {
         "file": "05-data-and-api.md",
-        "section": "Фоновые задания и планировщик"
+        "section": "Политика клиента"
       },
       "phase": "P1",
-      "enforcement": "worker",
-      "negativeExample": "Задание teams_digest захвачено повторно после отправки.",
+      "enforcement": "portal_api",
+      "negativeExample": "Новая ревизия добавляет WIN-009 в activeCheckIds без enabledReason.",
       "expectedError": {
-        "effect": "single"
+        "http": 422,
+        "code": "validation_failed"
       },
-      "acceptance": "AT-10"
+      "acceptance": "AT-09"
     },
     {
       "id": "INV-187",
-      "rule": "Недоверенные строки в сводке Teams передаются только элементами TextRun Adaptive Card: разметка Markdown не обрабатывается, адреса из данных не строятся.",
+      "rule": "Применение шаблона записывает его имя в enabledReason заново включённых проверок вне ядра; встроенный Kjerne оставляет активными ровно ядро и его данные, снимает записи серверных проверок вне ядра и не меняет настройки остальных проверок.",
       "sourceDoc": {
-        "file": "04-security-and-privacy.md",
-        "section": "Недоверенные строки и выдача отчёта"
+        "file": "05-data-and-api.md",
+        "section": "Политика клиента"
       },
       "phase": "P1",
-      "enforcement": "worker",
-      "negativeExample": "Имя организации «[x](https://example.invalid)».",
+      "enforcement": "portal_api",
+      "negativeExample": "Шаблон включает WIN-009 у клиента, где она выключена.",
       "expectedError": {
-        "effect": "none"
+        "effect": "single"
       },
-      "acceptance": "AT-07"
+      "acceptance": "AT-09"
     },
     {
       "id": "INV-188",
@@ -4231,7 +4232,7 @@
     },
     {
       "id": "INV-264",
-      "rule": "Атрибуция исправления использует записанные сигналы текущего эпизода; SYS-003/WIN-004/WIN-007 automatic.",
+      "rule": "Атрибуция исправления использует записанные сигналы текущего эпизода, включая сохранённую техником ссылку на заявку Atera; SYS-003/WIN-004/WIN-007 automatic, а unattributed в отчёте не называется исправившимся само.",
       "sourceDoc": {
         "file": "05-data-and-api.md",
         "section": "Отчёт и покрытие"
@@ -5195,6 +5196,317 @@
         "effect": "none"
       },
       "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-326",
+      "rule": "freshPairs и requiredPairs списка клиентов — числитель и знаменатель coverageAt той же функции покрытия, что и отчёт на тот же момент: устаревший ответ, unknown и пара без данных в freshPairs не входят, а при requiredPairs = 0 coverageAt равен null. Report.summary несёт те же два числа из снимка отчёта; сводка, записанная до появления полей, отдаёт null и не пересчитывается.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Пара с pass старше окна свежести учтена в freshPairs.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-327",
+      "rule": "Повторное открытие не меняет openedAt; reopenedAt — время последнего события reopened, а до первого повторного открытия — null.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состояния проблем"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Проблема закрыта свежим pass и дважды снова открыта свежим fail.",
+      "expectedError": {
+        "event": {
+          "eventType": "reopened",
+          "cause": "source_change"
+        }
+      },
+      "acceptance": "AT-06"
+    },
+    {
+      "id": "INV-328",
+      "rule": "Признак informational показателя ревизии не меняет счёт: пары остаются unknown, признак истинен только для проверки, которую политика на конец периода только показывает, у финальной ревизии берётся из снимка финализации, а у ручных чисел прошлой ревизии всегда ложен.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "WIN-003 informational в политике клиента: его пары учтены как pass или показатель отдан без признака; политика изменена после финализации.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-329",
+      "rule": "Состав отчёта без закреплённого блока отклоняется: неделя — wsummary, wunknown, limits, месяц — glance, limits; перед итоговым блоком может стоять только guide, limits и appendix последние. Правило проверяет сервис, а не только портал, и для отчёта, и для черновика, и для шаблона.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "createReport с составом без блока wunknown.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-330",
+      "rule": "Блок «Trenger svar fra dere» нельзя убрать, пока в нём есть пункты: в снимке и HTML он стоит сразу после итогового блока, даже если состав его не включал.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Состав без asks при открытой SYS-002: вопрос клиенту пропадает из отчёта.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-331",
+      "rule": "Убранный блок назван одной строкой в «Hva rapporten ikke sier», а фразы, ссылающиеся на него, меняются.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Приложение убрано, а отчёт отсылает к нему или молчит о нём.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-332",
+      "rule": "Составом управляет только снимок: повторный createReport с другим составом возвращает готовый отчёт без изменений; состав ready не меняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Повторный POST с другим составом переписывает composition или snapshot готового отчёта.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-333",
+      "rule": "Исправление — следующая версия того же kind, периода и языка только для ready-отчёта; прежняя версия остаётся ready, её файл скачивается, она отмечена replacedByReportId.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "replacesReportId указывает на queued-отчёт.",
+      "expectedError": {
+        "http": 409,
+        "code": "resource_not_ready"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-334",
+      "rule": "Задание weekly_report создаёт не больше одной версии за неделю и язык: при наличии отчёта новой строки нет, в том числе после исправления сотрудником.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Повторный weekly_report создаёт следующую версию за ту же неделю.",
+      "expectedError": {
+        "effect": "single"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-335",
+      "rule": "Версия больше первой — только с replaces_report_id и автором: ограничение базы не даёт записать исправление без человека.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "db_rls",
+      "negativeExample": "INSERT второй версии без created_by.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-336",
+      "rule": "Черновик ничего не хранит: previewReport и getReportPreview не создают строку report, файл или задание и строят HTML из текущих данных.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Предпросмотр создаёт строку report или задание report_generate.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-337",
+      "rule": "Черновик доступен тем же ролям, что создание отчёта: Admin и Technician; Reader получает 403.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Reader запрашивает previewReport.",
+      "expectedError": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-338",
+      "rule": "Ссылка на черновик связана с сотрудником, клиентом и сроком: чужая, изменённая или просроченная ссылка не открывает отчёт.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "getReportPreview с токеном другого сотрудника.",
+      "expectedError": {
+        "http": 400,
+        "code": "invalid_cursor"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-339",
+      "rule": "В «Verifisert løst» входит только resolved с source_change; принятый риск и «Andre lukkinger» показаны отдельно и не считаются улучшением.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Закрытие policy_changed увеличивает число «Verifisert løst».",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-340",
+      "rule": "Неизвестное никогда не в порядке: ПК без свежих данных и контрольная точка без ответа названы с причиной; день с неизвестным не входит в «I orden hele måneden».",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Молчащий ПК не назван, строка с неизвестным днём показана в порядке.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-341",
+      "rule": "Клиентские страницы месячного отчёта не содержат checkId, процентов и имён учётных записей; техническое приложение необязательно и короткое.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "UPN или WIN-002 на странице клиента.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-342",
+      "rule": "Шаблон не содержит данных клиента: комментарий в составе шаблона отклоняется схемой.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "createReportTemplate с полем comment в composition.",
+      "expectedError": {
+        "http": 422,
+        "code": "schema_violation"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-343",
+      "rule": "Встроенный шаблон не меняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "updateReportTemplate с id встроенного шаблона.",
+      "expectedError": {
+        "http": 409,
+        "code": "workflow_transition_forbidden"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-344",
+      "rule": "Сохранённые шаблоны создаёт и меняет только Admin; Technician и Reader их читают.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Technician вызывает createReportTemplate.",
+      "expectedError": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-345",
+      "rule": "Шаблон недельного отчёта клиента — только неархивный шаблон вида weekly; задание берёт шаблон клиента, а архивный заменяет встроенным.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "updateOrganizationReportSettings с шаблоном вида monthly.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-07"
     }
   ]
 }

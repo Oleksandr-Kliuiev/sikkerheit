@@ -158,10 +158,11 @@ public sealed class M365RulesTests
     [Fact]
     public void Informational_mode_has_no_result_and_keeps_only_transferable_reasons()
     {
-        var outcome = Run("M365-004", """{"securityDefaults":"disabled","conditionalAccess":"license_missing","legacyBlockPolicies":[]}""");
+        var informational = Policy(p => p["checks"]!["M365-004"]!["assessmentMode"] = "informational");
+        var outcome = Run("M365-004", """{"securityDefaults":"disabled","conditionalAccess":"license_missing","legacyBlockPolicies":[]}""", informational);
         Assert.Null(outcome.Result);
         Assert.Null(outcome.ReasonCode);
-        var unavailable = RuleEngine.Evaluate(new RuleInput("M365-004", "t", "unavailable", null, "permission_denied"), "M365-004", Policy());
+        var unavailable = RuleEngine.Evaluate(new RuleInput("M365-004", "t", "unavailable", null, "permission_denied"), "M365-004", informational);
         Assert.Null(unavailable.Result);
         Assert.Equal("permission_denied", unavailable.ReasonCode);
     }

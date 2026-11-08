@@ -11,7 +11,14 @@ const labels: Record<string, string> = {
   phoneMethodsAccepted: 'phoneAccepted', deviceAlternativeAccepted: 'deviceAlternative',
   phishingResistantRegistrationRequired: 'phishingResistantRegistration',
   trustedLocationsExclusionAccepted: 'trustedLocations', freshnessWindowHours: 'freshness', assessmentMode: 'mode',
+  enabledReason: 'enabledReason',
 };
+
+/** The dictionary key that names a policy field in the review. */
+export function policyFieldKey(name: string): string {
+  if (name === 'activeCheckIds') return 'policy.changedChecks';
+  return labels[name] ? `policy.${labels[name]}` : `policy.param.${name}`;
+}
 
 export function PolicyReview({ before, after, pending, error, onClose, onConfirm, title, help, confirmLabel, impact }: {
   before: PolicyConfiguration; after: PolicyConfiguration; pending: boolean; error: unknown;
@@ -36,16 +43,39 @@ export function PolicyReview({ before, after, pending, error, onClose, onConfirm
 export function PolicyChangesTable({ before, after }: { before: PolicyConfiguration; after: PolicyConfiguration }) {
   const { t, locale } = useI18n();
   const changes = policyChanges(before, after);
+  function field(name: string) {
+    const key = policyFieldKey(name);
+    const text = t(key);
+    return text === key ? name : text;
+  }
   function label(path: string[]) {
     const name = path.at(-1)!;
-    if (name === 'activeCheckIds') return t('policy.changedChecks');
-    const field = t(labels[name] ? `policy.${labels[name]}` : `policy.param.${name}`);
-    return path[0] === 'checks' ? `${t(`check.${path[1]}`)} (${path[1]}) — ${field}` : field;
+    if (name === 'activeCheckIds') return field(name);
+    if (path.length === 2 && path[0] === 'checks') return `${t(`check.${name}`)} (${name}) — ${t('policy.active')}`;
+    return path[0] === 'checks' ? `${t(`check.${path[1]}`)} (${path[1]}) — ${field(name)}` : field(name);
   }
-  function value(item: unknown): string {
+  /** A list item that is an object, in words: a rule for unwanted software, an agreed backup, or its fields. */
+  function entry(item: Record<string, unknown>, name: string | undefined): string {
+    if (name === 'rules' && typeof item.name === 'string') {
+      const severity = typeof item.severity === 'string' ? t(`severity.${item.severity}`) : t('common.unknown');
+      return typeof item.publisher === 'string' && item.publisher
+        ? t('policy.ruleItem', { name: item.name, publisher: item.publisher, severity })
+        : t('policy.ruleItemAny', { name: item.name, severity });
+    }
+    if (name === 'declaredWorkloads' && typeof item.id === 'string') {
+      const immutable = item.immutable === true ? 'policy.workloadImmutable' : item.immutable === false ? 'policy.workloadMutable' : 'policy.workloadImmutableUnknown';
+      return t('policy.workloadItem', { id: item.id, days: typeof item.retentionDays === 'number' ? item.retentionDays : '–', immutable: t(immutable) });
+    }
+    return Object.entries(item).map(([key, inner]) => `${field(key)}: ${value(inner, key)}`).join('; ');
+  }
+  function value(item: unknown, name?: string): string {
     if (typeof item === 'boolean') return t(item ? 'common.yes' : 'common.no');
     if (item === null || item === undefined || (Array.isArray(item) && item.length === 0)) return t('common.none');
-    if (Array.isArray(item)) return item.map(value).join(', ');
+    if (Array.isArray(item)) return item.map((inner) => value(inner, name)).join(name === 'rules' || name === 'declaredWorkloads' ? '; ' : ', ');
+    if (name === 'requiredProfiles' && typeof item === 'string') {
+      const profile = t(`policy.profile.${item}`);
+      return profile === `policy.profile.${item}` ? item : profile;
+    }
     if (typeof item === 'object' && 'revision' in item && 'products' in item && Array.isArray(item.products)) {
       const summary = t('security.catalogSummary', { revision: String(item.revision), count: item.products.length,
         published: formatDateTime('publishedAt' in item && typeof item.publishedAt === 'string' ? item.publishedAt : null, locale) });
@@ -58,17 +88,24 @@ export function PolicyChangesTable({ before, after }: { before: PolicyConfigurat
           released: formatDateTime(kev.dateReleased, locale), retrieved: formatDateTime(kev.retrievedAt, locale), sha256: kev.sha256 })}`;
       return summary;
     }
+    if (typeof item === 'object') return entry(item as Record<string, unknown>, name);
     if (item === 'assessed' || item === 'informational') return t(item === 'assessed' ? 'policy.modeAssessed' : 'policy.modeInformational');
     return String(item);
   }
   function display(item: unknown, path: string[], opposite: unknown, side: 'before' | 'after') {
+    if (path.length === 2 && path[0] === 'checks') return t(item === undefined ? 'common.no' : 'common.yes');
     if (path.at(-1) === 'activeCheckIds' && Array.isArray(item) && Array.isArray(opposite)) {
       const changed = item.filter((id): id is string => typeof id === 'string' && !opposite.includes(id));
       return `${t(side === 'before' ? 'policy.deactivatedChecks' : 'policy.activatedChecks')}: ${changed.length
         ? changed.map(id => `${t(`check.${id}`)} (${id})`).join(', ') : t('common.none')}`;
     }
-    // These are the customer's explicit coverage inputs; keep the exact identifiers reviewable as code.
-    return path.at(-1)?.endsWith('Ids') ? <code>{value(item)}</code> : value(item);
+    // Lists of ids (roles, editions, users): what was removed and what was added, as exact identifiers.
+    if (path.at(-1)?.endsWith('Ids') && Array.isArray(item) && Array.isArray(opposite)) {
+      const changed = item.filter((id) => !opposite.includes(id));
+      return <>{t(side === 'before' ? 'policy.removedIds' : 'policy.addedIds')}: {changed.length
+        ? <code>{value(changed, path.at(-1))}</code> : t('common.none')}</>;
+    }
+    return path.at(-1)?.endsWith('Ids') ? <code>{value(item, path.at(-1))}</code> : value(item, path.at(-1));
   }
   return changes.length > 0 ? <div className="table-wrap policy-review"><table className="table compact">
       <thead><tr><th scope="col">{t('policy.changedSetting')}</th><th scope="col">{t('policy.before')}</th><th scope="col">{t('policy.after')}</th></tr></thead>

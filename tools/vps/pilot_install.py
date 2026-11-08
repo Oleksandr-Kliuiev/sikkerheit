@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pilot_common import WORK, ROOT, AWS_BUCKET, B2_BUCKET, PREFIX, plan, private_json, private_write
+from pilot_common import WORK, ROOT, AWS_BUCKET, B2_BUCKET, PREFIX, is_permanent, plan, private_json, private_write
 
 SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', 'vardahei-vps']
 PRIVATE_ROOT = '/srv/sikkerheit-test'
@@ -146,7 +146,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=['configure', 'units'])
     args = parser.parse_args()
-    plan()
+    if is_permanent(plan()):
+        # This one-shot installer creates a dated end timer; permanent operation is applied by pilot_permanent.py.
+        raise ValueError('initial_install_refused_on_permanent_plan')
     if args.mode == 'configure':
         payload = configure()
     else:

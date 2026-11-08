@@ -53,6 +53,16 @@ public static class OrganizationAssurance
     public static async Task RecalculateAsync(DbScope scope, PolicyRevision policy, ContractSchemas schemas, DateTimeOffset now, CancellationToken ct)
     {
         var org = scope.OrganizationId!.Value;
+        // A check is on while the policy has an entry for it: the open finding of one that lost its entry leaves the queue.
+        using (var document = JsonDocument.Parse(policy.Configuration))
+        {
+            var checks = document.RootElement.GetProperty("checks");
+            var removed = CheckIds.Where(id => !checks.TryGetProperty(id, out _)).ToArray();
+            var machine = new FindingMachine(scope.Db, org, now);
+            foreach (var finding in await scope.Db.Findings.Where(f => f.OrganizationId == org && removed.Contains(f.CheckId)).ToListAsync(ct))
+                machine.PolicyRemoved(finding);
+            await scope.Db.SaveChangesAsync(ct);
+        }
         var facts = new Dictionary<string, JsonObject?>();
         foreach (var id in CheckIds)
         {

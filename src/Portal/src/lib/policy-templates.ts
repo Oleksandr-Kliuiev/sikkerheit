@@ -1,14 +1,36 @@
 import type { PolicyConfiguration } from '../api/types';
+import { coreControls, corePrerequisites, isActive, needsReason, type CheckId } from './core-policy';
 import generatedDefaults from './policy-defaults.g.json';
 
 // Generated from the schema. Customer-specific inputs are preserved by the allowlisted merge below.
 const defaults = generatedDefaults as PolicyConfiguration;
-export const POLICY_TEMPLATES = ['m365-baseline', 'm365-stronger-mfa', 'm365-cloud', 'windows-baseline', 'macos-baseline', 'linux-baseline'] as const;
+export const POLICY_TEMPLATES = ['core', 'm365-baseline', 'm365-stronger-mfa', 'm365-cloud', 'windows-baseline', 'macos-baseline', 'linux-baseline'] as const;
 export type PolicyTemplateId = typeof POLICY_TEMPLATES[number];
-export const POLICY_TEMPLATE_VERSION = 2;
+export const POLICY_TEMPLATE_VERSION = 3;
 
-/** Apply a versioned, scoped preset to a cloned draft. Never copies customer identities or changes scheduling. */
-export function applyPolicyTemplate(current: PolicyConfiguration, template: PolicyTemplateId): PolicyConfiguration {
+/**
+ * «Kjerne»: exactly the core and the data it needs. The settings of each check stay as the customer has them; what leaves the
+ * core loses its reason, and a server check outside the core loses its entry (that is how a server check is off).
+ */
+function applyCore(current: PolicyConfiguration): PolicyConfiguration {
+  const result = structuredClone(current);
+  for (const id of [...coreControls.flatMap((control) => control.checks), ...corePrerequisites]) {
+    if (!result.checks[id]) Object.assign(result.checks, { [id]: structuredClone(defaults.checks[id]) });
+  }
+  result.activeCheckIds = structuredClone(defaults.activeCheckIds);
+  for (const id of Object.keys(result.checks) as CheckId[]) {
+    if (id.startsWith('SYS-') && needsReason(id)) delete result.checks[id];
+    else if (needsReason(id)) delete result.checks[id]!.enabledReason;
+  }
+  return result;
+}
+
+/**
+ * Apply a versioned, scoped preset to a cloned draft. Never copies customer identities or changes scheduling.
+ * The name of the template is the reason of every check outside the core that it turns on.
+ */
+export function applyPolicyTemplate(current: PolicyConfiguration, template: PolicyTemplateId, name: string = template): PolicyConfiguration {
+  if (template === 'core') return applyCore(current);
   const result = structuredClone(current);
   const checkIds = (Object.keys(defaults.checks) as (keyof PolicyConfiguration['checks'])[]).filter((id) =>
     template.startsWith('m365-') ? template === 'm365-cloud' ? ['M365-008', 'M365-009', 'M365-010'].includes(id)
@@ -17,9 +39,12 @@ export function applyPolicyTemplate(current: PolicyConfiguration, template: Poli
         : id.startsWith('WIN-') && id !== 'WIN-010');
   for (const id of checkIds) {
     // The assignment is safe for each check's schema: both objects come from the same generated key.
+    const reason = current.checks[id]?.enabledReason;
     Object.assign(result.checks, { [id]: structuredClone(defaults.checks[id]) });
+    if (reason) result.checks[id]!.enabledReason = reason;
     if (!result.activeCheckIds.includes(id as PolicyConfiguration['activeCheckIds'][number])) {
       result.activeCheckIds.push(id as PolicyConfiguration['activeCheckIds'][number]);
+      if (needsReason(id) && !isActive(current, id)) result.checks[id]!.enabledReason ??= name;
     }
   }
   if (template === 'm365-cloud') {

@@ -12,6 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from archive import PAYLOAD_DIRECTORIES, extract, manifest, private_directory, verify
 from backup import Operations
 
+CONTAINER = 'c' * 64
+
 
 class BackupTests(unittest.TestCase):
     def setUp(self):
@@ -26,12 +28,21 @@ class BackupTests(unittest.TestCase):
         (self.root / 'runtime-secrets/test').write_text('sensitive-cache')
         self.ops = Operations(self.root, 'sikkerheit-vps-unit')
         self.calls = []
+        runner = patch('backup.run', side_effect=self.docker)
+        runner.start()
+        self.addCleanup(runner.stop)
+
+    def docker(self, command, **_):
+        # Only the exact resume of the stopped app goes through run() here.
+        self.assertEqual(command[:2], ['docker', 'start'])
+        self.calls.append(tuple(command[1:]))
+        return subprocess.CompletedProcess(command, 0, b'')
 
     def compose(self, *args, stdout=subprocess.PIPE):
         self.calls.append(args)
         if args[:1] == ('exec',):
             stdout.write(b'PGDMP-valid-unit-fixture')
-        return subprocess.CompletedProcess(args, 0, b'container-id' if args[:1] == ('ps',) else b'')
+        return subprocess.CompletedProcess(args, 0, CONTAINER.encode() if args[:1] == ('ps',) else b'')
 
     def restic(self, *args, stdout=subprocess.PIPE):
         self.calls.append(args)
@@ -66,7 +77,7 @@ class BackupTests(unittest.TestCase):
                     return self.restic(*args, stdout=stdout)
                 with patch.object(self.ops, 'compose', side_effect=compose), patch.object(self.ops, 'restic', side_effect=restic):
                     with self.assertRaises(subprocess.CalledProcessError): self.ops.backup()
-                self.assertEqual(self.calls[-1], ('start', 'app'))
+                self.assertEqual(self.calls[-1], ('start', CONTAINER))
                 self.assertEqual(json.loads((self.root / 'backups/status.json').read_text())['state'], 'failed')
 
     def test_manifest_rejects_changed_missing_and_unlisted_files(self):

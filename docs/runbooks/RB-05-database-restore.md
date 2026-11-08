@@ -216,7 +216,7 @@ jq '{passed: .verification.passed, problems: .verification.problems, recordsRead
   az role assignment delete --assignee-object-id <my-object-id> --role "Storage Blob Data Reader" --scope <storage-id>/blobServices/default/containers/<container>
   ```
 
-- `digestPeriodsMarked` — сводки Teams за сутки после T отмечены отправленными; `weeklyReportsMarked` — недели, чей отчёт нашёлся в карантине, отмечены выполненными. `m365_collect` и `retention_purge` идут обычным порядком.
+- `weeklyReportsMarked` — недели, чей отчёт нашёлся в карантине, отмечены выполненными. `m365_collect` и `retention_purge` идут обычным порядком.
 
 ### 6. Проверить
 

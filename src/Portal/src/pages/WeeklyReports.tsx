@@ -5,7 +5,9 @@ import { post } from '../api/client';
 import { org, useWeekReports } from '../api/hooks';
 import type { OrganizationWeekReports, Report } from '../api/types';
 import logoUrl from '../assets/vardahei-logo.png';
+import { Rich, Term } from '../components/Hint';
 import { Icon, type IconName } from '../components/Icon';
+import { PageIntro } from '../components/PageIntro';
 import { ReportDownload } from '../components/ReportDownload';
 import { useToast } from '../components/Toasts';
 import { Button, Empty, ErrorMessage, Loading, Notice, useProblemText } from '../components/ui';
@@ -14,7 +16,7 @@ import { useAuth } from '../lib/auth';
 import { formatPercent } from '../lib/format';
 import { useNarrow } from '../lib/use-narrow';
 import { useNow } from '../lib/use-now';
-import { parseWeekKey, primaryReport, shiftWeek, weekOf, weekRange, weekReportStatus, type WeekReportStatus } from '../lib/weekly';
+import { parseWeekKey, primaryReport, shiftWeek, unknownPoints, weekOf, weekRange, weekReportStatus, type WeekReportStatus } from '../lib/weekly';
 
 const statusOrder: WeekReportStatus[] = ['ready', 'reserved', 'queued', 'failed', 'missing'];
 const statusLook: Record<WeekReportStatus, { tone: string; icon: IconName }> = {
@@ -73,6 +75,12 @@ export function WeeklyReportsPage() {
         </nav>
       </div>
       <p className="muted page-lead">{t('weekly.lead')}</p>
+      <PageIntro page="reports" title={t('intro.reports.title')} lines={[
+        <Rich key="1" text={t('intro.reports.1')} parts={{ unknown: <Term word="ukjent" inline /> }} />,
+        t('intro.reports.2'),
+        t('intro.reports.3'),
+        t('intro.reports.4'),
+      ]} />
       {automation && <Notice>{t(automation.scheduledReportsEnabled ? 'reports.automationScheduled' : 'reports.automationManual')}</Notice>}
       {automation && !automation.processingEnabled && <Notice>{t('reports.processingPaused')}</Notice>}
       {week === current && <Notice>{t('weekly.current')}</Notice>}
@@ -134,6 +142,9 @@ function ReportPreview({ row, week, weekNumber, now }: {
     onError: (error) => toast({ tone: 'warn', text: problem(error) }),
   });
   const percent = (value: number | null) => formatPercent(value, locale, t('common.noData'));
+  const builder = `/organizations/${encodeURIComponent(id)}/reports/new?kind=weekly&period=${encodeURIComponent(week)}`;
+  const canRebuild = canWork && processing && row.organization.status === 'active' && report?.state === 'ready' && report.language === row.organization.reportLanguage;
+  const canChoose = canWork && processing && finished && status === 'missing' && row.organization.status === 'active';
   return (
     <section className="card rep-preview" aria-labelledby="rep-preview-heading">
       <div key={`${id}:${week}`} className="paper">
@@ -146,8 +157,10 @@ function ReportPreview({ row, week, weekNumber, now }: {
           <>
             <dl className="paper-kpis">
               <div><dt>{t('weekly.kpiCritical')}</dt><dd>{summary.openCritical}</dd></div>
-              <div><dt>{t('weekly.kpiVerified')}</dt><dd>{summary.verified}</dd></div>
-              <div><dt>{t('weekly.kpiCoverage')}</dt><dd>{percent(summary.coverageAt)}</dd></div>
+              <div><dt><Term word="verifisert">{t('weekly.kpiVerified')}</Term></dt><dd>{summary.verified}</dd></div>
+              <div><dt><Term word="dekning">{t('weekly.kpiCoverage')}</Term></dt><dd>{summary.requiredPairs
+                ? t('weekly.kpiCoverageCount', { fresh: summary.freshPairs ?? 0, required: summary.requiredPairs })
+                : percent(summary.coverageAt)}</dd></div>
             </dl>
             <dl className="paper-facts">
               <div><dt>{t('weekly.kpiOpened')}</dt><dd>{summary.opened}</dd></div>
@@ -160,7 +173,7 @@ function ReportPreview({ row, week, weekNumber, now }: {
             <Icon name="unknown" />
             <p>
               {t('weekly.reserved')}{' '}
-              {[summary.unavailable > 0 ? t('weekly.unavailable', { count: summary.unavailable }) : null,
+              {[unknownPoints(summary) > 0 ? t(unknownPoints(summary) === 1 ? 'weekly.unavailableOne' : 'weekly.unavailable', { count: unknownPoints(summary) }) : null,
                 summary.lastRunState === 'partial' || summary.lastRunState === 'failed'
                   ? t('weekly.lastRun', { state: t(`runState.${summary.lastRunState}`).toLowerCase() }) : null]
                 .filter(Boolean).join(' · ')}
@@ -176,14 +189,18 @@ function ReportPreview({ row, week, weekNumber, now }: {
       </div>
       <div className="rep-actions">
         <span className="muted small">{report ? t('weekly.languageLine', { language: t(`language.${report.language}`) }) : ''}</span>
-        {report?.state === 'ready' && (
-          <ReportDownload href={`${org(id)}/reports/${report.id}/download`} />
-        )}
-        {canWork && finished && (status === 'missing' || status === 'failed') && row.organization.status === 'active' && (
-          <Button variant="primary" busy={create.isPending} disabled={!processing} onClick={() => create.mutate()}>
-            {t(status === 'failed' ? 'weekly.retry' : 'reports.create')}
-          </Button>
-        )}
+        <div className="rep-action-buttons">
+          {report?.state === 'ready' && (
+            <ReportDownload href={`${org(id)}/reports/${report.id}/download`} />
+          )}
+          {canRebuild && <Link className="button button-secondary" to={`${builder}&replaces=${encodeURIComponent(report.id)}`}>{t('reports.newVersion')}</Link>}
+          {canChoose && <Link className="button button-secondary" to={builder}>{t('weekly.chooseContent')}</Link>}
+          {canWork && finished && (status === 'missing' || status === 'failed') && row.organization.status === 'active' && (
+            <Button variant="primary" busy={create.isPending} disabled={!processing} onClick={() => create.mutate()}>
+              {t(status === 'failed' ? 'weekly.retry' : 'reports.create')}
+            </Button>
+          )}
+        </div>
       </div>
     </section>
   );

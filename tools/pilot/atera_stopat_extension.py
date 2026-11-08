@@ -1,7 +1,9 @@
-"""Run on the VPS: move only AteraInventory__StopAt to the owner-approved 2026-12-31 and recreate only the app.
+"""Run on the VPS: change only AteraInventory__StopAt and recreate only the app.
 
-Preconditions are checked before the change, the rendered compose configuration may differ only in that variable,
-and the previous app command is run again if the new container does not become ready.
+Default (done 2026-11-01): move the date to the owner-approved 2026-12-31. With `remove` (2026-11-08, permanent
+operation): set it to an empty value, which binds to no stop date; use it only if no app release folds this in first.
+Add `dry` to only render and compare. Preconditions are checked before the change, the rendered compose configuration
+may differ only in that variable, and the previous app command is run again if the new container does not become ready.
 """
 import fcntl
 import json
@@ -20,6 +22,9 @@ ARTIFACT = Path('/srv/sikkerheit-test-artifacts/atera-stopat-20261101')
 APP, DB = 'sikkerheit-test-app-1', 'sikkerheit-test-db-1'
 OLD, NEW = '2026-11-05T08:30:00+00:00', '2026-12-31T08:30:00+00:00'
 KEY = 'AteraInventory__StopAt'
+if 'remove' in sys.argv[1:]:
+    ARTIFACT = Path('/srv/sikkerheit-test-artifacts/atera-stopat-permanent-20261108')
+    OLD, NEW = '2026-12-31T08:30:00+00:00', ''
 
 
 def run(args, timeout=120):

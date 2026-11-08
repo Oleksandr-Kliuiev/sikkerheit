@@ -113,7 +113,7 @@ public sealed class DatabaseInvariantTests(PostgresFixture postgres) : IAsyncLif
         var allowed = new[]
         {
             "Data/DbScopes.cs", "Organizations/OrganizationEndpoints.cs", "Assessment/FindingEndpoints.cs", "Jobs/Scheduler.cs",
-            "Reports/TeamsDigest.cs", "Reports/PortfolioEndpoints.cs", "Operations/RestoreReplay.cs",
+            "Reports/PortfolioEndpoints.cs", "Operations/RestoreReplay.cs",
         };
         var source = Path.Combine(InvariantRegistry.Root, "src", "Sikkerheit.Host");
         var files = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)

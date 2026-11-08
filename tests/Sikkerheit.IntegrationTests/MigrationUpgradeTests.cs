@@ -83,7 +83,8 @@ public sealed class MigrationUpgradeTests(PostgresFixture postgres)
             Assert.Empty(await scope.Db.Organizations.ToListAsync(Ct));
             Assert.Equal((long)SchemaMigrator.Scripts().Count, await OwnerScalarAsync(owner, "select count(*) from schema_migrations"));
             Assert.Equal(0L, await ScalarAsync(scope, "select count(*) from graph_rate_window"));
-            Assert.Equal(0L, await ScalarAsync(scope, "select count(*) from policy_template_revision"));
+            // The built-in Kjerne is the only template of a database nobody has used yet.
+            Assert.Equal(1L, await ScalarAsync(scope, "select count(*) from policy_template_revision"));
         }
     }
 
@@ -151,8 +152,16 @@ public sealed class MigrationUpgradeTests(PostgresFixture postgres)
         foreach (var id in new[] { org, other })
         {
             await using var scope = await scopes.OrganizationAsync(id, Ct);
-            scope.Db.Organizations.Add(new Organization { Id = id, Name = id == org ? "Upgrade pilot" : "Other pilot",
-                Timezone = "Europe/Oslo", CreatedAt = DateTimeOffset.UtcNow, NextPolicyVersion = 8 });
+            // Raw SQL: the entity maps columns of later migrations that this historical schema does not have yet.
+            await using (var insert = new NpgsqlCommand("""
+                insert into organization (id, name, timezone, report_language, status, created_at, next_policy_version)
+                values (@id, @name, 'Europe/Oslo', 'nb', 'active', now(), 8)
+                """, scope.Connection, scope.Transaction))
+            {
+                insert.Parameters.AddWithValue("id", id);
+                insert.Parameters.AddWithValue("name", id == org ? "Upgrade pilot" : "Other pilot");
+                await insert.ExecuteNonQueryAsync(Ct);
+            }
             if (id == org) scope.Db.PolicyRevisions.Add(new PolicyRevision { OrganizationId = id, Version = 7,
                 Configuration = configuration, EffectiveFrom = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow, CreatedBy = Guid.NewGuid() });
             await scope.CommitAsync(Ct);

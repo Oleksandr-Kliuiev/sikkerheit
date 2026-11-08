@@ -37,8 +37,8 @@ public sealed partial class MonthlyReportHtml
         var fresh = pcs?.Count(d => d.Fresh) ?? last?.FreshDevices ?? 0;
         var total = pcs?.Count ?? last?.Devices ?? 0;
         var hours = _s.Monitoring?.DeviceFreshnessHours ?? ReportMonitoringData.DefaultDeviceHours;
-        _html.Append("<div class=\"cover\"><h3>").Append(E(T("cov.pcs"))).Append("</h3><p class=\"cover-value\">").Append(fresh)
-            .Append(" / ").Append(total).Append("</p><p class=\"small\">")
+        _html.Append("<div class=\"cover\"><h3>").Append(E(T("cov.pcs"))).Append("</h3><p class=\"cover-value\">")
+            .Append(fresh + " / " + total).Append("</p><p class=\"small\">")
             .Append(E(hours == 72 ? T("cov.pcsDesc") : T("monthly.pcsFreshHours", ("hours", hours)))).Append("</p>");
         if (pcs is { Count: > 0 })
         {
@@ -65,8 +65,8 @@ public sealed partial class MonthlyReportHtml
     {
         var users = last?.Users ?? _s.Coverage.Rows.Count(p => p.ActiveAtEnd && p.CheckId == "M365-001");
         var collected = _m.Days.Count(d => d.Runs?.Any(r => r.State is "completed" or "partial" && r.Count > 0) == true);
-        _html.Append("<div class=\"cover\"><h3>").Append(E(T("cov.m365"))).Append("</h3><p class=\"cover-value\">").Append(collected)
-            .Append(" / ").Append(_m.Days.Count).Append("</p><p class=\"small\">").Append(E(T("cov.m365Desc"))).Append("</p>");
+        _html.Append("<div class=\"cover\"><h3>").Append(E(T("cov.m365"))).Append("</h3><p class=\"cover-value\">")
+            .Append(collected + " / " + _m.Days.Count).Append("</p><p class=\"small\">").Append(E(T("cov.m365Desc"))).Append("</p>");
         if (users > 0) _html.Append("<p>").Append(E(T("monthly.accounts", ("n", users)))).Append("</p>");
         if (_s.Connection.Status != "active")
         {
@@ -80,8 +80,8 @@ public sealed partial class MonthlyReportHtml
     /// <summary>v8: the jobs the client asked us to watch; a job with old or missing facts is named, never counted as in order.</summary>
     private void BackupTile(ReportBackups backups)
     {
-        _html.Append("<div class=\"cover\"><h3>").Append(E(T("cov.backup"))).Append("</h3><p class=\"cover-value\">").Append(backups.Ok)
-            .Append(" / ").Append(backups.Jobs.Count).Append("</p><p class=\"small\">").Append(E(T("cov.backupDesc"))).Append("</p>");
+        _html.Append("<div class=\"cover\"><h3>").Append(E(T("cov.backup"))).Append("</h3><p class=\"cover-value\">")
+            .Append(backups.Ok + " / " + backups.Jobs.Count).Append("</p><p class=\"small\">").Append(E(T("cov.backupDesc"))).Append("</p>");
         var attention = backups.Jobs.Where(j => j.State != "ok").ToArray();
         if (attention.Length > 0)
         {

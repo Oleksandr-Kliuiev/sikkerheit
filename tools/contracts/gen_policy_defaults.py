@@ -25,14 +25,16 @@ def main():
     result = json.dumps(defaults(api['components']['schemas']['PolicyConfiguration']), indent=2) + '\n'
     sys.path.insert(0, str(ROOT / 'development-package/scripts'))
     from contract_policy_templates import SCOPES, PROTECTED
-    from contract_catalog import DEFERRED_IDS
+    from contract_catalog import CORE_AREAS, CORE_CONTROLS, CORE_PREREQUISITES, DATA_PREREQUISITES, DEFERRED_IDS, ENABLED_REASON_MAX
     checks = api['components']['schemas']['PolicyConfiguration']['properties']['checks']['properties']
     constraints = {cid: {'modes': ['informational'] if cid in DEFERRED_IDS else check['properties']['assessmentMode'].get('enum',
                          [check['properties']['assessmentMode'].get('const')]),
                         'parameters': {name: {key: value[key] for key in ['minimum', 'maximum', 'maxItems', 'items'] if key in value}
                                        for name, value in check['properties']['parameters']['properties'].items()}}
                    for cid, check in checks.items()}
-    metadata = json.dumps({'scopes': SCOPES, 'protectedParameters': PROTECTED, 'constraints': constraints}, indent=2) + '\n'
+    core = {'areas': CORE_AREAS, 'controls': [{'slug': slug, 'area': area, 'checks': ids} for slug, (area, ids) in CORE_CONTROLS.items()],
+            'prerequisites': CORE_PREREQUISITES, 'dataPrerequisites': DATA_PREREQUISITES, 'enabledReasonMax': ENABLED_REASON_MAX}
+    metadata = json.dumps({'scopes': {**SCOPES, 'core': []}, 'protectedParameters': PROTECTED, 'core': core, 'constraints': constraints}, indent=2) + '\n'
     metadata_path = TARGET.with_name('policy-template-fields.g.json')
     if args.check and (not metadata_path.exists() or metadata_path.read_text() != metadata):
         raise SystemExit('Portable template field map is stale')

@@ -27,7 +27,7 @@ public static class ReportEventClass
 /// with the transition to ready and never recalculated (05 «Отчёт и покрытие»).
 /// </summary>
 public sealed record ReportSummary(int OpenCritical, int OpenWarning, int Opened, int Verified, double? CoverageAt,
-    double? Compliance, int Unavailable, string? LastRunState)
+    double? Compliance, int Unavailable, string? LastRunState, int? FreshPairs = null, int? RequiredPairs = null)
 {
     public static ReportSummary From(ReportSnapshot snapshot) => new(
         snapshot.OpenAtEnd.Count(o => o.Severity == "critical"),
@@ -35,5 +35,5 @@ public sealed record ReportSummary(int OpenCritical, int OpenWarning, int Opened
         snapshot.Events.Count(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Opened),
         snapshot.Events.Count(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Verified),
         snapshot.Coverage.CoverageAt, snapshot.Coverage.Compliance, snapshot.Unavailable.Sum(u => u.Count),
-        snapshot.LastRun?.State);
+        snapshot.LastRun?.State, snapshot.Coverage.FreshPass + snapshot.Coverage.FreshFail, snapshot.Coverage.Pairs);
 }

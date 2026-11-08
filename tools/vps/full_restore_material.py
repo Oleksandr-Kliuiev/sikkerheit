@@ -111,7 +111,6 @@ def replace_local_configuration():
     config.setdefault('AteraTickets', {})['Enabled'] = False
     for flag in ['IntuneEnabled', 'DefenderEndpointEnabled', 'SecureScoreEnabled', 'ApplicationGovernanceEnabled']:
         config['M365'][flag] = False
-    config.setdefault('Teams', {})['WebhookUrl'] = ''
     config['Hosting']['AgentHosts'] = ['disabled.invalid']
     config['Hosting']['KnownProxies'] = ['127.0.0.1']
     # No production writer or external notification secret is mounted into the restored app.
@@ -120,7 +119,9 @@ def replace_local_configuration():
     if set(key) != {'AccessKeyId', 'SecretAccessKey', 'policyExpiresAt'}:
         raise ValueError('recovery_credential_shape')
     from datetime import datetime, timezone
-    if datetime.fromisoformat(key['policyExpiresAt'].replace('Z', '+00:00')) <= datetime.now(timezone.utc):
+    from pilot_common import is_permanent, plan
+    # The file keeps the date the key was created with; on a permanent plan its policy has no date any more.
+    if not is_permanent(plan()) and datetime.fromisoformat(key['policyExpiresAt'].replace('Z', '+00:00')) <= datetime.now(timezone.utc):
         raise ValueError('recovery_expired')
     recovery = INSTALL / 'restore-credentials'
     recovery.mkdir(mode=0o700)

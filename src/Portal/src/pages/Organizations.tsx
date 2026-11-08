@@ -7,7 +7,9 @@ import { useOrganizations } from '../api/hooks';
 import type { Organization, OrganizationOverview } from '../api/types';
 import { CustomerCard } from '../components/CustomerCard';
 import { FreshnessLine } from '../components/FreshnessLine';
+import { Rich, Term } from '../components/Hint';
 import { Icon } from '../components/Icon';
+import { PageIntro } from '../components/PageIntro';
 import { Button, Dialog, Empty, ErrorMessage, Field, Loading } from '../components/ui';
 import { useI18n, type Language } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
@@ -109,6 +111,11 @@ export function OrganizationsPage() {
           {isAdmin && <Button variant="primary" onClick={() => setCreating(true)}>{t('orgs.create')}</Button>}
         </div>
       </div>
+      <PageIntro page="organizations" title={t('intro.organizations.title')} lines={[
+        <Rich key="1" text={t('intro.organizations.1')} parts={{ fresh: <Term word="fersk" inline /> }} />,
+        <Rich key="2" text={t('intro.organizations.2')} parts={{ coverage: <Term word="dekning" inline /> }} />,
+        t('intro.organizations.3'),
+      ]} />
       {organizations.isPending && <Loading />}
       <ErrorMessage error={organizations.error} onRetry={() => void organizations.refetch()} />
       {organizations.data && cards.length === 0 && <Empty>{t('orgs.empty')}</Empty>}

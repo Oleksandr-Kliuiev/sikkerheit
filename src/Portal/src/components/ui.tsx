@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { ApiError } from '../api/client';
 import { useI18n } from '../i18n/i18n';
 import { prefersReducedMotion } from '../lib/motion';
@@ -13,7 +13,7 @@ export function Button({
   busy = false,
   children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'link'; busy?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'link'; busy?: boolean; ref?: Ref<HTMLButtonElement> }) {
   return (
     <button type="button" {...props} className={`button button-${variant} ${props.className ?? ''}`} disabled={props.disabled || busy}
       aria-busy={busy || undefined}>
@@ -30,7 +30,8 @@ export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: R
 export function SeverityBadge({ severity, resolved = false }: { severity: string; resolved?: boolean }) {
   const { t } = useI18n();
   if (resolved) {
-    return <span className="badge badge-good badge-icon"><Icon name="ok" />{t('technical.resolved')}</span>;
+    // «Lukket», not «Løst»: a policy change or a retired PC closes a finding too; only a fresh pass is verified.
+    return <span className="badge badge-info badge-icon"><Icon name="check" />{t('technical.resolved')}</span>;
   }
   return (
     <span className={`badge badge-${severityTone(severity)} badge-icon`}>
@@ -107,11 +108,17 @@ export function Notice({ tone = 'info', children }: { tone?: Tone; children: Rea
 
 export function Field({ label, help, children }: { label: ReactNode; help?: ReactNode; children: (id: string) => ReactNode }) {
   const id = useId();
+  const helpId = useId();
+  const control = children(id);
+  // The help belongs to the control for assistive technology too; a control's own error stays first.
+  const described = help && isValidElement<{ 'aria-describedby'?: string }>(control) && typeof control.type === 'string'
+    ? cloneElement(control, { 'aria-describedby': [control.props['aria-describedby'], helpId].filter(Boolean).join(' ') })
+    : control;
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      {children(id)}
-      {help && <p className="help">{help}</p>}
+      {described}
+      {help && <p id={helpId} className="help">{help}</p>}
     </div>
   );
 }

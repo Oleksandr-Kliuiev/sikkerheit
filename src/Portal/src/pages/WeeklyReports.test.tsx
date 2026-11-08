@@ -8,12 +8,13 @@ import { ToastProvider } from '../components/Toasts';
 import { I18nProvider } from '../i18n/i18n';
 import { AuthProvider } from '../lib/auth';
 import { WeeklyReportsPage } from './WeeklyReports';
+import { unreadable } from '../lib/readable-text';
 
-const summary = { openCritical: 1, openWarning: 4, opened: 3, verified: 2, coverageAt: 0.95, compliance: 0.8, unavailable: 0,
+const summary = { openCritical: 1, openWarning: 4, opened: 3, verified: 2, coverageAt: 0.95, compliance: 0.8, freshPairs: 19, requiredPairs: 20, unavailable: 0,
   lastRunState: 'completed' as const };
 const report = (id: string, over: Partial<Report> = {}): Report => ({
   id, periodStart: '2026-10-11T22:00:00Z', periodEnd: '2026-10-18T22:00:00Z', timezone: 'Europe/Oslo', language: 'nb', state: 'ready',
-  format: 'html', kind: 'weekly', failureCode: null, summary, ...over,
+  format: 'html', kind: 'weekly', failureCode: null, summary, version: 1, replacesReportId: null, replacedByReportId: null, composition: null, createdAt: '2026-10-19T06:00:00Z', createdBy: null, ...over,
 });
 const row = (id: string, name: string, reports: Report[]): OrganizationWeekReports => ({
   organization: { id, name, timezone: 'Europe/Oslo', reportLanguage: 'nb', status: 'active', deletionDueAt: null,
@@ -22,7 +23,7 @@ const row = (id: string, name: string, reports: Report[]): OrganizationWeekRepor
 });
 const rows = [
   row('org-f', 'Fjord Regnskap AS', [report('r-f')]),
-  row('org-n', 'Nordlys Tannklinikk AS', [report('r-n', { summary: { ...summary, unavailable: 3, lastRunState: 'partial' } })]),
+  row('org-n', 'Nordlys Tannklinikk AS', [report('r-n', { summary: { ...summary, freshPairs: null, requiredPairs: null, unavailable: 3, lastRunState: 'partial' } })]),
   row('org-b', 'Breheim Bygg AS', [report('r-b', { state: 'failed', failureCode: 'generation_error', summary: null })]),
   row('org-v', 'Vestland Bygg AS', []),
 ];
@@ -64,14 +65,17 @@ it('lists every customer of the week with its state in words', async () => {
   ]);
   expect(within(list).getByText('Ready: 1 · With reservations: 1 · Failed: 1 · Missing: 1')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Previous week' }).getAttribute('href')).toBe('/reports?week=2026-W41');
+  // No dictionary keys, ids, contract codes or empty values in what the reader sees.
+  expect(unreadable(document.body.textContent ?? '')).toEqual([]);
 });
 
 it('shows the summary of the chosen report and says why a report has reservations', async () => {
   const user = userEvent.setup();
   view();
   const preview = await screen.findByRole('region', { name: 'Fjord Regnskap AS' });
-  expect(['critical open', 'verified fixed', 'coverage'].map((label) => within(preview).getByText(label).parentElement?.textContent))
-    .toEqual(['critical open1', 'verified fixed2', 'coverage95.0%']);
+  // A label may be a dotted word with its explanation; the figure is the label and its value.
+  const figure = (label: string) => `${label}${within(preview).getByText(label).closest('div')?.querySelector('dd')?.textContent}`;
+  expect(['critical open', 'verified fixed', 'coverage'].map(figure)).toEqual(['critical open1', 'verified fixed2', 'coverage19 of 20']);
   expect(within(preview).getByText('Download')).toBeTruthy();
   expect(within(preview).getByRole('link', { name: /HTML report/, hidden: true }).getAttribute('href'))
     .toBe('/api/v1/organizations/org-f/reports/r-f/download?format=html');
@@ -80,7 +84,9 @@ it('shows the summary of the chosen report and says why a report has reservation
   expect(within(preview).getByRole('button', { name: /PDF/, hidden: true })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: /Nordlys Tannklinikk AS/ }));
   const reserved = screen.getByRole('region', { name: 'Nordlys Tannklinikk AS' });
-  expect(within(reserved).getByText(/Unavailable data: 3 · Last collection: partial/)).toBeTruthy();
+  // A report made before the counts existed keeps the share it was delivered with.
+  expect(within(reserved).getByText('95.0%')).toBeTruthy();
+  expect(within(reserved).getByText(/Unknown: 3 check points · Last collection: partial/)).toBeTruthy();
 });
 
 it('makes a missing report for the boundaries of the customer’s week', async () => {
@@ -102,4 +108,22 @@ it('gives readers the reports but no button that makes one', async () => {
   const preview = screen.getByRole('region', { name: 'Breheim Bygg AS' });
   expect(within(preview).getByText('The report failed: Generation error.')).toBeTruthy();
   expect(within(preview).queryByRole('button')).toBeNull();
+});
+
+it('leads to the builder: a new version of a ready report, or a chosen content for a missing one', async () => {
+  const user = userEvent.setup();
+  view();
+  const ready = await screen.findByRole('region', { name: 'Fjord Regnskap AS' });
+  expect(within(ready).getByRole('link', { name: 'Create new version' }).getAttribute('href')).toBe('/organizations/org-f/reports/new?kind=weekly&period=2026-W42&replaces=r-f');
+  expect(within(ready).queryByRole('link', { name: 'Choose content' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: /Vestland Bygg AS/ }));
+  const missing = screen.getByRole('region', { name: 'Vestland Bygg AS' });
+  expect(within(missing).getByRole('link', { name: 'Choose content' }).getAttribute('href')).toBe('/organizations/org-v/reports/new?kind=weekly&period=2026-W42');
+  expect(within(missing).queryByRole('link', { name: 'Create new version' })).toBeNull();
+});
+
+it('gives readers no way into the builder', async () => {
+  view('Reader');
+  const ready = await screen.findByRole('region', { name: 'Fjord Regnskap AS' });
+  expect(within(ready).queryByRole('link', { name: 'Create new version' })).toBeNull();
 });

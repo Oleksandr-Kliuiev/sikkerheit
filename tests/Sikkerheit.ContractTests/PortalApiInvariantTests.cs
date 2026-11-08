@@ -8,6 +8,7 @@ using Sikkerheit.Contracts;
 using Sikkerheit.ContractTests.Invariants;
 using Sikkerheit.ContractTests.Support;
 using Sikkerheit.Host.Access;
+using Sikkerheit.Host.Organizations;
 using Sikkerheit.IntegrationTests.Infrastructure;
 
 namespace Sikkerheit.ContractTests;
@@ -236,6 +237,38 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
         var configuration = await _host.PolicyAsync(org);
         change(configuration);
         return await _host.PolicyRevisionAsync(org, configuration, ifMatch: 1);
+    }
+
+    [Fact]
+    [Invariant("INV-186")]
+    public async Task Inv186_a_check_outside_the_core_is_enabled_only_with_a_reason()
+    {
+        var org = await _host.OrganizationAsync();
+        var policy = await _host.PolicyAsync(org);
+        Task<StaffClient.Answer> SaveAsync(int version) => _host.Admin.SendAsync(HttpMethod.Post, $"/api/v1/organizations/{org}/policy-revisions",
+            new JsonObject { ["configuration"] = policy.DeepClone() }.ToJsonString(), null, ifMatch: $"\"{version}\"");
+
+        policy["activeCheckIds"]!.AsArray().Add("WIN-009");
+        Problem(await SaveAsync(1), (HttpStatusCode)422, ProblemCodes.ValidationFailed);
+        policy["checks"]!["WIN-009"]!["enabledReason"] = "   ";
+        Problem(await SaveAsync(1), (HttpStatusCode)422, ProblemCodes.ValidationFailed);
+        policy["checks"]!["WIN-009"]!["enabledReason"] = "Revisjon hos kunden";
+        Assert.Equal(HttpStatusCode.Created, (await SaveAsync(1)).Status);
+
+        // Already active in the previous revision: no reason needed any more.
+        policy["checks"]!["WIN-009"]!.AsObject().Remove("enabledReason");
+        Assert.Equal(HttpStatusCode.Created, (await SaveAsync(2)).Status);
+
+        // A server check outside the core is on when it has an entry.
+        policy["checks"]!["SYS-009"] = new PolicyRules(new ContractSchemas()).CheckDefaults("SYS-009");
+        Problem(await SaveAsync(3), (HttpStatusCode)422, ProblemCodes.ValidationFailed);
+        policy["checks"]!["SYS-009"]!["enabledReason"] = "Kilde for e-post er på plass";
+        Assert.Equal(HttpStatusCode.Created, (await SaveAsync(3)).Status);
+
+        // The data checks the core needs are not a decision: no reason for WIN-015 when a template or an admin turns it back on.
+        Assert.False(PolicyRules.NeedsReason("WIN-015"));
+        Assert.False(PolicyRules.NeedsReason("MAC-008"));
+        Assert.False(PolicyRules.NeedsReason("WIN-002"));
     }
 
     [Fact]
@@ -524,7 +557,7 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
         var csv = await _host.Admin.DownloadAsync(path + "?format=csv");
         Assert.Equal(HttpStatusCode.OK, csv.Status);
         Assert.Equal("text/csv; charset=utf-8", csv.Headers["Content-Type"]);
-        Assert.Equal($"attachment; filename=\"report-{report}.csv\"", csv.Headers["Content-Disposition"]);
+        Assert.Matches(@"^attachment; filename=""(weekly|monthly)-([a-z0-9-]+-)?[0-9]{4}-(W[0-9]{2}|[0-9]{2})-v1\.csv""$", csv.Headers["Content-Disposition"]);
         Assert.Equal("nosniff", csv.Headers["X-Content-Type-Options"]);
         Assert.Equal("private, no-store", csv.Headers["Cache-Control"]);
         Assert.Equal([0xEF, 0xBB, 0xBF], csv.Body[..3]);

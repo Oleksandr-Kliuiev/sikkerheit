@@ -19,7 +19,6 @@ public sealed record LatestDecision(Guid FindingId, string CheckId, FindingSubje
     DateTimeOffset? ReviewAt, Guid DecidedBy, DateTimeOffset DecidedAt);
 
 /// <summary>Critical findings of an organization and a check opened or reopened by the source.</summary>
-public sealed record CriticalCount(Guid OrganizationId, string CheckId, int Count);
 
 /// <summary>Open findings of an organization by severity.</summary>
 public sealed record OpenCounts(int Critical, int Warning);
@@ -81,6 +80,41 @@ public static class FindingHistory
     }
 
     /// <summary>
+    /// The Atera ticket of each finding that has one, as a number for the report: from the manual link, otherwise from a created ticket
+    /// delivery. An empty string means a ticket exists without a number that can be read from its link.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<Guid, string>> AteraTicketsAsync(DbScope scope, Guid organizationId, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand("""
+            select f.id, f.atera_ticket_url,
+                   (select d.ticket_id from atera_ticket_delivery d
+                    where d.organization_id = f.organization_id and d.finding_id = f.id and d.state = 'created'
+                    order by d.updated_at desc limit 1)
+            from finding f
+            where f.organization_id = @org and (f.atera_ticket_url is not null or exists(
+                select 1 from atera_ticket_delivery d
+                where d.organization_id = f.organization_id and d.finding_id = f.id and d.state = 'created'))
+            """, scope.Connection, scope.Transaction);
+        command.Parameters.AddWithValue("org", organizationId);
+        var tickets = new Dictionary<Guid, string>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            var number = reader.IsDBNull(1) ? null : TicketNumber(reader.GetString(1));
+            tickets[reader.GetGuid(0)] = number ?? (reader.IsDBNull(2) ? "" : reader.GetInt64(2).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return tickets;
+    }
+
+    /// <summary>The last all-digit path segment of an Atera ticket link; null when the link has none.</summary>
+    internal static string? TicketNumber(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
+        var segment = uri.Segments.Select(s => s.Trim('/')).LastOrDefault(s => s.Length > 0 && s.All(char.IsAsciiDigit));
+        return segment;
+    }
+
+    /// <summary>
     /// Findings open at the moment, reconstructed from events: state, workflow and severity before it; by check id, subject
     /// name and key.
     /// </summary>
@@ -122,32 +156,6 @@ public static class FindingHistory
                 reader.GetString(6), reader.GetFieldValue<DateTimeOffset>(7)));
         }
         return open;
-    }
-
-    /// <summary>
-    /// Critical findings opened or reopened by the source in [since, until), by organization and check, ordered by check;
-    /// only for the read-all scope.
-    /// </summary>
-    public static async Task<IReadOnlyList<CriticalCount>> NewCriticalAsync(DbScope all, DateTimeOffset since,
-        DateTimeOffset until, CancellationToken ct)
-    {
-        await using var command = new NpgsqlCommand("""
-            select e.organization_id, f.check_id, count(*)::int
-            from finding_event e
-            join finding f on f.organization_id = e.organization_id and f.id = e.finding_id
-            where e.occurred_at >= @since and e.occurred_at < @until and e.event_type in ('opened', 'reopened')
-              and e.cause = 'source_change' and f.severity = 'critical'
-            group by e.organization_id, f.check_id order by f.check_id
-            """, all.Connection, all.Transaction);
-        command.Parameters.AddWithValue("since", since);
-        command.Parameters.AddWithValue("until", until);
-        var counts = new List<CriticalCount>();
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-        {
-            counts.Add(new CriticalCount(reader.GetGuid(0), reader.GetString(1), reader.GetInt32(2)));
-        }
-        return counts;
     }
 
     /// <summary>

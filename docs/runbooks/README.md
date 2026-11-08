@@ -52,7 +52,7 @@
 | PostgreSQL Flexible Server | `psql-sikkerheit-prod-<5>`, после RB-05 — восстановленный сервер (параметр `databaseServerName`); база `sikkerheit` | `<server>` |
 | VNet и Private DNS | `vnet-sikkerheit-prod` (подсети `app`, `database`), зона `sikkerheit-prod.private.postgres.database.azure.com` | — |
 | Storage | `stsikkerheitprod<5>`: контейнеры `reports`, `exports`, `agent-releases`, `dataprotection`, `security-log` | `<storage>` |
-| Key Vault | `kv-sikkerheit-prod-<5>`: сертификат `graph-reader`, ключ `dataprotection`, секреты `cursor-key`, `teams-webhook` | `<kv>` |
+| Key Vault | `kv-sikkerheit-prod-<5>`: сертификат `graph-reader`, ключ `dataprotection`, секрет `cursor-key` | `<kv>` |
 | Log Analytics и Application Insights | `log-sikkerheit-prod`, `appi-sikkerheit-prod` | — |
 | Оповещения и бюджет | `alert-sikkerheit-prod-5xx`, `-health`, `-errors`; группа действий `ag-sikkerheit-prod`; бюджет `budget-sikkerheit-prod` | — |
 | Identity миграций, восстановления и выпуска | `id-sikkerheit-prod-migrations` (назначена только слоту `staging`); `id-sikkerheit-prod-restore` — только чтение `security-log`, `reports`, `exports` для команды восстановления (назначена production-слоту, RB-05); `id-sikkerheit-prod-deploy` — вход GitHub Actions по OIDC, если при установке задан `SIKKERHEIT_GITHUB_REPO` | — |
@@ -74,8 +74,8 @@ az ad app list --display-name "Sikkerheit Graph Reader" --query "[0].appId" -o t
 
 | Сигнал `06` | Как обнаруживается сейчас | Runbook |
 | --- | --- | --- |
-| Сбор M365 `failed` с `consent_missing`, `tenant_mismatch`, `credential_error` | `alert-sikkerheit-prod-errors` (любая запись уровня Error за 15 минут), сводка Teams в 07:30 | RB-01 |
-| Задания `failed`, отчёт `failed`, сбой экспорта | `alert-sikkerheit-prod-errors`, сводка Teams | RB-04 |
+| Сбор M365 `failed` с `consent_missing`, `tenant_mismatch`, `credential_error` | `alert-sikkerheit-prod-errors` (любая запись уровня Error за 15 минут) | RB-01 |
+| Задания `failed`, отчёт `failed`, сбой экспорта | `alert-sikkerheit-prod-errors` | RB-04 |
 | Запись журнала безопасности не создаётся (503) | `alert-sikkerheit-prod-5xx` (больше 5 ответов 5xx за 15 минут), отказ операции в портале | RB-04 |
 | Сервис не отвечает | `alert-sikkerheit-prod-health` | RB-04 |
 | Tenant без завершённого сбора 26 часов | Не реализовано: ежедневно «Kunder» → столбец «Siste innsamling» | RB-04 |

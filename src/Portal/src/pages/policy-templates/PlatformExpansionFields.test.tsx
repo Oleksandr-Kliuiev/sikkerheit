@@ -14,7 +14,7 @@ it('enables the Linux inventory sentinel while preserving other platforms', () =
   render(<I18nProvider initial="en"><TemplateFields configuration={before} scope="linux" only={['LIN-003']}
     onChange={changed} /></I18nProvider>);
   expect([...(screen.getByLabelText('Mode') as HTMLSelectElement).options].map(o => o.value)).toEqual(['informational']);
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Active', hidden: true }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /^Active: /, hidden: true }));
   const after = changed.mock.calls[0]![0] as PolicyConfiguration;
   expect(after.activeCheckIds).toContain('LIN-003');
   expect(after.activeCheckIds).toContain('LIN-010');
@@ -30,7 +30,7 @@ it('adds lock thresholds to a legacy macOS draft while preserving MFA and its or
   const changed = vi.fn();
   render(<I18nProvider initial="en"><TemplateFields configuration={before} scope="macos" only={['MAC-009']}
     onChange={changed} /></I18nProvider>);
-  const field = screen.getByLabelText('Maximum configured lock time, seconds') as HTMLInputElement;
+  const field = screen.getByLabelText('Longest idle time before a password is required (seconds)') as HTMLInputElement;
   expect(field.value).toBe('900');
   expect(field.min).toBe('1');
   fireEvent.change(field, { target: { value: '600' } });
@@ -52,7 +52,7 @@ it('keeps XProtect informational and requires the macOS coverage sentinel when e
     onChange={changed} /></I18nProvider>);
   const mode = screen.getByLabelText('Mode') as HTMLSelectElement;
   expect([...mode.options].map(option => option.value)).toEqual(['informational']);
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Active', hidden: true }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /^Active: /, hidden: true }));
   const after = changed.mock.calls[0]![0] as PolicyConfiguration;
   expect(after.activeCheckIds).toContain('MAC-010');
   expect(after.activeCheckIds).toContain('MAC-008');

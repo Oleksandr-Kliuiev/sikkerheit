@@ -134,8 +134,9 @@ public sealed class PortalOverviewWorkerTests(PostgresFixture postgres) : IAsync
         var snapshot = JsonSerializer.Deserialize<ReportSnapshot>(row.Snapshot!, ApiJson.Options)!;
         Assert.Equal(ReportSummary.From(snapshot), JsonSerializer.Deserialize<ReportSummary>(row.Summary!, ApiJson.Options));
         var html = (await _host.Admin.DownloadAsync($"/api/v1/organizations/{org}/reports/{reportId}/download")).Text;
-        Assert.Contains("<div class=\"value\">2</div><div class=\"label\">Nye problemer</div>", html, StringComparison.Ordinal);
-        Assert.Contains("<div class=\"value\">1</div><div class=\"label\">Utbedret</div>", html, StringComparison.Ordinal);
+        // From snapshot v9 the same counts stand in «Kort fortalt» with the words of the report.
+        Assert.Contains("<b>2</b><span><strong>Nye problemer</strong>", html, StringComparison.Ordinal);
+        Assert.Contains("<b>1</b><span><strong>Verifisert løst</strong>", html, StringComparison.Ordinal);
 
         // A second week: the generation never stores a ready row without its summary (the rule is the service's until a
         // later contract migration, so the previous service can still run on this schema after a rollback).

@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { Link } from 'react-router';
 import type { OrganizationOverview } from '../api/types';
 import { useI18n } from '../i18n/i18n';
-import { formatDateTime, formatPercent } from '../lib/format';
+import { formatDateTime } from '../lib/format';
 import { sourcesOf, staleDevices, type CustomerState } from '../lib/overview';
 import { Icon, type IconName } from './Icon';
 
@@ -56,7 +56,7 @@ export function CustomerCard({ item, state, hero, onOpen }: {
   onOpen: (id: string) => void;
 }) {
   const { t, locale } = useI18n();
-  const { organization, openCritical, openWarning, coverageAt } = item;
+  const { organization, openCritical, openWarning, coverageAt, freshPairs, requiredPairs } = item;
   const active = organization.status === 'active';
   return (
     <Link to={`/organizations/${encodeURIComponent(organization.id)}`} viewTransition className={`customer-card customer-card-${active ? state : 'inactive'}`}
@@ -71,7 +71,9 @@ export function CustomerCard({ item, state, hero, onOpen }: {
         </span>}
         <span className="cc-coverage">
           <meter className="cc-meter" min={0} max={1} low={0.8} high={0.95} optimum={1} value={coverageAt ?? 0} aria-hidden="true" />
-          <span>{t('orgs.coverageLine', { coverage: formatPercent(coverageAt, locale, t('common.noData')) })}</span>
+          <span>{requiredPairs > 0
+            ? t('orgs.coverageLine', { fresh: freshPairs.toLocaleString(locale), required: requiredPairs.toLocaleString(locale) })
+            : t('orgs.coverageNone')}</span>
         </span>
         <span className="cc-meta cc-sources"><CustomerSources item={item} /></span>
       </> : <span className="cc-meta">{t('orgs.monitoringStopped')}</span>}

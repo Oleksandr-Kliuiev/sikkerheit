@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pilot_common import WORK, ROOT, EXTENSION, AWS_BUCKET, ACCOUNT, plan, private_json, private_write, timestamp
+from pilot_common import WORK, ROOT, EXTENSION, AWS_BUCKET, ACCOUNT, is_permanent, plan, private_json, private_write, timestamp
 
 ENDS_AT = '2026-12-31T08:37:31+00:00'
 RECOVERY_UNTIL = '2027-01-31T08:37:31+00:00'
@@ -36,9 +36,15 @@ def prepare():
     return {'extensionPlan': str(EXTENSION), 'endsAt': ENDS_AT, 'recoveryUntil': RECOVERY_UNTIL, 'effective': plan()['endsAt']}
 
 
+def refuse_if_permanent():
+    if is_permanent(plan()):
+        raise ValueError('superseded_by_permanent_plan')
+
+
 def aws_policies():
     import aws_temporary_access as owner
     from pilot_aws import aws, policy, free_plan, document
+    refuse_if_permanent()
     owner.check_owner()
     out = WORK / 'extension'
     free_plan()
@@ -129,6 +135,7 @@ print(json.dumps(result))
 
 
 def vps(dry_run):
+    refuse_if_permanent()
     extended = plan()
     if extended['endsAt'] != ENDS_AT or not EXTENSION.exists():
         raise ValueError('prepare_first')

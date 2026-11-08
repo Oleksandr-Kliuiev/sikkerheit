@@ -7,6 +7,7 @@ import type { CurrentStaff, OrganizationOverview } from '../api/types';
 import { I18nProvider } from '../i18n/i18n';
 import { AuthProvider } from '../lib/auth';
 import { OrganizationsPage } from './Organizations';
+import { unreadable } from '../lib/readable-text';
 
 function customer(id: string, name: string, status: 'active' | 'disabled' | 'deletion_scheduled'): OrganizationOverview {
   return {
@@ -14,7 +15,7 @@ function customer(id: string, name: string, status: 'active' | 'disabled' | 'del
       createdAt: '2026-01-01T00:00:00Z' },
     m365Status: status === 'active' ? 'active' : 'not_connected',
     lastCollectedAt: status === 'active' ? new Date().toISOString() : null,
-    openCritical: status === 'active' ? 0 : 9, openWarning: 0, activeDevices: 0, coverageAt: null,
+    openCritical: status === 'active' ? 0 : 9, openWarning: 0, activeDevices: 0, coverageAt: null, freshPairs: 0, requiredPairs: 0,
     freshDevices: 0, lastDeviceDataAt: null, devicePlatforms: [],
   } as OrganizationOverview;
 }
@@ -52,6 +53,10 @@ it('keeps inactive customers out of monitoring counters and the default list', a
   expect(screen.getByRole('button', { name: /^Critical\s*0$/ })).toBeTruthy();
   expect(screen.getByText('Customers: 1 · critical issues: 0')).toBeTruthy();
   expect((screen.getByRole('checkbox', { name: 'Show inactive customers (2)' }) as HTMLInputElement).checked).toBe(false);
+  // A customer without required check points says so instead of «0 %».
+  expect(screen.getByText('No check points with data yet')).toBeTruthy();
+  // No dictionary keys, ids, contract codes or empty values in what the reader sees.
+  expect(unreadable(document.body.textContent ?? '')).toEqual([]);
 });
 
 it('shows inactive customers after active ones with lifecycle status rather than a monitoring alarm', async () => {
@@ -59,7 +64,9 @@ it('shows inactive customers after active ones with lifecycle status rather than
   view('/organizations?state=gap');
   const toggle = await screen.findByRole('checkbox', { name: 'Show inactive customers (2)' });
   await user.click(toggle);
-  const links = within(screen.getByRole('list')).getAllByRole('link');
+  // The page intro is a list too; the customers are the grid.
+  const grid = screen.getAllByRole('list').find((list) => list.classList.contains('customer-grid'))!;
+  const links = within(grid).getAllByRole('link');
   expect(links).toHaveLength(3);
   expect(links[0]!.textContent).toContain('ZZ Active customer');
   const archived = screen.getByRole('link', { name: /^Archived lab/ });

@@ -17,6 +17,12 @@ public static class PolicyWriting
         PolicyRules.Validate(configuration);
         var current = await scope.Db.PolicyRevisions.Where(p => p.OrganizationId == organization.Id).MaxAsync(p => p.Version, ct);
         PolicyTemplateStore.RequireVersion(ifMatch, current);
+        var previous = await scope.Db.PolicyRevisions.AsNoTracking()
+            .SingleAsync(p => p.OrganizationId == organization.Id && p.Version == current, ct);
+        using (var before = JsonDocument.Parse(previous.Configuration))
+        {
+            PolicyRules.RequireEnabledReasons(before.RootElement, configuration);
+        }
         var revision = new PolicyRevision
         {
             OrganizationId = organization.Id, Version = organization.NextPolicyVersion, EffectiveFrom = now,

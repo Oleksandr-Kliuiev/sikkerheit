@@ -5,7 +5,8 @@ import { chartModel, hasReservation, nearestPoint, parseWeekKey, shiftWeek, week
 const report = (over: Partial<Report> = {}): Report => ({
   id: 'r1', periodStart: '2026-10-11T22:00:00Z', periodEnd: '2026-10-18T22:00:00Z', timezone: 'Europe/Oslo', language: 'nb',
   state: 'ready', format: 'html', kind: 'weekly', failureCode: null,
-  summary: { openCritical: 1, openWarning: 2, opened: 3, verified: 1, coverageAt: 0.95, compliance: 0.8, unavailable: 0, lastRunState: 'completed' },
+  version: 1, replacesReportId: null, replacedByReportId: null, composition: null, createdAt: '2026-10-19T06:00:00Z', createdBy: null,
+  summary: { openCritical: 1, openWarning: 2, opened: 3, verified: 1, coverageAt: 0.95, compliance: 0.8, freshPairs: 10, requiredPairs: 10, unavailable: 0, lastRunState: 'completed' },
   ...over,
 });
 

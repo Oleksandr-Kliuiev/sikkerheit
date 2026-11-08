@@ -1,24 +1,29 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router';
-import { idempotencyKey, patch, post, request } from '../api/client';
+import { idempotencyKey, post } from '../api/client';
 import { org, useFinding, useFindingEvents, useRuns, useStaff } from '../api/hooks';
 import type { CollectionRun, Finding, ScanRequest } from '../api/types';
 import { useI18n } from '../i18n/i18n';
+import { needsTicket } from '../lib/atera-ticket';
 import { useAuth } from '../lib/auth';
-import { formatDateTime, fromLocalInput, toLocalInput } from '../lib/format';
+import { formatDateTime, fromLocalInput } from '../lib/format';
+import { historyText } from '../lib/history';
 import { runFinished, verificationOutcome, verificationRoute, type VerificationOutcome } from '../lib/verification';
 import { Icon } from './Icon';
-import { FindingAteraLink } from './FindingAteraLink';
+import { AteraTicketDialog, FindingAteraLink } from './FindingAteraLink';
 import { useToast } from './Toasts';
-import { Badge, Button, Dialog, ErrorMessage, Facts, Field, Loading, Notice, SeverityBadge, useProblemText } from './ui';
+import { Badge, Button, Dialog, ErrorMessage, Facts, Field, Loading, Notice, SeverityBadge } from './ui';
+
+const INTERNAL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function subjectText(finding: Pick<Finding, 'subject'>, t: (key: string) => string): string {
   const { type, displayName, key } = finding.subject;
   if (type === 'tenant') return t('subject.tenant');
   // Customer-level checks (SYS-004..009) carry an internal key, not a name.
   if (type === 'organization') return displayName ?? t('subject.wholeOrganization');
-  return displayName ?? key;
+  // A PC or an account that has lost its name: its key is an id nobody can read.
+  return displayName ?? (INTERNAL_ID.test(key) ? t('subject.unnamed') : key);
 }
 
 type Request = { kind: 'collection'; runId: string } | { kind: 'device'; expiresAt: string } | null;
@@ -47,9 +52,15 @@ export function FindingDrawer({ organizationId, findingId, organizationName, onC
   const { canWork } = useAuth();
   const toast = useToast();
   const [requested, setRequested] = useState<Request>(null);
+  const [ticketDialog, setTicketDialog] = useState(false);
+  const ticketOpener = useRef<HTMLElement | null>(null);
+  const ticketHeading = useRef<HTMLHeadingElement>(null);
   const poll = requested?.kind === 'device' ? 30_000 : undefined;
   const detail = useFinding(organizationId, findingId, language, poll);
   const events = useFindingEvents(organizationId, findingId, poll);
+  // Who made a change, by name; a former colleague or an unknown id reads «en ansatt».
+  const staff = useStaff();
+  const staffNames = new Map((staff.data ?? []).flatMap((member) => (member.displayName ? [[member.entraUserId, member.displayName] as const] : [])));
   const finding = detail.data?.finding;
   const outcome: VerificationOutcome = finding ? verificationOutcome(finding, events.data ?? []) : { kind: 'open' };
   const translated = detail.data?.contentLanguage === null || detail.data?.contentLanguage === language;
@@ -64,64 +75,81 @@ export function FindingDrawer({ organizationId, findingId, organizationName, onC
     }
   }, [finding, outcome.kind, requested, t, toast]);
 
+  function openTicketDialog(event: MouseEvent<HTMLElement>) {
+    ticketOpener.current = event.currentTarget;
+    setTicketDialog(true);
+  }
+
+  function closeTicketDialog() {
+    setTicketDialog(false);
+    // The panel can take focus once the dialog above it is gone. Its button may be gone too: a saved link replaces «Lag sak i Atera».
+    window.requestAnimationFrame(() => (ticketOpener.current?.isConnected ? ticketOpener.current : ticketHeading.current)?.focus());
+  }
+
   return (
-    <Dialog open variant="drawer" onClose={() => onClose({ resolved: finding?.technicalState === 'resolved' })}
-      title={finding ? finding.title : t('common.loading')}
-      header={finding && (
-        <div className="drawer-badges">
-          <SeverityBadge severity={finding.severity} resolved={finding.technicalState === 'resolved'} />
-          <span className="mono muted">{finding.checkId}</span>
-        </div>
+    <>
+      {/* Beside the panel, not inside it: React would carry this dialog's close event up to the panel's handler. It comes
+          first because stacking follows the order of showModal, and the layout audit takes the first open modal for the top one. */}
+      {ticketDialog && finding && detail.data && (
+        <AteraTicketDialog key={finding.id} finding={finding} etag={detail.data.etag} subject={subjectText(finding, t)}
+          organizationName={organizationName} onClose={closeTicketDialog} />
       )}
-      // Without actions (a reader, or a closed finding) there is no footer bar at all.
-      footer={finding && detail.data && canWork && outcome.kind === 'open' ? (
-        <DrawerActions organizationId={organizationId} finding={finding} etag={detail.data.etag}
-          requested={requested} onRequested={setRequested} />
-      ) : undefined}>
-      {detail.isPending && <Loading />}
-      <ErrorMessage error={detail.error} />
-      {finding && detail.data && (
-        <div className="finding">
-          <p className="drawer-customer">
-            {organizationName
-              ? <Link to={`/organizations/${encodeURIComponent(organizationId)}`}>{organizationName}</Link>
-              : <span className="muted">{subjectText(finding, t)}</span>}
-          </p>
-          {!translated && <Notice>{t('common.translationMissing')}</Notice>}
-          <VerifyCard organizationId={organizationId} finding={finding} outcome={outcome} requested={requested}
-            organizationName={organizationName} />
-          {finding.technicalState === 'open' && finding.freshness === 'stale' && <Notice tone="warn">{t('finding.staleWarning')}</Notice>}
-          <Facts items={[
-            [t('findings.workflow'), <Badge key="w" tone={finding.workflowState === 'in_progress' ? 'info' : 'neutral'}>{t(`workflow.${finding.workflowState}`)}</Badge>],
-            [t('findings.subject'), subjectText(finding, t)],
-            [t('findings.opened'), formatDateTime(finding.openedAt, locale)],
-            [t('findings.observed'), formatDateTime(finding.latestObservedAt, locale)],
-          ]} />
-          <section className="drawer-section">
-            <h3>{t('finding.recommendation')}</h3>
-            <p>{finding.recommendation}</p>
-          </section>
-          <WorkPanel organizationId={organizationId} finding={finding} etag={detail.data.etag} />
-          <FindingAteraLink key={finding.id} finding={finding} etag={detail.data.etag} />
-          <DecisionPanel organizationId={organizationId} finding={finding} etag={detail.data.etag} />
-          <section className="drawer-section">
-            <h3>{t('finding.history')}</h3>
-            {events.isPending && <Loading />}
-            <ol className="timeline">
-              {[...(events.data ?? [])].reverse().map((event) => (
-                <li key={event.id} className={event.eventType === 'resolved' && event.cause === 'source_change' ? 'timeline-good' : undefined}>
-                  <time>{formatDateTime(event.occurredAt, locale)}</time>
-                  <span>
-                    {t(`event.${event.eventType}`)} <span className="muted">({t(`cause.${event.cause}`)})</span>
-                    {event.toWorkflowState && <> → {t(`workflow.${event.toWorkflowState}`)}</>}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </section>
-        </div>
-      )}
-    </Dialog>
+      <Dialog open variant="drawer" onClose={() => onClose({ resolved: finding?.technicalState === 'resolved' })}
+        title={finding ? finding.title : t('common.loading')}
+        header={finding && (
+          <div className="drawer-badges">
+            <SeverityBadge severity={finding.severity} resolved={finding.technicalState === 'resolved'} />
+            <span className="mono muted">{finding.checkId}</span>
+          </div>
+        )}
+        // Without actions (a reader, or a closed finding) there is no footer bar at all.
+        footer={finding && detail.data && canWork && outcome.kind === 'open' ? (
+          <DrawerActions organizationId={organizationId} finding={finding} requested={requested} onRequested={setRequested}
+            onCreateTicket={needsTicket(finding) ? openTicketDialog : undefined} />
+        ) : undefined}>
+        {detail.isPending && <Loading />}
+        <ErrorMessage error={detail.error} />
+        {finding && detail.data && (
+          <div className="finding">
+            <p className="drawer-customer">
+              {organizationName
+                ? <Link to={`/organizations/${encodeURIComponent(organizationId)}`}>{organizationName}</Link>
+                : <span className="muted">{subjectText(finding, t)}</span>}
+            </p>
+            {!translated && <Notice>{t('common.translationMissing')}</Notice>}
+            <VerifyCard organizationId={organizationId} finding={finding} outcome={outcome} requested={requested}
+              organizationName={organizationName} />
+            {finding.technicalState === 'open' && finding.freshness === 'stale' && <Notice tone="warn">{t('finding.staleWarning')}</Notice>}
+            <Facts items={[
+              [t('findings.subject'), subjectText(finding, t)],
+              [t('findings.opened'), formatDateTime(finding.openedAt, locale)],
+              [t('findings.observed'), formatDateTime(finding.latestObservedAt, locale)],
+            ]} />
+            <section className="drawer-section">
+              <h3>{t('finding.recommendation')}</h3>
+              <p>{finding.recommendation}</p>
+            </section>
+            <FindingAteraLink finding={finding} onManage={openTicketDialog} headingRef={ticketHeading} />
+            <DecisionPanel organizationId={organizationId} finding={finding} etag={detail.data.etag} />
+            <section className="drawer-section">
+              <h3>{t('finding.history')}</h3>
+              {events.isPending && <Loading />}
+              <ol className="timeline">
+                {[...(events.data ?? [])].reverse().map((event) => (
+                  <li key={event.id} className={event.eventType === 'resolved' && event.cause === 'source_change' ? 'timeline-good' : undefined}>
+                    <time>{formatDateTime(event.occurredAt, locale)}</time>
+                    <span>
+                      {historyText(event.eventType, event.cause, t, { state: event.toWorkflowState,
+                        actor: event.actorId ? staffNames.get(event.actorId) : null })}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </div>
+        )}
+      </Dialog>
+    </>
   );
 }
 
@@ -158,7 +186,8 @@ function VerifyCard({ organizationId, finding, outcome, requested, organizationN
     return (
       <div className="verify-card" role="status">
         <Icon name="info" />
-        <p>{t('verify.closed', { time: formatDateTime(outcome.at, locale), cause: outcome.cause ? t(`cause.${outcome.cause}`) : t('common.unknown') })}</p>
+        <p>{t('verify.closed', { time: formatDateTime(outcome.at, locale),
+          cause: outcome.eventType && outcome.cause ? historyText(outcome.eventType, outcome.cause, t) : t('verify.closedWhyUnknown') })}</p>
       </div>
     );
   }
@@ -224,46 +253,22 @@ function VerifyCard({ organizationId, finding, outcome, requested, organizationN
   return null;
 }
 
-function DrawerActions({ organizationId, finding, etag, requested, onRequested }: {
+function DrawerActions({ organizationId, finding, requested, onRequested, onCreateTicket }: {
   organizationId: string;
   finding: Finding;
-  etag: string | null;
   requested: Request;
   onRequested: (request: Request) => void;
+  /** Set while someone has to fix this and no ticket follows the work: «Lag sak i Atera» is then the main step. */
+  onCreateTicket?: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const { t } = useI18n();
-  const { staff } = useAuth();
-  const toast = useToast();
-  const problem = useProblemText();
   const client = useQueryClient();
-  const refresh = useFindingRefresh(organizationId, finding.id);
   const route = verificationRoute(finding);
-  const path = `${org(organizationId)}/findings/${finding.id}`;
   const runs = useRuns(organizationId, requested?.kind === 'collection');
   const run = requested?.kind === 'collection' ? runs.data?.items.find((item) => item.id === requested.runId) : undefined;
   const collecting = requested?.kind === 'collection' && !runFinished(run);
   const externalHelp = finding.subject.type === 'service' ? 'service.verify' : 'domain.verify';
 
-  const take = useMutation({
-    mutationFn: () => patch<Finding>(path, { assigneeId: staff.entraUserId, workflowState: 'in_progress' }, etag),
-    onSuccess: async () => {
-      const before = { assigneeId: finding.assigneeId, workflowState: finding.workflowState };
-      await refresh();
-      toast({
-        tone: 'info', text: t('take.done'), undo: () => {
-          void (async () => {
-            try {
-              const fresh = await request<Finding>(path);
-              await patch<Finding>(path, before, fresh.etag);
-              await refresh();
-            } catch (error) {
-              toast({ tone: 'warn', text: problem(error) });
-            }
-          })();
-        },
-      });
-    },
-  });
   const verify = useMutation({
     mutationFn: async (): Promise<Request> => {
       if (route.kind === 'external' || route.kind === 'scheduled') throw new Error(t(route.kind === 'external' ? externalHelp : 'verify.scheduled'));
@@ -282,83 +287,24 @@ function DrawerActions({ organizationId, finding, etag, requested, onRequested }
     },
   });
 
-  const decided = finding.workflowState === 'risk_accepted' || finding.workflowState === 'suppressed';
-  const canTake = !decided && finding.assigneeId !== staff.entraUserId;
   return (
     <div className="drawer-actions">
-      <ErrorMessage error={take.error ?? verify.error} />
+      <ErrorMessage error={verify.error} />
       {route.kind === 'scheduled' && <p className="help">{t('verify.scheduled')}</p>}
       {route.kind === 'external' && <p className="help">{t(externalHelp)}{' '}
         <Link to={`/organizations/${finding.organizationId}/external-checks?view=runs`}>{t('external.open')}</Link></p>}
       <div className="button-row">
-        {canTake && (
-          <Button busy={take.isPending} onClick={() => take.mutate()}>{t('take.action')}</Button>
-        )}
         {route.kind !== 'scheduled' && route.kind !== 'external' && (
-          <Button variant="primary" busy={verify.isPending} disabled={collecting || requested?.kind === 'device'} onClick={() => verify.mutate()}>
+          <Button variant={onCreateTicket ? 'secondary' : 'primary'} busy={verify.isPending} disabled={collecting || requested?.kind === 'device'} onClick={() => verify.mutate()}>
             <Icon name="refresh" className={collecting ? 'spin' : undefined} />
             {collecting ? t('verify.collecting') : requested?.kind === 'device' ? t('verify.waiting') : t('verify.request')}
           </Button>
         )}
+        {onCreateTicket && (
+          <Button variant="primary" onClick={onCreateTicket}><Icon name="copy" />{t('ateraLink.create')}</Button>
+        )}
       </div>
     </div>
-  );
-}
-
-function WorkPanel({ organizationId, finding, etag }: { organizationId: string; finding: Finding; etag: string | null }) {
-  const { t } = useI18n();
-  const { canWork } = useAuth();
-  const staff = useStaff();
-  const refresh = useFindingRefresh(organizationId, finding.id);
-  const [assigneeId, setAssigneeId] = useState(finding.assigneeId ?? '');
-  const [dueAt, setDueAt] = useState(toLocalInput(finding.dueAt));
-  const path = `${org(organizationId)}/findings/${finding.id}`;
-  const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) => patch<Finding>(path, body, etag),
-    onSuccess: () => refresh(),
-  });
-  if (!canWork) {
-    return null;
-  }
-  const workers = (staff.data ?? []).filter((member) => member.active && member.roles.some((role) => role !== 'Reader'));
-  const decided = finding.workflowState === 'risk_accepted' || finding.workflowState === 'suppressed';
-  return (
-    <section className="panel">
-      <h3>{t('finding.work')}</h3>
-      <ErrorMessage error={save.error} />
-      <div className="form-row">
-        <Field label={t('finding.assignee')}>
-          {(id) => (
-            <select id={id} value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)}>
-              <option value="">{t('finding.noAssignee')}</option>
-              {workers.map((member) => (
-                <option key={member.entraUserId} value={member.entraUserId}>
-                  {member.displayName ?? member.entraUserId}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label={t('finding.dueAt')}>
-          {(id) => <input id={id} type="datetime-local" value={dueAt} onChange={(event) => setDueAt(event.target.value)} />}
-        </Field>
-      </div>
-      <div className="button-row">
-        <Button busy={save.isPending} onClick={() => save.mutate({ assigneeId: assigneeId || null, dueAt: fromLocalInput(dueAt) })}>
-          {t('finding.saveWork')}
-        </Button>
-        {!decided && finding.workflowState === 'new' && finding.technicalState === 'open' && (
-          <Button busy={save.isPending} onClick={() => save.mutate({ workflowState: 'in_progress' })}>
-            {t('finding.startWork')}
-          </Button>
-        )}
-        {!decided && finding.workflowState === 'in_progress' && finding.technicalState === 'open' && (
-          <Button busy={save.isPending} onClick={() => save.mutate({ workflowState: 'new' })}>
-            {t('finding.backToNew')}
-          </Button>
-        )}
-      </div>
-    </section>
   );
 }
 

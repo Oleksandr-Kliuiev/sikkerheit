@@ -1,0 +1,684 @@
+/* The report builder: the choices on one side, the draft on the other (two panes from 1000 px, one at a time below). */
+.builder-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.builder-header {
+  margin-bottom: 16px;
+}
+
+.builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.builder-switch {
+  display: none;
+}
+
+.builder-config {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+}
+
+.builder-config > .message {
+  margin: 0;
+}
+
+.builder-part {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.builder-part > h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.builder-part .field {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+
+.builder-part .field :is(select, input, textarea) {
+  width: 100%;
+}
+
+.builder-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.field-label {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.static-field {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--sunken);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.builder-field-error {
+  margin: 0;
+  color: var(--bad);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.builder-part textarea[aria-invalid='true'],
+.dialog input[aria-invalid='true']:not([type='checkbox']) {
+  border-color: var(--bad-mark);
+}
+
+/* One block of the report */
+.builder-blocks {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.builder-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  transition: border-color var(--t-2), background-color var(--t-2);
+}
+
+.builder-block:hover {
+  border-color: var(--line-2);
+}
+
+.builder-block-off {
+  background: var(--surface-2);
+}
+
+.builder-block-off .builder-block-name {
+  color: var(--muted);
+}
+
+.builder-block-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.builder-block-label input {
+  flex: none;
+  margin: 3px 0 0;
+}
+
+.builder-block-label:has(input:disabled) {
+  cursor: default;
+}
+
+.builder-block-name {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.builder-block-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.builder-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.builder-move {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.builder-move .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.builder-move:disabled,
+.builder-move:disabled:hover {
+  background: transparent;
+  color: var(--muted);
+  opacity: 0.4;
+  cursor: default;
+}
+
+.builder-block-body {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding-left: 23px;
+}
+
+.builder-block-text {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.builder-lock {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.builder-lock .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+
+.builder-comment {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 4px;
+  min-width: 0;
+  margin-top: 8px;
+}
+
+.builder-options {
+  grid-column: 1 / -1;
+  display: grid;
+  margin: 4px 0 0 23px;
+}
+
+.builder-options .segment {
+  min-height: 30px;
+  padding: 2px 10px;
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.builder-options .segment:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.builder-rules {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  list-style: none;
+}
+
+.builder-rules li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.builder-rules .icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--good-mark);
+}
+
+/* The draft */
+.builder-preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.builder-preview-head {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.builder-preview-head > * {
+  margin: 0;
+}
+
+.builder-preview-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.builder-preview-facts strong {
+  color: var(--ink);
+}
+
+.builder-updating {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.builder-omitted {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.builder-omitted strong {
+  color: var(--ink-2);
+}
+
+.builder-frames {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--sunken);
+}
+
+.builder-frames-wait {
+  margin: 0;
+  padding: 24px 16px;
+}
+
+.builder-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.builder-frames-focused {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.builder-frame-next {
+  visibility: hidden;
+}
+
+.builder-bar {
+  position: sticky;
+  bottom: 8px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+.builder-bar-text {
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.builder-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.builder-dialog-lead {
+  margin-bottom: 12px;
+}
+
+/* From 1000 px the page is the window: the choices scroll on their own and the draft stays beside them. */
+@media (min-width: 1000px) {
+  .content:has(> .builder-page) {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 600px;
+    padding-bottom: 16px;
+  }
+
+  .builder-page {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .builder {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .builder-config {
+    position: relative;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .builder-bar {
+    position: static;
+    grid-column: 1 / -1;
+  }
+
+  /* Notices stand above the bar, so «Lag rapport» stays in reach while they show. */
+  :root:has(.builder-page) .toasts:not(.toasts-dialog) {
+    bottom: 96px;
+  }
+}
+
+/* Below that the two panes take turns, and the switch between them stays in reach. */
+@media (max-width: 999px) {
+  .builder-switch {
+    position: sticky;
+    top: 8px;
+    z-index: 4;
+    display: inline-grid;
+    justify-self: start;
+    box-shadow: 0 0 0 4px var(--page);
+  }
+
+  .builder[data-pane='config'] .builder-preview,
+  .builder[data-pane='preview'] .builder-config {
+    display: none;
+  }
+
+  .builder-preview {
+    height: calc(100dvh - 248px);
+    min-height: 420px;
+  }
+
+  :root:has(.builder-page) .toasts:not(.toasts-dialog) {
+    bottom: 104px;
+  }
+}
+
+@media (max-width: 759px) {
+  .builder-switch {
+    top: 64px;
+  }
+
+  .builder-bar {
+    bottom: calc(66px + env(safe-area-inset-bottom) + 8px);
+  }
+
+  .builder-preview {
+    height: calc(100dvh - 360px);
+    min-height: 360px;
+  }
+
+  :root:has(.builder-page) .toasts:not(.toasts-dialog) {
+    bottom: calc(66px + env(safe-area-inset-bottom) + 148px);
+  }
+}
+
+@media (max-width: 520px) {
+  .builder-bar-actions {
+    flex: 1 1 100%;
+  }
+
+  .builder-bar-actions .button {
+    flex: 1 1 0;
+  }
+}
+
+/* On the smallest phones the name of a block gets the whole line; its figure and arrows take the next one. */
+@media (max-width: 400px) {
+  .builder-block {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .builder-block-side {
+    justify-content: flex-start;
+    padding-left: 23px;
+  }
+
+  .builder-move:first-of-type {
+    margin-left: auto;
+  }
+
+  .builder-bar-actions .button .icon {
+    display: none;
+  }
+}
+
+/* The weekly page keeps its buttons together, to the right of the language. */
+.rep-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* New reports on the customer's page */
+.report-new-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.report-new {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.report-new h3,
+.report-new p {
+  margin: 0;
+}
+
+.report-new-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+
+.report-new-row .field {
+  flex: 1 1 180px;
+  min-width: 0;
+  margin: 0;
+}
+
+.report-new-row select {
+  width: 100%;
+}
+
+.report-replaced td:first-child,
+.report-replaced td {
+  color: var(--muted);
+}
+
+.report-version-note {
+  display: block;
+  font-size: 13px;
+}
+
+.report-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.report-action-row .button {
+  white-space: nowrap;
+}
+
+/* On small screens each report is a card, so its buttons are never behind a sideways scroll. */
+@media (max-width: 900px) {
+  .reports-table {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .reports-table table,
+  .reports-table tbody {
+    display: block;
+  }
+
+  .reports-table thead {
+    display: none;
+  }
+
+  .reports-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  .reports-table tbody tr > * {
+    padding: 0;
+    border: 0;
+  }
+
+  .reports-table .report-period,
+  .reports-table .report-actions {
+    grid-column: 1 / -1;
+  }
+
+  .reports-table .report-period {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .reports-table .actions {
+    text-align: left;
+  }
+
+  .report-action-row {
+    justify-content: flex-start;
+  }
+
+  .reports-table td[data-label]::before {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+    content: attr(data-label);
+  }
+}
+
+/* Report templates */
+.report-templates-archived {
+  margin-bottom: 16px;
+}
+
+.report-templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-template {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.report-template-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.report-template-head h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-template > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-template-blocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-template-blocks li {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.report-template .button-row {
+  margin-top: 4px;
+}

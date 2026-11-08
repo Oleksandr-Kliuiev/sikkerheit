@@ -130,7 +130,7 @@ public sealed class ReportApiTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.DoesNotContain("https://", html, StringComparison.Ordinal);
         Assert.Contains("carol@fjord.example", html, StringComparison.Ordinal);
         Assert.Contains("alice@fjord.example", html, StringComparison.Ordinal);
-        Assert.Contains("Sikkerhetsrapport", html, StringComparison.Ordinal);
+        Assert.Contains("Ukerapport", html, StringComparison.Ordinal);
 
         // A repeat request returns the same ready report; a reader may not create reports.
         var repeat = await CreateReportAsync(org, "2026-10-04T22:00:00Z", "2026-10-11T22:00:00Z");
@@ -142,11 +142,11 @@ public sealed class ReportApiTests(PostgresFixture postgres) : IAsyncLifetime
 
         var snapshot = await SnapshotAsync(org, reportId);
         var coverage = snapshot.GetProperty("coverage");
-        // Ten required pairs: M365-001 of five users, M365-002 of two admins, M365-003/005/006 of the tenant.
-        Assert.Equal(10, coverage.GetProperty("pairs").GetInt32());
+        // Eleven required pairs: M365-001 of five users, M365-002 of two admins, M365-003/004/005/006 of the tenant.
+        Assert.Equal(11, coverage.GetProperty("pairs").GetInt32());
         Assert.Equal(1.0, coverage.GetProperty("coverageAt").GetDouble());
         Assert.Equal(1.0, coverage.GetProperty("coveragePeriod").GetDouble());
-        Assert.Equal(0.9, coverage.GetProperty("compliance").GetDouble(), 6);
+        Assert.Equal(10.0 / 11, coverage.GetProperty("compliance").GetDouble(), 6);
         var events = snapshot.GetProperty("events").EnumerateArray()
             .Select(e => e.GetProperty("eventType").GetString() + "/" + e.GetProperty("subject").GetProperty("name").GetString())
             .ToList();

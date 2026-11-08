@@ -21,8 +21,9 @@ function draft(overrides: Partial<Revision> = {}): Revision {
     performerIds: [me], work: ['Oppgradert Aruba 6000.'], checklist: [{ key: 'ups', status: 'attention', note: 'Batteri gammalt.' }],
     devices: [], performers: [{ id: me, name: 'Kari Nordmann' }],
     recommendations: [{ id: carriedId, text: 'Lage ein responsplan.', status: 'open', createdInRevisionId: revisionId, updatedAt: '2026-11-01T10:00:00Z' }],
-    metrics: [{ checkId: 'SYS-003', pass: 47, fail: 10, unknown: 7, manual: false }],
-    previousMetrics: [{ checkId: 'SYS-003', pass: 40, fail: 18, unknown: 0, manual: true }],
+    metrics: [{ checkId: 'SYS-003', pass: 47, fail: 10, unknown: 7, manual: false, informational: false },
+      { checkId: 'SYS-010', pass: 0, fail: 0, unknown: 9, manual: false, informational: true }],
+    previousMetrics: [{ checkId: 'SYS-003', pass: 40, fail: 18, unknown: 0, manual: true, informational: false }],
     previousNumber: null, createdAt: '2026-11-01T10:00:00Z', createdBy: me, finalizedAt: null, finalizedBy: null, revision: 3,
     backups: { total: 7, ok: 6, failed: 1, unknown: 0, lastRestoreTestAt: '2026-09-22T10:00:00Z' }, directory: null,
     ...overrides,
@@ -124,9 +125,12 @@ describe('Revisions', () => {
 
   it('shows not measured apart from in order and saves the draft in full with If-Match', async () => {
     view(`revisions/${revisionId}`);
-    expect(await screen.findByText('47 of 64 in order (73 %)')).toBeDefined();
+    expect(await screen.findByText('47 of 64 check points in order')).toBeDefined();
     expect(screen.getByText('Not measured: 7')).toBeDefined();
-    expect(screen.getByText('Last revision (spreadsheet): 69 %')).toBeDefined();
+    // An informational check is said to be shown only, not counted as not measured.
+    expect(screen.getByText('For information, not assessed in the customer’s policy (9 check points)')).toBeDefined();
+    expect(screen.queryByText('Not measured: 9')).toBeNull();
+    expect(screen.getByText('Last revision (spreadsheet): 40 of 58 in order')).toBeDefined();
     expect(screen.getByText(/6 of 7 jobs in order, 1 with issues, 0 not measured/)).toBeDefined();
     await userEvent.selectOptions(within(screen.getByText('Restore test').closest('li')!).getByLabelText('Status'), 'ok');
     await userEvent.click(screen.getByRole('button', { name: 'Add equipment' }));

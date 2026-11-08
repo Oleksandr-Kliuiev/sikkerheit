@@ -69,6 +69,11 @@ export function hasReservation(summary: ReportSummary | null | undefined): boole
   return !!summary && (summary.unavailable > 0 || summary.lastRunState === 'partial' || summary.lastRunState === 'failed');
 }
 
+/** «Ukjent» in the unit of «Dekning»: check points without a fresh answer. A report from before those were counted has only what had no data. */
+export function unknownPoints(summary: ReportSummary): number {
+  return summary.requiredPairs == null ? summary.unavailable : Math.max(0, summary.requiredPairs - (summary.freshPairs ?? 0));
+}
+
 export function weekReportStatus(row: OrganizationWeekReports): WeekReportStatus {
   const report = primaryReport(row);
   if (!report) return 'missing';

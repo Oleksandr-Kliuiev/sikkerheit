@@ -17,8 +17,7 @@ namespace Sikkerheit.Host.Jobs;
 /// Inserts periodic jobs every 5 minutes with a unique (type, organizationId, periodKey) — 02 «Фоновые задания»:
 /// daily M365 collection at collectionHourLocal with up to 30 minutes of random delay, hourly freshness and review
 /// sweeps, weekly report of the completed week on Monday 06:00 local time with catch-up of 4 weeks, daily retention at
-/// 02:00, hourly deletion of organizations past deletionDueAt and the Teams digest at 07:30 Europe/Oslo. Repeats and
-/// several instances create each period once.
+/// 02:00 and hourly deletion of organizations past deletionDueAt. Repeats and several instances create each period once.
 /// </summary>
 public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Scheduler> logger,
     ExternalScheduleDispatcher externalSchedules) : BackgroundService
@@ -117,10 +116,6 @@ public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Sched
             foreach (var plan in plans.Where(p => p.Status == "active"))
                 await JobQueue.EnqueueAsync(platform, "patch_level_sweep", plan.Id, null, change, now, ct);
         await JobQueue.EnqueueAsync(platform, "release_catalog_check", null, null, now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), now, ct);
-        if (TeamsDigestJob.DuePeriod(now) is { } day)
-        {
-            await JobQueue.EnqueueAsync(platform, "teams_digest", null, null, day, now, ct);
-        }
         if (now - _lastPlatformPurge >= TimeSpan.FromHours(1))
         {
             await PurgePlatformAsync(platform, now, ct);
@@ -146,7 +141,7 @@ public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Sched
 
     /// <summary>
     /// Platform rows past their terms (04 «Сроки хранения»): jobs and tombstones here, sessions and sign-in attempts in
-    /// Access, digest marks in Reports.
+    /// Access.
     /// </summary>
     private static async Task PurgePlatformAsync(DbScope platform, DateTimeOffset now, CancellationToken ct)
     {
@@ -160,7 +155,6 @@ public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Sched
             await command.ExecuteNonQueryAsync(ct);
         }
         await StaffSessions.PurgeExpiredAsync(platform, now, ct);
-        await TeamsDigestJob.PurgeMarksAsync(platform, now, ct);
         await AgentData.PurgePlatformAsync(platform, now, ct);
     }
 

@@ -30,12 +30,12 @@ Domain Assessment использует ExternalDomainInputs владельца E
 | `Assessment` | `subject`, `observation`, `assessment`, `finding`, `finding_event`, `risk_decision`, `windows_release`, `windows_release_month`, `patch_branch_month`, `patch_esu_evidence` |
 | `Agents` | `enrollment_key`, `enrollment`, `device`, `device_presence`, `revoked_installation`, `scan_batch`, `scan_request`, `atera_inventory_run`, `agent_challenge`, `agent_session`, `agent_pending_registration` |
 | `ExternalChecks` | `external_asset`, `external_profile`, `external_scope`, `external_run`, `external_execution`, `external_budget`, `external_schedule` |
-| `Reports` | `report`, `teams_digest` |
+| `Reports` | `report`, `report_template`, `teams_digest` (без чтения и записи, остаётся на время отката) |
 | `Exports` | `organization_export` |
 | `Jobs` | `job`, `organization_tombstone` |
 | `Operations` | `audit_event`, `idempotency_record` |
 
-`job` раньше меняли два модуля: очередь (`JobQueue`) лежала в `Operations`, исполнитель — в `Jobs`. 2026-10-16 `JobQueue` перенесена в `Jobs`, и у таблицы остался один владелец. Код восстановления (`Operations/RestoreReplay.cs`) с самого начала меняет данные других модулей только через их интерфейсы: `OrganizationLifecycle`, `TenantConnections`, `OrganizationDeletion`, `JobQueue`, `TeamsDigestJob.MarkSentAsync`, `ReportService.KnownFileKeysAsync`, `OrganizationExports.KnownFileKeysAsync`.
+`job` раньше меняли два модуля: очередь (`JobQueue`) лежала в `Operations`, исполнитель — в `Jobs`. 2026-10-16 `JobQueue` перенесена в `Jobs`, и у таблицы остался один владелец. Код восстановления (`Operations/RestoreReplay.cs`) с самого начала меняет данные других модулей только через их интерфейсы: `OrganizationLifecycle`, `TenantConnections`, `OrganizationDeletion`, `JobQueue`, `ReportService.KnownFileKeysAsync`, `OrganizationExports.KnownFileKeysAsync`.
 
 ## Интерфейсы модулей
 
@@ -43,11 +43,11 @@ Domain Assessment использует ExternalDomainInputs владельца E
 
 | Модуль | Интерфейс | Кто вызывает |
 | --- | --- | --- |
-| `Organizations` | `OrganizationLifecycle.FindAsync(scope, forUpdate)` — организация области, с блокировкой строки по требованию; `OrganizationDirectory.ListAsync(all)` — все организации по имени в порядке сортировки базы; `ActivePageAsync(all, …)` — страница активных организаций в том же порядке | задания сбора, пересчёта, отчётов, экспорта, удаления и сроков хранения; планировщик, сводка Teams; недельная сводка и отчёты недели (`Reports/PortfolioEndpoints`) |
+| `Organizations` | `OrganizationLifecycle.FindAsync(scope, forUpdate)` — организация области, с блокировкой строки по требованию; `OrganizationDirectory.ListAsync(all)` — все организации по имени в порядке сортировки базы; `ActivePageAsync(all, …)` — страница активных организаций в том же порядке | задания сбора, пересчёта, отчётов, экспорта, удаления и сроков хранения; планировщик; недельная сводка и отчёты недели (`Reports/PortfolioEndpoints`) |
 | | `Policies.CurrentAsync`, `CurrentByOrganizationAsync`, `AtAsync`, `VersionsInPeriodAsync` — ревизии политики | сбор, пересчёт, проверка свежести, `FindingEndpoints`, планировщик, покрытие, отчёт |
 | `M365` | `TenantConnections.Create`, `LockAsync`, `FindAsync`, `StatesAsync`, `ActiveTenantAtAsync` | создание организации, пересчёт (точка сериализации со сбором), отчёт, покрытие, список организаций, планировщик |
-| | `CollectionRuns.ProjectionRunsAsync`, `LastCollectedBeforeAsync`, `LastFinishedBeforeAsync`, `CountsAsync`, `FailedAsync` | пересчёт политики, отчёт, сводка Teams |
-| `Assessment` | `FindingHistory.StateEventsAsync`, `OpenAtAsync`, `NewCriticalAsync`, `OpenCountsAsync`, `WeeklyEventCountsAsync` (события недель организаций по типу и причине); `RiskDecisions.LatestBeforeAsync`; `Assessments.LatestAsync`, `DeterminedAsync`, `ExternalReportBasisAsync`; `Subjects.InPeriodAsync` | отчёт, покрытие, сводка Teams, список организаций, недельная сводка (классы событий — `Reports/ReportEventClass`, один для HTML-отчёта и сводки) |
+| | `CollectionRuns.ProjectionRunsAsync`, `LastCollectedBeforeAsync`, `LastFinishedBeforeAsync`, `CountsAsync` | пересчёт политики, отчёт |
+| `Assessment` | `FindingHistory.StateEventsAsync`, `OpenAtAsync`, `OpenCountsAsync`, `WeeklyEventCountsAsync` (события недель организаций по типу и причине); `RiskDecisions.LatestBeforeAsync`; `Assessments.LatestAsync`, `DeterminedAsync`, `ExternalReportBasisAsync`; `Subjects.InPeriodAsync` | отчёт, покрытие, список организаций, недельная сводка (классы событий — `Reports/ReportEventClass`, один для HTML-отчёта и сводки) |
 | | `SubjectRetirement.RetireTenantAsync` | смена tenant в `ConnectionEndpoints` |
 | | `DeviceSubjects.EnsureAsync`, `RenameAsync`, `SeenAsync`, `RetireAsync` — субъекты устройства и его томов; `WindowsEvaluator.IngestAsync`, `RecalculateAsync` — оценка пакета и пересчёт; `ReleaseCatalogStore.ViewAsync`, `RecentlyVerifiedAsync`; `AssessmentData.ObservedBatchesAsync` — пакеты, на которые ссылаются наблюдения | `Agents` (регистрация, check-in, отзыв, приём пакета), `RecalculatePolicyJob`, планировщик |
 | `Agents` | `Devices.FindAsync`, `LockAsync` (блокировка строки устройства — точка сериализации пакетов и заданий), `ActiveAsync`, `UnseenSinceAsync`, `ProjectionBatchAsync`, `ProjectionBatchesAsync`, `ProjectionUsableAsync`, `BatchPolicyVersionAsync`, `PresenceDaysAsync`, `RecoverIdentitiesAsync` | `Assessment` (пакет, пересчёт, `patch_level_sweep`, `freshness_sweep`), покрытие, задание истечения запросов |
@@ -55,7 +55,7 @@ Domain Assessment использует ExternalDomainInputs владельца E
 | `Access` | `StaffDirectory.CanBeAssignedAsync`, `NamesAsync` | назначение проблемы, решения в отчёте |
 | `Operations` | `AuditLog.ListAsync` | журнал аудита организации |
 | `Exports` | `OrganizationExports.HasExportSinceAsync` | планирование удаления организации |
-| Уборка платформы | `StaffSessions.PurgeExpiredAsync` (`Access`), `TeamsDigestJob.PurgeMarksAsync` (`Reports`) | планировщик |
+| Уборка платформы | `StaffSessions.PurgeExpiredAsync` (`Access`) | планировщик |
 
 Задания `freshness_sweep` и `review_expiry` меняют проблемы, поэтому лежат в `Assessment` (`Assessment/SweepJobs.cs`). `Jobs` только ставит их в очередь.
 

@@ -97,8 +97,7 @@ public sealed class MonthlyWorkerInvariantTests(PostgresFixture postgres) : Mont
             OpenAtEnd = [new(id, "WIN-002", new("device", "pc", "PC"), "critical", "in_progress", Start, true)],
             Monthly = snapshot.Monthly! with { Work = [new(id, null, null)] },
         };
-        var pages = ReportHtml.Render(snapshot).Split("<main class=\"report\">", StringSplitOptions.None)[1]
-            .Split("</main>", StringSplitOptions.None)[0];
+        var pages = ReportHtml.Render(snapshot);
         Assert.DoesNotContain("Frist:", pages, StringComparison.Ordinal);
         Assert.DoesNotContain("Ansvarlig:", pages, StringComparison.Ordinal);
         Assert.DoesNotContain("ikke satt", pages, StringComparison.Ordinal);

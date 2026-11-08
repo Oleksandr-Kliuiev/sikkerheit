@@ -84,7 +84,7 @@ public sealed class AssuranceTemplateTests
     public void Portable_templates_reject_expected_customer_lists_and_restore_defaults_for_older_policies()
     {
         var schemas = new ContractSchemas();
-        var defaults = JsonNode.Parse(new PolicyRules(schemas).DefaultConfiguration)!;
+        var defaults = JsonNode.Parse(TestPolicy.AllChecks)!;
         var schema = schemas.Api.GetProperty("components").GetProperty("schemas").GetProperty("PolicyTemplateContent")
             .GetProperty("oneOf").EnumerateArray().Single(b => b.GetProperty("properties").GetProperty("scope").GetProperty("const").GetString() == "all");
         var content = new JsonObject { ["scope"] = "all", ["activeCheckIds"] = new JsonArray(), ["checks"] = new JsonObject() };
@@ -106,7 +106,7 @@ public sealed class AssuranceTemplateTests
             .ContainsKey(v!.GetValue<string>())).Select(v => v!.DeepClone()).ToArray());
         Assert.Empty(schemas.ValidateComponent("PolicyTemplateContent", JsonSerializer.SerializeToElement(content)));
         var old = defaults.DeepClone(); old["checks"]!.AsObject().Remove("SYS-005");
-        var merged = PolicyTemplateContent.Merge(schemas, JsonSerializer.SerializeToElement(old), JsonSerializer.SerializeToElement(content));
+        var merged = PolicyTemplateContent.Merge(schemas, JsonSerializer.SerializeToElement(old), JsonSerializer.SerializeToElement(content), "Test");
         Assert.Empty(merged.GetProperty("checks").GetProperty("SYS-005").GetProperty("parameters").GetProperty("expectedWorkloadIds").EnumerateArray());
         content["checks"]!["SYS-005"]!["parameters"]!["expectedWorkloadIds"] = new JsonArray("other-client-workload");
         Assert.NotEmpty(schemas.ValidateComponent("PolicyTemplateContent", JsonSerializer.SerializeToElement(content)));

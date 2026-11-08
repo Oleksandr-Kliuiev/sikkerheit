@@ -35,7 +35,7 @@ public sealed class LinuxRulesTests
         var checks = new JsonObject();
         foreach (var id in AgentPlatforms.Checks("linux")) checks[id] = JsonNode.Parse(Policy.GetProperty("checks").GetProperty(id).GetRawText());
         var merged = PolicyTemplateContent.Merge(schemas, JsonSerializer.SerializeToElement(old),
-            JsonSerializer.SerializeToElement(new { scope = "linux", activeCheckIds = checks.Select(x => x.Key).ToArray(), checks }));
+            JsonSerializer.SerializeToElement(new { scope = "linux", activeCheckIds = checks.Select(x => x.Key).ToArray(), checks }), "Test");
         Assert.Equal(before, JsonNode.Parse(merged.GetRawText())!["checks"]!["WIN-001"]!.ToJsonString());
         Assert.True(merged.GetProperty("checks").TryGetProperty("LIN-012", out _));
     }

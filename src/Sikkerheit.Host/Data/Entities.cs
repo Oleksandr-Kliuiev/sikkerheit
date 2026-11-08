@@ -60,6 +60,9 @@ public sealed class Organization
     public DateTimeOffset? DisabledAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public int NextPolicyVersion { get; set; } = 2;
+
+    /// <summary>The template of the scheduled weekly report; null means the built-in one (05 «Состав отчёта»).</summary>
+    public Guid? WeeklyReportTemplateId { get; set; }
 }
 
 public sealed class PolicyRevision
@@ -238,6 +241,15 @@ public sealed class Report
     public string? Summary { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Guid? CreatedBy { get; set; }
+
+    /// <summary>1 for the first report of a kind, period and language; a correction is the next version (05 «Состав отчёта»).</summary>
+    public int Version { get; set; } = 1;
+
+    /// <summary>The ready report this version corrects; null for version 1.</summary>
+    public Guid? ReplacesReportId { get; set; }
+
+    /// <summary>The composition asked for while queued, the applied one from the transition to ready; null before compositions existed.</summary>
+    public string? Composition { get; set; }
 }
 
 public sealed class RiskDecision

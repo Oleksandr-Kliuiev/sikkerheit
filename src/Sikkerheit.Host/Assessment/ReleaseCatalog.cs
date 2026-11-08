@@ -332,7 +332,7 @@ public sealed class ReleaseCatalogCheckJob(DbScopes scopes, TimeProvider clock, 
             : month.AddMonths(-1).ToString("yyyy-MM", CultureInfo.InvariantCulture);
     }
 
-    /// <summary>The state of the catalog for the alert and the Teams digest: the month that is due and whether it is verified.</summary>
+    /// <summary>The state of the catalog for the alert: the month that is due and whether it is verified.</summary>
     public static async Task<(string Month, bool Verified)?> StateAsync(DbScope scope, DateTimeOffset now, CancellationToken ct)
     {
         // A catalog that was never filled is not monitored (a deployment without Windows agents).

@@ -19,7 +19,9 @@ public static class MonthlyFindingReads
                     and e.to_workflow_state = 'in_progress'
                   union all
                   select d.updated_at from atera_ticket_delivery d where d.organization_id = f.organization_id
-                    and d.finding_id = f.id and d.state = 'created' and d.updated_at < @end)
+                    and d.finding_id = f.id and d.state = 'created' and d.updated_at < @end
+                  union all
+                  select f.atera_ticket_linked_at where f.atera_ticket_linked_at < @end)
             from finding f where f.organization_id = @org
             """, scope.Connection, scope.Transaction);
         command.Parameters.AddWithValue("org", org);

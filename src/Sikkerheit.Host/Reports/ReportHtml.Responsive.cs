@@ -38,6 +38,9 @@ public sealed partial class ReportHtml
     }
 
     private static readonly string ResponsiveTableStyle = ResponsiveTableCss.ReplaceLineEndings("\n");
+
+    /// <summary>The responsive table rules for the reports that bring their own stylesheet (v9).</summary>
+    internal static string TableStyle => ResponsiveTableStyle;
     private const string ResponsiveTableCss = """
 
         .table-frame { max-width: 100%; min-width: 0; }

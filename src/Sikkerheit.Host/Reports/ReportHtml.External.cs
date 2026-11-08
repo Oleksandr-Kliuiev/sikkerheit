@@ -21,7 +21,7 @@ public sealed partial class ReportHtml
             var fresh = _s.Coverage.Rows.Any(c => c.CheckId == row.CheckId && c.SubjectKey == row.Subject.Key
                 && c.SubjectType == row.Subject.Type && c.Fresh);
             var outcome = row.Result is "pass" or "fail" && !fresh ? "stale" : row.Result ?? "unknown";
-            _html.Append("<li><h3>").Append(E(Assessment.Texts.Title(row.CheckId, _lang))).Append("</h3><p><strong>")
+            _html.Append("<li><h3>").Append(E(Title(row.CheckId))).Append("</h3><p><strong>")
                 .Append(E(SubjectText(row.Subject))).Append("</strong></p><p>").Append(E(T("external.outcome." + outcome)))
                 .Append("</p><p>").Append(E(outcome == "stale" ? T("external.staleNote") : row.Explanation))
                 .Append("</p><dl class=\"facts information-facts\">");

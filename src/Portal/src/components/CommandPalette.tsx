@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { useOrganizations } from '../api/hooks';
 import { dictionaries, useI18n } from '../i18n/i18n';
 import { customerState, type CustomerState } from '../lib/overview';
+import { interceptLeave } from '../lib/use-leave-guard';
 import { useNow } from '../lib/use-now';
 import { Icon, type IconName } from './Icon';
 
@@ -94,7 +95,7 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
   function go(result: Result | undefined) {
     if (!result) return;
     dialog.current?.close?.();
-    void navigate(result.to, { viewTransition: true });
+    if (!interceptLeave(result.to)) void navigate(result.to, { viewTransition: true });
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {

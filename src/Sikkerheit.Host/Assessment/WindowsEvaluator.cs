@@ -245,6 +245,11 @@ public static class WindowsEvaluator
                 assessor.Add(subject, checkId, Evaluate(null, checkId, configuration, context), null, now, now, batchSourceVersion);
             }
         }
+        // SYS-010 is on while the policy has an entry for it: without one its open finding leaves the queue.
+        if (!configuration.GetProperty("checks").TryGetProperty("SYS-010", out _))
+        {
+            foreach (var existing in findings.Where(f => f.CheckId == "SYS-010")) machine.PolicyRemoved(existing);
+        }
         await scope.Db.SaveChangesAsync(ct);
         if (batchId is not null)
         {

@@ -125,8 +125,3 @@ export function isNew(finding: Pick<Finding, 'openedAt'>, now: number): boolean 
 export function newestFirst<T extends Pick<Finding, 'openedAt'>>(items: T[]): T[] {
   return [...items].sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt));
 }
-
-/** Most overdue first. */
-export function dueFirst<T extends Pick<Finding, 'dueAt'>>(items: T[]): T[] {
-  return [...items].sort((a, b) => Date.parse(a.dueAt ?? '9999-12-31') - Date.parse(b.dueAt ?? '9999-12-31'));
-}

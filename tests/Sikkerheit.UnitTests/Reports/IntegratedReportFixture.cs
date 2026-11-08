@@ -9,6 +9,9 @@ namespace Sikkerheit.UnitTests.Reports;
 /// </summary>
 internal static class IntegratedReportFixture
 {
+    /// <summary>The newest layout these clients were built for; reports delivered as v7 and v8 are rendered with it from their snapshots.</summary>
+    public const int LayoutVersion = 8;
+
     public static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-10-04T22:00:00Z");
     public static readonly DateTimeOffset End = DateTimeOffset.Parse("2026-10-11T22:00:00Z");
 
@@ -42,7 +45,7 @@ internal static class IntegratedReportFixture
         };
         var coverage = new CoverageResult(End, 3, 5, 3, 1, 1, 0, 0, 2, 0, 0, 0.8, 0.75, 0.2, 5, 4, 0.8, rows);
         var fixedId = Id(20);
-        return new ReportSnapshot(ReportSnapshot.CurrentVersion, Id(100), Id(200), "Kontor AS", "Europe/Oslo", language, "2026-W41",
+        return new ReportSnapshot(LayoutVersion, Id(100), Id(200), "Kontor AS", "Europe/Oslo", language, "2026-W41",
             Start, End, End.AddHours(7), [3], new ReportConnection("not_connected", null, null, null, null, null), null, [],
             [
                 new ReportEvent(Id(21), "WIN-007", pc1, "opened", "source_change", "warning", Start.AddDays(3)),
@@ -68,7 +71,7 @@ internal static class IntegratedReportFixture
             .Append(new CoveragePair("tenant", tenant.Key, null, "M365-003", "required", "pass", null, null, End.AddHours(-4), true, true, true))
             .ToList();
         var coverage = new CoverageResult(End, 2, 8, 7, 1, 0, 0, 0, 1, 0, 0, 1, 0.875, 0, 8, 8, 1, rows);
-        return new ReportSnapshot(ReportSnapshot.CurrentVersion, Id(101), Id(201), "Fjord AS", "Europe/Oslo", language, "2026-W41",
+        return new ReportSnapshot(LayoutVersion, Id(101), Id(201), "Fjord AS", "Europe/Oslo", language, "2026-W41",
             Start, End, End.AddHours(7), [2],
             new ReportConnection("active", Id(300), "Fjord AS", "fjord.example", true, End.AddHours(-4)),
             new ReportLastRun("completed", null, End.AddHours(-4),
@@ -99,7 +102,7 @@ internal static class IntegratedReportFixture
         ];
         return s with
         {
-            SnapshotVersion = ReportSnapshot.CurrentVersion,
+            SnapshotVersion = LayoutVersion,
             OrganizationName = "Kontor AS",
             Events = s.Events.Where(e => !Cloud(e.CheckId)).ToArray(),
             OpenAtEnd = s.OpenAtEnd.Where(o => !Cloud(o.CheckId)).ToArray(),
@@ -130,7 +133,7 @@ internal static class IntegratedReportFixture
             ]).ToArray();
         return s with
         {
-            SnapshotVersion = ReportSnapshot.CurrentVersion,
+            SnapshotVersion = LayoutVersion,
             Connection = new("active", Id(300), "Travel AS", "travel.example", true, end.AddHours(-5)),
             Monitoring = new(72, 48, devices),
         };
@@ -144,7 +147,7 @@ internal static class IntegratedReportFixture
         bool Cloud(string check) => check.StartsWith("M365-", StringComparison.Ordinal);
         return s with
         {
-            SnapshotVersion = ReportSnapshot.CurrentVersion,
+            SnapshotVersion = LayoutVersion,
             OrganizationName = "Fjord AS",
             Connection = new(status, Id(300), "Fjord AS", "fjord.example", true, s.PeriodEnd.AddHours(-5)),
             Events = s.Events.Where(e => Cloud(e.CheckId)).ToArray(),

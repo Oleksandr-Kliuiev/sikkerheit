@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrganizationOverview } from '../api/types';
-import { customerState, dueFirst, isNew, newestFirst, summarize } from './overview';
+import { customerState, isNew, newestFirst, summarize } from './overview';
 
 const now = Date.parse('2026-10-23T08:14:00Z');
 const hoursAgo = (h: number) => new Date(now - h * 3_600_000).toISOString();
@@ -62,10 +62,9 @@ describe('overview summary', () => {
     expect(summary.issues.find((issue) => issue.kind === 'devices_stale')).toMatchObject({ staleDevices: 2, devices: 3 });
   });
 
-  it('marks findings of the last day as new and sorts the attention lists', () => {
+  it('marks findings of the last day as new and puts the newest first', () => {
     expect(isNew({ openedAt: hoursAgo(6) }, now)).toBe(true);
     expect(isNew({ openedAt: hoursAgo(30) }, now)).toBe(false);
     expect(newestFirst([{ openedAt: hoursAgo(30) }, { openedAt: hoursAgo(2) }])[0]!.openedAt).toBe(hoursAgo(2));
-    expect(dueFirst([{ dueAt: null }, { dueAt: hoursAgo(5) }, { dueAt: hoursAgo(50) }]).map((f) => f.dueAt)).toEqual([hoursAgo(50), hoursAgo(5), null]);
   });
 });

@@ -85,7 +85,8 @@ public static class NativeReportFacts
                 Add("asr", Get("asrRules").ValueKind == JsonValueKind.Array ? Items("asrRules").Length+" / "+Items("asrRules").Count(r => r.GetProperty("action").GetString()=="block") : unknown); break;
             case "WIN-018": Field("inactivity", "inactivitySeconds"); Field("uac", "uacEnabled"); Field("passwordLength", "minimumPasswordLength"); Field("lockout", "lockoutThreshold"); break;
             case "WIN-019":
-                Count("auditCount", "subcategories");
+                // From v9 the label avoids «revisjon», which in the reports means the half-year security revision.
+                Count("auditCategories", "subcategories");
                 foreach (var (label, field) in new[] { ("auditSuccess", "success"), ("auditFailure", "failure") })
                     Add(label, Get("subcategories").ValueKind == JsonValueKind.Array ? Items("subcategories").Count(r => r.GetProperty(field).ValueKind==JsonValueKind.True).ToString(CultureInfo.InvariantCulture) : unknown);
                 Field("complete", "complete"); break;

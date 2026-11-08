@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { PolicyConfiguration } from '../../api/types';
 import { Field } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
+import { isCore } from '../../lib/core-policy';
 
 type CheckId = keyof PolicyConfiguration['checks'];
 type Group = 'agent' | CheckId;
@@ -51,13 +52,15 @@ function ListParameter({ id, value, spec, onChange }: { id: string; value: unkno
 }
 
 /** All Windows thresholds and agent scheduling; the API still enforces cross-field constraints. */
-export function WindowsPolicyFields({ configuration, disabled, update }: {
+export function WindowsPolicyFields({ configuration, disabled, update, part }: {
   configuration: PolicyConfiguration;
   disabled: boolean;
   update: (change: (draft: PolicyConfiguration) => void) => void;
+  /** The settings of the core (with the agent's schedule) or those of the other checks. */
+  part: 'core' | 'more';
 }) {
   const { t } = useI18n();
-  const groups = [...new Set(specs.map((spec) => spec.group))];
+  const groups = [...new Set(specs.map((spec) => spec.group))].filter((group) => (group === 'agent' || isCore(group)) === (part === 'core'));
   return <>
     {groups.map((group) => <fieldset key={group} className="form-grid" disabled={disabled}>
       <legend>{group === 'agent' ? t('policy.agent') : `${t(`check.${group}`)} (${group})`}</legend>

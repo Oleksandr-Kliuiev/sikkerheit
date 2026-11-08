@@ -6,42 +6,18 @@
     "M365-004",
     "M365-005",
     "M365-006",
-    "M365-007",
-    "WIN-001",
     "WIN-002",
     "WIN-003",
     "WIN-004",
     "WIN-005",
-    "WIN-006",
-    "WIN-007",
     "WIN-008",
-    "WIN-009",
-    "WIN-010",
     "WIN-011",
-    "WIN-012",
-    "WIN-013",
-    "WIN-014",
     "WIN-015",
     "WIN-016",
-    "WIN-017",
-    "WIN-018",
-    "WIN-019",
-    "WIN-020",
-    "WIN-021",
-    "WIN-022",
-    "WIN-023",
-    "WIN-024",
-    "WIN-025",
-    "MAC-001",
     "MAC-002",
     "MAC-003",
-    "MAC-004",
-    "MAC-005",
-    "MAC-006",
     "MAC-007",
-    "MAC-008",
-    "MAC-009",
-    "MAC-010"
+    "MAC-008"
   ],
   "m365": {
     "collectionHourLocal": 3,
@@ -98,7 +74,7 @@
       }
     },
     "M365-004": {
-      "assessmentMode": "informational",
+      "assessmentMode": "assessed",
       "freshnessWindowHours": 48,
       "parameters": {}
     },
@@ -206,7 +182,7 @@
       ]
     },
     "WIN-003": {
-      "assessmentMode": "informational",
+      "assessmentMode": "assessed",
       "freshnessWindowHours": 72,
       "parameters": {
         "approvedProviders": [],
@@ -253,7 +229,7 @@
       "notApplicableEditionIds": []
     },
     "WIN-008": {
-      "assessmentMode": "informational",
+      "assessmentMode": "assessed",
       "freshnessWindowHours": 72,
       "parameters": {
         "allowBuiltinAdministrator": true,

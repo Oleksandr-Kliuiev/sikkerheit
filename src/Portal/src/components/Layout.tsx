@@ -50,12 +50,13 @@ export function Layout() {
     const parts = pathname.split('/').filter(Boolean);
     const customer = parts[0] === 'organizations' && parts[1]
       ? organizations.data?.find((item) => item.organization.id === parts[1])?.organization.name : undefined;
-    const tab = `tabs.${parts[2] ?? 'overview'}`;
+    const tab = parts[2] === 'reports' && parts[3] === 'new' ? 'builder.title' : `tabs.${parts[2] ?? 'overview'}`;
     const title = parts[0] === 'organizations' && parts[1]
       ? `${customer ?? t('nav.organizations')} — ${t(tab) === tab ? t('nav.organizations') : t(tab)}`
       : t(parts[0] === 'findings' ? 'nav.findings' : parts[0] === 'staff' ? 'nav.staff' : parts[0] === 'overview' ? 'nav.overview'
-        : parts[0] === 'reports' ? 'nav.reports'
-        : parts[0] === 'policy-templates' ? 'library.title' : parts[0] === 'windows-releases' ? 'nav.releases' : 'nav.organizations');
+        : parts[0] === 'reports' ? 'nav.reports' : parts[0] === 'help' ? 'help.title' : parts[0] === 'since' ? 'since.title'
+        : parts[0] === 'controls' ? 'controls.title'
+        : parts[0] === 'policy-templates' ? 'library.title' : parts[0] === 'report-templates' ? 'reportTemplates.title' : parts[0] === 'windows-releases' ? 'nav.releases' : 'nav.organizations');
     document.title = `${title} — ${t('app.name')}`;
   }, [pathname, t, organizations.data]);
   // ⌘K / Ctrl+K opens «Søk eller gå til» anywhere in the portal; the same keys close it again.
@@ -81,9 +82,17 @@ export function Layout() {
   ];
   const admin: Item[] = [
     { to: '/policy-templates', label: t('library.nav'), icon: 'templates' },
+    { to: '/report-templates', label: t('reportTemplates.nav'), icon: 'reportTemplates' },
     { to: '/windows-releases', label: t('nav.releases'), icon: 'releases' },
     { to: '/staff', label: t('nav.staff'), icon: 'staff' },
   ];
+  // The rail lists help with the daily pages; on phones the four tabs stay, and help is in the menu.
+  const help: Item = { to: '/help', label: t('nav.help'), icon: 'help' };
+  // What changed since the last weekly report; on phones it is in the menu, the tab bar keeps four tabs.
+  const since: Item = { to: '/since', label: t('nav.since'), icon: 'history' };
+  // The 18 controls explained; in the rail after the customers, on phones in the menu.
+  const controls: Item = { to: '/controls', label: t('nav.controls'), icon: 'shield' };
+  const railPages = [main[0]!, since, main[1]!, main[2]!, controls, main[3]!, help];
 
   return (
     <div className="shell">
@@ -100,7 +109,7 @@ export function Layout() {
           <kbd className="rail-kbd" aria-hidden="true">{shortcut}</kbd>
         </button>
         <nav className="rail-nav" aria-label={t('nav.main')}>
-          {main.map((item) => <RailLink key={item.to} item={item} />)}
+          {railPages.map((item) => <RailLink key={item.to} item={item} />)}
           <p className="rail-group"><span className="rail-group-text">{t('nav.admin')}</span></p>
           {admin.map((item) => <RailLink key={item.to} item={item} />)}
         </nav>
@@ -137,8 +146,8 @@ export function Layout() {
           <span>{t('nav.menu')}</span>
         </button>
       </nav>
-      <AccountMenu admin={admin} />
-      <CommandPalette open={palette} pages={[...main, ...admin]} onClose={() => setPalette(false)} />
+      <AccountMenu admin={admin} help={help} since={since} controls={controls} />
+      <CommandPalette open={palette} pages={[...railPages, ...admin]} onClose={() => setPalette(false)} />
     </div>
   );
 }
@@ -174,7 +183,7 @@ function AccountButton({ className, compact = false }: { className: string; comp
   );
 }
 
-function AccountMenu({ admin }: { admin: Item[] }) {
+function AccountMenu({ admin, help, since, controls }: { admin: Item[]; help: Item; since: Item; controls: Item }) {
   const { t } = useI18n();
   const { staff } = useAuth();
   const { theme, motion, setTheme, setMotion } = usePreferences();
@@ -199,6 +208,13 @@ function AccountMenu({ admin }: { admin: Item[] }) {
           <span className="account-name">{staff.displayName ?? staff.entraUserId}</span>
           <span className="account-role">{staff.roles.map((role) => t(`role.${role}`)).join(', ')}</span>
         </span>
+      </div>
+      <div className="menu-section">
+        {[since, controls, help].map((item) => (
+          <NavLink key={item.to} to={item.to} viewTransition className="menu-item" onClick={closeMenu}>
+            <Icon name={item.icon} />{item.label}
+          </NavLink>
+        ))}
       </div>
       <nav className="account-admin" aria-label={t('nav.admin')}>
         <p className="menu-label">{t('nav.admin')}</p>

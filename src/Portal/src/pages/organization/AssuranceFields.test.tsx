@@ -9,8 +9,9 @@ import { AssuranceFields } from './AssuranceFields';
 afterEach(cleanup);
 function Editor({ disabled = false }) {
   const [value, setValue] = useState(structuredClone(defaults) as PolicyConfiguration);
-  return <I18nProvider initial="en"><AssuranceFields configuration={value} disabled={disabled}
-    update={change => setValue(old => { const next = structuredClone(old); change(next); return next; })} />
+  const update = (change: (draft: PolicyConfiguration) => void) => setValue(old => { const next = structuredClone(old); change(next); return next; });
+  return <I18nProvider initial="en"><AssuranceFields configuration={value} disabled={disabled} update={update} part="core" />
+    <AssuranceFields configuration={value} disabled={disabled} update={update} part="more" />
     <output data-testid="config">{JSON.stringify(value)}</output></I18nProvider>;
 }
 it('keeps the expected backup and restore workloads separate and rejects invalid mailbox identifiers', () => {

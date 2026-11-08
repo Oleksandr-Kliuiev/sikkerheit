@@ -34,14 +34,17 @@ public sealed partial class ReportHtml
     /// stylesheet byte for byte, so a lost file is rendered again exactly as it was delivered.
     /// </summary>
     private bool Integrated => _s.SnapshotVersion >= 7;
+    private string Title(string checkId) => ReportNames.Finding(checkId, _lang, _s.SnapshotVersion);
+    private string Recommendation(string checkId) => ReportNames.Recommendation(checkId, _lang, _s.SnapshotVersion);
 
     /// <summary>Checks without a title or recommendation in the report language (failureCode translation_missing).</summary>
     public static IReadOnlyList<string> MissingTranslations(ReportSnapshot snapshot) =>
         snapshot.CheckIds.Where(c => !Texts.HasCheckTexts(c, snapshot.Language))
             .Concat(snapshot.Kind == "monthly" && !MonthlyReportHtml.HasLanguage(snapshot.Language) ? ["monthly"] : []).ToList();
 
-    public static string Render(ReportSnapshot snapshot) => ResponsiveTables(snapshot.Kind == "monthly"
-        ? MonthlyReportHtml.Render(snapshot) : new ReportHtml(snapshot).Build(), snapshot);
+    public static string Render(ReportSnapshot snapshot, bool draft = false) => ResponsiveTables(snapshot.SnapshotVersion >= PaperReport.FirstVersion
+        ? PaperReport.Render(snapshot, draft)
+        : snapshot.Kind == "monthly" ? MonthlyReportHtml.Render(snapshot) : new ReportHtml(snapshot).Build(), snapshot);
 
     /// <summary>The weekly renderer over the month window, as the technical appendix of the monthly report.</summary>
     internal static string TechnicalDocument(ReportSnapshot snapshot) => new ReportHtml(snapshot, appendix: true).Build();
@@ -332,8 +335,8 @@ public sealed partial class ReportHtml
     {
         var created = _s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Opened).ToList();
         EventTable(T("newFindings"), created, withEvent: true);
-        EventTable(T("fixed"), _s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Verified).ToList(),
-            withEvent: false);
+        EventTable(T("fixed"),
+            _s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Verified).ToList(), withEvent: false);
         OpenTable(T("criticalNow"), _s.OpenAtEnd.Where(o => o.Severity == "critical").ToList());
         OpenTable(T("ongoing"), _s.OpenAtEnd.Where(o => !o.NewInPeriod).ToList());
         var byCheck = _s.OpenAtEnd.GroupBy(o => o.CheckId).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
@@ -346,9 +349,9 @@ public sealed partial class ReportHtml
             .Append(E(T("col.recommendation"))).Append("</th></tr></thead>\n<tbody>\n");
         foreach (var group in byCheck)
         {
-            _html.Append("<tr><td>").Append(E(Texts.Title(group.Key, _lang))).Append(" <span class=\"id\">").Append(E(group.Key))
+            _html.Append("<tr><td>").Append(E(Title(group.Key))).Append(" <span class=\"id\">").Append(E(group.Key))
                 .Append("</span></td><td class=\"num\">").Append(group.Count()).Append("</td><td>")
-                .Append(E(Texts.Recommendation(group.Key, _lang))).Append("</td></tr>\n");
+                .Append(E(Recommendation(group.Key))).Append("</td></tr>\n");
         }
         _html.Append("</tbody>\n</table>\n</section>\n");
     }
@@ -380,7 +383,8 @@ public sealed partial class ReportHtml
         _html.Append("<th>").Append(E(T("col.time"))).Append("</th></tr></thead>\n<tbody>\n");
         foreach (var e in events)
         {
-            _html.Append("<tr><td>").Append(E(Texts.Title(e.CheckId, _lang))).Append(" <span class=\"id\">").Append(E(e.CheckId))
+            _html.Append("<tr><td>").Append(E(Title(e.CheckId))).Append(" <span class=\"id\">")
+                .Append(E(e.CheckId))
                 .Append("</span></td><td>").Append(E(SubjectText(e.Subject))).Append("</td><td>").Append(Severity(e.Severity))
                 .Append("</td>");
             if (withEvent)
@@ -410,7 +414,7 @@ public sealed partial class ReportHtml
             .Append(E(T("col.openedAt"))).Append("</th></tr></thead>\n<tbody>\n");
         foreach (var o in items)
         {
-            _html.Append("<tr><td>").Append(E(Texts.Title(o.CheckId, _lang))).Append(" <span class=\"id\">").Append(E(o.CheckId))
+            _html.Append("<tr><td>").Append(E(Title(o.CheckId))).Append(" <span class=\"id\">").Append(E(o.CheckId))
                 .Append("</span></td><td>").Append(E(SubjectText(o.Subject))).Append("</td><td>").Append(Severity(o.Severity))
                 .Append("</td><td>").Append(E(T("workflow." + o.WorkflowState))).Append("</td><td>").Append(E(Time(o.OpenedAt)));
             if (o.NewInPeriod)
@@ -450,7 +454,7 @@ public sealed partial class ReportHtml
                 .Append(E(T("col.decidedBy"))).Append("</th></tr></thead>\n<tbody>\n");
             foreach (var d in items)
             {
-                _html.Append("<tr><td>").Append(E(Texts.Title(d.CheckId, _lang))).Append(" <span class=\"id\">").Append(E(d.CheckId))
+                _html.Append("<tr><td>").Append(E(Title(d.CheckId))).Append(" <span class=\"id\">").Append(E(d.CheckId))
                     .Append("</span></td><td>").Append(E(SubjectText(d.Subject))).Append("</td><td class=\"text\">")
                     .Append(E(d.Reason ?? "—")).Append("</td><td>").Append(E(Time(d.ReviewAt))).Append("</td><td>")
                     .Append(E(d.DecidedBy ?? "—")).Append(", ").Append(E(Time(d.DecidedAt)));
@@ -588,15 +592,16 @@ public sealed partial class ReportHtml
         {
             var infoTitle = "information." + u.CheckId;
             var title = _s.Coverage.Rows.Any(r => r.CheckId == u.CheckId && r.Category == "informational") && ReportTexts.Has(infoTitle)
-                ? T(infoTitle) : Texts.Title(u.CheckId, _lang);
-            var reasonKey = u.CheckId == "M365-003" && u.ReasonCode == "enforcement_unconfirmed"
-                ? "reason.m365_003_enforcement_unconfirmed" : "reason." + (u.ReasonCode ?? "none");
+                ? T(infoTitle) : Title(u.CheckId);
             _html.Append("<tr><td>").Append(E(title)).Append(" <span class=\"id\">").Append(E(u.CheckId))
-                .Append("</span></td><td>").Append(E(T(reasonKey))).Append("</td><td class=\"num\">")
+                .Append("</span></td><td>").Append(E(T(ReasonKey(u)))).Append("</td><td class=\"num\">")
                 .Append(u.Count).Append("</td></tr>\n");
         }
         _html.Append("</tbody>\n</table>\n</section>\n");
     }
+
+    private static string ReasonKey(ReportUnavailable u) => u.CheckId == "M365-003" && u.ReasonCode == "enforcement_unconfirmed"
+        ? "reason.m365_003_enforcement_unconfirmed" : "reason." + (u.ReasonCode ?? "none");
 
     private void Runs()
     {
@@ -640,6 +645,17 @@ public sealed partial class ReportHtml
         {
             Pair(T("policyVersions"), string.Join(", ", _s.PolicyVersions.Select(Number)));
         }
+        Pair(T("source"), SourceList());
+        _html.Append("</dl>\n<p class=\"note\">").Append(E(T("coverageNote"))).Append("</p>\n</section>\n");
+        if (Integrated)
+        {
+            DeviceTable();
+        }
+    }
+
+    /// <summary>The data sources behind the numbers, from the checks the snapshot holds.</summary>
+    private string SourceList()
+    {
         var sources = new List<string>();
         var ids = _s.Coverage.Rows.Select(r => r.CheckId).Concat(_s.CheckIds).ToArray();
         if (_s.Connection.Status != "not_connected" || ids.Any(id => id.StartsWith("M365-", StringComparison.Ordinal))) sources.Add("Microsoft Graph");
@@ -650,12 +666,7 @@ public sealed partial class ReportHtml
         if (ids.Any(id => id.StartsWith("DNS-", StringComparison.Ordinal))) sources.Add(T("source.dns"));
         if (ids.Any(Assessment.ServiceControls.IsControl)) sources.Add(T("source.service"));
         if (Integrated && _s.SoftwareRisks is { Count: > 0 }) sources.Add(T("source.kev"));
-        Pair(T("source"), sources.Count == 0 ? T("noData") : string.Join("; ", sources));
-        _html.Append("</dl>\n<p class=\"note\">").Append(E(T("coverageNote"))).Append("</p>\n</section>\n");
-        if (Integrated)
-        {
-            DeviceTable();
-        }
+        return sources.Count == 0 ? T("noData") : string.Join("; ", sources);
     }
 
     private const string Style = """

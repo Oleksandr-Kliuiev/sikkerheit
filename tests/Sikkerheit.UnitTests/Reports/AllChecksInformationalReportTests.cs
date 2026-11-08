@@ -27,7 +27,8 @@ public sealed class AllChecksInformationalReportTests
         foreach (var row in rows)
         {
             Assert.True(ReportTexts.Has("information." + row.CheckId), row.CheckId);
-            Assert.Contains(ReportTexts.Get("information." + row.CheckId, language), html, StringComparison.Ordinal);
+            Assert.Contains(snapshot.SnapshotVersion >= ReportNames.OneNameVersion ? Sikkerheit.Host.Assessment.CheckNames.Name(row.CheckId, language)
+                : ReportTexts.Get("information." + row.CheckId, language), html, StringComparison.Ordinal);
             Assert.Contains("Synthetic explanation " + row.CheckId, html, StringComparison.Ordinal);
         }
         Assert.DoesNotContain("private-subject", html, StringComparison.Ordinal);

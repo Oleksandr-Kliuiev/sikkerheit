@@ -188,7 +188,7 @@ public sealed class M365CollectionTests(PostgresFixture postgres) : IAsyncLifeti
         Assert.Equal("critical", Assert.Single(byCheck["M365-003"]).Severity); // report-only is not enforcement
         Assert.Equal("warning", Assert.Single(byCheck["M365-005"]).Severity); // one global admin, minimum 2
         Assert.Equal("warning", Assert.Single(byCheck["M365-006"]).Severity); // legacy consent policy
-        Assert.False(byCheck.ContainsKey("M365-004")); // informational by default
+        Assert.Equal("warning", Assert.Single(byCheck["M365-004"]).Severity); // assessed by default: no policy blocks legacy authentication
         Assert.All(findings, f => Assert.Equal("new", f.WorkflowState));
 
         var connection = await _admin.GetAsync($"/api/v1/organizations/{org}/m365-connection", "TenantConnection");

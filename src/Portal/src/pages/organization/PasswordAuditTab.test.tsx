@@ -58,7 +58,7 @@ it('never displays raw parse errors, unrecognized fields or credential exports',
   setup();
   select({ ...demo, password: 'SENSITIVE-CANARY' });
   expect(await screen.findByRole('alert')).toHaveProperty('textContent',
-    'The file is not a supported, internally consistent audit result. Create a version 2 result with the local tool.');
+    'The file is not a supported, internally consistent password check result. Create a version 2 result with the local tool.');
   expect(document.body.textContent).not.toContain('SENSITIVE-CANARY');
   select(null, () => Promise.resolve('url,username,password\nhttps://example.test,worker,SENSITIVE-CANARY'));
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Open result JSON' })?.getAttribute('aria-busy')).toBeNull());

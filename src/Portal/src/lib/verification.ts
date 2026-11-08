@@ -20,16 +20,22 @@ export function verificationRoute(finding: Pick<Finding, 'checkId' | 'subject'>)
 export type VerificationOutcome =
   | { kind: 'open' }
   | { kind: 'verified'; at: string }
-  | { kind: 'closed'; at: string | null; cause: string | null };
+  | { kind: 'closed'; at: string | null; eventType: string | null; cause: string | null };
 
-/** «Verified» only for a resolution caused by a change at the source; policy changes or retired subjects are told apart. */
+/** The events that close a finding: a resolution, a policy that turned the check off, or a retired subject. */
+const closings = new Set(['resolved', 'policy_changed', 'subject_retired']);
+
+/**
+ * «Verified» only when the latest closing is a resolution caused by a change at the source. A finding verified once,
+ * reopened and then closed by policy or a retired PC is not verified any more.
+ */
 export function verificationOutcome(finding: Pick<Finding, 'technicalState'>, events: FindingEvent[]): VerificationOutcome {
   if (finding.technicalState === 'open') return { kind: 'open' };
-  const resolved = events
-    .filter((event) => event.eventType === 'resolved')
+  const closing = events
+    .filter((event) => closings.has(event.eventType))
     .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))[0];
-  if (resolved?.cause === 'source_change') return { kind: 'verified', at: resolved.occurredAt };
-  return { kind: 'closed', at: resolved?.occurredAt ?? null, cause: resolved?.cause ?? null };
+  if (closing?.eventType === 'resolved' && closing.cause === 'source_change') return { kind: 'verified', at: closing.occurredAt };
+  return { kind: 'closed', at: closing?.occurredAt ?? null, eventType: closing?.eventType ?? null, cause: closing?.cause ?? null };
 }
 
 export function runFinished(run: Pick<CollectionRun, 'state'> | undefined): boolean {

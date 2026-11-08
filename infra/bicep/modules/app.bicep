@@ -111,7 +111,6 @@ var common = {
   Agents__MinimumAgentVersion: minimumAgentVersion
   Jobs__CollectionConcurrency: '${collectionConcurrency}'
   Jobs__MaintenanceConcurrency: '${maintenanceConcurrency}'
-  Teams__WebhookUrl: '@Microsoft.KeyVault(VaultName=${vaultName};SecretName=teams-webhook)'
 }
 
 var productionHost = site.properties.defaultHostName
@@ -127,7 +126,6 @@ resource productionSettings 'Microsoft.Web/sites/config@2024-04-01' = {
     Hosting__AgentHosts__0: agentHostname
     Auth__Entra__RedirectUri: 'https://${productionHost}/auth/callback'
     M365__ConsentRedirectUri: 'https://${productionHost}/consent-complete'
-    Teams__PortalUrl: 'https://${productionHost}'
     Jobs__Enabled: 'true'
     Database__MigrateOnStart: 'false'
     Restore__ManagedIdentityClientId: restoreIdentityClientId
@@ -143,7 +141,6 @@ resource stagingSettings 'Microsoft.Web/sites/slots/config@2024-04-01' = if (sta
     Hosting__AgentHosts__0: agentHostname == 'disabled.invalid' ? 'disabled.invalid' : stagingHost
     Auth__Entra__RedirectUri: 'https://${stagingHost}/auth/callback'
     M365__ConsentRedirectUri: 'https://${productionHost}/consent-complete'
-    Teams__PortalUrl: 'https://${productionHost}'
     Jobs__Enabled: 'false'
     Database__MigrateOnStart: 'true'
     ConnectionStrings__SikkerheitOwner: 'Host=${databaseHost};Database=sikkerheit;Username=${migrationsIdentityName};Ssl Mode=VerifyFull'
@@ -164,7 +161,7 @@ resource sticky 'Microsoft.Web/sites/config@2024-04-01' = if (stagingSlot) {
       'ConnectionStrings__Sikkerheit', 'ConnectionStrings__SikkerheitOwner', 'Database__OwnerIdentityClientId'
       'Database__AppPrincipals__0__Name', 'Database__AppPrincipals__0__ObjectId', 'Database__AppPrincipals__1__Name'
       'Database__AppPrincipals__1__ObjectId', 'Hosting__PortalHosts__0', 'Auth__Entra__RedirectUri', 'M365__ConsentRedirectUri'
-      'Teams__PortalUrl', 'Jobs__Enabled', 'Database__MigrateOnStart', 'Restore__ManagedIdentityClientId'
+      'Jobs__Enabled', 'Database__MigrateOnStart', 'Restore__ManagedIdentityClientId'
       'Jobs__CollectionConcurrency', 'Jobs__MaintenanceConcurrency'
       'Agents__NonceKey', 'Agents__MinimumAgentVersion', 'Hosting__AgentHosts__0'
     ]

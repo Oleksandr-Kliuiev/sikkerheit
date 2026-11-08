@@ -25,7 +25,7 @@ public static class ReportCsv
         foreach (var o in snapshot.OpenAtEnd.OrderBy(o => o.Severity == "critical" ? 0 : 1).ThenBy(o => o.CheckId, StringComparer.Ordinal)
                      .ThenBy(o => o.Subject.Name ?? o.Subject.Key, StringComparer.Ordinal))
         {
-            Row(csv, week, snapshot.OrganizationName, o.CheckId, Texts.Title(o.CheckId, language), o.Subject.Type,
+            Row(csv, week, snapshot.OrganizationName, o.CheckId, ReportNames.Finding(o.CheckId, language, snapshot.SnapshotVersion), o.Subject.Type,
                 Subject(o.Subject, T), T("severity." + o.Severity), T("workflow." + o.WorkflowState),
                 TimeZoneInfo.ConvertTime(o.OpenedAt, zone).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
                 o.NewInPeriod ? T("yes") : T("no"));

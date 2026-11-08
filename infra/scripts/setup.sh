@@ -5,7 +5,7 @@
 #
 #   SIKKERHEIT_ALERT_EMAIL=drift@firma.no infra/scripts/setup.sh prod
 #
-# Optional: SIKKERHEIT_LOCATION (norwayeast), SIKKERHEIT_TEAMS_WEBHOOK (Workflows webhook URL),
+# Optional: SIKKERHEIT_LOCATION (norwayeast),
 #           SIKKERHEIT_LOCK_SECURITY_LOG=yes (locks the 30-day immutability policy; cannot be undone),
 #           SIKKERHEIT_GITHUB_REPO=owner/repo (identity for .github/workflows/deploy.yml, OIDC without secrets),
 #           SIKKERHEIT_DATABASE_SERVER=<server> (the restored server after RB-05; by default the server that the
@@ -310,9 +310,6 @@ ensure_random_secret() {
 }
 ensure_random_secret cursor-key
 ensure_random_secret agents-nonce-key
-if [[ -n "${SIKKERHEIT_TEAMS_WEBHOOK:-}" ]]; then
-  az keyvault secret set --vault-name "$vault" --name teams-webhook --value "$SIKKERHEIT_TEAMS_WEBHOOK" -o none
-fi
 
 say "5/7 Security log immutability"
 policy_state="$(az storage container immutability-policy show --account-name "$storage" --resource-group "$group" \

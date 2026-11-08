@@ -42,4 +42,6 @@ def api_schemas(observation, batch):
     directory(schemas, obj, array, integer, string, enum, nullable, ref, TIME_UTC, UUID, BOOL, safe_text)
     from contract_revision import extend as revisions
     revisions(schemas, obj, array, integer, string, enum, nullable, ref, TIME_UTC, UUID, BOOL, safe_text)
+    from contract_report_composition import extend as report_composition
+    report_composition(schemas, obj, array, integer, string, enum, nullable, ref, TIME, UUID, BOOL, safe_text)
     return schemas

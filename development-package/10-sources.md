@@ -117,7 +117,6 @@
 | [PostgreSQL CREATE INDEX](https://www.postgresql.org/docs/current/sql-createindex.html) | `NULLS NOT DISTINCT` для уникальных индексов с PostgreSQL 15 | 2026-10-15 |
 | [App Service deployment slots](https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots) | Настройки, закреплённые за слотом, и порядок переключения | 2026-10-15 |
 | [Azure Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices) | Цены Norway East: P0v3 Linux около 0,0985 USD/ч, PostgreSQL B2s около 0,0876 USD/ч, ключ HSM RSA 3072 — 5 USD в месяц | 2026-10-15 |
-| [Retirement of Office 365 connectors in Teams](https://devblogs.microsoft.com/microsoft365dev/retirement-of-office-365-connectors-within-microsoft-teams/) | Коннекторы Office 365 в Teams отключены в 2026 году; замена — Workflows | 2026-10-15 |
 | [Adaptive Cards text features](https://learn.microsoft.com/en-us/adaptive-cards/authoring-cards/text-features) | Markdown поддерживает TextBlock; RichTextBlock с элементами TextRun Markdown не обрабатывает | 2026-10-16 |
 | [Политика поддержки .NET](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core) | .NET 10 LTS до 2028-11-14 | 2026-10-15 |
 | [Npgsql EF Core provider](https://www.nuget.org/packages/Npgsql.EntityFrameworkCore.PostgreSQL) | Выпуск 10.x для EF Core 10 | 2026-10-15 |

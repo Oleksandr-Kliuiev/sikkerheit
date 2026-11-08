@@ -25,7 +25,7 @@ it('reviews an explicit weekly UTC anchor and exact scope before creating a sche
   await waitFor(() => expect(screen.getByRole('button', { name: 'Review' }).hasAttribute('disabled')).toBe(false));
   expect(f.posts).toHaveLength(0); await userEvent.click(screen.getByRole('button', { name: 'Review' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add schedule' });
-  expect(within(dialog).getByText('example.test')).toBeTruthy(); expect(within(dialog).getByText(/DNS and mail policy · 6.0.4 · Revision 4/)).toBeTruthy();
+  expect(within(dialog).getByText('example.test')).toBeTruthy(); expect(within(dialog).getByText(/DNS and mail policy · 6.0.4 · Version 4/)).toBeTruthy();
   expect(within(dialog).getByText(/Weekly · every 168 hours/)).toBeTruthy(); expect(within(dialog).getByText(/less than 30 minutes/)).toBeTruthy();
   expect(within(dialog).getByText(/Expires at \(UTC\): .* UTC/)).toBeTruthy();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));

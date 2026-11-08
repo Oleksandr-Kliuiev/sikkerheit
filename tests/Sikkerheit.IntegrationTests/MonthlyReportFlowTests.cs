@@ -72,6 +72,7 @@ public sealed class MonthlyReportFlowTests(PostgresFixture postgres)
         Assert.Equal(12, monthly.Trend.Count);
         var html = await admin.DownloadAsync($"/api/v1/organizations/{org}/reports/{reportId}/download");
         Assert.Equal(HttpStatusCode.OK, html.Status);
-        Assert.DoesNotContain("alice@", html.Text.Split("</main>", StringSplitOptions.None)[0], StringComparison.OrdinalIgnoreCase);
+        // No account names on the client pages; the short technical appendix after them may name the account.
+        Assert.DoesNotContain("alice@", html.Text.Split("<section class=\"block appendix\"", StringSplitOptions.None)[0], StringComparison.OrdinalIgnoreCase);
     }
 }

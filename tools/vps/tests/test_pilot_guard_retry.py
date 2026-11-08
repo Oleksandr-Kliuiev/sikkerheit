@@ -1,5 +1,7 @@
+import json
 import sys
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 from contextlib import nullcontext
@@ -68,7 +70,14 @@ class TimeoutRetryTests(unittest.TestCase):
         self.assertEqual(read.call_count, 20)
 
     def test_persistent_timeout_still_stops_only_app(self):
-        operations = SimpleNamespace(root=Path('/unused'), lock=lambda: nullcontext())
+        folder = tempfile.TemporaryDirectory(prefix='sikkerheit-watch-')
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        (root / 'backup-credentials').mkdir()
+        plan = root / 'backup-credentials/pilot-plan.json'
+        plan.write_text(json.dumps({'startsAt': '2026-10-22T08:37:31+00:00', 'endsAt': '2026-12-31T08:37:31+00:00'}))
+        plan.chmod(0o600)
+        operations = SimpleNamespace(root=root, lock=lambda: nullcontext())
         calls = []
         def compose(*args):
             calls.append(args)

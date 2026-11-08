@@ -33,17 +33,16 @@ try {
     await page.goto(base + '/findings');
     await page.evaluate(() => { document.documentElement.dataset.motion = 'reduced'; });
     await page.getByRole('button', { name: api.findings[0].title, exact: true }).click();
-    await page.getByRole('button', { name: 'Link existing ticket', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Ticket page URL', exact: true }).fill('https://app.atera.com/new/ticket/12345');
-    await page.getByRole('checkbox', { name: 'I checked that this ticket belongs to this customer and this finding.', exact: true }).check();
-    await page.locator('.atera-finding-link').scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Create ticket in Atera', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Link or ticket number from Atera', exact: true }).fill('https://app.atera.com/new/ticket/12345');
+    await page.getByRole('checkbox', { name: /^I checked that this ticket belongs to .+ and this issue\.$/ }).check();
     for (const state of ['form', 'saved']) {
       if (state === 'saved') {
-        await page.getByRole('button', { name: 'Save link', exact: true }).click();
-        await page.getByRole('link', { name: 'Open linked Atera page', exact: true }).waitFor();
+        await page.getByRole('button', { name: 'Link the ticket', exact: true }).click();
+        await page.getByRole('link', { name: 'Open Atera ticket #12345 in Atera (new tab)', exact: true }).waitFor();
         await page.locator('.atera-finding-link').scrollIntoViewIfNeeded();
       }
-      await page.getByRole('dialog').evaluate(async element => {
+      await page.locator('dialog[open]').first().evaluate(async element => {
         await Promise.all(element.getAnimations({ subtree: true }).filter(animation =>
           animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})));
       });

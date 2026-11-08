@@ -48,7 +48,7 @@ it('presents both policy totals with a stale-data limitation and sends the origi
   vi.stubGlobal('fetch', fetch);
   view(<PolicyImpactPreview organizationId="org-1" version={2} configuration={defaults as PolicyConfiguration} />);
   expect(await screen.findByText('0 → 3')).toBeTruthy();
-  expect(screen.getByText('2 pairs have stale or missing data.', { exact: false })).toBeTruthy();
+  expect(screen.getByText('2 check points have stale or missing data.', { exact: false })).toBeTruthy();
   await userEvent.click(screen.getByText('Changed outcomes by check'));
   expect(screen.getByText('WIN-001')).toBeTruthy();
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));

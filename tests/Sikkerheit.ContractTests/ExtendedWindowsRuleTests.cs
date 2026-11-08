@@ -4,6 +4,7 @@ using Sikkerheit.Contracts;
 using Sikkerheit.ContractTests.Invariants;
 using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Organizations;
+using Sikkerheit.IntegrationTests.Infrastructure;
 
 namespace Sikkerheit.ContractTests;
 
@@ -11,7 +12,7 @@ namespace Sikkerheit.ContractTests;
 public sealed class ExtendedWindowsRuleTests
 {
     private static readonly ContractSchemas Schemas = new();
-    private static readonly string Defaults = new PolicyRules(Schemas).DefaultConfiguration;
+    private static readonly string Defaults = TestPolicy.AllChecks;
 
     private static RuleOutcome Run(string id, string? evidence, string? unavailable = null, bool clock = false,
         bool informational = false)
@@ -112,7 +113,7 @@ public sealed class ExtendedWindowsRuleTests
                 if (!allowed.TryGetProperty(name, out _)) source["parameters"]!.AsObject().Remove(name);
             template["checks"]![check.Name] = source;
         }
-        var merged = PolicyTemplateContent.Merge(Schemas, configuration, JsonSerializer.SerializeToElement(template));
+        var merged = PolicyTemplateContent.Merge(Schemas, configuration, JsonSerializer.SerializeToElement(template), "Test");
         foreach (var id in ids) Assert.True(merged.GetProperty("checks").TryGetProperty(id, out _));
         foreach (var id in ids) template["checks"]!.AsObject().Remove(id);
         template["activeCheckIds"] = new JsonArray();

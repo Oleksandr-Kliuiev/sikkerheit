@@ -10,7 +10,7 @@ export function PolicyTemplates({ configuration, onApply }: {
   configuration: PolicyConfiguration; onApply: (next: PolicyConfiguration) => void;
 }) {
   const { t } = useI18n();
-  const [template, setTemplate] = useState<PolicyTemplateId>('m365-baseline');
+  const [template, setTemplate] = useState<PolicyTemplateId>(POLICY_TEMPLATES[0]);
   const [preview, setPreview] = useState<{ before: PolicyConfiguration; after: PolicyConfiguration; name: string } | null>(null);
   const [applied, setApplied] = useState(false);
   return <section className="policy-templates panel" aria-label={t('templates.title')}>
@@ -22,7 +22,7 @@ export function PolicyTemplates({ configuration, onApply }: {
         onChange={(event) => setTemplate(event.target.value as PolicyTemplateId)}>
         {POLICY_TEMPLATES.map((value) => <option key={value} value={value}>{t(`templates.${value}.name`)}</option>)}
       </select>}</Field>
-      <Button onClick={() => setPreview({ before: structuredClone(configuration), after: applyPolicyTemplate(configuration, template),
+      <Button onClick={() => setPreview({ before: structuredClone(configuration), after: applyPolicyTemplate(configuration, template, t(`templates.${template}.name`)),
         name: t(`templates.${template}.name`) })}>{t('templates.preview')}</Button>
     </div>
     <p className="help">{t(`templates.${template}.help`)} {t('templates.version', { version: POLICY_TEMPLATE_VERSION })}</p>

@@ -7,6 +7,7 @@ import type { CurrentStaff } from '../api/types';
 import { I18nProvider } from '../i18n/i18n';
 import { AuthProvider } from '../lib/auth';
 import { DashboardPage } from './Dashboard';
+import { unreadable } from '../lib/readable-text';
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 const organization = (id: string, name: string, patch: object) => ({
@@ -56,8 +57,12 @@ it('puts the work that needs a person first and never calls missing data «in or
   view('Technician');
   expect(await screen.findByRole('link', { name: /^Critical issues: 1\. New in the last day: 1/ })).toBeTruthy();
   expect(screen.getByRole('link', { name: /^Warnings: 2/ })).toBeTruthy();
-  expect(await screen.findByRole('link', { name: /^Verified fixed: 3\. This week · other closures not counted: 2/ })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'My issues: 0' })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: /^Verified fixed: 3\. This week, confirmed by a new collection · other closures: 2/ })).toBeTruthy();
+  // A count of what is counted, not a share: two of the four monitored customers have fresh data.
+  expect(screen.getByRole('link', { name: 'Customers with fresh data: 2 of 4. All their data sources have fresh data' })).toBeTruthy();
+  const intro = screen.getByRole('region', { name: 'About this page' });
+  expect(within(intro).getByText('The overview shows today’s work across all customers.')).toBeTruthy();
+  expect(within(intro).getByRole('button', { name: 'verified fixed' }).getAttribute('popovertarget')).toBeTruthy();
   const attention = screen.getByRole('region', { name: 'Needs attention' });
   expect(within(attention).getByText('Two admins without MFA')).toBeTruthy();
   expect(within(attention).getByText('Microsoft 365 access is broken')).toBeTruthy();
@@ -67,12 +72,18 @@ it('puts the work that needs a person first and never calls missing data «in or
   expect(screen.getByRole('link', { name: 'Fjord AS: Critical' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Breheim Bygg: No fresh data' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Lysvik Regnskap: No open issues' })).toBeTruthy();
+  // No dictionary keys, ids, contract codes or empty values in what the reader sees.
+  expect(unreadable(document.body.textContent ?? '')).toEqual([]);
 });
 
-it('shows readers the verified fixes of the week and no personal queue', async () => {
-  view('Reader');
+it('shows the verified fixes of the week and no personal queue or deadlines: the work is followed in Atera', async () => {
+  view('Technician');
   expect(await screen.findByRole('link', { name: /^Verified fixed: 3/ })).toBeTruthy();
-  expect(screen.queryByRole('link', { name: /^My findings/ })).toBeNull();
+  await within(screen.getByRole('region', { name: 'Needs attention' })).findByText('Two admins without MFA');
+  expect(screen.queryByRole('link', { name: /^My / })).toBeNull();
+  expect(within(screen.getByRole('region', { name: 'Needs attention' })).queryByText(/overdue|past due|deadline/i)).toBeNull();
+  const asked = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+  expect(asked.some((url) => url.includes('assignedTo') || url.includes('overdue'))).toBe(false);
 });
 
 it('draws opened and verified fixed per week and shows the same numbers as a table', async () => {

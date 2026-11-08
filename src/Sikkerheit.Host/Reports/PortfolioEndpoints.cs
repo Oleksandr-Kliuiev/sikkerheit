@@ -92,7 +92,7 @@ public static class PortfolioEndpoints
             o => ReportPeriod.Week(TimeZoneInfo.FindSystemTimeZoneById(o.Timezone), year, number));
         var reports = await WeekReportsAsync(all, bounds, key, ct);
         var items = page.Select(o => new OrganizationWeekReportsDto(o, bounds[o.Id].Start, bounds[o.Id].End,
-            reports.Where(r => r.OrganizationId == o.Id).Select(ReportDto.From).ToList())).ToList();
+            reports.Where(r => r.OrganizationId == o.Id).Select(r => ReportDto.From(r)).ToList())).ToList();
         return Results.Json(new Page<OrganizationWeekReportsDto>(items, next), ApiJson.Options);
     }
 
@@ -117,12 +117,15 @@ public static class PortfolioEndpoints
             {
                 OrganizationId = r.OrganizationId, Id = r.Id, PeriodStart = r.PeriodStart, PeriodEnd = r.PeriodEnd,
                 Timezone = r.Timezone, Language = r.Language, Format = r.Format, State = r.State, FailureCode = r.FailureCode,
-                Summary = r.Summary, CreatedAt = r.CreatedAt,
+                Summary = r.Summary, CreatedAt = r.CreatedAt, CreatedBy = r.CreatedBy, Version = r.Version,
+                ReplacesReportId = r.ReplacesReportId, Composition = r.Composition, Kind = r.Kind,
             })
             .ToListAsync(ct);
+        // One report per language: the newest ready version, or the newest of any state while none is ready yet.
         return rows.Where(r => ReportService.PeriodKey(r) == key)
-            .GroupBy(r => r.OrganizationId)
-            .SelectMany(g => g.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Take(Catalog.Languages.Count))
+            .GroupBy(r => (r.OrganizationId, r.Language))
+            .Select(g => g.OrderByDescending(r => r.State == "ready").ThenByDescending(r => r.Version).First())
+            .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
             .ToList();
     }
 

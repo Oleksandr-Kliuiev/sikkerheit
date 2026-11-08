@@ -16,7 +16,7 @@ from contract_event_schemas import event_branches, audit_details_branches
 
 from contract_catalog import (AGENT_COLLECTOR_REASONS, AGENT_IDS, ALWAYS_INFORMATIONAL, CA_CONDITIONS,
                               CA_GRANT_CONTROLS, CHECKS, CAPABILITY_STATUSES, CHECK_IDS, EVENT_CAUSES, EVENT_TABLE,
-                              GRAPH_COLLECTOR_REASONS, OPTIONAL_CHECK_IDS, CLOUD_IDS,
+                              GRAPH_COLLECTOR_REASONS, OPTIONAL_CHECK_IDS, CLOUD_IDS, CORE_ACTIVE_IDS, ENABLED_REASON_MAX,
                               GRAPH_IDS, GRAPH_MODULES, GRAPH_SUBJECTS, INFORMATIONAL_REASONS, LANGUAGES,
                               LIFECYCLE_ACTIONS, LOCAL_ADMIN_KINDS, METHOD_KINDS, OS_FAMILIES, PROBLEM_CODES,
                               PRIVILEGED_ROLE_TEMPLATES, REASON_CODES, RELEASE_KINDS, RESULTS, SERVER_IDS,
@@ -374,7 +374,7 @@ def _check_policy(cid, parameters):
     mode = {'const': 'informational'} if cid in ALWAYS_INFORMATIONAL else enum('assessed', 'informational')
     properties = {'assessmentMode': {**mode, 'default': DEFAULT_MODES[cid]},
                   'freshnessWindowHours': integer(1, maximum=720, default=48 if cid in GRAPH_IDS else 72),
-                  'parameters': parameters}
+                  'parameters': parameters, 'enabledReason': safe_text(ENABLED_REASON_MAX)}
     if cid not in GRAPH_IDS and not cid.startswith(('MAC-', 'LIN-', 'DNS-', 'TLS-', 'SSH-', 'WEB-')):
         properties['notApplicableEditionIds'] = array(EDITION_ID, 64, unique=True,
                                                       default=DEFAULT_EDITIONS.get(cid, []))
@@ -432,7 +432,7 @@ def policy_configuration():
     collected = GRAPH_IDS + AGENT_IDS + contract_domain.IDS + contract_service.IDS
     return {
         **obj({'activeCheckIds': array({'type': 'string', 'enum': collected}, len(collected), 1, unique=True,
-                                       default=[cid for cid in collected if cid not in CLOUD_IDS + contract_domain.IDS + contract_service.IDS and not cid.startswith('LIN-')]),
+                                       default=[cid for cid in collected if cid in CORE_ACTIVE_IDS]),
                'm365': obj({'collectionHourLocal': integer(0, maximum=23, default=3),
                             'excludedUserIds': array(UUID, 50, unique=True, default=[], description=(
                                 'Учётные записи аварийного доступа и служебные; для них M365-001 и M365-007 '
@@ -451,7 +451,7 @@ def policy_configuration():
                        'WIN-003 дают 422 policy_inputs_missing. maxBatchAgeDays >= maxBufferDays + 1, minGlobalAdmins <= '
                        'maxGlobalAdmins, пороги warning WIN-001 не ниже critical и WIN-004 warnDays <= criticalDays, '
                        'иначе 422 validation_failed. У каждого обязательного поля-значения есть default; политика v1 '
-                       'по умолчанию — значения default этой схемы.',
+                       'по умолчанию — значения default этой схемы (ядро и его данные), серверные проверки вне ядра записи в checks не получают; enabledReason — причина включения проверки вне ядра.',
     }
 def _agent_schemas():
     capability = obj({'module': enum(*GRAPH_MODULES), 'status': enum(*CAPABILITY_STATUSES)})

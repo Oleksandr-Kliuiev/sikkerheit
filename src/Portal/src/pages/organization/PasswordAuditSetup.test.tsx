@@ -30,7 +30,7 @@ it('reviews the customer-bound metadata before download and does not start an au
   await userEvent.click(screen.getByRole('button', { name: 'Download session file' }));
   expect(download).toHaveBeenCalledWith(expect.objectContaining({ organizationId: first, language: 'nn', minimumLength: 18 }));
   expect(Object.keys(download.mock.calls[0]![0]).sort()).toEqual(['language', 'minimumLength', 'organizationId', 'requestId', 'schemaVersion']);
-  expect(screen.getByText(/no audit has started/i)).toBeTruthy();
+  expect(screen.getByText(/no check has started/i)).toBeTruthy();
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
 });

@@ -15,7 +15,7 @@ public static partial class Catalog
         new("M365-001", "mfa_registration", "P1", "assessed", "graph", "user"),
         new("M365-002", "admin_mfa_registration", "P1", "assessed", "graph", "user"),
         new("M365-003", "mfa_enforcement", "P1", "assessed", "graph", "tenant"),
-        new("M365-004", "legacy_auth_blocking", "P1", "informational", "graph", "tenant"),
+        new("M365-004", "legacy_auth_blocking", "P1", "assessed", "graph", "tenant"),
         new("M365-005", "global_admin_count", "P1", "assessed", "graph", "tenant"),
         new("M365-006", "user_app_consent", "P1", "assessed", "graph", "tenant"),
         new("M365-007", "inactive_accounts", "P1", "informational", "graph", "user"),
@@ -26,12 +26,12 @@ public static partial class Catalog
         new("M365-012", "application_lifecycle", "P1", "informational", "graph", "tenant"),
         new("WIN-001", "disk_space", "P2", "assessed", "agent", "volume"),
         new("WIN-002", "bitlocker_protection", "P2", "assessed", "agent", "volume"),
-        new("WIN-003", "antivirus_state", "P2", "informational", "agent", "device"),
+        new("WIN-003", "antivirus_state", "P2", "assessed", "agent", "device"),
         new("WIN-004", "defender_signature_age", "P2", "assessed", "agent", "device"),
         new("WIN-005", "firewall_profiles", "P2", "assessed", "agent", "device"),
         new("WIN-006", "windows_update_health", "P2", "informational", "agent", "device"),
         new("WIN-007", "reboot_pending", "P2", "assessed", "agent", "device"),
-        new("WIN-008", "local_admin_membership", "P2", "informational", "agent", "device"),
+        new("WIN-008", "local_admin_membership", "P2", "assessed", "agent", "device"),
         new("WIN-009", "secure_boot", "P2", "assessed", "agent", "device"),
         new("WIN-010", "entra_device_join", "P2", "informational", "agent", "device"),
         new("WIN-011", "os_inventory", "P2", "informational", "agent", "device"),
@@ -135,12 +135,75 @@ public static partial class Catalog
         ["domain_dns"] = ["DNS-001", "DNS-002", "DNS-003", "DNS-004", "DNS-005"],
         ["external_service"] = ["TLS-001", "TLS-002", "TLS-003", "TLS-004", "TLS-005", "SSH-001", "WEB-001", "WEB-002", "WEB-003"],
     };
-    public static readonly IReadOnlyList<string> AuditReads = ["downloadOrganizationExport", "listAuditEvents", "downloadReport", "printReport"];
-    public static readonly IReadOnlyList<string> CrossOrganizationOperations = ["listOrganizations", "createOrganization", "listFindingsAcrossOrganizations", "listStaff", "listPolicyTemplates", "createPolicyTemplate", "getPolicyTemplate", "listPolicyTemplateRevisions", "createPolicyTemplateRevision", "previewPolicyTemplate", "getCurrentStaff", "listWindowsReleases", "importWindowsReleases", "verifyWindowsReleaseMonth", "createPatchBranchAttestation", "revokePatchBranchAttestation", "listPatchBranchAttestations", "getFindingWeeklySummary", "listReportsAcrossOrganizations", "listPendingRegistrations"];
+    public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ReportBlocks =
+        new Dictionary<string, IReadOnlyList<string>>
+    {
+        ["weekly"] = ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "limits"],
+        ["monthly"] = ["guide", "glance", "asks", "comment", "trend", "done", "open", "held", "coverage", "daily", "evidence", "limits", "appendix"],
+    };
+    public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ReportAlwaysBlocks =
+        new Dictionary<string, IReadOnlyList<string>>
+    {
+        ["weekly"] = ["wsummary", "wunknown", "limits"],
+        ["monthly"] = ["glance", "limits"],
+    };
+    public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ReportDefaultBlocks =
+        new Dictionary<string, IReadOnlyList<string>>
+    {
+        ["weekly"] = ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "limits"],
+        ["monthly"] = ["guide", "glance", "asks", "comment", "done", "open", "held", "evidence", "limits", "appendix"],
+    };
+    public const string ReportAsksBlock = "asks";
+    public static readonly IReadOnlyList<string> ReportTailBlocks = ["limits", "appendix"];
+    public static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>> ReportBlockOptions =
+        new Dictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>>
+    {
+        ["trend"] = new Dictionary<string, IReadOnlyList<string>> { ["weeks"] = new[] { "12", "8" } },
+        ["done"] = new Dictionary<string, IReadOnlyList<string>> { ["groups"] = new[] { "all", "tech" } },
+        ["open"] = new Dictionary<string, IReadOnlyList<string>> { ["which"] = new[] { "all", "critical" } },
+        ["appendix"] = new Dictionary<string, IReadOnlyList<string>> { ["size"] = new[] { "full", "short" } },
+    };
+    public static readonly IReadOnlyList<ReportBuiltInTemplate> ReportBuiltInTemplates =
+    [
+        new("weekly", "ffffffff-0000-4000-8000-000000000201", "weekly", ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "limits"], []),
+        new("monthly", "ffffffff-0000-4000-8000-000000000202", "monthly", ["guide", "glance", "asks", "comment", "done", "open", "held", "evidence", "limits", "appendix"], []),
+        new("short", "ffffffff-0000-4000-8000-000000000203", "monthly", ["glance", "asks", "comment", "done", "open", "limits"], [new("done", "groups", "tech")]),
+        new("insurance", "ffffffff-0000-4000-8000-000000000204", "monthly", ["glance", "held", "daily", "coverage", "evidence", "limits"], []),
+    ];
+    public static readonly IReadOnlyList<string> AuditReads = ["downloadOrganizationExport", "listAuditEvents", "downloadReport", "printReport", "getReportPreview"];
+    public static readonly IReadOnlyList<string> CrossOrganizationOperations = ["listOrganizations", "createOrganization", "listFindingsAcrossOrganizations", "listStaff", "listPolicyTemplates", "createPolicyTemplate", "getPolicyTemplate", "listPolicyTemplateRevisions", "createPolicyTemplateRevision", "previewPolicyTemplate", "getCurrentStaff", "listWindowsReleases", "importWindowsReleases", "verifyWindowsReleaseMonth", "createPatchBranchAttestation", "revokePatchBranchAttestation", "listPatchBranchAttestations", "getFindingWeeklySummary", "listReportsAcrossOrganizations", "listPendingRegistrations", "listReportBlocks", "listReportTemplates", "createReportTemplate", "getReportTemplate", "updateReportTemplate"];
     public static readonly IReadOnlyList<string> LifecycleActions = ["disable", "enable", "schedule_deletion", "cancel_deletion"];
     public static readonly IReadOnlyList<string> RetentionPurgeOrder = ["risk_decision", "finding_event", "assessment", "finding", "observation", "collection_run", "scan_batch", "scan_request", "atera_inventory_run", "external_run", "external_budget", "subject", "device_presence", "device", "revoked_installation"];
     public static readonly IReadOnlyList<string> SecurityLogActions = ["device.revoke", "enrollment_key.revoke", "backup_upload_key.revoke", "organization.disable", "organization.schedule_deletion", "organization.cancel_deletion", "organization.delete", "m365.disconnect"];
     public static readonly IReadOnlyList<string> AlwaysInformational = ["WIN-011", "WIN-015", "SYS-001", "MAC-006", "MAC-007", "MAC-008", "MAC-010", "LIN-003", "LIN-004", "LIN-005", "LIN-006", "LIN-009", "LIN-010", "LIN-011", "LIN-012"];
+    public static readonly IReadOnlyList<string> CoreAreas = ["accounts", "pcs", "data", "visibility"];
+    public static readonly IReadOnlyList<string> CoreCheckIds = ["M365-003", "M365-001", "M365-002", "M365-004", "M365-005", "M365-006", "WIN-002", "MAC-002", "WIN-003", "WIN-004", "WIN-005", "MAC-003", "SYS-002", "SYS-003", "WIN-008", "MAC-007", "WIN-016", "SYS-005", "SYS-006", "SYS-004", "SYS-001"];
+    public static readonly IReadOnlyList<string> CorePrerequisiteIds = ["WIN-011", "WIN-015", "MAC-008"];
+    public static readonly IReadOnlyList<string> CoreActiveIds = ["M365-001", "M365-002", "M365-003", "M365-004", "M365-005", "M365-006", "WIN-002", "WIN-003", "WIN-004", "WIN-005", "WIN-008", "WIN-011", "WIN-015", "WIN-016", "MAC-002", "MAC-003", "MAC-007", "MAC-008"];
+    public static readonly IReadOnlyList<string> DataPrerequisiteIds = ["WIN-011", "WIN-015", "MAC-008", "LIN-010"];
+    public static readonly IReadOnlyList<string> OffByDefaultServerIds = ["SYS-010", "SYS-007", "SYS-008", "SYS-009", "SYS-011", "SYS-012"];
+    public const int EnabledReasonMaxLength = 200;
+    public static readonly IReadOnlyList<CoreControl> CoreControls =
+    [
+        new("mfa-required", "accounts", ["M365-003"]),
+        new("mfa-users", "accounts", ["M365-001"]),
+        new("mfa-admins", "accounts", ["M365-002"]),
+        new("legacy-auth", "accounts", ["M365-004"]),
+        new("global-admins", "accounts", ["M365-005"]),
+        new("app-consent", "accounts", ["M365-006"]),
+        new("disk-encryption", "pcs", ["WIN-002", "MAC-002"]),
+        new("antivirus", "pcs", ["WIN-003"]),
+        new("av-updates", "pcs", ["WIN-004"]),
+        new("firewall", "pcs", ["WIN-005", "MAC-003"]),
+        new("os-supported", "pcs", ["SYS-002"]),
+        new("os-updates", "pcs", ["SYS-003"]),
+        new("local-admins", "pcs", ["WIN-008", "MAC-007"]),
+        new("exploited-software", "pcs", ["WIN-016"]),
+        new("backup", "data", ["SYS-005"]),
+        new("restore-test", "data", ["SYS-006"]),
+        new("agent-coverage", "visibility", ["SYS-004"]),
+        new("fresh-data", "visibility", ["SYS-001"]),
+    ];
     public static readonly IReadOnlyList<string> OsFamilies = ["home_pro", "enterprise_education", "ltsc", "iot_ltsc"];
     public static readonly IReadOnlyList<string> ReleaseKinds = ["security_monthly", "security_oob", "nonsecurity_oob", "preview", "hotpatch"];
 

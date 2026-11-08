@@ -1,7 +1,9 @@
 import contextlib
 import io
+import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -59,6 +61,28 @@ class ReadInventoryTests(unittest.TestCase):
             with self.assertRaisesRegex(reader.ReadFailure, 'http_429'):
                 reader.pages('/api/v3/agents', 'AgentID', 'secret')
         request.assert_called_once()
+
+    def test_scoped_inventory_reads_only_requested_customers(self):
+        with patch.object(reader, 'request', side_effect=[{'CustomerID': 14}, {'CustomerID': 50}]) as request, \
+                patch.object(reader, 'pages', side_effect=[[{'AgentID': 1, 'CustomerID': 14}],
+                                                           [{'AgentID': 2, 'CustomerID': 50}]]) as pages:
+            customers, agents = reader.scoped_inventory([14, 50], 'secret')
+        self.assertEqual([row['CustomerID'] for row in customers], [14, 50])
+        self.assertEqual([row['AgentID'] for row in agents], [1, 2])
+        self.assertEqual([call.args[0] for call in request.call_args_list], ['/api/v3/customers/14', '/api/v3/customers/50'])
+        self.assertEqual([call.args[0] for call in pages.call_args_list], ['/api/v3/agents/customer/14', '/api/v3/agents/customer/50'])
+
+    def test_scope_error_keeps_previous_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / 'inventory.json'
+            destination.write_text('{"complete":true,"agents":[]}', encoding='utf-8')
+            args = ['read', '--fetch', '--customer-id', '14', '--replace', '--output', str(destination)]
+            with patch.object(sys, 'argv', args), patch.object(reader, 'private_key', return_value='secret'), \
+                    patch.object(reader, 'request', return_value={'CustomerID': 14}), \
+                    patch.object(reader, 'pages', return_value=[{'AgentID': 1, 'CustomerID': 50}]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(reader.main(), 1)
+            self.assertEqual(json.loads(destination.read_text(encoding='utf-8'))['agents'], [])
 
 
 if __name__ == '__main__':

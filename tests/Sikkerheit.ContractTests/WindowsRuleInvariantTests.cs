@@ -206,8 +206,9 @@ public sealed class WindowsRuleInvariantTests
     [Invariant("INV-151")]
     public void Inv151_an_unavailable_observation_of_an_informational_check_keeps_the_reason_of_the_collector()
     {
-        Outcome(Run(Gone("WIN-008", "permission_denied"), "WIN-008", Policy()), null, "permission_denied");
-        Outcome(Run(Gone("WIN-008", "collector_timeout"), "WIN-008", Policy()), null, "collector_timeout");
+        var informational = Policy(p => p["checks"]!["WIN-008"]!["assessmentMode"] = "informational");
+        Outcome(Run(Gone("WIN-008", "permission_denied"), "WIN-008", informational), null, "permission_denied");
+        Outcome(Run(Gone("WIN-008", "collector_timeout"), "WIN-008", informational), null, "collector_timeout");
         Outcome(Run(Gone("WIN-008", "permission_denied"), "WIN-008", Assessed("WIN-008")), "unknown", "permission_denied");
     }
 

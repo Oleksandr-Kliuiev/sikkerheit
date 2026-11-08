@@ -49,6 +49,7 @@ public sealed partial class WindowsFleetCapacityTests(PostgresFixture postgres)
                 var revision = revisions.Body.GetProperty("items")[0];
                 var configuration = JsonNode.Parse(revision.GetProperty("configuration").GetRawText())!.AsObject();
                 SyntheticWindowsData.Configure(configuration, assessed: true);
+                TestPolicy.WithReasons(configuration);
                 var saved = await admin.PostAsync(prefix + "/policy-revisions", new { configuration }, "PolicyRevision",
                     ifMatch: "\"" + revision.GetProperty("version").GetInt32() + "\"");
                 Assert.Equal(HttpStatusCode.Created, saved.Status);

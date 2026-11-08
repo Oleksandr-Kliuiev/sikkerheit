@@ -349,8 +349,8 @@ def _finding_paths():
                            'description': 'html (по умолчанию) — отчёт; csv — таблица проблем, открытых на конец '
                                           'недели, из снимка отчёта. Иное значение: 422 validation_failed.'}]),
             'text/html', {'type': 'string'},
-            {'Content-Disposition': header(string(200, pattern=r'^attachment; filename="report-[0-9a-fA-F-]{36}\.(html|csv)"$'),
-                                           'attachment; filename="report-<reportId>.html|csv"'),
+            {'Content-Disposition': header(string(200, pattern=r'^attachment; filename="(weekly|monthly)-([a-z0-9-]+-)?[0-9]{4}-(W[0-9]{2}|[0-9]{2})-v[1-9][0-9]*\.(html|csv)"$'),
+                                           'attachment; filename="<kind>-<клиент>-<период>-v<версия>.html|csv", только ASCII'),
              'Content-Security-Policy': _const_header(
                  "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
                  'Отчёт без скриптов и внешних ресурсов.'),
@@ -509,6 +509,17 @@ def build_paths():
         'text/html', {'type': 'string'},
         {**print_report, 'Content-Disposition': header(string(200, pattern=r'^inline; filename="revision-[0-9a-fA-F-]{36}\.html"$'),
                                                        'inline; filename="revision-<revisionId>.html"')})}
+    from contract_report_composition import paths as report_composition_paths
+    paths.update(report_composition_paths(operation, ORG_PATH, ORG, PAGE, pathparam, IF_MATCH, _add_etag, READ_ROLES, WORK_ROLES))
+    paths[ORG_PATH + '/reports/preview']['get'] = _download(
+        operation('getReportPreview', 'HTML черновика отчёта для просмотра', 'P1', 'portal', 200, roles=WORK_ROLES,
+                  parameters=ORG + [{'name': 'token', 'in': 'query', 'required': True, 'schema': string(8000),
+                                     'description': 'Значение из ReportPreview.href; связано с сотрудником, клиентом и сроком.'}],
+                  description=('Тот же HTML, что готовый отчёт, с пометкой «Utkast», та же CSP и заголовки, что printReport. '
+                               'Строит из текущих данных, ничего не сохраняет; каждое чтение пишет report.preview.')),
+        'text/html', {'type': 'string'},
+        {**print_report, 'Content-Disposition': header(string(200, pattern=r'^inline; filename="report-preview\.html"$'),
+                                                       'inline; filename="report-preview.html"')})
     from contract_external_checks import paths as external_paths
     paths.update(external_paths(operation, ORG_PATH, ORG, PAGE, pathparam, IF_MATCH,
                                 READ_ROLES, ADMIN_ROLES, WORK_ROLES))

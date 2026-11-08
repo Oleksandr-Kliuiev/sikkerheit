@@ -25,7 +25,7 @@ export function mergeTemplateContent(configuration: PolicyConfiguration, content
   const ids = Object.keys(content.checks) as CheckId[];
   const selected = new Set<string>(content.activeCheckIds);
   const active = result.activeCheckIds.filter((id) => !ids.includes(id) || selected.has(id));
-  for (const id of content.activeCheckIds) if (!active.includes(id)) active.push(id);
+  for (const id of content.activeCheckIds as typeof active) if (!active.includes(id)) active.push(id);
   result.activeCheckIds = active;
   for (const [id, check] of Object.entries(content.checks)) {
     if (!result.checks[id as CheckId]) Object.assign(result.checks, { [id]: structuredClone(defaults.checks[id as CheckId]) });

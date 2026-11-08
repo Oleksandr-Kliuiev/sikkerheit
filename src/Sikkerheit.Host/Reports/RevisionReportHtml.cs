@@ -3,8 +3,12 @@ using System.Text;
 
 namespace Sikkerheit.Host.Reports;
 
-/// <summary>What the revision report is rendered from: the final snapshot, or a draft read now.</summary>
-public sealed record RevisionReportModel(RevisionDto Revision, string OrganizationName, string Language, string Timezone, bool Draft);
+/// <summary>
+/// What the revision report is rendered from: the final snapshot, or a draft read now. Layout is the snapshot's (1 for a revision
+/// finalized before layouts existed); Informational are the metric checks the policy only reported, named apart from layout 2.
+/// </summary>
+public sealed record RevisionReportModel(RevisionDto Revision, string OrganizationName, string Language, string Timezone, bool Draft,
+    int Layout = 1, IReadOnlyList<string>? Informational = null);
 
 /// <summary>
 /// The revision report for the customer in the layout of the boss's Word report (05 «Полугодовая ревизия»): header, checked
@@ -13,6 +17,12 @@ public sealed record RevisionReportModel(RevisionDto Revision, string Organizati
 /// </summary>
 public static class RevisionReportHtml
 {
+    /// <summary>
+    /// The layout a revision is finalized with and a draft is shown in. 2: check point counts with their unit and no percentage,
+    /// «Ikke målt» without the informational checks (named apart), the portal's check names, and words instead of dashes.
+    /// </summary>
+    public const int CurrentLayout = 2;
+
     private const string Css = """
         :root { color-scheme: light; }
         body { margin: 0; background: #fff; color: #1f2124; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -66,18 +76,20 @@ public static class RevisionReportHtml
         var end = TimeZoneInfo.ConvertTime(r.PeriodEnd, zone);
         void Head(string label, string value) => html.Append("<dt>").Append(E(label)).Append("</dt><dd>").Append(E(value)).Append("</dd>");
         Head(T("done"), culture.TextInfo.ToTitleCase(end.ToString("MMMM yyyy", culture)));
-        Head(T("by"), string.Join(", ", r.Performers.Select(p => p.Name ?? "–")));
+        var layout2 = model.Layout >= 2;
+        Head(T("by"), string.Join(", ", r.Performers.Select(p => p.Name ?? (layout2 ? T("v2.unknown") : "–"))));
         Head(T("number"), r.Number);
         Head(T("period"), Date(r.PeriodStart) + " – " + Date(r.PeriodEnd.AddSeconds(-1)));
         html.Append("</dl>");
 
         // Checked controls, with the share in order compared with the last revision.
-        html.Append("<h2>").Append(E(T("checked"))).Append("</h2><p class=\"lead\">").Append(E(T("checkedLead"))).Append("</p>");
+        html.Append("<h2>").Append(E(T("checked"))).Append("</h2><p class=\"lead\">").Append(E(T(layout2 ? "v2.checkedLead" : "checkedLead"))).Append("</p>");
         // Every check measured now or at the last revision, in catalogue order; a check without pairs now is not measured.
         // With per-job backup figures the organization-level SYS-005 row («1 av 1») would only repeat them less clearly.
         var checks = Revisions.MetricChecks.Where(id => (r.Metrics.Any(m => m.CheckId == id) || r.PreviousMetrics.Any(m => m.CheckId == id))
             && !(id == "SYS-005" && r.Backups is not null)).ToList();
         if (checks.Count == 0) html.Append("<p>").Append(E(T("none"))).Append("</p>");
+        else if (layout2) Checked(html, model, checks, culture);
         else
         {
             html.Append("<table><thead><tr><th scope=\"col\">").Append(E(T("control"))).Append("</th><th scope=\"col\" class=\"num\">")
@@ -158,7 +170,7 @@ public static class RevisionReportHtml
             {
                 html.Append("<tr><th scope=\"row\">").Append(E(d.Name)).Append("<div class=\"note\">").Append(E(T("kind." + d.Kind)))
                     .Append(d.Model is { } kindModel ? " · " + E(kindModel) : "").Append("</div></th><td data-label=\"").Append(E(T("device.version")))
-                    .Append("\">").Append(E(d.Version ?? "–")).Append("</td><td data-label=\"").Append(E(T("device.action"))).Append("\">")
+                    .Append("\">").Append(E(d.Version ?? (layout2 ? T("v2.unknown") : "–"))).Append("</td><td data-label=\"").Append(E(T("device.action"))).Append("\">")
                     .Append(E(T("action." + d.Action))).Append("</td><td>").Append(E(d.Note)).Append("</td></tr>");
             }
             html.Append("</tbody></table>");
@@ -185,5 +197,66 @@ public static class RevisionReportHtml
         }
         html.Append("</main></body></html>");
         return html.ToString();
+    }
+
+    private static string Escape(string? value) => (value ?? "").Replace("&", "&amp;", StringComparison.Ordinal)
+        .Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal)
+        .Replace("\"", "&quot;", StringComparison.Ordinal).Replace("'", "&#39;", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Layout 2: «47 av 64 kontrollpunkter» in order, problems and «Ikke målt» as counts of the same check points, the change since
+    /// the last revision in check points, and the checks the policy only reports named apart instead of counted as not measured.
+    /// </summary>
+    private static void Checked(StringBuilder html, RevisionReportModel model, IReadOnlyList<string> checks, CultureInfo culture)
+    {
+        var r = model.Revision;
+        var lang = model.Language;
+        string T(string key, params (string, string)[] values) => RevisionReportTexts.Get(key, lang, values);
+        string N(int value) => value.ToString(culture);
+        string Share(int ok, int all) => T(all == 1 ? "v2.share.one" : "v2.share.other", ("ok", N(ok)), ("all", N(all)));
+        var informational = (model.Informational ?? []).ToHashSet(StringComparer.Ordinal);
+        var measured = checks.Where(id => !informational.Contains(id)).ToList();
+        var trend = r.PreviousMetrics.Count > 0;
+        if (measured.Count > 0)
+        {
+            html.Append("<table><thead><tr><th scope=\"col\">").Append(Escape(T("control"))).Append("</th><th scope=\"col\">")
+                .Append(Escape(T("ok"))).Append("</th><th scope=\"col\" class=\"num\">").Append(Escape(T("problem")))
+                .Append("</th><th scope=\"col\" class=\"num\">").Append(Escape(T("notMeasured"))).Append("</th>");
+            if (trend) html.Append("<th scope=\"col\">").Append(Escape(T("trend"))).Append("</th>");
+            html.Append("</tr></thead><tbody>");
+            foreach (var id in measured)
+            {
+                var m = r.Metrics.FirstOrDefault(x => x.CheckId == id);
+                var before = r.PreviousMetrics.FirstOrDefault(x => x.CheckId == id);
+                html.Append("<tr><th scope=\"row\">").Append(Escape(Assessment.CheckNames.Name(id, lang))).Append("</th>");
+                if (m is null) html.Append("<td colspan=\"3\">").Append(Escape(T("v2.noPoints"))).Append("</td>");
+                else
+                {
+                    html.Append("<td data-label=\"").Append(Escape(T("ok"))).Append("\">").Append(Escape(Share(m.Pass, m.Pass + m.Fail + m.Unknown)))
+                        .Append("</td><td data-label=\"").Append(Escape(T("problem"))).Append("\" class=\"num").Append(m.Fail > 0 ? " bad" : "").Append("\">")
+                        .Append(N(m.Fail)).Append("</td><td data-label=\"").Append(Escape(T("notMeasured"))).Append("\" class=\"num")
+                        .Append(m.Unknown > 0 ? " warn" : "").Append("\">").Append(N(m.Unknown)).Append("</td>");
+                }
+                if (trend) html.Append("<td data-label=\"").Append(Escape(T("trend"))).Append("\">").Append(Escape(Change(m, before))).Append("</td>");
+                html.Append("</tr>");
+            }
+            html.Append("</tbody></table><p class=\"note\">").Append(Escape(T("notMeasuredNote"))).Append("</p>");
+            if (!trend) html.Append("<p class=\"note\">").Append(Escape(T("v2.noPrevious"))).Append("</p>");
+            if (r.PreviousMetrics.Any(p => p.Manual)) html.Append("<p class=\"note\">").Append(Escape(T("manualNote"))).Append("</p>");
+        }
+        var reported = checks.Where(informational.Contains).Select(id => Assessment.CheckNames.Name(id, lang)).ToList();
+        if (reported.Count > 0) html.Append("<p>").Append(Escape(T("v2.informational", ("checks", string.Join(", ", reported))))).Append("</p>");
+
+        // Up or down by the share in order, said in check points; a previous count without any answer was not measured.
+        string Change(RevisionMetricDto? now, RevisionMetricDto? was)
+        {
+            var wasAll = was is null ? 0 : was.Pass + was.Fail + was.Unknown;
+            if (was is null || wasAll == 0) return T("v2.trendNone");
+            if (was.Pass + was.Fail == 0) return T("v2.trendNotMeasured");
+            var values = new[] { ("ok", N(was.Pass)), ("all", N(wasAll)) };
+            if (now is null) return T("v2.trendWas", values);
+            var compare = ((long)now.Pass * wasAll).CompareTo((long)was.Pass * (now.Pass + now.Fail + now.Unknown));
+            return T(compare > 0 ? "v2.trendUp" : compare < 0 ? "v2.trendDown" : "v2.trendSame", values);
+        }
     }
 }

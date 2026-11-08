@@ -9,8 +9,9 @@ import { SecurityExpansionFields } from './SecurityExpansionFields';
 afterEach(cleanup);
 function Editor({ disabled = false }) {
   const [config, setConfig] = useState(structuredClone(defaults) as PolicyConfiguration);
-  return <I18nProvider><SecurityExpansionFields configuration={config} disabled={disabled}
-    update={change => setConfig(old => { const next = structuredClone(old); change(next); return next; })} />
+  const update = (change: (draft: PolicyConfiguration) => void) => setConfig(old => { const next = structuredClone(old); change(next); return next; });
+  return <I18nProvider><SecurityExpansionFields configuration={config} disabled={disabled} update={update} part="core" onToggle={() => undefined} />
+    <SecurityExpansionFields configuration={config} disabled={disabled} update={update} part="more" onToggle={() => undefined} />
     <output data-testid="draft">{JSON.stringify(config)}</output></I18nProvider>;
 }
 const draft = () => JSON.parse(screen.getByTestId('draft').textContent!) as PolicyConfiguration;

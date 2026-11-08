@@ -12,7 +12,8 @@ namespace Sikkerheit.Host.Reports;
 /// or the last agent observation in the end-of-period coverage when the device scanned again after the end. State: fresh (data
 /// inside the freshness window), stale (older data), dormant (no contact for 14 days) or none (no data since registration).
 /// </summary>
-public sealed record ReportDevice(string Name, string Platform, DateTimeOffset EnrolledAt, DateTimeOffset? LastDataAt, string State)
+public sealed record ReportDevice(string Name, string Platform, DateTimeOffset EnrolledAt, DateTimeOffset? LastDataAt, string State,
+    Guid? Id = null)
 {
     [JsonIgnore]
     public bool Fresh => State == "fresh";
@@ -70,7 +71,7 @@ public static class ReportMonitoringData
                 : observed.TryGetValue(d.Id.ToString(), out var at) ? at : null;
             var dormant = !d.PresentRecently && d.EnrolledAt < end - Devices.DormantAfter;
             var state = last is null ? "none" : dormant ? "dormant" : last > end - window ? "fresh" : "stale";
-            return new ReportDevice(d.Name, d.Platform, d.EnrolledAt, last, state);
+            return new ReportDevice(d.Name, d.Platform, d.EnrolledAt, last, state, d.Id);
         });
         return new(deviceHours, cloudHours, result
             .OrderBy(d => Array.IndexOf(PlatformOrder, d.Platform) is var i && i < 0 ? PlatformOrder.Length : i)

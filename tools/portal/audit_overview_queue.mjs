@@ -1,7 +1,7 @@
 /** Local check of «Oversikt», «Problemkø», «Ukerapporter» and the finding panel with a synthetic API: the verified close
  * with the progress of the run, a notice above the modal panel, focus after a row leaves, theme and motion settings, the
  * weekly chart and its table, the reports of a week, the phone sheet, then the layout audit of ten screens (with the
- * palette, a selection, sign-in and the consent return page) at four widths in both themes. No Azure, Graph or Atera traffic.
+ * palette, «Lag sak i Atera», sign-in and the consent return page) at four widths in both themes. No Azure, Graph or Atera traffic.
  * Portal: npm run dev -- --host 127.0.0.1 (in src/Portal). UI_AUDIT_BROWSER=webkit or firefox runs the same in that engine.
  * PLAYWRIGHT_MODULE=/absolute/path/to/playwright UI_AUDIT_MODULE=/absolute/path/to/audit.mjs node tools/portal/audit_overview_queue.mjs
  */
@@ -59,21 +59,78 @@ async function flow() {
   const drawer = page.locator('dialog[open]');
   await drawer.getByRole('heading', { name: title }).waitFor();
   check('focus starts inside the panel', await page.evaluate(() => document.activeElement?.closest('dialog[open]') !== null));
+  check('no assignee, deadline or take controls in the panel', await drawer.locator('select, input[type="datetime-local"]').count() === 0
+    && await drawer.getByRole('button', { name: /Ta saken|Start arbeid|Sett tilbake|Lagre oppfølging/ }).count() === 0);
 
-  // «Ta saken», then «Angre» from the notice: outside the modal panel it would be inert.
-  await drawer.getByRole('button', { name: 'Ta saken' }).click();
-  await page.locator('.toast').waitFor();
+  // «Lag sak i Atera»: the text to paste, the copy feedback, junk refused at the field, a number that becomes the link.
+  const create = drawer.getByRole('button', { name: 'Lag sak i Atera' });
+  check('«Lag sak i Atera» is the main action', (await create.getAttribute('class')).includes('button-primary'));
+  await create.click();
+  const ticket = page.getByRole('dialog', { name: 'Lag sak i Atera' });
+  await ticket.waitFor();
+  const text = ticket.getByRole('textbox', { name: 'Tekst til saken' });
+  await page.waitForFunction(() => document.querySelector('.atera-ticket-text')?.value.includes('Ingen godkjent metode'));
+  check('focus starts on «Kopier teksten»', await page.evaluate(() => document.activeElement?.textContent === 'Kopier teksten'), await focused());
+  const value = await text.inputValue();
+  check('the text starts with the customer and the problem, and names the account',
+    value.split('\n')[0] === 'Breheim Bygg AS: Anders Berg mangler registrert MFA-metode' && value.includes('Gjelder: Anders Berg'), value.split('\n')[0]);
+  check('the text says what is wrong, what to do and how it is confirmed', ['Hva er galt: Ingen godkjent metode', 'Slik retter du det: Rett innstillingen', 'Slik bekreftes rettingen: Problemet lukkes']
+    .every((part) => value.includes(part)), value);
+  check('the text has no GUID and no check id', !/[0-9a-f]{8}-[0-9a-f]{4}-/i.test(value) && !/\b(M365|WIN|SYS)-\d{3}\b/.test(value), value);
+  check('the text is read-only', await text.evaluate((box) => box.readOnly));
+  const back = value.trim().split('\n').at(-1).replace('Problemet i Sikkerheit: ', '');
+  if (engine === 'chromium') {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+    await ticket.getByRole('button', { name: 'Kopier teksten' }).click();
+    await ticket.getByRole('button', { name: 'Kopiert' }).waitFor();
+    check('«Kopier teksten» copies the text and says so', await page.evaluate(() => navigator.clipboard.readText()) === value);
+    await page.screenshot({ path: resolve(out, 'flow-1-ticket-copied.png') });
+  }
+  const field = ticket.getByRole('textbox', { name: 'Lenke eller saksnummer fra Atera' });
+  await field.fill('https://example.com/ticket/48213');
+  await ticket.getByRole('checkbox').check();
+  await ticket.getByRole('button', { name: 'Koble saken' }).click();
+  await ticket.locator('.atera-link-error').waitFor();
+  check('junk is refused at the field, nothing is saved', await field.getAttribute('aria-invalid') === 'true'
+    && api.findings.find((finding) => finding.title === title).ateraTicket === null);
+  await page.screenshot({ path: resolve(out, 'flow-1-ticket-invalid.png') });
+  await field.fill('48213');
+  check('the message goes with the first change', await ticket.locator('.atera-link-error').count() === 0);
+  await ticket.getByRole('button', { name: 'Koble saken' }).click();
+  await page.locator('.toast', { hasText: 'Atera-sak #48213 er koblet.' }).waitFor();
+  await drawer.getByRole('link', { name: 'Åpne Atera-sak #48213 i Atera (ny fane)' }).waitFor();
+  check('a number becomes the ticket page', api.findings.find((finding) => finding.title === title).ateraTicket.url === 'https://app.atera.com/new/ticket/48213');
+  check('the dialog closes, the panel stays', await page.locator('dialog[open]').count() === 1 && await drawer.getByRole('heading', { name: title }).count() === 1);
+  check('«Lag sak i Atera» is gone, a new collection is the main action', await drawer.getByRole('button', { name: 'Lag sak i Atera' }).count() === 0
+    && (await drawer.getByRole('button', { name: /Be om ny innsamling/ }).getAttribute('class')).includes('button-primary'));
+  // Focus goes back one frame after the dialog is gone.
+  const focusInPanel = () => page.waitForFunction(() => document.activeElement?.closest('dialog[open]') !== null, null, { timeout: 2000 }).then(() => true, () => false);
+  check('focus is back in the panel', await focusInPanel(), await focused());
+  check('the panel says the work is followed in Atera', /Arbeidet følges i Atera-sak #48213.*Ansvarlig, frist og status står i Atera/s.test(await drawer.locator('.atera-finding-link').innerText()));
   await page.waitForTimeout(450);
-  await page.screenshot({ path: resolve(out, 'flow-1-taken.png') });
-  check('«Angre» is on top of the panel', await page.evaluate(() => {
-    const button = document.querySelector('.toast-undo');
+  await page.screenshot({ path: resolve(out, 'flow-1-linked.png') });
+  check('the notice is on top of the panel', await page.evaluate(() => {
+    const button = document.querySelector('.toast .icon-button');
     const box = button.getBoundingClientRect();
-    return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === button;
+    return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest('button') === button;
   }));
-  check('finding taken', (await drawer.locator('.facts').textContent()).includes('Under arbeid'));
-  await page.locator('.toast-undo').click();
-  await page.waitForTimeout(800);
-  check('«Angre» restores «Ny»', !(await drawer.locator('.facts').textContent()).includes('Under arbeid'));
+
+  // Change: the link is offered, the confirmation is asked again. Remove: back to «Lag sak i Atera», then link it again.
+  await drawer.getByRole('button', { name: 'Endre eller fjern lenken' }).click();
+  const change = page.getByRole('dialog', { name: 'Endre eller fjern lenken til Atera-saken' });
+  await change.waitFor();
+  check('changing offers the saved link and no steps', await change.getByRole('textbox').inputValue() === 'https://app.atera.com/new/ticket/48213'
+    && await change.locator('.atera-steps').count() === 0);
+  await change.getByRole('button', { name: 'Fjern lenken' }).click();
+  await drawer.getByRole('button', { name: 'Lag sak i Atera' }).waitFor();
+  check('removing keeps the panel and offers a new ticket', await page.locator('dialog[open]').count() === 1 && api.findings.find((finding) => finding.title === title).ateraTicket === null);
+  check('focus stays in the panel after a removal', await focusInPanel(), await focused());
+  await drawer.getByRole('button', { name: 'Lag sak i Atera' }).click();
+  await ticket.waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  check('Escape closes only the dialog, focus back on its button', await page.locator('dialog[open]').count() === 1
+    && await page.evaluate(() => document.activeElement?.textContent === 'Lag sak i Atera'), await focused());
 
   // A new collection proves the fix; the panel closes the case only on a passing result (cause source_change).
   await drawer.getByRole('button', { name: /Be om ny innsamling/ }).click();
@@ -87,7 +144,9 @@ async function flow() {
   await page.waitForTimeout(500);
   await page.screenshot({ path: resolve(out, 'flow-3-verified.png') });
   check('verified banner', (await drawer.locator('.verify-good').textContent()).startsWith('Verifisert løst'));
-  check('badge turns to «Løst»', (await drawer.locator('.drawer-badges').textContent()).includes('Løst'));
+  // «Lukket» on the badge; «Verifisert løst» is said only by the verify card and the history.
+  check('badge turns to «Lukket»', (await drawer.locator('.drawer-badges').textContent()).includes('Lukket'));
+  check('the drawer says the fix is verified', (await drawer.textContent()).includes('Verifisert løst'));
   check('no empty action bar once closed', await drawer.locator('.dialog-footer').count() === 0);
   check('verified notice', (await page.locator('.toast').textContent()).includes('Verifisert løst'));
 
@@ -139,8 +198,20 @@ async function flow() {
   check('overview: the finding left the list', await page.locator('.attention-item', { hasText: mfa }).count() === 0);
   check('overview: focus on the neighbour item', await page.evaluate(() => document.activeElement?.matches('.attention-item') === true), await focused());
   await page.screenshot({ path: resolve(out, 'flow-5-overview-dark.png') });
+  check('overview: no personal queue and no deadlines', await page.getByRole('link', { name: /^Mine/ }).count() === 0
+    && await page.locator('.attention').getByText(/frist/i).count() === 0);
+
+  // The link in a ticket opens the panel over the queue; closing it leaves the queue with a clean address.
+  await page.goto(`${base}${new URL(back).pathname}${new URL(back).search}`, { waitUntil: 'networkidle' });
+  const linked = page.locator('dialog[open]');
+  await linked.getByRole('heading', { name: title }).waitFor();
+  check('the link back from a ticket opens the finding', true);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !location.search.includes('finding='));
+  check('closing the panel cleans the address', await page.locator('tbody tr').count() > 0);
 
   // A figure opens its queue preset.
+  await page.goto(`${base}/overview`, { waitUntil: 'networkidle' });
   await page.getByRole('link', { name: /^Kritiske problemer/ }).click();
   await page.waitForURL('**/findings?view=critical');
   await page.locator('tbody tr').first().waitFor();
@@ -150,7 +221,7 @@ async function flow() {
   await context.close();
 }
 
-/** «Søk eller gå til», the queue order, «Ta sakene» with «Angre», and the customer cards that open into the customer page. */
+/** «Søk eller gå til», the queue order and its «Arbeid» column, a Reader, and the customer cards that open into the customer page. */
 async function concept() {
   const api = createSyntheticApi();
   const { context, page } = await open(api, { viewport: { width: 1440, height: 900 } });
@@ -179,27 +250,29 @@ async function concept() {
   await page.waitForTimeout(200);
   check('Esc closes the palette', !(await palette.count()));
 
-  // «Frist»: the nearest due date first, findings without one last; the rows move to their places.
+  // «Nyeste»: the rows move to their places; there is no deadline to sort by any more.
   await page.goto(`${base}/findings`, { waitUntil: 'networkidle' });
   await page.locator('tbody tr').first().waitFor();
-  await page.getByRole('button', { name: 'Frist', exact: true }).click();
+  await page.getByRole('button', { name: 'Nyeste', exact: true }).click();
   await page.waitForTimeout(700);
   const order = await page.locator('tbody tr .id .mono').allTextContents();
-  check('«Frist» puts the nearest due date first', order[0] === 'SYS-002' && order[1] === 'M365-004', order.slice(0, 4).join(','));
+  check('«Nyeste» puts the newest first', order[0] === 'SYS-009' && order[1] === 'M365-002', order.slice(0, 4).join(','));
   await page.getByRole('button', { name: 'Alvorlighet', exact: true }).click();
 
-  // «Ta sakene» for two new findings, then «Angre».
-  const rows = ['DMARC mangler for e-postdomenet', 'BitLocker er av på RESEPSJON-02'];
-  for (const title of rows) await page.getByRole('checkbox', { name: new RegExp(title) }).check();
-  await page.locator('.bulk-bar').waitFor();
-  await page.screenshot({ path: resolve(out, 'bulk-selected.png') });
-  await page.getByRole('button', { name: 'Ta sakene' }).click();
-  await page.locator('.toast', { hasText: 'Tildelt deg' }).waitFor();
-  const taken = rows.map((title) => api.findings.find((finding) => finding.title === title));
-  check('«Ta sakene» takes both', taken.every((finding) => finding.assigneeId === 'kari' && finding.workflowState === 'in_progress'));
-  await page.locator('.toast-undo').click();
-  await page.waitForTimeout(1200);
-  check('«Angre» gives both back', taken.every((finding) => finding.assigneeId === null && finding.workflowState === 'new'));
+  // The work is followed in Atera: nothing in the queue assigns, schedules or selects.
+  check('no selection, deadline or personal views in the queue', await page.locator('tbody input, .bulk-bar').count() === 0
+    && await page.getByRole('columnheader', { name: 'Frist' }).count() === 0
+    && await page.getByRole('button', { name: /^(Frist|Mine oppgaver|Forfalte|Arbeid pågår)$/ }).count() === 0);
+  const work = async (id) => (await page.locator('tbody tr', { has: page.locator('.id .mono', { hasText: id }) }).locator('td').nth(-2).innerText()).trim();
+  check('«Arbeid»: the ticket when there is one', await work('M365-004') === 'Atera-sak #48213', await work('M365-004'));
+  check('«Arbeid»: the decision words', await work('M365-005') === 'Risiko akseptert' && await work('WIN-021') === 'Undertrykt');
+  check('«Arbeid»: the existing word otherwise', await work('M365-003') === 'Ingen sak' && await work('WIN-001') === 'Under arbeid', `${await work('M365-003')} / ${await work('WIN-001')}`);
+  const ticketLink = page.getByRole('link', { name: 'Åpne Atera-sak #48213 i Atera (ny fane)' });
+  check('the ticket opens in a new tab', await ticketLink.getAttribute('target') === '_blank' && await ticketLink.getAttribute('rel') === 'noopener noreferrer');
+  // The address is blocked by the local route, so a click only tests that the row does not open its panel.
+  const [tab] = await Promise.all([context.waitForEvent('page'), ticketLink.click()]);
+  await tab.close();
+  check('a click on the ticket does not open the panel', await page.locator('dialog[open]').count() === 0);
 
   // Customers: the gap filter, and a card that becomes the customer page header and back.
   await page.goto(`${base}/organizations`, { waitUntil: 'networkidle' });
@@ -244,7 +317,7 @@ async function reports() {
   check('the counts say how many are ready, with reservations, failed and missing',
     /^Klare: \d+ · Med forbehold: 2 · Mislyktes: 1 · Mangler: \d+$/.test((await page.locator('.rep-list .card-header .small').textContent()).trim()));
   await page.getByRole('button', { name: /Nordlys Fysioterapi/ }).click();
-  check('a report with reservations says why', (await page.locator('.paper-note').textContent()).includes('Utilgjengelige data: 6 · Siste innsamling: mislyktes'));
+  check('a report with reservations says why', (await page.locator('.paper-note').textContent()).includes('Ukjent:'), (await page.locator('.paper-note').textContent()).trim());
   await page.screenshot({ path: resolve(out, 'reports-reserved.png') });
   await page.getByRole('button', { name: /Solbakken Barnehage/ }).click();
   await page.locator('.rep-preview').getByRole('button', { name: 'Lag rapport' }).click();
@@ -278,6 +351,26 @@ async function brokenRecord() {
   await context.close();
 }
 
+/** A Reader sees where the work is followed and has nothing to press. */
+async function reader() {
+  const api = createSyntheticApi({ role: 'Reader' });
+  const { context, page } = await open(api, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await page.goto(`${base}/findings`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Eldre autentisering er ikke blokkert' }).click();
+  const drawer = page.locator('dialog[open]');
+  await drawer.getByRole('link', { name: 'Åpne Atera-sak #48213 i Atera (ny fane)' }).waitFor();
+  check('a Reader sees the ticket and no actions', await drawer.locator('.atera-finding-link button:not(.term)').count() === 0
+    && await drawer.locator('.dialog-footer').count() === 0);
+  await page.screenshot({ path: resolve(out, 'reader-linked.png') });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  await page.getByRole('button', { name: 'Anders Berg mangler registrert MFA-metode' }).click();
+  await drawer.getByRole('heading', { name: 'Anders Berg mangler registrert MFA-metode' }).waitFor();
+  await drawer.getByText('Ingen Atera-sak ennå.').waitFor();
+  check('a Reader is not offered «Lag sak i Atera»', await drawer.getByRole('button', { name: 'Lag sak i Atera' }).count() === 0);
+  await context.close();
+}
+
 /** On a phone the notice sits above the sheet's actions, clear of its title and close button. */
 async function sheet() {
   for (const width of [390, 320]) {
@@ -285,16 +378,22 @@ async function sheet() {
     const { context, page } = await open(api, { viewport: { width, height: 800 }, ...phone });
     await page.goto(`${base}/findings`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Anders Berg mangler registrert MFA-metode' }).click();
-    await page.locator('dialog[open]').getByRole('button', { name: 'Ta saken' }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Lag sak i Atera' }).click();
+    const ticket = page.getByRole('dialog', { name: 'Lag sak i Atera' });
+    await ticket.getByRole('textbox', { name: 'Lenke eller saksnummer fra Atera' }).fill('48213');
+    await ticket.getByRole('checkbox').check();
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: resolve(out, `sheet-${width}-ticket.png`) });
+    await ticket.getByRole('button', { name: 'Koble saken' }).click();
     await page.locator('.toast').waitFor();
     await page.waitForTimeout(500);
     const place = await page.evaluate(() => {
       const toast = document.querySelector('.toast').getBoundingClientRect();
       const close = document.querySelector('dialog[open] .dialog-close').getBoundingClientRect();
       const bar = document.querySelector('dialog[open] .dialog-footer').getBoundingClientRect();
-      const undo = document.querySelector('.toast-undo').getBoundingClientRect();
+      const dismiss = document.querySelector('.toast .icon-button').getBoundingClientRect();
       return { aboveActions: toast.bottom <= bar.top, clearOfClose: toast.top >= close.bottom || toast.bottom <= close.top,
-        onTop: document.elementFromPoint(undo.left + undo.width / 2, undo.top + undo.height / 2)?.classList.contains('toast-undo') === true };
+        onTop: document.elementFromPoint(dismiss.left + dismiss.width / 2, dismiss.top + dismiss.height / 2)?.closest('.toast') !== null };
     });
     check(`${width}px sheet: notice above the actions, clear of the close button`, place.aboveActions && place.clearOfClose && place.onTop, JSON.stringify(place));
     await page.screenshot({ path: resolve(out, `sheet-${width}.png`) });
@@ -371,9 +470,29 @@ async function layout() {
         await page.keyboard.press('Control+k');
         await page.locator('dialog.palette[open] [role="option"]').first().waitFor();
       }],
-      ['queue-selected', '/findings', async () => {
-        await page.locator('tbody input[type="checkbox"]').first().check();
-        await page.locator('.bulk-bar').waitFor();
+      ['ticket-dialog', '/findings', async () => {
+        await page.locator('tbody .link-button').first().click();
+        await page.locator('dialog[open]').getByRole('button', { name: 'Lag sak i Atera' }).click();
+        await page.getByRole('dialog', { name: 'Lag sak i Atera' }).getByRole('textbox', { name: 'Tekst til saken' }).waitFor();
+        await page.waitForFunction(() => document.querySelector('.atera-ticket-text')?.value.includes('Ingen godkjent metode'));
+      }],
+      ['ticket-invalid', '/findings', async () => {
+        await page.locator('tbody .link-button').first().click();
+        await page.locator('dialog[open]').getByRole('button', { name: 'Lag sak i Atera' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Lag sak i Atera' });
+        await dialog.getByRole('textbox', { name: 'Lenke eller saksnummer fra Atera' }).fill('hei');
+        await dialog.getByRole('checkbox').check();
+        await dialog.getByRole('button', { name: 'Koble saken' }).click();
+        await dialog.locator('.atera-link-error').waitFor();
+      }],
+      ['ticket-linked', '/findings', async () => {
+        await page.getByRole('button', { name: 'Eldre autentisering er ikke blokkert' }).click();
+        await page.locator('.atera-finding-link').getByRole('link').waitFor();
+      }],
+      ['ticket-change', '/findings', async () => {
+        await page.getByRole('button', { name: 'Eldre autentisering er ikke blokkert' }).click();
+        await page.locator('.atera-finding-link').getByRole('button', { name: 'Endre eller fjern lenken' }).click();
+        await page.getByRole('dialog', { name: 'Endre eller fjern lenken til Atera-saken' }).waitFor();
       }],
     ];
     for (const [name, path, act] of screens) {
@@ -401,6 +520,7 @@ try {
   await concept();
   await reports();
   await brokenRecord();
+  await reader();
   await sheet();
   await customerLifecycle();
   await layout();

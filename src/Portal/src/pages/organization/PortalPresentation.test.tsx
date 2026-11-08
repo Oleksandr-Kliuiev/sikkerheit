@@ -29,31 +29,34 @@ it('shows both disabled automation and paused processing, without allowing reque
   reportView(false, false);
   expect(screen.getByText(/Automatic reporting is off/)).toBeTruthy();
   expect(screen.getByText(/Report processing is also paused/)).toBeTruthy();
-  expect((screen.getByRole('button', { name: 'Create report' }) as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.queryByText(/Automatic reporting is on/)).toBeNull();
+  expect((screen.getByRole('button', { name: 'New monthly report' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: 'New weekly report' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByText(/The weekly report is created automatically/)).toBeNull();
 });
 
 it('allows a technician to request a manual report when processing is enabled and schedule is disabled', () => {
   reportView(true, false, 'Technician');
   expect(screen.getByText(/Automatic reporting is off/)).toBeTruthy();
-  expect((screen.getByRole('button', { name: 'Create report' }) as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByRole('link', { name: 'New monthly report' }).getAttribute('href')).toContain('kind=monthly');
+  expect(screen.getByRole('link', { name: 'New weekly report' }).getAttribute('href')).toContain('kind=weekly');
 });
 
 it('shows the actual scheduled mode only when the server reports it', () => {
   reportView(true, true);
-  expect(screen.getByText(/Automatic reporting is on/)).toBeTruthy();
+  expect(screen.getByText(/The weekly report is created automatically/)).toBeTruthy();
   expect(screen.queryByText(/Report processing is also paused/)).toBeNull();
 });
 
 it('keeps report creation hidden from a reader', () => {
   reportView(true, true, 'Reader');
-  expect(screen.queryByRole('button', { name: 'Create report' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'New monthly report' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'New monthly report' })).toBeNull();
 });
 
 it('does not promise automation or allow creation if an older service returns no status', () => {
   reportView(false, false, 'Admin', true);
   expect(screen.getByText(/Automatic reporting status is unavailable/)).toBeTruthy();
-  expect((screen.getByRole('button', { name: 'Create report' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: 'New monthly report' }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 function modeView(modes: string[], active: string[] = ['M365-001', 'M365-002']) {

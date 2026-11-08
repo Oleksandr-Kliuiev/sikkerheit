@@ -43,7 +43,7 @@ public sealed class ExternalDomainFixture : IAsyncDisposable
             config["checks"]![id]!["assessmentMode"] = informational ? "informational" : "assessed";
         }
         var admin = await StaffClient.SignInAsync(Api.Factory, "Admin");
-        var response = await admin.PostAsync(Api.OrganizationPath + "/policy-revisions", new { configuration = config },
+        var response = await admin.PostAsync(Api.OrganizationPath + "/policy-revisions", new { configuration = TestPolicy.WithReasons(config) },
             "PolicyRevision", ifMatch: "\"" + previous.Version + "\"");
         Assert.Equal(HttpStatusCode.Created, response.Status);
     }

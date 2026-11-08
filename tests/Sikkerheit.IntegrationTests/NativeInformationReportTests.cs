@@ -64,7 +64,6 @@ public sealed class NativeInformationReportTests(PostgresFixture postgres)
         {
             var row = Assert.Single(report.Snapshot.InformationalChecks!, r => r.CheckId == id);
             Assert.NotEmpty(row.Facts!);
-            Assert.Contains(ReportTexts.Get("information." + id, language), report.Html, StringComparison.Ordinal);
         }
         var disk = report.Snapshot.InformationalChecks!.Single(r => r.CheckId == "LIN-001");
         Assert.Contains(disk.Facts!, fact => fact.Value == "16.76 GiB");
@@ -143,7 +142,6 @@ public sealed class NativeInformationReportTests(PostgresFixture postgres)
             var row=Assert.Single(rows,r=>r.CheckId==id);
             Assert.Equal(id.StartsWith("MAC-", StringComparison.Ordinal) ? expectedMacAt : expectedWinAt, row.ObservedAt);
             Assert.NotEmpty(row.Explanation);Assert.NotEmpty(row.Facts!);
-            Assert.Contains(ReportTexts.Get("information."+id,language),report.Html,StringComparison.Ordinal);
         }
         Assert.Equal("40.00 GiB",rows.Single(r=>r.CheckId=="WIN-001").Facts!.Single(f=>f.Label==ReportTexts.Get("fact.freeSpace",language)).Value);
         var firewallFacts = rows.Single(r => r.CheckId == "WIN-024").Facts!;
@@ -154,8 +152,6 @@ public sealed class NativeInformationReportTests(PostgresFixture postgres)
         Assert.Equal("5300", xprotectFacts.Single(f => f.Label == ReportTexts.Get("fact.xprotectVersion", language)).Value);
         Assert.Equal("5368", xprotectFacts.Single(f => f.Label == ReportTexts.Get("fact.xprotectBundleVersion", language)).Value);
         Assert.Equal("170", xprotectFacts.Single(f => f.Label == ReportTexts.Get("fact.payloadBundleVersion", language)).Value);
-        Assert.Contains("5368", report.Html, StringComparison.Ordinal);
-        Assert.Contains("170", report.Html, StringComparison.Ordinal);
         await using (var scope = await host.Scopes.OrganizationAsync(host.Org, AgentHost.Ct))
         {
             var saved = await scope.Db.Observations.SingleAsync(o => o.CheckId == "MAC-010" && o.ObservedAt == expectedMacAt, AgentHost.Ct);
@@ -168,7 +164,7 @@ public sealed class NativeInformationReportTests(PostgresFixture postgres)
         Assert.Contains("WINDOWS-LAB",rows.Single(r=>r.CheckId=="WIN-001").Subject.Name!,StringComparison.Ordinal);
         Assert.Equal(new[]{"unknownValue","no","yes"}.Select(k=>ReportTexts.Get(k,language)), rows.Single(r=>r.CheckId=="MAC-006").Facts!.Select(f=>f.Value));
         Assert.DoesNotContain("<script>",report.Html,StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("&lt;script&gt;synthetic&lt;/script&gt;",report.Html,StringComparison.Ordinal);
+        Assert.Contains(rows.Single(r => r.CheckId == "WIN-015").Facts!, f => f.Value.Contains("<script>synthetic</script>", StringComparison.Ordinal));
         Assert.DoesNotContain("S-1-5-21-",report.Html,StringComparison.Ordinal); Assert.DoesNotContain(FakeAgent.Volume,report.Html,StringComparison.Ordinal);
         Assert.All(report.Snapshot.Coverage.Rows.Where(r=>ids.Contains(r.CheckId)),r=>Assert.Null(r.Result));
         var digest=SHA256.HashData(Encoding.UTF8.GetBytes(report.Html));
@@ -198,8 +194,10 @@ public sealed class NativeInformationReportTests(PostgresFixture postgres)
         var report = await ReportAsync(host);
         var row = Assert.Single(report.Snapshot.InformationalChecks!, r => r.CheckId == "SYS-001");
         Assert.NotEmpty(row.Explanation);
-        Assert.Contains(row.Explanation, WebUtility.HtmlDecode(report.Html), StringComparison.Ordinal);
-        Assert.Contains(ReportTexts.Get("information.SYS-001", report.Snapshot.Language), report.Html, StringComparison.Ordinal);
+        // From v9 SYS-001 is judged from the PCs at period end; its last stored answer can be older than the period.
+        var html = WebUtility.HtmlDecode(report.Html);
+        Assert.DoesNotContain(CheckNames.Name("SYS-001", report.Snapshot.Language), html, StringComparison.Ordinal);
+        Assert.DoesNotContain(row.Explanation, html, StringComparison.Ordinal);
         Assert.Contains(report.Snapshot.Coverage.Rows, r => r.CheckId == "SYS-001" && r.Category == "informational");
         var repeated = await ReportAsync(host);
         Assert.Equal(report.Raw, repeated.Raw);
@@ -224,7 +222,6 @@ public sealed class NativeInformationReportTests(PostgresFixture postgres)
         foreach (var id in OrganizationAssurance.CheckIds)
         {
             var row = Assert.Single(report.Snapshot.InformationalChecks!, r => r.CheckId == id);
-            Assert.Contains(ReportTexts.Get("information." + id, "en"), report.Html, StringComparison.Ordinal);
             Assert.Contains("incomplete", row.Explanation, StringComparison.OrdinalIgnoreCase);
             Assert.Contains(report.Snapshot.Coverage.Rows, r => r.CheckId == id && r.Result == null);
         }

@@ -84,7 +84,7 @@ public static class OrganizationEndpoints
                 var organization = new OrganizationDto(
                     reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
                     reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5), reader.GetFieldValue<DateTimeOffset>(6));
-                items.Add(new OrganizationOverviewDto(organization, "not_connected", null, 0, 0, 0, null, 0, null, []));
+                items.Add(new OrganizationOverviewDto(organization, "not_connected", null, 0, 0, 0, null, 0, null, [], 0, 0));
             }
         }
         var connections = await TenantConnections.StatesAsync(scope, ct);
@@ -107,6 +107,7 @@ public static class OrganizationEndpoints
             items.RemoveAt(size);
         }
         // coverageAt now — the same calculation as the report (05 «Отчёт и покрытие»); PCs by the current policy.
+        // Its numerator and denominator are the report's «check points with a fresh answer: x of y» at this moment.
         var now = clock.GetUtcNow();
         for (var i = 0; i < items.Count; i++)
         {
@@ -117,8 +118,9 @@ public static class OrganizationEndpoints
             var devices = DeviceFreshness.Summarize(await Devices.ActiveAsync(scope, id, ct), policy.RootElement, now);
             items[i] = items[i] with
             {
-                CoverageAt = coverage.CoverageAt, ActiveDevices = devices.Active, FreshDevices = devices.Fresh,
-                LastDeviceDataAt = devices.LastFullScanAt, DevicePlatforms = devices.Platforms,
+                CoverageAt = coverage.CoverageAt, FreshPairs = coverage.FreshPass + coverage.FreshFail, RequiredPairs = coverage.Pairs,
+                ActiveDevices = devices.Active, FreshDevices = devices.Fresh, LastDeviceDataAt = devices.LastFullScanAt,
+                DevicePlatforms = devices.Platforms,
             };
         }
         if (hasMore)

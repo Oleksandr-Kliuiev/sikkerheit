@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { get } from '../../api/client';
 import { org } from '../../api/hooks';
 import type { CollectionQuality } from '../../api/types';
+import { Reason } from '../../components/Hint';
 import { Badge, Button, ErrorMessage, Loading, Notice, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { formatDateTime } from '../../lib/format';
@@ -29,7 +30,7 @@ export function CollectionQualityTab() {
             <div className="quality-stat" key={key}><dt>{t(`quality.${key}`)}</dt><dd>{row[key]}</dd></div>)}</dl>
           <p className="help">{t('quality.lastObserved')}: {formatDateTime(row.lastObservedAt, locale)}</p>
           {row.reasons.length > 0 && <ul>{row.reasons.map(reason => <li key={reason.reasonCode}>
-            {t(`reason.${reason.reasonCode}`)}: {reason.count}</li>)}</ul>}
+            <Reason code={reason.reasonCode} />: {reason.count}</li>)}</ul>}
         </details>)}</div>
       </>}
     </Section>

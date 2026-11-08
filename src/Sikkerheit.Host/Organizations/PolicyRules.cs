@@ -12,15 +12,42 @@ namespace Sikkerheit.Host.Organizations;
 public sealed class PolicyRules
 {
     private readonly string _defaults;
+    private readonly Dictionary<string, string> _checkDefaults;
 
     public PolicyRules(ContractSchemas schemas)
     {
         var schema = schemas.Api.GetProperty("components").GetProperty("schemas").GetProperty("PolicyConfiguration");
-        _defaults = Defaults(schema)!.ToJsonString();
+        var defaults = Defaults(schema)!.AsObject();
+        var checks = defaults["checks"]!.AsObject();
+        _checkDefaults = checks.ToDictionary(c => c.Key, c => c.Value!.ToJsonString());
+        // A server check is on while the policy has an entry for it: those outside the core start without one.
+        foreach (var id in Catalog.OffByDefaultServerIds) checks.Remove(id);
+        _defaults = defaults.ToJsonString();
     }
 
-    /// <summary>Configuration of policy v1: the default values of the schema.</summary>
+    /// <summary>Configuration of policy v1 of a new client: the core and the data it needs, everything else off.</summary>
     public string DefaultConfiguration => _defaults;
+
+    /// <summary>The default settings of one check, for a policy that has no entry for it yet.</summary>
+    public JsonNode CheckDefaults(string checkId) => JsonNode.Parse(_checkDefaults[checkId])!;
+
+    /// <summary>Checks outside the core and its data are enabled per client, each with a reason.</summary>
+    public static bool NeedsReason(string checkId) => !Catalog.CoreCheckIds.Contains(checkId) && !Catalog.DataPrerequisiteIds.Contains(checkId);
+
+    /// <summary>
+    /// 422 validation_failed when a new revision newly activates a check outside the core without a reason
+    /// (05 «Политика клиента»). A check that was active in the previous revision keeps working without one.
+    /// </summary>
+    public static void RequireEnabledReasons(JsonElement previous, JsonElement configuration)
+    {
+        var checks = configuration.GetProperty("checks");
+        var missing = Catalog.Checks.Select(c => c.CheckId).Where(id => NeedsReason(id) && Assessment.PolicyImpact.Active(configuration, id)
+            && !Assessment.PolicyImpact.Active(previous, id) && !HasReason(checks.GetProperty(id))).ToList();
+        if (missing.Count > 0) throw new ApiProblemException(ProblemCodes.ValidationFailed, "A reason is required to enable " + string.Join(", ", missing));
+    }
+
+    private static bool HasReason(JsonElement check) => check.TryGetProperty("enabledReason", out var reason)
+        && !string.IsNullOrWhiteSpace(reason.GetString());
 
     public static void Validate(JsonElement configuration)
     {

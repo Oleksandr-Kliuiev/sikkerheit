@@ -261,10 +261,8 @@ function PerformersField({ revision, selected, editable, onChange }: {
 function MetricsSection({ revision }: { revision: Revision }) {
   const { t, locale } = useI18n();
   const previous = new Map(revision.previousMetrics.map((metric) => [metric.checkId, metric]));
-  const percent = (metric: RevisionMetric) => {
-    const total = metric.pass + metric.fail + metric.unknown;
-    return total === 0 ? null : Math.round((metric.pass / total) * 100);
-  };
+  // «47 av 64 kontrollpunkter i orden»: what is counted, not a share that hides the size and the unknown part.
+  const total = (metric: RevisionMetric) => metric.pass + metric.fail + metric.unknown;
   return (
     <Section title={t('revision.metrics.title')} id="revision-metrics-title">
       <p className="muted">{t(revision.state === 'draft' ? 'revision.metrics.draftLead' : 'revision.metrics.finalLead')}</p>
@@ -273,23 +271,23 @@ function MetricsSection({ revision }: { revision: Revision }) {
         : (
           <ul className="revision-metrics">
             {revision.metrics.map((metric) => {
-              const total = metric.pass + metric.fail + metric.unknown;
               const before = previous.get(metric.checkId);
-              const now = percent(metric);
-              const then = before ? percent(before) : null;
               return (
                 <li key={metric.checkId} className="revision-metric">
                   <strong>{t(`check.${metric.checkId}`)}</strong>
-                  <span>{t('revision.metrics.ok', { ok: metric.pass.toLocaleString(locale), all: total.toLocaleString(locale),
-                    percent: String(now ?? 0) })}</span>
+                  {/* Shown only, never assessed in the customer's policy: its check points are not «Ikke målt». */}
+                  {metric.informational ? <span className="muted">{t('revision.metrics.informational', { count: total(metric).toLocaleString(locale) })}</span> : <>
+                  <span>{t('revision.metrics.ok', { ok: metric.pass.toLocaleString(locale), all: total(metric).toLocaleString(locale) })}</span>
                   <span className="revision-metric-counts">
                     <span className={metric.fail > 0 ? 'revision-bad' : undefined}>{t('revision.metrics.fail', { count: String(metric.fail) })}</span>
                     <span className={metric.unknown > 0 ? 'revision-warn' : undefined}>{t('revision.metrics.unknown', { count: String(metric.unknown) })}</span>
                   </span>
                   <span className="muted small">
-                    {then === null || now === null ? t('revision.metrics.noPrevious')
-                      : t('revision.metrics.previous', { percent: String(then), number: revision.previousNumber ?? t('revision.metrics.sheet') })}
+                    {!before || total(before) === 0 || total(metric) === 0 ? t('revision.metrics.noPrevious')
+                      : t('revision.metrics.previous', { ok: before.pass.toLocaleString(locale), all: total(before).toLocaleString(locale),
+                        number: revision.previousNumber ?? t('revision.metrics.sheet') })}
                   </span>
+                  </>}
                 </li>
               );
             })}

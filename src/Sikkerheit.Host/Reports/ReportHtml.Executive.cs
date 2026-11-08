@@ -21,11 +21,11 @@ public sealed partial class ReportHtml
             _html.Append("<h3>").Append(E(T("executive.actions"))).Append("</h3><ul>\n");
             foreach (var priority in executive.Priorities)
             {
-                _html.Append("<li><strong>").Append(E(Texts.Title(priority.CheckId, _lang))).Append("</strong> · ")
+                _html.Append("<li><strong>").Append(E(Title(priority.CheckId))).Append("</strong> · ")
                     .Append(E(T("executive.highestSeverity"))).Append(": ").Append(Severity(priority.Severity))
                     .Append(" · ").Append(E(T("col.count"))).Append(": ")
                     .Append(Number(priority.Count)).Append("<br>")
-                    .Append(E(Texts.Recommendation(priority.CheckId, _lang))).Append("</li>\n");
+                    .Append(E(Recommendation(priority.CheckId))).Append("</li>\n");
             }
             _html.Append("</ul>\n");
             if (executive.AdditionalChecks > 0)

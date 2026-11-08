@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Npgsql;
 using Sikkerheit.Contracts;
 using Sikkerheit.ContractTests.Invariants;
@@ -85,6 +86,20 @@ public sealed class RevisionPortalInvariantTests(PostgresFixture postgres) : IAs
         Assert.Equal((HttpStatusCode.Conflict, ProblemCodes.WorkflowTransitionForbidden), (refused.Status, refused.Code));
         Assert.Equal("final", (await _host.Admin.GetAsync(RevisionSteps.Path(_host, final.GetProperty("id").GetGuid()))).Body
             .GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public async Task A_check_that_left_the_policy_is_not_in_the_draft_even_as_an_earlier_number()
+    {
+        Assert.Equal(HttpStatusCode.Created, (await _host.NewPolicyAsync(p => p["activeCheckIds"] = new JsonArray(p["activeCheckIds"]!.AsArray()
+            .Where(id => id!.GetValue<string>() != "M365-007").Select(id => id!.DeepClone()).ToArray()))).Status);
+        await _host.MoveToAsync(Now.AddDays(2));
+        var draft = await RevisionSteps.CreateAsync(_host, Now.AddDays(-180), Now.AddDays(-1));
+        var saved = await RevisionSteps.UpdateAsync(_host, draft, body => body["previousMetrics"] = new[]
+            { new { checkId = "M365-001", pass = 3, fail = 0, unknown = 0 }, new { checkId = "M365-007", pass = 4, fail = 1, unknown = 0 } });
+        Assert.Equal(HttpStatusCode.OK, saved.Status);
+        var read = await _host.Admin.GetAsync(RevisionSteps.Path(_host, draft.GetProperty("id").GetGuid()));
+        Assert.Equal(["M365-001"], read.Body.GetProperty("previousMetrics").EnumerateArray().Select(m => m.GetProperty("checkId").GetString()!));
     }
 
     [Fact]

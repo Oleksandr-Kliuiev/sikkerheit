@@ -14,6 +14,10 @@ export function policyChanges(before: unknown, after: unknown, path: string[] = 
   if (comparable(before) === comparable(after)) return [];
   // Review an imported catalog as a single immutable snapshot, rather than thousands of CVE rows.
   if (path.join('.') === 'checks.WIN-016.parameters.catalog') return [{ path, before, after }];
+  // A server check is on while it has an entry: turning one on or off is one change, not a row per setting.
+  if (path.length === 2 && path[0] === 'checks' && path[1]!.startsWith('SYS-') && (before === undefined || after === undefined)) {
+    return [{ path, before, after }];
+  }
   const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
   if ((object(before) || before === undefined) && (object(after) || after === undefined)) {
     const left = (before ?? {}) as Record<string, unknown>;

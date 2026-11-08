@@ -11,7 +11,7 @@ Service Manager, этап P1. `credential_error` у всех подключён�
 ## Признак запуска
 
 - Письмо `alert-sikkerheit-prod-errors`: в журнале сервиса запись уровня Error `Microsoft 365 collection of organization <id> failed: <failureCode> (RB-01)`.
-- Сводка Teams в 07:30: неудачный сбор организации.
+- Портал: неудачный сбор организации в «Innsamlinger» и на странице «Siden sist».
 - Портал, вкладка «Oversikt», карточка «Innsamlinger»: запуск «Mislyktes» с причиной из таблицы.
 - Карточка «Microsoft 365-tilkobling» → «Datakilder ved siste innsamling»: модуль «Mangler tillatelse» (запуск «Delvis»).
 - «Kontroller tilkobling» отвечает «Samtykket er ikke gitt ennå, eller appen mangler tillatelser.» (422 `consent_not_granted`) или «Denne tenanten er allerede koblet til en annen kunde.» (409 `tenant_conflict`).

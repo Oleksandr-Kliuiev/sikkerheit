@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useOutletContext } from 'react-router';
-import { idempotencyKey, patch, post } from '../../api/client';
-import { org, useAudit, useExport, useStaff } from '../../api/hooks';
-import type { Organization, OrganizationExport } from '../../api/types';
+import { idempotencyKey, patch, post, put } from '../../api/client';
+import { org, useAudit, useExport, useReportSettings, useReportTemplates, useStaff } from '../../api/hooks';
+import type { Organization, OrganizationExport, OrganizationReportSettings } from '../../api/types';
 import { Badge, Button, ErrorMessage, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n, type Language } from '../../i18n/i18n';
+import { auditActionText, auditTargetText, shortId } from '../../lib/audit';
 import { useAuth } from '../../lib/auth';
 import { formatDateTime } from '../../lib/format';
 import { useOrganizationId } from './OrganizationLayout';
@@ -22,7 +23,10 @@ export function SettingsTab() {
         <DetailsCard />
         <LifecycleCard />
       </div>
-      <ExportCard />
+      <div className="grid-2">
+        <WeeklyTemplateCard />
+        <ExportCard />
+      </div>
       <AuditCard />
     </div>
   );
@@ -79,6 +83,56 @@ function DetailsCard() {
           {t('common.save')}
         </Button>
       </fieldset>
+    </Section>
+  );
+}
+
+/** Which template the automatic weekly report of this customer uses. An archived choice is shown, and says the default is used instead. */
+function WeeklyTemplateCard() {
+  const { t } = useI18n();
+  const organization = useOutletContext<Organization>();
+  const client = useQueryClient();
+  const settings = useReportSettings(organization.id);
+  const templates = useReportTemplates('weekly', true);
+  const builtIn = templates.data?.find((template) => template.builtIn);
+  const stored = settings.data ? settings.data.weeklyTemplateId ?? builtIn?.id ?? '' : '';
+  const [picked, setPicked] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const value = picked ?? stored;
+  const current = templates.data?.find((template) => template.id === stored);
+  const options = (templates.data ?? []).filter((template) => !template.archived || template.id === stored);
+  const save = useMutation({
+    mutationFn: () => put<OrganizationReportSettings>(`${org(organization.id)}/report-settings`, { weeklyTemplateId: value === builtIn?.id ? null : value }),
+    onSuccess: async () => {
+      setSaved(true);
+      await client.invalidateQueries({ queryKey: ['report-settings', organization.id] });
+      setPicked(null);
+    },
+  });
+  return (
+    <Section title={t('settings.weeklyTemplate')} id="weekly-template-title">
+      <ErrorMessage error={settings.error ?? templates.error ?? save.error} />
+      {saved && <Notice tone="good">{t('settings.saved')}</Notice>}
+      {current?.archived && <Notice tone="warn">{t('settings.weeklyTemplateArchived')}</Notice>}
+      {(settings.isPending || templates.isPending) && <Loading />}
+      {settings.data && templates.data && (
+        <fieldset disabled={organization.status !== 'active'}>
+          <Field label={t('settings.weeklyTemplateField')} help={t('settings.weeklyTemplateHelp')}>
+            {(id) => (
+              <select id={id} value={value} onChange={(event) => { setPicked(event.target.value); setSaved(false); }}>
+                {options.map((template) => (
+                  <option key={template.id} value={template.id}>
+                    {template.archived ? t('settings.weeklyTemplateArchivedOption', { name: template.name }) : template.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Button variant="primary" busy={save.isPending} disabled={value === stored || !value} onClick={() => save.mutate()}>
+            {t('common.save')}
+          </Button>
+        </fieldset>
+      )}
     </Section>
   );
 }
@@ -169,6 +223,12 @@ function ExportCard() {
   );
 }
 
+/** A long id, shortened; the whole id is in the title for when it has to be traced. */
+function AuditId({ id }: { id: string }) {
+  const { t } = useI18n();
+  return id ? <code className="muted" title={t('audit.idTitle', { id })}>{shortId(id)}</code> : null;
+}
+
 function AuditCard() {
   const { t, locale } = useI18n();
   const id = useOrganizationId();
@@ -196,15 +256,28 @@ function AuditCard() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((event) => (
-                  <tr key={event.id}>
-                    <td>{formatDateTime(event.occurredAt, locale)}</td>
-                    <td>{event.actorType === 'system' ? t('audit.system') : names.get(event.actorId ?? '') ?? event.actorId}</td>
-                    <td><code>{event.action}</code></td>
-                    <td className="wrap"><code>{event.targetType}:{event.targetId}</code></td>
-                    <td>{event.outcome}</td>
-                  </tr>
-                ))}
+                {items.map((event) => {
+                  const action = auditActionText(event.action, t);
+                  const target = auditTargetText(event.targetType, t);
+                  const staffName = event.actorId ? names.get(event.actorId) : undefined;
+                  return (
+                    <tr key={event.id}>
+                      <td>{formatDateTime(event.occurredAt, locale)}</td>
+                      <td>
+                        {event.actorType === 'system' ? t('audit.system')
+                          : event.actorType === 'device' ? t('audit.actorDevice')
+                          : staffName ?? <>{t('audit.actorStaff')} <AuditId id={event.actorId ?? ''} /></>}
+                      </td>
+                      <td className="wrap">{action ?? <code>{event.action}</code>}</td>
+                      <td className="wrap">
+                        {target ?? <code>{event.targetType}</code>}
+                        {/* The customer is the one on this page; other objects keep a short id to tell rows apart. */}
+                        {event.targetType !== 'organization' && <> <AuditId id={event.targetId} /></>}
+                      </td>
+                      <td>{t(`audit.outcome.${event.outcome}`)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

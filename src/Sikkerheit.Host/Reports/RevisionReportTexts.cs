@@ -84,6 +84,25 @@ public static class RevisionReportTexts
         ["kind.firewall"] = ("Brannmur", "Brannmur", "Firewall"), ["kind.wifi"] = ("Trådløst", "Trådlaust", "Wireless"),
         ["kind.nas"] = ("NAS", "NAS", "NAS"), ["kind.ups"] = ("UPS", "UPS", "UPS"), ["kind.server"] = ("Server", "Tenar", "Server"),
         ["kind.vpn"] = ("VPN", "VPN", "VPN"), ["kind.other"] = ("Annet", "Anna", "Other"),
+        // Layout 2 (RevisionReportHtml.CurrentLayout): counts of check points with their unit, no percentage and no dashes.
+        ["v2.checkedLead"] = ("Sikkerheit følger med på disse kontrollene hele tiden. Tallene gjelder siste dag i perioden og telles i kontrollpunkter: én kontroll på én PC, én konto eller hele Microsoft 365-miljøet.",
+            "Sikkerheit følgjer med på desse kontrollane heile tida. Tala gjeld siste dag i perioden og blir talde i kontrollpunkt: éin kontroll på éin PC, éin konto eller heile Microsoft 365-miljøet.",
+            "Sikkerheit watches these controls all the time. The figures are for the last day of the period and are counted in check points: one check on one PC, one account or the whole Microsoft 365 tenant."),
+        ["v2.share.one"] = ("{ok} av 1 kontrollpunkt", "{ok} av 1 kontrollpunkt", "{ok} of 1 check point"),
+        ["v2.share.other"] = ("{ok} av {all} kontrollpunkter", "{ok} av {all} kontrollpunkt", "{ok} of {all} check points"),
+        ["v2.noPoints"] = ("Ingen kontrollpunkter ved periodens slutt", "Ingen kontrollpunkt ved slutten av perioden", "No check points at the end of the period"),
+        ["v2.trendUp"] = ("opp fra {ok} av {all}", "opp frå {ok} av {all}", "up from {ok} of {all}"),
+        ["v2.trendDown"] = ("ned fra {ok} av {all}", "ned frå {ok} av {all}", "down from {ok} of {all}"),
+        ["v2.trendSame"] = ("som sist ({ok} av {all})", "som sist ({ok} av {all})", "as last time ({ok} of {all})"),
+        ["v2.trendWas"] = ("forrige gang {ok} av {all}", "førre gong {ok} av {all}", "last time {ok} of {all}"),
+        ["v2.trendNotMeasured"] = ("ikke målt ved forrige revisjon", "ikkje målt ved førre revisjon", "not measured at the last revision"),
+        ["v2.trendNone"] = ("ingen tall fra forrige revisjon", "ingen tal frå førre revisjon", "no figures from the last revision"),
+        ["v2.noPrevious"] = ("Det finnes ingen tall fra en tidligere revisjon å sammenligne med.",
+            "Det finst ingen tal frå ein tidlegare revisjon å samanlikne med.", "There are no figures from an earlier revision to compare with."),
+        ["v2.informational"] = ("Til informasjon, uten vurdering: {checks}. Disse kontrollene samler fakta, men vurderes ikke som i orden eller problem, og de er ikke med i tallene over.",
+            "Til informasjon, utan vurdering: {checks}. Desse kontrollane samlar fakta, men blir ikkje vurderte som i orden eller problem, og dei er ikkje med i tala over.",
+            "For information, not assessed: {checks}. These checks collect facts but are not rated as in order or as an issue, and they are not part of the figures above."),
+        ["v2.unknown"] = ("ukjent", "ukjent", "unknown"),
     };
 
     public static IEnumerable<string> Keys => Labels.Keys;

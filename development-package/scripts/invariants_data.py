@@ -314,8 +314,8 @@ P1 = [
      'пишет ролью Storage Blob Data Contributor: запрет даёт заблокированная политика контейнера.', SECURITY_LOG,
      'infra', 'Удаление blob identity приложения.', effect('none'), 'AT-11'),
     ('Периодическое задание без организации уникально по (type, periodKey): индекс NULLS NOT DISTINCT не даёт '
-     'второй сводки Teams.', SCHEDULER, 'worker', 'Два экземпляра при переключении слотов планируют teams_digest '
-     'за одни сутки.', effect('single'), 'AT-10'),
+     'второго задания за период.', SCHEDULER, 'worker', 'Два экземпляра при переключении слотов планируют '
+     'release_catalog_check за одни сутки.', effect('single'), 'AT-10'),
     ('Задания выполняет только production-слот: в слоте staging они выключены настройкой слота, а слот '
      'останавливается после переключения.', DEPLOY, 'infra', 'Прежняя версия в staging после swap захватывает '
      'retention_purge.', effect('none'), 'AT-10'),
@@ -579,12 +579,13 @@ P1_031 = [
     ('Каждая транзакция порции recalculate_policy проверяет lease задания: после потери lease прежний владелец не '
      'пишет следующую порцию.', SCHEDULER, 'worker', 'Lease истёк между второй и третьей порцией.', effect('none'),
      'AT-10'),
-    ('Сводка Teams за период отмечается в teams_digest после принятия webhook: повтор задания с отметкой ничего не '
-     'отправляет.', SCHEDULER, 'worker', 'Задание teams_digest захвачено повторно после отправки.', effect('single'),
-     'AT-10'),
-    ('Недоверенные строки в сводке Teams передаются только элементами TextRun Adaptive Card: разметка Markdown не '
-     'обрабатывается, адреса из данных не строятся.', UNTRUSTED, 'worker',
-     'Имя организации «[x](https://example.invalid)».', effect('none'), 'AT-07'),
+    ('Новая ревизия, которая включает проверку вне ядра и его данных, не активную в предыдущей ревизии, несёт непустой '
+     'enabledReason этой проверки; проверка, активная в предыдущей ревизии, причины не требует.', POLICY, 'portal_api',
+     'Новая ревизия добавляет WIN-009 в activeCheckIds без enabledReason.', http(422, 'validation_failed'), 'AT-09'),
+    ('Применение шаблона записывает его имя в enabledReason заново включённых проверок вне ядра; встроенный Kjerne '
+     'оставляет активными ровно ядро и его данные, снимает записи серверных проверок вне ядра и не меняет настройки '
+     'остальных проверок.', POLICY, 'portal_api', 'Шаблон включает WIN-009 у клиента, где она выключена.', effect('single'),
+     'AT-09'),
     ('Каждое решение decideFindingRisk, включая withdrawn, создаёт ровно одну неизменяемую запись risk_decision со '
      'ссылкой на событие workflow_changed.', WORKFLOW, 'portal_api',
      'Смена risk_accepted на suppressed без записи прежнего основания.', effect('single'), 'AT-08'),
@@ -690,8 +691,9 @@ BLOCKS.extend([('P2', SECURITY_P2), ('P1', SECURITY_P1)])
 from invariants_assurance import P1 as ASSURANCE_P1
 BLOCKS.append(('P1', ASSURANCE_P1))
 from importlib import import_module
-for module in ('invariants_mfa_expansion', 'invariants_pilot_expansion', 'invariants_linux',
-               'invariants_portal_overview', 'invariants_report_delivery', 'invariants_monthly_report',
-               'invariants_atera_inventory', 'invariants_external_checks', 'invariants_windows_hardening', 'invariants_service',
-               'invariants_backup_upload', 'invariants_revision', 'invariants_unwanted_software', 'invariants_directory'):
+for module in ('invariants_mfa_expansion', 'invariants_pilot_expansion', 'invariants_linux', 'invariants_portal_overview',
+               'invariants_report_delivery', 'invariants_monthly_report', 'invariants_atera_inventory',
+               'invariants_external_checks', 'invariants_windows_hardening', 'invariants_service', 'invariants_backup_upload',
+               'invariants_revision', 'invariants_unwanted_software', 'invariants_directory', 'invariants_portal_fields',
+               'invariants_report_composition'):
     BLOCKS.extend(import_module(module).BLOCKS)

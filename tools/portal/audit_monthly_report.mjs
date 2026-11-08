@@ -72,7 +72,8 @@ try {
     const api = createSyntheticApi();
     const org = api.orgs[0].organization;
     const monthly = { id: '00000000-0000-4000-8000-000000000002', kind: 'monthly', periodStart: '2026-09-30T22:00:00Z',
-      periodEnd: '2026-10-31T23:00:00Z', timezone: 'Europe/Oslo', language: 'en', state: 'ready', format: 'html', failureCode: null, summary: null };
+      periodEnd: '2026-10-31T23:00:00Z', timezone: 'Europe/Oslo', language: 'en', state: 'ready', format: 'html', failureCode: null, summary: null,
+      version: 1, replacesReportId: null, replacedByReportId: null, composition: null, createdAt: '2026-11-01T06:00:00Z', createdBy: null };
     await context.addInitScript(theme => {
       localStorage.setItem('sikkerheit.language', 'en');
       localStorage.setItem('sikkerheit.theme', theme);
@@ -99,8 +100,9 @@ try {
     });
     const page = await context.newPage();
     await page.goto(`${base}/organizations/${org.id}/reports`);
-    await page.getByLabel('Report type', { exact: true }).selectOption('monthly');
     await page.getByLabel('Month', { exact: true }).waitFor();
+    // A monthly report is made in the builder; this script only needs the way there and the delivery of a ready report.
+    await page.getByRole('link', { name: 'New monthly report', exact: true }).waitFor();
     const findings = await auditPage(page);
     const name = `portal-${width}-${theme}`;
     await page.screenshot({ path: resolve(output, 'qa', name + '.png'), fullPage: true });
@@ -119,8 +121,6 @@ try {
         minWidth: getComputedStyle(e).minWidth, position: getComputedStyle(e).position })).slice(0, 15));
     if (remaining.length) issues.push({ name, errors: remaining, overflowNodes });
     result.push({ name, findings: remaining, reviewedFindings, overflowNodes });
-    await page.getByRole('button', { name: 'Create report', exact: true }).click();
-    await page.getByText(/The report for .* is queued/).waitFor();
     for (const format of ['HTML report', 'CSV table']) {
       await page.getByRole('button', { name: 'Download', exact: true }).first().click();
       const download = page.waitForEvent('download');

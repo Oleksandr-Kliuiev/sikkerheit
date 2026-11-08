@@ -13,7 +13,7 @@ using Sikkerheit.IntegrationTests.Infrastructure;
 
 namespace Sikkerheit.IntegrationTests;
 
-/// <summary>AT-09 and AT-10: export with a manifest, deletion after the due date, retention terms and the Teams digest.</summary>
+/// <summary>AT-09 and AT-10: export with a manifest, deletion after the due date and retention terms.</summary>
 public sealed class LifecycleJobTests(PostgresFixture postgres) : IAsyncLifetime
 {
     private const string Oslo = "Europe/Oslo";
@@ -207,46 +207,6 @@ public sealed class LifecycleJobTests(PostgresFixture postgres) : IAsyncLifetime
         var assessments = await _admin.GetAsync($"/api/v1/organizations/{org}/assessments", "AssessmentPage");
         Assert.All(assessments.Body.GetProperty("items").EnumerateArray().Where(a =>
             oldAssessments.Contains(a.GetProperty("id").GetGuid())), a => Assert.Equal(JsonValueKind.Null, a.GetProperty("evidence").ValueKind));
-    }
-
-    [Fact]
-    public async Task Teams_digest_lists_new_critical_issues_once_per_day_without_user_names()
-    {
-        var org = await CollectedOrganizationAsync("Fjord [klikk](https://evil.example) AS");
-        var scheduler = _factory.Services.GetRequiredService<Scheduler>();
-        await MoveToAsync(2026, 10, 8, 7, 15);
-        await scheduler.RunOnceAsync(Ct);
-        await RunJobsAsync();
-        Assert.Empty(_factory.Teams.Requests);
-
-        await MoveToAsync(2026, 10, 8, 7, 45);
-        await scheduler.RunOnceAsync(Ct);
-        await RunJobsAsync();
-        var (uri, body) = Assert.Single(_factory.Teams.Requests);
-        Assert.Equal(ApiFactory.TeamsWebhook, uri.ToString());
-        var card = JsonDocument.Parse(body).RootElement.GetProperty("attachments")[0].GetProperty("content");
-        var runs = card.GetProperty("body").EnumerateArray()
-            .Select(b => b.GetProperty("inlines")[0].GetProperty("text").GetString()!).ToList();
-        Assert.Contains("Fjord [klikk](https://evil.example) AS", runs);
-        Assert.Contains(runs, t => t.Contains("nye kritiske", StringComparison.Ordinal) && t.Contains("M365-003", StringComparison.Ordinal));
-        Assert.DoesNotContain("@fjord.example", body, StringComparison.Ordinal);
-        Assert.All(card.GetProperty("body").EnumerateArray(), b => Assert.Equal("RichTextBlock", b.GetProperty("type").GetString()));
-
-        // The same day is sent once, even when the job runs again.
-        await scheduler.RunOnceAsync(Ct);
-        var scopes = _factory.Services.GetRequiredService<DbScopes>();
-        await using (var platform = await scopes.PlatformAsync(Ct))
-        {
-            await using var requeue = new NpgsqlCommand(
-                "update job set state = 'queued', attempts = 0, next_attempt_at = @now where type = 'teams_digest'",
-                platform.Connection, platform.Transaction);
-            requeue.Parameters.AddWithValue("now", _factory.Clock.GetUtcNow().AddMinutes(-1));
-            await requeue.ExecuteNonQueryAsync(Ct);
-            await platform.CommitAsync(Ct);
-        }
-        await RunJobsAsync();
-        Assert.Single(_factory.Teams.Requests);
-        _ = org;
     }
 
     private static byte[] Read(ZipArchive zip, string path)

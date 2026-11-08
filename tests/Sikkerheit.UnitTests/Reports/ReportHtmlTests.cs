@@ -18,7 +18,7 @@ public sealed class ReportHtmlTests
         var tenant = new ReportSubject("tenant", Guid.NewGuid().ToString(), null);
         var finding = Guid.NewGuid();
         var coverage = new CoverageResult(End, 2, 10, 6, 3, 1, 0, 0, 2, 1, 0, 0.9, 6.0 / 9, 0.1, 10, 9, 0.9, []);
-        return new ReportSnapshot(ReportSnapshot.CurrentVersion, Guid.NewGuid(), Guid.NewGuid(), organization, "Europe/Oslo",
+        return new ReportSnapshot(8, Guid.NewGuid(), Guid.NewGuid(), organization, "Europe/Oslo",
             language, "2026-W41", Start, End, End.AddHours(8), [1, 2],
             new ReportConnection("active", Guid.NewGuid(), "Fjord AS", "fjord.example", false, End.AddHours(-3)),
             new ReportLastRun("partial", null, End.AddHours(-3),
@@ -58,6 +58,7 @@ public sealed class ReportHtmlTests
         Assert.Contains("alt=\"Vardahei IT\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("href=", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("://", html, StringComparison.Ordinal);
+        // A report delivered as v8 keeps its percentages.
         Assert.Matches(language == "en" ? @"90\.0%" : @"90,0(&#xA0;|\u00A0)%", html);
     }
 
@@ -98,14 +99,14 @@ public sealed class ReportHtmlTests
         Assert.All(snapshot.InformationalChecks, row => Assert.Contains(row.CheckId, html, StringComparison.Ordinal));
         Assert.Contains("Recorded &lt;b&gt;fact&lt;/b&gt;, no assessment", html, StringComparison.Ordinal);
         var informationalSection = html.Split("<section class=\"informational-checks\">")[1].Split("</section>")[0];
-        Assert.Contains(ReportTexts.Get("information.M365-004", language), informationalSection, StringComparison.Ordinal);
+        Assert.Contains(Sikkerheit.Host.Assessment.CheckNames.Name("M365-004", language), informationalSection, StringComparison.Ordinal);
         Assert.DoesNotContain("Eldre autentisering er ikke blokkert", informationalSection, StringComparison.Ordinal);
         Assert.DoesNotContain("<script>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("\u202E", html, StringComparison.Ordinal);
         Assert.DoesNotContain("class=\"card good\"", html, StringComparison.Ordinal);
         Assert.Contains("sev-critical", html, StringComparison.Ordinal); // Earlier findings remain visible.
         Assert.Empty(ReportHtml.MissingTranslations(snapshot));
-        Assert.Equal(8, ReportSnapshot.CurrentVersion);
+        Assert.Equal(9, ReportSnapshot.CurrentVersion);
         var output = Environment.GetEnvironmentVariable("SIKKERHEIT_INFORMATIONAL_REPORT_ROOT");
         if (output is not null) File.WriteAllText(Path.Combine(output, "m365-" + language + ".html"), html);
     }

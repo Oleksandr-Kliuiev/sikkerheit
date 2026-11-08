@@ -165,8 +165,8 @@ public sealed class ExternalServiceAssessmentTests(PostgresFixture postgres)
         Assert.Contains(tls.Evidence!.Value.GetProperty("limitations").EnumerateArray(), v => v.GetString() == "gost_engine_unsupported");
         var serialized = JsonSerializer.Serialize(snapshot, ApiJson.Options); var html = ReportHtml.Render(snapshot);
         Assert.Empty(ReportHtml.MissingTranslations(snapshot));
-        Assert.Contains(ReportTexts.Get("service.boundary", language), html, StringComparison.Ordinal);
-        Assert.Contains(ReportTexts.Get("service.limit.gost_engine_unsupported", language), html, StringComparison.Ordinal);
+        // The boundary of the measurement stays in the block that cannot be removed; each limitation stays in the snapshot above.
+        Assert.Contains(ReportTexts.Get("paper.limits.service", language), System.Net.WebUtility.HtmlDecode(html), StringComparison.Ordinal);
         f.Clock.Freeze(snapshot.GeneratedAt); var nextScope = Guid.NewGuid();
         await using (var db = await f.Scopes.OrganizationAsync(f.Org, Ct))
         {

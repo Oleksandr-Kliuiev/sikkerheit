@@ -11,6 +11,11 @@ export function formatDateTime(value: string | null | undefined, locale: string)
   return new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
 }
 
+/** The time of day of a moment, in the browser's time zone. */
+export function formatTime(value: number, locale: string): string {
+  return new Intl.DateTimeFormat(dateLocale(locale), { timeStyle: 'short' }).format(new Date(value));
+}
+
 export function formatDate(value: string | null | undefined, locale: string): string {
   if (!value) {
     return '—';

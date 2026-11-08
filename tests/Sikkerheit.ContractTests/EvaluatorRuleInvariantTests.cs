@@ -71,7 +71,7 @@ public sealed class EvaluatorRuleInvariantTests
     public void Inv028_missing_license_is_carried_into_an_informational_result()
     {
         Outcome(Unavailable("M365-007", "license_missing"), null, "license_missing");
-        Outcome(Unavailable("M365-004", "license_missing"), null, "license_missing");
+        Outcome(Unavailable("M365-004", "license_missing", Policy(p => p["checks"]!["M365-004"]!["assessmentMode"] = "informational")), null, "license_missing");
         Outcome(Unavailable("M365-007", "license_missing", Assessed("M365-007")), "unknown", "license_missing");
     }
 
@@ -246,7 +246,8 @@ public sealed class EvaluatorRuleInvariantTests
     [Invariant("INV-048")]
     public void Inv048_informational_result_keeps_no_reason_of_the_rule()
     {
-        var outcome = Run("M365-004", """{"securityDefaults":"disabled","conditionalAccess":"license_missing","legacyBlockPolicies":[]}""");
+        var informational = Policy(p => p["checks"]!["M365-004"]!["assessmentMode"] = "informational");
+        var outcome = Run("M365-004", """{"securityDefaults":"disabled","conditionalAccess":"license_missing","legacyBlockPolicies":[]}""", informational);
         Outcome(outcome, null);
         Assert.Equal("m365-004.unknown.no_conditional_access", outcome.Explanation);
     }

@@ -15,6 +15,7 @@ from contract_service import CHECKS as SERVICE_CHECKS, IDS as SERVICE_IDS
 from contract_windows_hardening import CHECKS as HARDENING_CHECKS, IDS as HARDENING_IDS
 from contract_unwanted_software import CHECKS as UNWANTED_CHECKS
 from contract_directory import CHECKS as DIRECTORY_CHECKS, IDS as DIRECTORY_IDS
+from contract_core import CORE_AREAS, CORE_CONTROLS, CORE_CHECK_IDS, CORE_PREREQUISITES, DATA_PREREQUISITES, ENABLED_REASON_MAX
 CLOUD_IDS = CLOUD_IDS + APP_IDS
 
 # checkId, name, phase, defaultAssessmentMode, source, subjectType
@@ -22,7 +23,7 @@ CHECKS = [
     ('M365-001', 'mfa_registration', 'P1', 'assessed', 'graph', 'user'),
     ('M365-002', 'admin_mfa_registration', 'P1', 'assessed', 'graph', 'user'),
     ('M365-003', 'mfa_enforcement', 'P1', 'assessed', 'graph', 'tenant'),
-    ('M365-004', 'legacy_auth_blocking', 'P1', 'informational', 'graph', 'tenant'),
+    ('M365-004', 'legacy_auth_blocking', 'P1', 'assessed', 'graph', 'tenant'),
     ('M365-005', 'global_admin_count', 'P1', 'assessed', 'graph', 'tenant'),
     ('M365-006', 'user_app_consent', 'P1', 'assessed', 'graph', 'tenant'),
     ('M365-007', 'inactive_accounts', 'P1', 'informational', 'graph', 'user'),
@@ -30,12 +31,12 @@ CHECKS = [
     *APP_CHECKS,
     ('WIN-001', 'disk_space', 'P2', 'assessed', 'agent', 'volume'),
     ('WIN-002', 'bitlocker_protection', 'P2', 'assessed', 'agent', 'volume'),
-    ('WIN-003', 'antivirus_state', 'P2', 'informational', 'agent', 'device'),
+    ('WIN-003', 'antivirus_state', 'P2', 'assessed', 'agent', 'device'),
     ('WIN-004', 'defender_signature_age', 'P2', 'assessed', 'agent', 'device'),
     ('WIN-005', 'firewall_profiles', 'P2', 'assessed', 'agent', 'device'),
     ('WIN-006', 'windows_update_health', 'P2', 'informational', 'agent', 'device'),
     ('WIN-007', 'reboot_pending', 'P2', 'assessed', 'agent', 'device'),
-    ('WIN-008', 'local_admin_membership', 'P2', 'informational', 'agent', 'device'),
+    ('WIN-008', 'local_admin_membership', 'P2', 'assessed', 'agent', 'device'),
     ('WIN-009', 'secure_boot', 'P2', 'assessed', 'agent', 'device'),
     ('WIN-010', 'entra_device_join', 'P2', 'informational', 'agent', 'device'),
     ('WIN-011', 'os_inventory', 'P2', 'informational', 'agent', 'device'),
@@ -75,7 +76,12 @@ VOLUME_IDS = [c[0] for c in CHECKS if c[5] == 'volume' and c[4] == 'agent']
 GRAPH_SUBJECTS = {c[0]: c[5] for c in CHECKS if c[4] == 'graph'}
 ALWAYS_INFORMATIONAL = ['WIN-011', 'WIN-015', 'SYS-001', 'MAC-006', 'MAC-007', 'MAC-008', 'MAC-010'] + LINUX_INFORMATIONAL
 EXTENDED_WINDOWS_IDS = ['WIN-012', 'WIN-013', 'WIN-014'] + SECURITY_WINDOWS_IDS + ['WIN-024'] + HARDENING_IDS
-OPTIONAL_CHECK_IDS = EXTENDED_WINDOWS_IDS + CLOUD_IDS + ORG_IDS + DIRECTORY_IDS + ['MAC-009', 'MAC-010'] + LINUX_IDS + DOMAIN_IDS + SERVICE_IDS
+OPTIONAL_CHECK_IDS = EXTENDED_WINDOWS_IDS + CLOUD_IDS + ORG_IDS + DIRECTORY_IDS + ['SYS-010', 'MAC-009', 'MAC-010'] + LINUX_IDS + DOMAIN_IDS + SERVICE_IDS
+assert sorted(CORE_CHECK_IDS + DATA_PREREQUISITES) == sorted(set(CORE_CHECK_IDS + DATA_PREREQUISITES)) and set(CORE_CHECK_IDS + DATA_PREREQUISITES) <= set(CHECK_IDS)
+# The first policy of a client: the core and the data it needs, in activeCheckIds where the check is selectable there.
+# SYS-* are never in activeCheckIds: a server check is on while it has an entry in checks, so those outside the core have none.
+CORE_ACTIVE_IDS = [cid for cid in CHECK_IDS if cid in CORE_CHECK_IDS + CORE_PREREQUISITES and not cid.startswith('SYS-')]
+OFF_BY_DEFAULT_SERVER_IDS = [cid for cid in CHECK_IDS if cid.startswith('SYS-') and cid not in CORE_CHECK_IDS]
 
 # Application permissions of the multi-tenant Graph app (04 «Права Graph»): read-only, the first consent of P1.
 # AuditLog.Read.All (sign_in_activity, M365-007) is deferred: it comes only with a new rule version and re-consent.
@@ -238,12 +244,14 @@ ADMIN_ROLES = ['Admin']
 LANGUAGES = ['nb', 'nn', 'en']
 ACCEPT_LANGUAGE_MAX = 35
 # Portal GET operations whose every read writes audit_event.
-AUDIT_READS = ['downloadOrganizationExport', 'listAuditEvents', 'downloadReport', 'printReport']
+AUDIT_READS = ['downloadOrganizationExport', 'listAuditEvents', 'downloadReport', 'printReport', 'getReportPreview']
 # Portal operations outside /organizations/{organizationId}: reads across organizations or staff data.
 CROSS_ORG_OPERATIONS = ['listOrganizations', 'createOrganization', 'listFindingsAcrossOrganizations', 'listStaff',
                         'listPolicyTemplates', 'createPolicyTemplate', 'getPolicyTemplate', 'listPolicyTemplateRevisions',
                         'createPolicyTemplateRevision', 'previewPolicyTemplate', 'getCurrentStaff', 'listWindowsReleases', 'importWindowsReleases', 'verifyWindowsReleaseMonth', 'createPatchBranchAttestation', 'revokePatchBranchAttestation', 'listPatchBranchAttestations',
-                        'getFindingWeeklySummary', 'listReportsAcrossOrganizations', 'listPendingRegistrations']
+                        'getFindingWeeklySummary', 'listReportsAcrossOrganizations', 'listPendingRegistrations',
+                        'listReportBlocks', 'listReportTemplates', 'createReportTemplate', 'getReportTemplate',
+                        'updateReportTemplate']
 # Actions of changeOrganizationLifecycle (OrganizationLifecycleChange.action and audit details).
 LIFECYCLE_ACTIONS = ['disable', 'enable', 'schedule_deletion', 'cancel_deletion']
 # Deletion order of retention_purge (04 «Сроки хранения», 05); keys of RetentionPurgeAuditDetails.deleted.
@@ -257,12 +265,12 @@ AUDIT_DETAILS = {'policy.template_apply': 'PolicyTemplateApplicationAuditDetails
                  'retention.purge_summary': 'RetentionPurgeAuditDetails'}
 # Operations accepting Accept-Language and answering with Content-Language.
 LOCALIZED_OPERATIONS = ['listAssessments', 'listFindings', 'listFindingsAcrossOrganizations', 'getFinding',
-                        'patchFinding', 'decideFindingRisk']
+                        'patchFinding', 'decideFindingRisk', 'listReportTemplates', 'getReportTemplate']
 # Portal GET operations that answer 422 validation_failed for a query value outside the contract.
-QUERY_VALIDATED_OPERATIONS = ['getFindingWeeklySummary', 'listReportsAcrossOrganizations', 'downloadReport',
+QUERY_VALIDATED_OPERATIONS = ['getFindingWeeklySummary', 'listReportsAcrossOrganizations', 'downloadReport', 'listReportTemplates',
                               'listExternalAssets', 'listExternalProfiles', 'listExternalScopes', 'listExternalRuns']
 # Portal GET operations that may answer 409 (resource not ready).
-DOWNLOAD_OPERATIONS = ['downloadReport', 'printReport', 'downloadOrganizationExport']
+DOWNLOAD_OPERATIONS = ['downloadReport', 'printReport', 'downloadOrganizationExport', 'getReportPreview']
 # Restrictive security actions written to the append-only security log before commit (04, 06).
 # organization.cancel_deletion is permissive, but it is logged too: replay must not execute a cancelled deletion.
 SECURITY_LOG_ACTIONS = ['device.revoke', 'enrollment_key.revoke', 'backup_upload_key.revoke', 'organization.disable',
@@ -283,3 +291,31 @@ FIX_ATTRIBUTIONS = ['technician', 'automatic', 'unattributed']
 REPORT_GRID = {'mfa_required': ['M365-003'], 'user_mfa': ['M365-001'], 'admin_mfa': ['M365-002'], 'disk_encryption': ['WIN-002', 'MAC-002', 'LIN-002'], 'firewall': ['WIN-005', 'MAC-003'], 'antimalware_signatures': ['WIN-004'], 'os_updates': ['SYS-003'], 'os_supported': ['SYS-002']}
 REPORT_GRID['domain_dns'] = DOMAIN_IDS
 REPORT_GRID['external_service'] = SERVICE_IDS
+
+# Report composition: blocks of each report kind in catalog order. The half-year revision keeps its fixed layout (05 «Состав отчёта»).
+REPORT_BLOCKS = {
+    'weekly': ['guide', 'wsummary', 'wnew', 'wfixed', 'wopen', 'wunknown', 'wdecisions', 'limits'],
+    'monthly': ['guide', 'glance', 'asks', 'comment', 'trend', 'done', 'open', 'held', 'coverage', 'daily', 'evidence',
+                'limits', 'appendix'],
+}
+REPORT_BLOCK_IDS = sorted({block for blocks in REPORT_BLOCKS.values() for block in blocks})
+# Blocks that are always part of the report of their kind; «asks» is locked only while it has items.
+REPORT_ALWAYS_BLOCKS = {'weekly': ['wsummary', 'wunknown', 'limits'], 'monthly': ['glance', 'limits']}
+REPORT_ASKS_BLOCK = 'asks'
+# The last blocks of a report, in this order: the technical appendix always comes after «limits».
+REPORT_TAIL_BLOCKS = ['limits', 'appendix']
+REPORT_BLOCK_OPTIONS = {'trend': {'weeks': ['12', '8']}, 'done': {'groups': ['all', 'tech']},
+                        'open': {'which': ['all', 'critical']}, 'appendix': {'size': ['full', 'short']}}
+REPORT_DEFAULT_BLOCKS = {
+    'weekly': ['guide', 'wsummary', 'wnew', 'wfixed', 'wopen', 'wunknown', 'wdecisions', 'limits'],
+    'monthly': ['guide', 'glance', 'asks', 'comment', 'done', 'open', 'held', 'evidence', 'limits', 'appendix'],
+}
+# Built-in templates live in code: slug, stable id, kind, blocks and options.
+REPORT_BUILT_IN_TEMPLATES = [
+    ('weekly', 'ffffffff-0000-4000-8000-000000000201', 'weekly', REPORT_DEFAULT_BLOCKS['weekly'], {}),
+    ('monthly', 'ffffffff-0000-4000-8000-000000000202', 'monthly', REPORT_DEFAULT_BLOCKS['monthly'], {}),
+    ('short', 'ffffffff-0000-4000-8000-000000000203', 'monthly',
+     ['glance', 'asks', 'comment', 'done', 'open', 'limits'], {'done': {'groups': 'tech'}}),
+    ('insurance', 'ffffffff-0000-4000-8000-000000000204', 'monthly',
+     ['glance', 'held', 'daily', 'coverage', 'evidence', 'limits'], {}),
+]

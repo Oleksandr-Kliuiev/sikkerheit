@@ -204,8 +204,6 @@ public sealed class RestoreReplayTests(PostgresFixture postgres)
         Assert.False(File.Exists(Path.Combine(_files, "reports", key)));
         Assert.True(File.Exists(Path.Combine(_files, "reports", "restore-orphans", key)));
         Assert.Equal([(orgs["F"], "2026-W42")], report.WeeklyReportsMarked.Select(m => (m.OrganizationId, m.Period)));
-        Assert.Equal(20, report.DigestPeriodsMarked.Count);
-        Assert.Equal(["2026-10-22", "2026-11-10"], new[] { report.DigestPeriodsMarked[0], report.DigestPeriodsMarked[^1] });
 
         // A second run changes nothing.
         var again = await replay.RunAsync(new RestoreOptions(T, Drill: false), Ct);
@@ -225,7 +223,6 @@ public sealed class RestoreReplayTests(PostgresFixture postgres)
             .Body.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("periodStart").GetDateTimeOffset()).Order().ToList();
         Assert.Equal([new DateTimeOffset(2026, 10, 18, 22, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 10, 25, 23, 0, 0, TimeSpan.Zero),
             new DateTimeOffset(2026, 11, 1, 23, 0, 0, TimeSpan.Zero)], weeks);
-        Assert.Empty(restored.Teams.Requests);
     }
 
     [Fact]

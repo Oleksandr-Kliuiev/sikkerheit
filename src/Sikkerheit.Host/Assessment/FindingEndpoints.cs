@@ -14,11 +14,13 @@ namespace Sikkerheit.Host.Assessment;
 
 public sealed record SubjectDto(string Type, string Key, string? DisplayName, Guid? DeviceId);
 
+/// <summary>OpenedAt is the first opening; ReopenedAt the latest «reopened» event, null when the finding never reopened.</summary>
 public sealed record FindingDto(
     Guid Id, Guid OrganizationId, string CheckId, SubjectDto Subject, string TechnicalState, string WorkflowState,
     string AssessmentResult, string Freshness, string Severity, int Revision, string Title, string Recommendation,
     DateTimeOffset OpenedAt, DateTimeOffset LatestObservedAt, Guid? AssigneeId, DateTimeOffset? DueAt,
-    string? WorkflowReason, DateTimeOffset? ReviewAt, Guid? WorkflowDecidedBy, AteraFindingLink? AteraTicket = null);
+    string? WorkflowReason, DateTimeOffset? ReviewAt, Guid? WorkflowDecidedBy, AteraFindingLink? AteraTicket = null,
+    DateTimeOffset? ReopenedAt = null);
 
 public sealed record FindingEventDto(Guid Id, DateTimeOffset OccurredAt, string EventType, string Cause, Guid? AssessmentId,
     Guid? ActorId, string? FromWorkflowState, string? ToWorkflowState);
@@ -225,13 +227,17 @@ public static class FindingEndpoints
     private const string FreshExpression =
         "coalesce(f.latest_observed_at, f.opened_at) > @now - make_interval(hours => (l.windows ->> f.check_id)::int)";
 
+    // reopened_at: a correlated subquery on the index finding_event (organization_id, finding_id, occurred_at), not a column:
+    // it reads the events of the returned rows only (an expensive output column is computed after the sort and the limit).
     private const string Columns = """
         f.id, f.organization_id, f.check_id, s.type, s.key, s.display_name, s.device_id, f.technical_state, f.workflow_state,
         f.assessment_result, (coalesce(f.latest_observed_at, f.opened_at) > @now - make_interval(hours =>
             (l.windows ->> f.check_id)::int)) as fresh,
         f.severity, f.revision, f.opened_at, coalesce(f.latest_observed_at, f.opened_at) as latest_observed_at, f.assignee_id,
         f.due_at, f.workflow_reason, f.review_at, f.workflow_decided_by,
-        f.atera_ticket_url, f.atera_ticket_linked_at, f.atera_ticket_linked_by
+        f.atera_ticket_url, f.atera_ticket_linked_at, f.atera_ticket_linked_by,
+        (select max(e.occurred_at) from finding_event e where e.organization_id = f.organization_id and e.finding_id = f.id
+            and e.event_type = 'reopened') as reopened_at
         """;
 
     private static FindingDto Read(NpgsqlDataReader reader, string language)
@@ -250,7 +256,7 @@ public static class FindingEndpoints
             Time("opened_at")!.Value, Time("latest_observed_at")!.Value, Id("assignee_id"), Time("due_at"),
             Text("workflow_reason"), Time("review_at"), Id("workflow_decided_by"),
             Text("atera_ticket_url") is { } url ? new AteraFindingLink(url, Time("atera_ticket_linked_at")!.Value,
-                Id("atera_ticket_linked_by")!.Value) : null);
+                Id("atera_ticket_linked_by")!.Value) : null, Time("reopened_at"));
     }
 
     private static async Task<FindingDto> LoadAsync(DbScope scope, HttpContext http, TimeProvider clock, Guid findingId,

@@ -13,6 +13,34 @@ public sealed class AssuranceOptions
 {
     public bool Enabled { get; set; }
     public Dictionary<Guid, AssuranceCustomerOptions> Customers { get; set; } = [];
+
+    public static AssuranceOptions Read(IConfiguration section) => new()
+    {
+        Enabled = section.GetValue<bool>(nameof(Enabled)),
+        Customers = ReadGuidMap(section.GetSection(nameof(Customers)), customer =>
+        {
+            var options = customer.Get<AssuranceCustomerOptions>() ?? new();
+            options.ExcludedDeviceIds = ReadGuidMap(
+                customer.GetSection(nameof(AssuranceCustomerOptions.ExcludedDeviceIds)),
+                entry => entry.Get<AssuranceCoverageExclusion>()
+                    ?? throw new InvalidOperationException("Assurance device exclusions require a reason and expiry"));
+            return options;
+        }),
+    };
+
+    // The configuration binder skips dictionaries keyed by Guid. Parse the IDs at the configuration boundary.
+    private static Dictionary<Guid, T> ReadGuidMap<T>(IConfigurationSection section, Func<IConfigurationSection, T> read)
+    {
+        var values = new Dictionary<Guid, T>();
+        foreach (var entry in section.GetChildren())
+        {
+            if (!Guid.TryParseExact(entry.Key, "D", out var id) || id == Guid.Empty || !values.TryAdd(id, read(entry)))
+            {
+                throw new InvalidOperationException($"Assurance {section.Key} requires unique, nonempty UUID keys");
+            }
+        }
+        return values;
+    }
 }
 public sealed class AssuranceCustomerOptions
 {

@@ -1,4 +1,5 @@
-"""Overview across customers (0.3.3): weekly summary, reports of one week and the progress of a collection run."""
+"""Overview across customers (0.3.3): weekly summary, reports of one week, the progress of a collection run, the coverage
+counts of the customer list and the last reopening of a finding."""
 from contract_catalog import GRAPH_MODULES, LANGUAGES
 
 # ISO week key YYYY-Www, as report files and the portal name weeks.
@@ -31,6 +32,12 @@ def extend(schemas, obj, array, integer, number, string, enum, nullable, ref, ti
     schemas['ReportSummary'] = {
         **obj({'openCritical': count, 'openWarning': count, 'opened': count, 'verified': count,
                'coverageAt': nullable(number(0, 1)), 'compliance': nullable(number(0, 1)),
+               'freshPairs': {**nullable(count), 'description': (
+                   'Числитель coverageAt на конец периода: пары со свежим pass или fail из снимка. null — сводка записана '
+                   'до появления поля; записанная сводка не пересчитывается.')},
+               'requiredPairs': {**nullable(count), 'description': (
+                   'Знаменатель coverageAt на конец периода: все обязательные применимые пары снимка; null — как у '
+                   'freshPairs.')},
                'unavailable': {**count, 'description': 'Пары раздела «Недоступные данные» на конец периода.'},
                'lastRunState': {**nullable(enum(*RUN_RESULTS)), 'description': (
                    'Последний завершённый запуск сбора M365 до конца периода; null — запуска не было.')}}),
@@ -68,3 +75,19 @@ def extend(schemas, obj, array, integer, number, string, enum, nullable, ref, ti
         'отменённого и закрытого как зависший — модули, завершённые до этого.')
     run['allOf'] = [{'if': {'properties': {'state': {'const': 'running'}}, 'required': ['state']},
                      'else': {'properties': {'progress': {'type': 'null'}}}}]
+    # The counts behind coverageAt; required, the service always sends them.
+    schemas['OrganizationOverview']['properties'].update({
+        'freshPairs': {**count, 'description': (
+            'Числитель coverageAt: обязательные применимые пары активных субъектов со свежим pass или fail на момент '
+            'запроса; устаревший ответ, unknown и пара без данных сюда не входят. Сервис передаёт поле всегда.')},
+        'requiredPairs': {**count, 'description': (
+            'Знаменатель coverageAt: все обязательные применимые пары активных субъектов на момент запроса; 0 — пар нет, '
+            'и coverageAt равен null. Оба числа даёт та же функция, что строку отчёта о парах со свежим ответом '
+            '(05, «Отчёт и покрытие»). Сервис передаёт поле всегда.')}})
+    schemas['OrganizationOverview']['required'].extend(['freshPairs', 'requiredPairs'])
+    finding = schemas['Finding']
+    finding['properties']['reopenedAt'] = {**nullable(time), 'description': (
+        'Время последнего события reopened этой проблемы; null — повторных открытий в журнале событий нет. openedAt '
+        'повторное открытие не меняет. Последнее открытие открытой проблемы хранится всегда, у закрытой проблемы '
+        'событие старше срока хранения finding_event может быть удалено (04, «Сроки хранения»).')}
+    finding['required'].append('reopenedAt')

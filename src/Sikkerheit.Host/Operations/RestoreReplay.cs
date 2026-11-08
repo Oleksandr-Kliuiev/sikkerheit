@@ -43,7 +43,6 @@ public sealed class RestoreReport
     public List<RestorePostponedDeletion> DeletionsPostponed { get; } = [];
     public List<RestorePolicyEpoch> PolicyEpochs { get; } = [];
     public List<RestoreOrphanFile> OrphanFiles { get; } = [];
-    public List<string> DigestPeriodsMarked { get; } = [];
     public List<RestoreWeekMark> WeeklyReportsMarked { get; } = [];
     public List<RestoreWeekMark> MonthlyReportsMarked { get; } = [];
     public List<Guid> OrganizationsWithoutEnrollmentKey { get; } = [];
@@ -328,18 +327,13 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
     }
 
     /// <summary>
-    /// Step 5: digests of the days after T were sent already, and a week whose report file was found in quarantine already
-    /// reached the client; neither is repeated. Collection and retention run in their usual order.
+    /// Step 5: a week whose report file was found in quarantine already reached the client and is not repeated. Collection
+    /// and retention run in their usual order.
     /// </summary>
     private async Task MarkDonePeriodsAsync(Run run, RestoreReport report, CancellationToken ct)
     {
         var existing = (await OrganizationsAsync(ct)).Select(o => o.Id).ToHashSet();
         await using var platform = await scopes.PlatformAsync(ct);
-        foreach (var period in TeamsDigestJob.PeriodsBetween(run.Options.Since, run.Now))
-        {
-            await TeamsDigestJob.MarkSentAsync(platform, period, run.Now, ct);
-            report.DigestPeriodsMarked.Add(period);
-        }
         foreach (var file in report.OrphanFiles.Where(f => f.Container == FileContainers.Reports))
         {
             if (ReportService.TryParseFileKey(file.Key, out var organizationId, out var period) && existing.Contains(organizationId)

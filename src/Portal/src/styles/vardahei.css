@@ -1024,17 +1024,6 @@ input[type='radio'] {
   gap: 10px 16px;
 }
 
-.toggle-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.toggle {
-  min-height: 34px;
-  border-radius: 17px;
-}
-
 .saved-views {
   margin-bottom: 0;
 }
@@ -1059,6 +1048,25 @@ input[type='radio'] {
   gap: 2px;
 }
 
+/* «Lagrede visninger» and «Flere filtre» open and close: a chevron says so and turns down when open. */
+.saved-views > summary::before,
+.filters-details > summary::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  margin: 0 10px 0 2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--t-2);
+}
+
+.saved-views[open] > summary::before,
+.filters-details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
 .filters-details .filters {
   margin-top: 8px;
 }
@@ -1067,39 +1075,13 @@ input[type='radio'] {
   transition: background-color var(--t-2);
 }
 
-.queue-table tbody tr.selected > * {
-  background: var(--accent-soft);
-}
-
-.queue-table .col-select {
-  width: 44px;
-}
-
 .queue-table .row-customer {
   display: none;
-}
-
-.queue-table .due-over {
-  color: var(--bad);
-  font-weight: 650;
 }
 
 .row-leaving {
   pointer-events: none;
   animation: row-leave var(--t-4) var(--e-std) forwards;
-}
-
-.bulk-bar {
-  position: sticky;
-  bottom: 16px;
-  z-index: 5;
-  margin: 0 0 16px;
-  padding: 14px 18px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow-3);
-  animation: rise-lg var(--t-4) var(--e-in) backwards;
 }
 
 /* Finding panel: a side drawer on the native dialog */
@@ -2216,10 +2198,6 @@ input[type='radio'] {
     white-space: normal;
   }
 
-  .queue-table .due-none {
-    display: none;
-  }
-
   .dialog-drawer .facts {
     grid-template-columns: max-content minmax(0, 1fr);
     gap: 6px 16px;
@@ -2283,19 +2261,10 @@ input[type='radio'] {
     border: 0;
   }
 
-  .queue-table .col-select {
-    order: -2;
-    width: auto;
-  }
-
   .queue-table tbody th {
     order: -1;
-    flex: 1 1 calc(100% - 44px);
+    flex: 1 1 100%;
     min-width: 0;
-  }
-
-  .bulk-bar {
-    bottom: 80px;
   }
 
   .dialog-drawer {

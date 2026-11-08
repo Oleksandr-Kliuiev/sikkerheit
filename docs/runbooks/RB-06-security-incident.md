@@ -109,7 +109,6 @@ Security Owner (по умолчанию владелец), этап P1. Operatio
   az keyvault secret set --vault-name <kv> --name cursor-key --value "$(openssl rand -base64 32)"
   ```
 
-- `teams-webhook` — новый поток Workflows и новый адрес (`infra/README.md`, «После установки»);
 - организации — «Aktiver», затем «Lag samtykkelenke» и «Kontroller tilkobling» (RB-03);
 - доступ к сервису — `Jobs__Enabled=true` (RB-05, шаг 6) и `--default-action Allow` на обоих слотах (RB-05, шаг 8).
 

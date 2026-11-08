@@ -23,7 +23,7 @@ const finding = { id: '33333333-3333-4333-8333-333333333333', organizationId: or
   subject: { type: 'user', key: 'synthetic-user', displayName: 'Synthetic user', deviceId: null }, technicalState: 'open',
   workflowState: 'new', assessmentResult: 'fail', freshness: 'fresh', severity: 'critical', revision: 1,
   title: 'User without a registered MFA method', recommendation: 'Register an approved MFA method.',
-  openedAt: now, latestObservedAt: now, assigneeId: workerId, dueAt: '2026-01-01T09:00:00Z' };
+  openedAt: now, latestObservedAt: now, assigneeId: null, dueAt: null };
 const revision = { organizationId: orgId, version: 1, effectiveFrom: now, createdAt: now, createdBy: workerId, configuration: config };
 const pageOf = (items) => ({ items, nextCursor: null });
 const portableMetadata = JSON.parse(await readFile(resolve(root, 'src/Portal/src/lib/policy-template-fields.g.json'), 'utf8'));
@@ -105,8 +105,6 @@ try {
       await page.screenshot({ path: resolve(out, `${name}-${width}-${theme}.png`), fullPage: true });
     }
     await page.goto(base + '/findings');
-    await page.getByRole('button', { name: 'My tasks', exact: true }).click();
-    await page.getByRole('button', { name: 'Overdue', exact: true }).click();
     await page.getByText(finding.title, { exact: true }).waitFor();
     await capture('tasks');
     await page.goto(`${base}/organizations/${orgId}/policy`);

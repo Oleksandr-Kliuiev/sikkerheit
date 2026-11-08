@@ -3,13 +3,14 @@ using System.Text.Json.Nodes;
 using Sikkerheit.Contracts;
 using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Organizations;
+using Sikkerheit.IntegrationTests.Infrastructure;
 
 namespace Sikkerheit.ContractTests;
 
 /// <summary>Deterministic generated cases with recorded seeds, beyond individual example assertions.</summary>
 public sealed class GeneratedRulePropertiesTests
 {
-    private static readonly string Defaults = new PolicyRules(new()).DefaultConfiguration;
+    private static readonly string Defaults = TestPolicy.AllChecks;
     private static readonly DateTimeOffset Now = new(2026, 10, 23, 10, 0, 0, TimeSpan.Zero);
     private static JsonElement Json(JsonNode value) => JsonSerializer.SerializeToElement(value);
 

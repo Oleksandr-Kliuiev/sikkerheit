@@ -244,6 +244,9 @@ public sealed class IntegratedReportTests
 
     private static string Appendix(string html) => html.Split("<div class=\"technical-appendix\">", StringSplitOptions.None)[1];
 
+    /// <summary>«3 / 4» as the monthly sheets of v7 and v8 write a count.</summary>
+    private static string Of(int n, int total, string language) => $"{n} / {total}";
+
     private static string M(string key, string language)
     {
         var path = Path.Combine(RepoPaths.Root, "src/Sikkerheit.Host/Reports/Monthly/MonthlyReportTexts.json");
@@ -265,7 +268,7 @@ public sealed class IntegratedReportTests
         Assert.Contains(M("d.missing.body", language), first, StringComparison.Ordinal);
         Assert.DoesNotContain(M("decisions.none", language), first, StringComparison.Ordinal);
         Assert.Contains(M("k.pcs", language), first, StringComparison.Ordinal);
-        Assert.Contains("3 / 4", first, StringComparison.Ordinal);
+        Assert.Contains(Of(3, 4, language), first, StringComparison.Ordinal);
 
         var third = Sheet(html, 3);
         Assert.Contains(M("cov.pcsDesc", language), third, StringComparison.Ordinal);
@@ -318,7 +321,7 @@ public sealed class IntegratedReportTests
         Assert.Contains("<div class=\"cover-grid covers-2\">", third, StringComparison.Ordinal);
         Assert.DoesNotContain("<h3>" + M("cov.pcs", language) + "</h3>", third, StringComparison.Ordinal);
         var tile = third.Split("<h3>" + M("cov.m365", language) + "</h3>", StringSplitOptions.None)[1].Split("</div>", StringSplitOptions.None)[0];
-        Assert.Contains("29 / 30</p>", tile, StringComparison.Ordinal);
+        Assert.Contains(Of(29, 30, language) + "</p>", tile, StringComparison.Ordinal);
         Assert.Contains(M("cov.m365Desc", language).Replace("{month}", month, StringComparison.Ordinal)
             .Replace("{monthLabel}", month, StringComparison.Ordinal), tile, StringComparison.Ordinal);
         Assert.DoesNotContain(language == "en" ? "October" : "oktober", tile, StringComparison.Ordinal);
@@ -363,7 +366,7 @@ public sealed class IntegratedReportTests
         Assert.DoesNotContain("PC-OK", first, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(first, "class=\"decision\""));
         var third = Sheet(html, 3);
-        Assert.Contains("1 / 10", third, StringComparison.Ordinal);
+        Assert.Contains(Of(1, 10, language), third, StringComparison.Ordinal);
         Assert.Equal(6, Regex.Matches(third, "<li><svg class=\"ico unknown\"").Count);
         // The appendix keeps the whole list for the technician.
         Assert.Contains("PC-09", Appendix(html), StringComparison.Ordinal);

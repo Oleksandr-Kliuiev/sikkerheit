@@ -127,3 +127,35 @@ it('preserves an existing phishing-resistant registration requirement when apply
     expect(applyPolicyTemplate(current, preset).checks['M365-002'].parameters.phishingResistantRegistrationRequired).toBe(true);
   }
 });
+
+it('moves a customer to exactly the core and its data, keeps its settings and turns the rest off', () => {
+  const old = customer();
+  old.activeCheckIds = [...old.activeCheckIds, 'WIN-001', 'M365-007', 'LIN-002', 'LIN-010'] as PolicyConfiguration['activeCheckIds'];
+  old.checks['WIN-001'].enabledReason = 'Lite plass';
+  old.checks['SYS-009'] = structuredClone(defaults.checks['SYS-009']) as NonNullable<PolicyConfiguration['checks']['SYS-009']>;
+  old.checks['WIN-004'].parameters.warnDays = 5;
+  delete (old.checks as Partial<typeof old.checks>)['SYS-005'];
+  delete (old.checks as Partial<typeof old.checks>)['MAC-002'];
+  const result = applyPolicyTemplate(old, 'core');
+  expect([...result.activeCheckIds].sort()).toEqual([...defaults.activeCheckIds].sort());
+  expect(result.checks['SYS-009']).toBeUndefined();
+  expect(result.checks['SYS-005']).toBeDefined();
+  expect(result.checks['MAC-002']).toBeDefined();
+  expect(result.checks['WIN-001'].enabledReason).toBeUndefined();
+  expect(result.checks['WIN-004'].parameters.warnDays).toBe(5);
+  expect(result.m365).toEqual(old.m365);
+  expect(result.agent).toEqual(old.agent);
+  expect(applyPolicyTemplate(result, 'core')).toEqual(result);
+});
+
+it('gives the name of a template as the reason of what it turns on outside the core, and keeps a reason already given', () => {
+  const draft = customer();
+  draft.activeCheckIds = draft.activeCheckIds.filter((id) => id !== 'WIN-001' && id !== 'WIN-015');
+  const result = applyPolicyTemplate(draft, 'windows-baseline', 'Windows-grunnoppsett');
+  expect(result.checks['WIN-001'].enabledReason).toBe('Windows-grunnoppsett');
+  expect(result.checks['WIN-015']!.enabledReason).toBeUndefined(); // a data check
+  expect(result.checks['WIN-002'].enabledReason).toBeUndefined(); // the core
+  const again = structuredClone(result);
+  again.checks['WIN-001'].enabledReason = 'Avtalt med kunden';
+  expect(applyPolicyTemplate(again, 'windows-baseline', 'Windows-grunnoppsett').checks['WIN-001'].enabledReason).toBe('Avtalt med kunden');
+});

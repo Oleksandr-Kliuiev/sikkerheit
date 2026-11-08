@@ -25,16 +25,22 @@ const BackupsTab = lazy(() => import('./pages/organization/BackupsTab').then((mo
 const DevicesTab = lazy(() => import('./pages/organization/DevicesTab').then((module) => ({ default: module.DevicesTab })));
 const PolicyTab = lazy(() => import('./pages/organization/PolicyTab').then((module) => ({ default: module.PolicyTab })));
 const ReportsTab = lazy(() => import('./pages/organization/ReportsTab').then((module) => ({ default: module.ReportsTab })));
+const ReportBuilderPage = lazy(() => import('./pages/organization/ReportBuilder').then((module) => ({ default: module.ReportBuilderPage })));
 const SettingsTab = lazy(() => import('./pages/organization/SettingsTab').then((module) => ({ default: module.SettingsTab })));
 const CollectionQualityTab = lazy(() => import('./pages/organization/CollectionQualityTab')
   .then((module) => ({ default: module.CollectionQualityTab })));
 const StaffPage = lazy(() => import('./pages/Staff').then((module) => ({ default: module.StaffPage })));
 const PolicyTemplateLibrary = lazy(() => import('./pages/policy-templates/PolicyTemplateLibrary')
   .then((module) => ({ default: module.PolicyTemplateLibrary })));
+const ReportTemplateLibrary = lazy(() => import('./pages/report-templates/ReportTemplateLibrary')
+  .then((module) => ({ default: module.ReportTemplateLibrary })));
 const WindowsReleasesPage = lazy(() => import('./pages/WindowsReleases').then((module) => ({ default: module.WindowsReleasesPage })));
 const WeeklyReportsPage = lazy(() => import('./pages/WeeklyReports').then((module) => ({ default: module.WeeklyReportsPage })));
 const PasswordAuditTab = lazy(() => import('./pages/organization/PasswordAuditTab').then((module) => ({ default: module.PasswordAuditTab })));
 const ExternalChecksTab = lazy(() => import('./pages/organization/ExternalChecksTab').then((module) => ({ default: module.ExternalChecksTab })));
+const HelpPage = lazy(() => import('./pages/Help').then((module) => ({ default: module.HelpPage })));
+const SinceLastPage = lazy(() => import('./pages/SinceLast').then((module) => ({ default: module.SinceLastPage })));
+const ControlsPage = lazy(() => import('./pages/Controls').then((module) => ({ default: module.ControlsPage })));
 
 /** The consent return page is public; everything else needs a staff session. */
 export function Root() {
@@ -69,6 +75,7 @@ export function App() {
           <Route index element={<Navigate to="/overview" replace />} />
           <Route path="overview" element={<DashboardPage />} />
           <Route path="organizations" element={<OrganizationsPage />} />
+          <Route path="organizations/:organizationId/reports/new" element={<ReportBuilderPage />} />
           <Route path="organizations/:organizationId" element={<OrganizationLayout />}>
             <Route index element={<OverviewTab />} />
             <Route path="findings" element={<FindingsTab />} />
@@ -86,10 +93,14 @@ export function App() {
             <Route path="settings" element={<SettingsTab />} />
           </Route>
           <Route path="policy-templates" element={<PolicyTemplateLibrary />} />
+          <Route path="report-templates" element={<ReportTemplateLibrary />} />
           <Route path="findings" element={<FindingsQueuePage />} />
           <Route path="reports" element={<WeeklyReportsPage />} />
           <Route path="windows-releases" element={<WindowsReleasesPage />} />
           <Route path="staff" element={<StaffPage />} />
+          <Route path="help" element={<HelpPage />} />
+          <Route path="controls" element={<ControlsPage />} />
+          <Route path="since" element={<SinceLastPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

@@ -4,13 +4,14 @@ import { Link } from 'react-router';
 import { idempotencyKey, post } from '../../api/client';
 import { org, useConnection, useDevices, useOpenFindings, useOrganizations, usePolicyRevisions, useReports, useRuns } from '../../api/hooks';
 import type { CollectionRun, ConsentStart, Finding, OrganizationOverview, Page, TenantConnection } from '../../api/types';
-import { FindingDrawer } from '../../components/FindingDrawer';
+import { FindingDrawer, subjectText } from '../../components/FindingDrawer';
+import { Term } from '../../components/Hint';
 import { Icon, severityIcon } from '../../components/Icon';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
 import { platformName, silentDevices } from '../../lib/device-freshness';
-import { formatDate, formatDateTime, formatPercent } from '../../lib/format';
+import { formatDate, formatDateTime } from '../../lib/format';
 import { sourcesOf } from '../../lib/overview';
 import { useNow } from '../../lib/use-now';
 import { connectionTone } from '../Organizations';
@@ -77,12 +78,14 @@ function SummaryCard({ item }: { item: OrganizationOverview }) {
       actions={<Link className="inline-link" to={`${path}/findings`}>
         {t('summary.allFindings', { count: item.openCritical + item.openWarning })}</Link>}>
       <Facts items={[
-        [t('summary.problems'), t('orgs.counts', { critical: item.openCritical, warning: item.openWarning })],
-        [t('summary.coverage'), <span key="coverage">{formatPercent(item.coverageAt, locale, t('common.noData'))}
+        [<Term key="problems" word="problem">{t('summary.problems')}</Term>, t('orgs.counts', { critical: item.openCritical, warning: item.openWarning })],
+        [<Term key="coverage" word="dekning">{t('summary.coverage')}</Term>, <span key="coverage">{item.requiredPairs > 0
+          ? t('summary.coveragePairs', { fresh: item.freshPairs.toLocaleString(locale), required: item.requiredPairs.toLocaleString(locale) })
+          : t('orgs.coverageNone')}
           <span className="muted">{'\u00a0· '}{t('summary.coverageHelp')}</span></span>],
         [t('summary.sources'), sources.m365 || sources.devices ? sourceNames : t('summary.noSources')],
-        ...(checks.length > 0 ? [[t('summary.checks'), <Link key="checks" className="inline-link" to={`${path}/policy`}>
-          {checks.map((row) => `${row.label}\u00a0${row.count}`).join('\u00a0· ')}</Link>]] as [string, ReactNode][] : []),
+        ...(checks.length > 0 ? [[<Term key="checks" word="kontroll">{t('summary.checks')}</Term>, <Link key="checks" className="inline-link" to={`${path}/policy`}>
+          {checks.map((row) => `${row.label}\u00a0${row.count}`).join('\u00a0· ')}</Link>]] as [ReactNode, ReactNode][] : []),
       ]} />
       <ErrorMessage error={open.error} onRetry={() => void open.refetch()} />
       {open.data && top.length === 0 && <p className="muted">{t('summary.noOpen')}</p>}
@@ -98,7 +101,8 @@ function SummaryCard({ item }: { item: OrganizationOverview }) {
                   <button type="button" className="link-button summary-item-title" onClick={() => setSelected(finding)}>
                     <span className="visually-hidden">{t(`severity.${finding.severity}`)}: </span>{finding.title}
                   </button>
-                  <span className="muted">{finding.subject.displayName ?? finding.subject.key}
+                  {/* Never the tenant id: a tenant-wide finding reads «Hele tenanten», as in the queue and the drawer. */}
+                  <span className="muted">{subjectText(finding, t)}
                     {'\u00a0· '}{t('overview.opened', { time: formatDateTime(finding.openedAt, locale) })}</span>
                 </span>
               </li>

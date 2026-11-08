@@ -24,8 +24,13 @@ describe('verified close', () => {
     const events = [event('opened', 'source_change', '2026-10-22T02:10:00Z'), event('resolved', 'source_change', '2026-10-23T08:32:00Z')];
     expect(verificationOutcome({ technicalState: 'resolved' }, events)).toEqual({ kind: 'verified', at: '2026-10-23T08:32:00Z' });
     const byPolicy = [...events, event('reopened', 'source_change', '2026-10-24T02:00:00Z'), event('resolved', 'policy_change', '2026-10-25T09:00:00Z')];
-    expect(verificationOutcome({ technicalState: 'resolved' }, byPolicy)).toEqual({ kind: 'closed', at: '2026-10-25T09:00:00Z', cause: 'policy_change' });
-    expect(verificationOutcome({ technicalState: 'resolved' }, [])).toEqual({ kind: 'closed', at: null, cause: null });
+    expect(verificationOutcome({ technicalState: 'resolved' }, byPolicy)).toEqual({ kind: 'closed', at: '2026-10-25T09:00:00Z', eventType: 'resolved', cause: 'policy_change' });
+    expect(verificationOutcome({ technicalState: 'resolved' }, [])).toEqual({ kind: 'closed', at: null, eventType: null, cause: null });
+    // Verified once, then reopened and closed because the PC was revoked: not verified any more.
+    const retired = [...events, event('reopened', 'source_change', '2026-10-24T02:00:00Z'), event('subject_retired', 'manual_action', '2026-10-26T10:00:00Z')];
+    expect(verificationOutcome({ technicalState: 'resolved' }, retired)).toEqual({ kind: 'closed', at: '2026-10-26T10:00:00Z', eventType: 'subject_retired', cause: 'manual_action' });
+    const turnedOff = [event('opened', 'source_change', '2026-10-22T02:10:00Z'), event('policy_changed', 'policy_change', '2026-10-27T10:00:00Z')];
+    expect(verificationOutcome({ technicalState: 'resolved' }, turnedOff)).toMatchObject({ kind: 'closed', eventType: 'policy_changed' });
   });
 
   it('treats completed, partial and failed runs as finished', () => {

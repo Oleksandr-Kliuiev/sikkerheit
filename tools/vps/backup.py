@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -44,12 +45,12 @@ class Operations:
         self.restic_environment = {**self.environment, 'RESTIC_PASSWORD_FILE': str(password),
                                    'RESTIC_REPOSITORY': self.repository, 'RESTIC_CACHE_DIR': str(self.root / 'backups/cache')}
         if self.pilot_guard_enabled and load_repository_credentials:
-            from pilot_common import B2_BUCKET, PREFIX, private_json, timestamp
+            from pilot_common import B2_BUCKET, PREFIX, credential_usable, private_json
             key = private_json(self.root / 'backup-credentials/b2-writer.json')
             expected = 's3:https://s3.eu-central-003.backblazeb2.com/' + B2_BUCKET + '/' + PREFIX.rstrip('/')
             if (self.repository != expected or key.get('bucket') != B2_BUCKET or key.get('prefix') != PREFIX
                     or key.get('endpoint') != 'https://s3.eu-central-003.backblazeb2.com'
-                    or timestamp(key['expiresAt']) <= datetime.now(timezone.utc)):
+                    or not credential_usable(key, datetime.now(timezone.utc))):
                 raise ValueError('Pilot backup target or credential expiry mismatch')
             self.restic_environment = {k: v for k, v in self.restic_environment.items() if not k.startswith('AWS_')}
             self.restic_environment.update(AWS_ACCESS_KEY_ID=key['keyId'], AWS_SECRET_ACCESS_KEY=key['applicationKey'],
@@ -64,6 +65,12 @@ class Operations:
             temporary.write_text(json.dumps(report, indent=2) + '\n')
             os.chmod(temporary, 0o600)
             temporary.replace(path)
+
+    def permanent_operation(self):
+        if not self.pilot_guard_enabled:
+            return False
+        from pilot_common import is_permanent, private_json
+        return is_permanent(private_json(self.root / 'backup-credentials/pilot-plan.json'))
 
     def check_pilot_payload(self, stage):
         if not self.pilot_guard_enabled:
@@ -108,9 +115,11 @@ class Operations:
             stage = None
             phase = 'repository_validation'
             succeeded = False
+            permanent = False
             try:
                 phase = 'pilot_guard'
                 self.pilot_guard()
+                permanent = self.permanent_operation()
                 phase = 'repository_validation'
                 self.status(state='snapshotting', phase=phase)
                 self.restic('cat', 'config')  # Check authentication before causing downtime.
@@ -139,6 +148,12 @@ class Operations:
                 manifest(stage, {'restoreSince': since, 'project': self.project, 'databaseMajor': 17,
                                  'replayRequired': True})
                 self.check_pilot_payload(stage)
+                if permanent and running:
+                    # The consistent copy is complete; the upload and the integrity read need no downtime. If this start
+                    # fails, the attempt in finally repeats it and the outcome is recorded there.
+                    phase = 'resume_service'
+                    run(['docker', 'start', running_container])
+                    running = False
                 phase = 'encrypted_snapshot'
                 result = self.restic('backup', '--stdin-from-command', '--stdin-filename', 'sikkerheit.tar',
                                      '--tag', 'sikkerheit-vps', '--host', self.project, '--json', '--',
@@ -146,7 +161,7 @@ class Operations:
                 summaries = [json.loads(line) for line in result.stdout.splitlines()]
                 snapshot = next(s['snapshot_id'] for s in summaries if s.get('message_type') == 'summary')
                 phase = 'repository_integrity_check'
-                self.restic('check', '--read-data')
+                self.restic('check', *integrity_arguments(permanent, datetime.now(timezone.utc)))
                 self.status(state='verified', snapshotId=snapshot, restoreSince=since, replayRequired=True)
                 succeeded = True
                 return snapshot
@@ -192,6 +207,28 @@ class Operations:
             return metadata
 
 
+def integrity_arguments(permanent, now):
+    """Permanent plans read one seventh of the packs per day, every pack weekly: a daily full read of a repository
+    above 1 GB would exhaust the B2 free download cap. Window plans keep the daily full read."""
+    if not permanent:
+        return ('--read-data',)
+    return ('--read-data-subset=' + str(now.date().toordinal() % 7 + 1) + '/7',)
+
+
+def terminated(signum, frame):
+    # systemd's TimeoutStartSec sends SIGTERM; raising lets finally restart the app instead of leaving it stopped.
+    raise ValueError('backup_terminated_by_signal_' + str(signum))
+
+
+def report_heartbeat(root, ok, reason=None):
+    """Tell healthchecks.io how the backup went; optional, and the pilot tools may be absent on another install."""
+    try:
+        from pilot_common import heartbeat
+    except ImportError:
+        return
+    heartbeat(root, 'backup', ok, reason)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', required=True, type=Path)
@@ -211,7 +248,14 @@ def main():
     os.umask(0o077)
     operations = Operations(args.root, args.project, args.restic)
     if args.operation == 'backup':
-        print(json.dumps({'snapshotId': operations.backup(), 'verified': True}))
+        signal.signal(signal.SIGTERM, terminated)
+        try:
+            snapshot = operations.backup()
+        except Exception as error:
+            report_heartbeat(args.root, False, str(error) if isinstance(error, ValueError) else type(error).__name__)
+            raise
+        report_heartbeat(args.root, True)
+        print(json.dumps({'snapshotId': snapshot, 'verified': True}))
     elif args.operation == 'restore':
         operations.restore(args.snapshot, args.target)
         print(json.dumps({'payloadVerified': True, 'replayRequired': True, 'serviceStartAllowed': False}))

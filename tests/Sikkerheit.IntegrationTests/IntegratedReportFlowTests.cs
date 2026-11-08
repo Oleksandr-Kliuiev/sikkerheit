@@ -34,6 +34,11 @@ public sealed class IntegratedReportFlowTests(PostgresFixture postgres)
     private static string Between(string html, string from, string to) =>
         html.Split(from, StringSplitOptions.None)[1].Split(to, StringSplitOptions.None)[0];
 
+    private static string Block(string html, string id) => WebUtility.HtmlDecode(Between(html, $"data-block=\"{id}\">", "</section>"));
+
+    /// <summary>What the customer reads: everything before the optional technical appendix.</summary>
+    private static string ClientPages(string html) => html.Split("<section class=\"block appendix\"", StringSplitOptions.None)[0];
+
     private static JsonObject MacBatch(FakeAgent agent)
     {
         using var stream = typeof(IntegratedReportFlowTests).Assembly.GetManifestResourceStream("MacReportExample.json")!;
@@ -117,17 +122,18 @@ public sealed class IntegratedReportFlowTests(PostgresFixture postgres)
             .Select(n => devices[n].State));
         Assert.True(devices["KONTOR-MAC2"].LastDataAt < DateTimeOffset.Parse("2026-10-15T00:00:00Z"));
         Assert.Equal(72, week.Monitoring.DeviceFreshnessHours);
-        Assert.DoesNotContain("<h2>Microsoft 365</h2>", weekHtml, StringComparison.Ordinal);
-        Assert.Contains("<h2>Windows</h2>", weekHtml, StringComparison.Ordinal);
-        Assert.Contains("<h2>macOS</h2>", weekHtml, StringComparison.Ordinal);
         Assert.DoesNotContain(ReportTexts.Get("runs", "nb"), weekHtml, StringComparison.Ordinal);
         Assert.DoesNotContain(ReportTexts.Get("runsM365", "nb"), weekHtml, StringComparison.Ordinal);
-        var sources = Plain(Between(weekHtml, "<section class=\"sources\"", "</section>"));
-        Assert.Contains("4 (Windows 2, macOS 2)", sources, StringComparison.Ordinal);
-        Assert.Contains("3 av 4", sources, StringComparison.Ordinal);
-        Assert.Contains("KONTOR-MAC2 (macOS): siste data 14.10.2026", sources, StringComparison.Ordinal);
-        Assert.Contains("Ikke en del av overvåkingen: Microsoft 365.", sources, StringComparison.Ordinal);
-        Assert.DoesNotMatch(@"(?:M365|WIN|MAC|SYS|LIN)-\d{3}", Plain(weekHtml.Split("<div class=\"technical-details\">")[0]));
+        // Layout 9: one line per source the client has, the silent Mac named among the unknowns, and Microsoft 365 said to be outside.
+        var unknown = Plain(Block(weekHtml, "wunknown"));
+        Assert.DoesNotContain("Microsoft 365", unknown, StringComparison.Ordinal);
+        Assert.Contains("3 av 4 PC-er sendte data siste 3 døgn. KONTOR-MAC2 mangler.", unknown, StringComparison.Ordinal);
+        Assert.Contains("KONTOR-MAC2", unknown.Split("mangler.", StringSplitOptions.None)[1], StringComparison.Ordinal);
+        Assert.Contains("Ingen data siden 14. okt. 2026", unknown, StringComparison.Ordinal);
+        var limits = Block(weekHtml, "limits");
+        Assert.DoesNotContain("Microsoft 365", Between(limits, "Vi følger med på", "</ul>"), StringComparison.Ordinal);
+        Assert.Contains("PC-er med agenten (4)", Between(limits, "Vi følger med på", "</ul>"), StringComparison.Ordinal);
+        Assert.Contains("Microsoft 365", Between(limits, "Utenfor avtalen", "</ul>"), StringComparison.Ordinal);
 
         // The rest keep reporting to the end of the month.
         foreach (var day in new[] { 28, 31 })
@@ -143,19 +149,17 @@ public sealed class IntegratedReportFlowTests(PostgresFixture postgres)
         // Seventeen days without contact: dormant, and a question for the client on page 1.
         Assert.Equal("dormant", month.Monitoring!.Devices.Single(d => d.Name == "KONTOR-MAC2").State);
         Assert.Equal(3, month.Monitoring.Devices.Count(d => d.Fresh));
-        var sheets = monthHtml.Split("<main class=\"report\">")[1].Split("</main>")[0];
-        var first = Plain(sheets.Split("<article class=\"sheet\"")[1]);
-        Assert.Contains("KONTOR-MAC2 har ikke sendt data siden 14 okt. 2026", first, StringComparison.Ordinal);
-        Assert.DoesNotContain("Vi trenger ingen svar fra dere denne måneden.", first, StringComparison.Ordinal);
-        Assert.Contains("PC-er med ferske data3 / 4", first, StringComparison.Ordinal);
-        var third = sheets.Split("<article class=\"sheet\"")[3];
-        Assert.DoesNotContain("<h3>Microsoft 365</h3>", third, StringComparison.Ordinal);
-        Assert.Contains("<span>Microsoft 365</span>", third, StringComparison.Ordinal);
-        Assert.Contains("Windows 2 · macOS 2", Plain(third), StringComparison.Ordinal);
-        var appendix = monthHtml.Split("<div class=\"technical-appendix\">")[1];
-        Assert.DoesNotContain("class=\"executive\"", appendix, StringComparison.Ordinal);
-        Assert.Single(Regex.Matches(appendix, "<dt>Periode</dt>"));
-        Assert.Contains("PC-er ved periodens slutt", appendix, StringComparison.Ordinal);
+        var first = Plain(Block(monthHtml, "glance"));
+        Assert.Contains("KONTOR-MAC2", first, StringComparison.Ordinal);
+        Assert.Contains("14. okt.", first, StringComparison.Ordinal);
+        Assert.Contains("3 av 4", first, StringComparison.Ordinal); // Counts in words, not «3 / 4».
+        Assert.Contains("<div class=\"figures figures-4\">", monthHtml, StringComparison.Ordinal);
+        Assert.Contains("KONTOR-MAC2", Plain(Block(monthHtml, "asks")), StringComparison.Ordinal);
+        var monthLimits = Block(monthHtml, "limits");
+        Assert.Contains("PC-er med agenten (4)", Between(monthLimits, "Vi følger med på", "</ul>"), StringComparison.Ordinal);
+        Assert.DoesNotContain("Microsoft 365", Between(monthLimits, "Vi følger med på", "</ul>"), StringComparison.Ordinal);
+        Assert.Contains("Microsoft 365", Between(monthLimits, "Utenfor avtalen", "</ul>"), StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?:M365|WIN|MAC|SYS|LIN)-\d{3}", Plain(ClientPages(monthHtml)));
         Assert.Empty(host.Factory.Graph.Requests);
     }
 
@@ -201,30 +205,28 @@ public sealed class IntegratedReportFlowTests(PostgresFixture postgres)
         var (week, weekHtml) = await ReportAsync(admin, Jobs, scopes, org, "weekly", "2026-10-18T22:00:00Z", "2026-10-25T23:00:00Z");
         Sample("weekly-m365-only-nb", weekHtml);
         Assert.Empty(week.Monitoring!.Devices);
-        Assert.Contains("<h2>Microsoft 365</h2>", weekHtml, StringComparison.Ordinal);
-        Assert.DoesNotContain("<h2>Windows</h2>", weekHtml, StringComparison.Ordinal);
-        Assert.DoesNotContain("<h2>macOS</h2>", weekHtml, StringComparison.Ordinal);
         Assert.DoesNotContain(ReportTexts.Get("windowsNone", "nb"), weekHtml, StringComparison.Ordinal);
         Assert.DoesNotContain(ReportTexts.Get("devices.title", "nb"), weekHtml, StringComparison.Ordinal);
-        var sources = Plain(Between(weekHtml, "<section class=\"sources\"", "</section>"));
-        Assert.Contains("Microsoft 365Ferske data", sources, StringComparison.Ordinal);
-        Assert.Contains("Brukerkontoer kontrollert5", sources, StringComparison.Ordinal);
-        Assert.Contains("Med administratorrolle2", sources, StringComparison.Ordinal);
-        Assert.Contains("Ikke en del av overvåkingen: PC-er (Windows og Mac).", sources, StringComparison.Ordinal);
-        Assert.Contains(ReportTexts.Get("runsM365", "nb"), weekHtml, StringComparison.Ordinal);
+        Assert.Equal(5, week.Coverage.Rows.Count(r => r is { CheckId: "M365-001", ActiveAtEnd: true }));
+        Assert.Equal(2, week.Coverage.Rows.Count(r => r is { CheckId: "M365-002", ActiveAtEnd: true }));
+        var unknown = Plain(Block(weekHtml, "wunknown"));
+        Assert.Contains("Microsoft 365Hentet 3 ganger denne uken", unknown, StringComparison.Ordinal);
+        Assert.DoesNotContain("PC-er", unknown, StringComparison.Ordinal);
+        var limits = Block(weekHtml, "limits");
+        Assert.DoesNotContain("PC-er", Between(limits, "Vi følger med på", "</ul>"), StringComparison.Ordinal);
+        Assert.Contains("PC-er (Windows og Mac)", Between(limits, "Utenfor avtalen", "</ul>"), StringComparison.Ordinal);
 
         await CollectAt(10, 30, 20);
         factory.Clock.SetLocal(Oslo, 2026, 11, 2, 8);
         admin = await StaffClient.SignInAsync(factory, "Admin");
         var (_, monthHtml) = await ReportAsync(admin, Jobs, scopes, org, "monthly", "2026-09-30T22:00:00Z", "2026-10-31T23:00:00Z");
         Sample("monthly-m365-only-nb", monthHtml);
-        var sheets = monthHtml.Split("<main class=\"report\">")[1].Split("</main>")[0];
-        Assert.Contains("<div class=\"kpis kpis-3\">", sheets, StringComparison.Ordinal);
-        Assert.DoesNotContain("PC-er med ferske data", sheets, StringComparison.Ordinal);
-        var third = sheets.Split("<article class=\"sheet\"")[3];
-        Assert.Contains("dager med innsamling i oktober", third, StringComparison.Ordinal);
-        Assert.Contains("<span>PC-er (Windows og Mac)</span>", third, StringComparison.Ordinal);
-        Assert.DoesNotContain("<h3>PC-er</h3>", third, StringComparison.Ordinal);
-        Assert.DoesNotContain("alice@", Plain(sheets), StringComparison.OrdinalIgnoreCase);
+        var clientPages = ClientPages(monthHtml);
+        Assert.Contains("<div class=\"figures figures-3\">", clientPages, StringComparison.Ordinal);
+        Assert.DoesNotContain(ReportTexts.Get("paper.m.fig.pcs", "nb"), clientPages, StringComparison.Ordinal);
+        var monthLimits = Block(monthHtml, "limits");
+        Assert.DoesNotContain("PC-er", Between(monthLimits, "Vi følger med på", "</ul>"), StringComparison.Ordinal);
+        Assert.Contains("PC-er (Windows og Mac)", Between(monthLimits, "Utenfor avtalen", "</ul>"), StringComparison.Ordinal);
+        Assert.DoesNotContain("alice@", Plain(clientPages), StringComparison.OrdinalIgnoreCase);
     }
 }

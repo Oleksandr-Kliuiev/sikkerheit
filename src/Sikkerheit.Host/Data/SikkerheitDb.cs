@@ -89,6 +89,7 @@ public sealed class SikkerheitDb(DbContextOptions<SikkerheitDb> options) : DbCon
             e.HasKey(x => new { x.OrganizationId, x.Id });
             e.Property(x => x.Snapshot).HasColumnType("jsonb");
             e.Property(x => x.Summary).HasColumnType("jsonb");
+            e.Property(x => x.Composition).HasColumnType("jsonb");
         });
         model.Entity<OrganizationExport>(e =>
         {

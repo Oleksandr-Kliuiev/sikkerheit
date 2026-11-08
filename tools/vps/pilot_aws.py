@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 
-from pilot_common import ROOT, WORK, ACCOUNT, AWS_BUCKET, plan, private_json, private_write, timestamp
+from pilot_common import ROOT, WORK, ACCOUNT, AWS_BUCKET, is_permanent, plan, private_json, private_write, timestamp
 import aws_temporary_access as owner
 
 OUT = WORK / 'aws'
@@ -42,6 +42,11 @@ def document(name, value):
 
 def free_plan():
     value = aws('freetier', 'get-account-plan-state')
+    if is_permanent(plan()):
+        # A permanent plan accepts FREE or PAID; only the account identity is checked here.
+        if value.get('accountId') != ACCOUNT:
+            raise ValueError('aws_account_mismatch')
+        return value
     if (value.get('accountId') != ACCOUNT or value.get('accountPlanType') != 'FREE'
             or value.get('accountPlanStatus') != 'ACTIVE'
             or value.get('accountPlanRemainingCredits', {}).get('unit') != 'USD'
@@ -53,16 +58,22 @@ def free_plan():
 
 def policy(kind):
     value = plan()
-    cutoff = value['endsAt'] if kind == 'writer' else value['recoveryUntil']
     name = 'runtime-policy.json' if kind == 'writer' else 'restore-policy.json'
     result = json.loads((ROOT / 'infra/vps/s3' / name).read_text().replace('BUCKET_NAME', AWS_BUCKET))
+    plan_read = {'Effect': 'Allow', 'Action': 'freetier:GetAccountPlanState', 'Resource': '*'}
+    outside = {'Effect': 'Deny', 'Action': 's3:*', 'NotResource': ['arn:aws:s3:::' + AWS_BUCKET, 'arn:aws:s3:::' + AWS_BUCKET + '/*']}
+    if is_permanent(value):
+        # Same least-privilege scope and the same outside-bucket deny, without any date.
+        result['Statement'].extend([plan_read, outside])
+        return result
+    cutoff = value['endsAt'] if kind == 'writer' else value['recoveryUntil']
     for statement in result['Statement']:
         if statement['Effect'] == 'Allow':
             statement['Condition'] = {'DateLessThan': {'aws:CurrentTime': cutoff}}
+    plan_read['Condition'] = {'DateLessThan': {'aws:CurrentTime': cutoff}}
     result['Statement'].extend([
-        {'Effect': 'Allow', 'Action': 'freetier:GetAccountPlanState', 'Resource': '*',
-         'Condition': {'DateLessThan': {'aws:CurrentTime': cutoff}}},
-        {'Effect': 'Deny', 'Action': 's3:*', 'NotResource': ['arn:aws:s3:::' + AWS_BUCKET, 'arn:aws:s3:::' + AWS_BUCKET + '/*']},
+        plan_read,
+        outside,
         {'Effect': 'Deny', 'Action': '*', 'Resource': '*',
          'Condition': {'DateGreaterThanEquals': {'aws:CurrentTime': cutoff}}},
     ])
@@ -154,7 +165,9 @@ def identity_setup(kind):
 
 def apply():
     owner.check_owner()
-    plan()
+    if is_permanent(plan()):
+        # This one-shot setup writes dated policies; permanent policies come from pilot_permanent.py.
+        raise ValueError('initial_setup_refused_on_permanent_plan')
     OUT.mkdir(mode=0o700, exist_ok=True)
     document('free-plan-before.json', free_plan())
     bucket_setup()

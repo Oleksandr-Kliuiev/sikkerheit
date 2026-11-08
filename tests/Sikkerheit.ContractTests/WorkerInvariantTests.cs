@@ -203,10 +203,8 @@ public sealed class WorkerInvariantTests(PostgresFixture postgres) : IAsyncLifet
         await _host.MoveToAsync(2026, 10, 8, 7, 45);
         var first = _host.Factory.Services.GetRequiredService<Scheduler>();
         await Task.WhenAll(first.RunOnceAsync(Ct), SecondInstance().RunOnceAsync(Ct));
-        await EnqueueAsync("teams_digest", null, "2026-10-08");
-        Assert.Equal(["2026-10-08"], (await JobsAsync("teams_digest")).Select(j => j.PeriodKey));
-        await _host.RunJobsAsync();
-        Assert.Single(_host.Factory.Teams.Requests);
+        await EnqueueAsync("release_catalog_check", null, "2026-10-08");
+        Assert.Equal(["2026-10-08"], (await JobsAsync("release_catalog_check")).Select(j => j.PeriodKey));
     }
 
     /// <summary>An organization connected to a tenant without Security Defaults: M365-003 opens a critical finding.</summary>
@@ -333,59 +331,6 @@ public sealed class WorkerInvariantTests(PostgresFixture postgres) : IAsyncLifet
         Assert.True(subjects > 1, "the recalculation must need several batches");
         Assert.Equal(1, recalculated);
         Assert.NotEqual("succeeded", Assert.Single(await JobsAsync(host, "recalculate_policy")).State);
-    }
-
-    [Fact]
-    [Invariant("INV-186")]
-    public async Task Inv186_a_repeated_digest_job_with_the_sent_mark_sends_nothing()
-    {
-        await CriticalOrganizationAsync(_host);
-        await _host.MoveToAsync(2026, 10, 8, 7, 45);
-        await _host.Factory.Services.GetRequiredService<Scheduler>().RunOnceAsync(Ct);
-        await _host.RunJobsAsync();
-        Assert.Single(_host.Factory.Teams.Requests);
-
-        // The job is captured again after the webhook accepted the digest.
-        await RequeueAsync(_host, "teams_digest");
-        await _host.RunJobsAsync();
-        Assert.Single(_host.Factory.Teams.Requests);
-    }
-
-    [Fact]
-    [Invariant("INV-186")]
-    public async Task Inv186_without_an_accepting_webhook_the_period_is_not_marked()
-    {
-        await using var host = await ContractHost.StartAsync(postgres, f => f.Settings["Teams:WebhookUrl"] = "");
-        await host.MoveToAsync(2026, 10, 7, 10);
-        await CriticalOrganizationAsync(host);
-        await host.MoveToAsync(2026, 10, 8, 7, 45);
-        await host.Factory.Services.GetRequiredService<Scheduler>().RunOnceAsync(Ct);
-        await host.RunJobsAsync();
-        Assert.Empty(host.Factory.Teams.Requests);
-        await using var platform = await host.Scopes.PlatformAsync(Ct);
-        await using var marks = new NpgsqlCommand("select count(*) from teams_digest", platform.Connection, platform.Transaction);
-        Assert.Equal(0L, await marks.ExecuteScalarAsync(Ct));
-    }
-
-    [Fact]
-    [Invariant("INV-187")]
-    public async Task Inv187_untrusted_names_reach_teams_only_as_text_runs()
-    {
-        const string name = "Fjord [klikk her](https://evil.example) **AS**";
-        await CriticalOrganizationAsync(_host, name);
-        await _host.MoveToAsync(2026, 10, 8, 7, 45);
-        await _host.Factory.Services.GetRequiredService<Scheduler>().RunOnceAsync(Ct);
-        await _host.RunJobsAsync();
-        var (_, body) = Assert.Single(_host.Factory.Teams.Requests);
-        var card = JsonDocument.Parse(body).RootElement.GetProperty("attachments")[0].GetProperty("content");
-        var blocks = card.GetProperty("body").EnumerateArray().ToList();
-        Assert.All(blocks, b => Assert.Equal("RichTextBlock", b.GetProperty("type").GetString()));
-        Assert.All(blocks, b => Assert.All(b.GetProperty("inlines").EnumerateArray(), i => Assert.Equal("TextRun", i.GetProperty("type").GetString())));
-        Assert.Contains(blocks, b => b.GetProperty("inlines")[0].GetProperty("text").GetString() == name);
-        // The only address in the card is the portal's own; none is built from the data.
-        var urls = card.TryGetProperty("actions", out var actions)
-            ? actions.EnumerateArray().Select(a => a.GetProperty("url").GetString()).ToList() : [];
-        Assert.All(urls, u => Assert.StartsWith("https://portal.test/", u, StringComparison.Ordinal));
     }
 
     [Fact]

@@ -135,6 +135,7 @@ internal static class NativeReportTexts
         ["fact.uac"] = ("UAC aktivert", "UAC aktivert", "UAC enabled"),
         ["fact.passwordLength"] = ("Minste passordlengde", "Minste passordlengd", "Minimum password length"),
         ["fact.lockout"] = ("Grense for kontolåsing", "Grense for kontolåsing", "Account lockout threshold"),
+        ["fact.auditCategories"] = ("Underkategorier for sikkerhetslogging", "Underkategoriar for tryggleikslogging", "Audit subcategories"),
         ["fact.auditCount"] = ("Revisjonskategorier", "Revisjonskategoriar", "Audit subcategories"),
         ["fact.auditSuccess"] = ("Med logging av suksess", "Med logging av suksess", "With success auditing"),
         ["fact.auditFailure"] = ("Med logging av feil", "Med logging av feil", "With failure auditing"),

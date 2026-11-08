@@ -8,7 +8,7 @@ using Sikkerheit.IntegrationTests.Infrastructure;
 namespace Sikkerheit.ContractTests;
 
 /// <summary>One continuous technician journey through the real API, database, queue, rules, report and export.
-/// Graph, Entra, Teams and Blob are local stand-ins; this never closes SP-01/SP-02 or pilot acceptance.</summary>
+/// Graph, Entra and Blob are local stand-ins; this never closes SP-01/SP-02 or pilot acceptance.</summary>
 public sealed class OfflinePilotRehearsalTests(PostgresFixture postgres)
 {
     [Fact]

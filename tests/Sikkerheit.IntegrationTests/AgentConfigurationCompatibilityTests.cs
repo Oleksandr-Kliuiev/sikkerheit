@@ -90,7 +90,7 @@ public sealed class AgentConfigurationCompatibilityTests(PostgresFixture postgre
         Assert.Equal("missing_observation", required.ReasonCode); Assert.False(required.Fresh);
         Assert.True(snapshot.Coverage.Unknown >= 1);
         var download = await host.Admin.DownloadAsync(prefix+"/"+id+"/download");
-        Assert.Equal(HttpStatusCode.OK, download.Status); Assert.Contains("WIN-025", download.Text, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, download.Status); Assert.Contains("SYNTHETIC-LEGACY-012", download.Text, StringComparison.Ordinal);
         Assert.Empty(host.Factory.Graph.Requests);
 
         // Optional, explicitly scoped fixture export for the read-only frozen-DLL probe. No key, token or user data.

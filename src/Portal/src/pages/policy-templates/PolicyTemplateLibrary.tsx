@@ -55,10 +55,10 @@ export function PolicyTemplateLibrary() {
         {isAdmin && (creating || (editing && selected)) ? <TemplateEditor key={creating ? 'new' : `${selected!.id}:${selected!.revision}`}
           template={creating ? undefined : selected} onClose={() => { setCreating(false); setEditing(false); }} onSaved={(value) => void onSaved(value)} />
           : selected && <section className="card">
-            <h2>{selected.name}</h2><p className="wrap">{selected.description}</p>
+            <h2>{selected.name}</h2><p className="wrap">{selected.content.scope === 'core' ? t('templates.core.help') : selected.description}</p>
             <p>{t(`library.scope.${selected.content.scope}`)} · {t('library.version', { version: selected.revision })} · {formatDateTime(selected.createdAt, locale)}</p>
             {selected.archived && <Notice>{t('library.archivedHelp')}</Notice>}
-            {isAdmin && <div className="button-row"><Button onClick={() => { setEditing(true); setApplying(false); }}>{t('library.edit')}</Button>
+            {isAdmin && <div className="button-row">{selected.content.scope !== 'core' && <Button onClick={() => { setEditing(true); setApplying(false); }}>{t('library.edit')}</Button>}
               <Button variant="primary" disabled={selected.archived} onClick={() => setApplying(true)}>{t('library.bulkAction')}</Button></div>}
             <details className="template-history"><summary>{t('library.settings')}</summary>
               <fieldset disabled><TemplateFields configuration={mergeTemplateContent(defaults as PolicyConfiguration, selected.content)}

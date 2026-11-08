@@ -30,6 +30,7 @@ def schemas(policy, obj, array, enum, integer, ref, string, nullable, safe_text,
         checks = {cid: deepcopy(policy['properties']['checks']['properties'][cid]) for cid in ids}
         for cid, check in checks.items():
             check['properties'].pop('notApplicableEditionIds', None)
+            check['properties'].pop('enabledReason', None)
             if 'default' in check:
                 check['default'].pop('notApplicableEditionIds', None)
             parameters = check['properties']['parameters']
@@ -42,6 +43,8 @@ def schemas(policy, obj, array, enum, integer, ref, string, nullable, safe_text,
         branches.append(obj({'scope': {'const': scope}, 'activeCheckIds': array(enum(*active), len(active), unique=True),
                              'checks': obj(checks, [cid for cid in checks
                                  if (scope == 'macos' or not cid.startswith('MAC-')) and cid not in OPTIONAL_CHECK_IDS])}))
+    # Kjerne: the set comes from the catalog when the template is applied, so a stored revision never goes stale.
+    branches.append(obj({'scope': {'const': 'core'}, 'activeCheckIds': array({'type': 'string'}, 0), 'checks': obj({})}))
     content = {'oneOf': branches}
     create = {'name': safe_text(80), 'description': string(500, minimum=0, pattern=r'^[^\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069<>]*$'), 'content': ref('PolicyTemplateContent')}
     return {

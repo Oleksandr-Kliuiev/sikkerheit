@@ -4,25 +4,26 @@ import { useFindings, type FindingFilters } from '../api/hooks';
 import type { Finding } from '../api/types';
 import { useI18n } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
-import { BULK_FINDING_LIMIT, canBulkWork, findingKey } from '../lib/bulk-finding-work';
 import { focusNeighbour, neighboursOf } from '../lib/focus';
 import { formatDateTime } from '../lib/format';
 import { prefersReducedMotion, useFlip } from '../lib/motion';
 import { queueSorts, sortFindings, type QueueSort } from '../lib/queue-sort';
-import { useNow } from '../lib/use-now';
-import { BulkFindingWork } from './BulkFindingWork';
+import { FindingWork } from './FindingAteraLink';
 import { FindingDrawer, subjectText } from './FindingDrawer';
 import { FindingViews } from './FindingViews';
+import { Term } from './Hint';
 import { Icon } from './Icon';
 import { Badge, Button, ErrorMessage, Loading, SeverityBadge } from './ui';
 
 export { subjectText } from './FindingDrawer';
 
+const findingKey = (finding: Pick<Finding, 'id' | 'organizationId'>) => `${finding.organizationId}:${finding.id}`;
+
 const filterValues = {
   technicalState: ['open', 'resolved'],
   severity: ['critical', 'warning'],
   freshness: ['fresh', 'stale'],
-  workflowState: ['new', 'in_progress', 'risk_accepted', 'suppressed'],
+  workflowState: ['new', 'risk_accepted', 'suppressed'],
 } as const;
 
 const filterLabels: Record<keyof typeof filterValues, string> = {
@@ -46,14 +47,12 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
   initialFilters?: FindingFilters;
 }) {
   const { t, locale, language } = useI18n();
-  const { canWork, staff: currentStaff } = useAuth();
+  const { staff: currentStaff } = useAuth();
   const client = useQueryClient();
-  const now = useNow();
   const [filters, setFilters] = useState<FindingFilters>(initialFilters ?? { technicalState: ['open'] });
   const [selected, setSelected] = useState<Finding | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
-  const [workSelection, setWorkSelection] = useState<Map<string, Finding>>(new Map());
-  const findings = useFindings(organizationId, filters, language, currentStaff.entraUserId);
+  const findings = useFindings(organizationId, filters, language);
   const [sort, setSort] = useState<QueueSort>('severity');
   const sortLabel = useId();
   const items = useMemo(() => sortFindings(findings.data?.pages.flatMap((page) => page.items) ?? [], sort), [findings.data, sort]);
@@ -63,7 +62,6 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
   useFlip(body, items.map(findingKey).join('|'));
 
   function toggle(name: keyof typeof filterValues, value: string) {
-    setWorkSelection(new Map());
     setFilters((current) => {
       const values = new Set(current[name] ?? []);
       if (values.has(value)) {
@@ -101,12 +99,11 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
     if (leaving) focusNeighbour(neighbours.current, '.link-button', heading.current);
   }, [leaving]);
 
-  const loadedForBulk = items.filter(canBulkWork).slice(0, BULK_FINDING_LIMIT);
   const activeFilters = (Object.keys(filterValues) as (keyof typeof filterValues)[])
     .reduce((sum, name) => sum + (name === 'technicalState' && filters[name]?.length === 1 && filters[name]?.[0] === 'open' ? 0 : filters[name]?.length ?? 0), 0);
   return (
     <>
-      <FindingViews key={currentStaff.entraUserId} filters={filters} onChange={(next) => { setFilters(next); setWorkSelection(new Map()); }} />
+      <FindingViews key={currentStaff.entraUserId} filters={filters} onChange={setFilters} />
       <div className="list-tools list-tools-queue">
       <details className="filters-details">
         <summary>{t('findings.moreFilters')}{activeFilters > 0 && <span className="count-pill">{activeFilters}</span>}</summary>
@@ -146,48 +143,31 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
           <p>{t('findings.empty')}</p>
         </div>
       )}
-      {canWork && <BulkFindingWork selected={[...workSelection.values()]} organizationNames={organizationNames} onClear={() => setWorkSelection(new Map())} />}
       {items.length > 0 && (
         <div className="table-wrap queue-table">
           <table className="table">
             <thead>
               <tr>
-                {canWork && <th scope="col" className="col-select"><input type="checkbox" aria-label={t('bulk.selectLoaded')}
-                  disabled={!items.some(canBulkWork)} checked={loadedForBulk.length > 0 && loadedForBulk.every((finding) => workSelection.has(findingKey(finding)))}
-                  onChange={(event) => setWorkSelection(event.target.checked
-                    ? new Map(loadedForBulk.map((finding) => [findingKey(finding), finding])) : new Map())} /></th>}
                 <th scope="col">{t('findings.severity')}</th>
                 <th scope="col">{t('findings.check')}</th>
                 {organizationNames && <th scope="col" className="col-wide">{t('findings.organization')}</th>}
                 <th scope="col" className="col-wide">{t('findings.subject')}</th>
-                <th scope="col" className="col-wide">{t('findings.state')}</th>
-                <th scope="col">{t('findings.workflow')}</th>
+                {/* Two columns that are easy to mix up: what the data says and where the work is followed. */}
+                <th scope="col" className="col-wide"><Term word="status">{t('findings.state')}</Term></th>
+                <th scope="col"><Term word="arbeid">{t('findings.workflow')}</Term></th>
                 <th scope="col" className="col-wide">{t('findings.opened')}</th>
-                <th scope="col">{t('findings.due')}</th>
               </tr>
             </thead>
             <tbody ref={body}>
               {items.map((finding) => {
                 const key = findingKey(finding);
-                const overdue = canBulkWork(finding) && finding.dueAt !== null && Date.parse(finding.dueAt) < now;
                 return (
-                  <tr key={key} data-flip={key} className={`clickable${workSelection.has(key) ? ' selected' : ''}${leaving === key ? ' row-leaving' : ''}`}
+                  <tr key={key} data-flip={key} className={`clickable${leaving === key ? ' row-leaving' : ''}`}
                     onClick={(event) => {
                       // The title button becomes the opener, so focus comes back to this row when the drawer closes.
                       event.currentTarget.querySelector<HTMLElement>('.link-button')?.focus({ preventScroll: true });
                       open(finding, event.currentTarget);
                     }}>
-                    {canWork && <td className="col-select" onClick={(event) => event.stopPropagation()}><input type="checkbox"
-                      aria-label={t('bulk.selectFinding', { title: finding.title })} checked={workSelection.has(key)}
-                      disabled={!canBulkWork(finding) || (!workSelection.has(key) && workSelection.size >= BULK_FINDING_LIMIT)}
-                      onChange={(event) => {
-                        const checked = event.target.checked;
-                        setWorkSelection((current) => {
-                          const next = new Map(current);
-                          if (checked) next.set(key, finding); else next.delete(key);
-                          return next;
-                        });
-                      }} /></td>}
                     <td>
                       <SeverityBadge severity={finding.severity} resolved={finding.technicalState === 'resolved'} />
                     </td>
@@ -211,12 +191,8 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
                         </>
                       )}
                     </td>
-                    <td><Badge tone={finding.workflowState === 'in_progress' ? 'info' : 'neutral'}>{t(`workflow.${finding.workflowState}`)}</Badge></td>
+                    <td><FindingWork finding={finding} /></td>
                     <td className="col-wide">{formatDateTime(finding.openedAt, locale)}</td>
-                    <td className={overdue ? 'due-over' : finding.dueAt ? undefined : 'due-none'}>
-                      {formatDateTime(finding.dueAt, locale)}{' '}
-                      {overdue && <Badge tone="bad">{t('findings.overdue')}</Badge>}
-                    </td>
                   </tr>
                 );
               })}

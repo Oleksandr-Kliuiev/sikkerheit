@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { CurrentStaff, Finding } from '../api/types';
@@ -7,15 +7,16 @@ import { I18nProvider } from '../i18n/i18n';
 import { AuthProvider } from '../lib/auth';
 import { FindingsList } from './Findings';
 
-function view(role: 'Technician' | 'Reader') {
-  const findings = [1, 2].map((id) => ({ id: `finding-${id}`, organizationId: 'org-a', title: `Missing MFA ${id}`,
-    technicalState: 'open', workflowState: 'new', severity: 'critical', freshness: 'fresh', checkId: 'M365-001',
-    subject: { type: 'user', displayName: 'Synthetic user', key: 'user' }, openedAt: '2026-10-17T10:00:00Z',
-    dueAt: null, assigneeId: null } as Finding));
+const base = { organizationId: 'org-a', technicalState: 'open', workflowState: 'new', severity: 'critical', freshness: 'fresh', checkId: 'M365-001',
+  subject: { type: 'user', displayName: 'Synthetic user', key: 'user' }, openedAt: '2026-10-17T10:00:00Z', dueAt: '2020-01-01T10:00:00Z', assigneeId: 'worker' };
+const row = (id: number, patch: object = {}) => ({ ...base, id: `finding-${id}`, title: `Missing MFA ${id}`, ...patch } as unknown as Finding);
+
+function view(role: 'Technician' | 'Reader', items = [row(1), row(2)]) {
   const fetch = vi.fn(async (url: string) => {
     if (url.includes('/staff')) return Response.json({ items: [{ entraUserId: 'worker', displayName: 'Technician', active: true, roles: ['Technician'] }], nextCursor: null });
-    if (url.includes('/organizations/')) return Response.json(findings.find((finding) => url.endsWith(finding.id)), { headers: { ETag: '"7"' } });
-    return Response.json({ items: findings, nextCursor: 'unloaded-page' });
+    if (url.includes('/assessments?')) return Response.json({ items: [], nextCursor: null });
+    if (url.includes('/organizations/')) return Response.json(items.find((finding) => url.endsWith(finding.id)), { headers: { ETag: '"7"' } });
+    return Response.json({ items, nextCursor: 'unloaded-page' });
   });
   vi.stubGlobal('fetch', fetch);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -29,35 +30,66 @@ function view(role: 'Technician' | 'Reader') {
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 
-it('selects only loaded rows and never silently includes an unloaded page in bulk changes', async () => {
+it('has no bulk assignment, deadlines or personal views: the work is followed in Atera', async () => {
   const fetch = view('Technician');
   await screen.findByText('Missing MFA 1');
-  await userEvent.click(screen.getByLabelText('Select up to 50 loaded issues'));
-  expect(screen.getByText('Selected: 2 (maximum 50). Only selected issues are changed.')).toBeTruthy();
-  await screen.findByRole('option', { name: 'Technician' });
-  await userEvent.selectOptions(screen.getByLabelText('Assignee'), 'worker');
-  await userEvent.click(screen.getByRole('button', { name: 'Review selected changes' }));
-  expect(await screen.findByRole('heading', { name: 'Review bulk changes' })).toBeTruthy();
-  expect(fetch.mock.calls.some(([url]) => url.includes('unloaded-page'))).toBe(false);
+  // A row with a date in the past and an assignee still has neither deadline nor owner on screen.
+  expect(screen.queryByRole('columnheader', { name: /Due|Deadline/ })).toBeNull();
+  expect(screen.queryByRole('checkbox', { name: /Select/ })).toBeNull();
+  expect(document.querySelector('tbody input')).toBeNull();
+  for (const name of ['My tasks', 'Overdue', 'Work in progress', 'Due', 'Deadline']) expect(screen.queryByRole('button', { name })).toBeNull();
+  expect(screen.queryByText('Overdue')).toBeNull();
+  expect(screen.getByRole('group', { name: 'Preset views' })).toBeTruthy();
+  expect(within(screen.getByRole('group', { name: 'Preset views' })).getAllByRole('button').map((button) => button.textContent))
+    .toEqual(['All open issues', 'New critical issues']);
+  expect(fetch.mock.calls.some(([url]) => url.includes('assignedTo') || url.includes('overdue'))).toBe(false);
+  await userEvent.click(screen.getByText('More filters'));
+  expect(screen.queryByRole('checkbox', { name: 'In progress' })).toBeNull();
+  expect(screen.getByRole('checkbox', { name: 'Risk accepted' })).toBeTruthy();
 });
 
-it('does not offer bulk mutations to readers', async () => {
+it('sorts by severity or by newest only', async () => {
   view('Reader');
   await screen.findByText('Missing MFA 1');
-  expect(screen.queryByLabelText('Select up to 50 loaded issues')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Review selected changes' })).toBeNull();
+  expect(within(screen.getByRole('group', { name: 'Sort' })).getAllByRole('button').map((button) => button.textContent)).toEqual(['Severity', 'Newest']);
 });
 
-it('combines My tasks and Overdue as server filters and resets cursor pagination when changing views', async () => {
+it('shows in «Work» the ticket, the decision or the existing word, and a click on the ticket stays in Atera', async () => {
+  view('Reader', [
+    row(1, { ateraTicket: { url: 'https://app.atera.com/new/ticket/48213', linkedAt: '2026-10-20T10:00:00Z', linkedBy: 'worker' } }),
+    row(2, { workflowState: 'risk_accepted' }),
+    row(3, { workflowState: 'suppressed' }),
+    row(4),
+  ]);
+  await screen.findByText('Missing MFA 1');
+  const work = (title: string) => screen.getByText(title).closest('tr')!.textContent;
+  expect(work('Missing MFA 1')).toContain('Atera ticket #48213');
+  expect(work('Missing MFA 2')).toContain('Risk accepted');
+  expect(work('Missing MFA 3')).toContain('Suppressed');
+  expect(work('Missing MFA 4')).toMatch(/No ticket/);
+  const link = screen.getByRole('link', { name: 'Open Atera ticket #48213 in Atera (new tab)' });
+  await userEvent.click(link);
+  expect(document.querySelector('dialog[open]')).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Missing MFA 1' })).toBeNull();
+});
+
+it('opens a view saved with «My tasks» and «Overdue» without those filters', async () => {
+  localStorage.setItem('sikkerheit.finding-views.v1.worker', JSON.stringify([{ name: 'Old view', filters: { technicalState: ['open'], assignedTo: 'me', overdue: 'true', severity: ['warning'] } }]));
   const fetch = view('Technician');
   await screen.findByText('Missing MFA 1');
-  await userEvent.click(screen.getByRole('button', { name: 'My tasks' }));
+  await userEvent.click(screen.getByText('Saved views'));
+  await userEvent.click(screen.getByRole('button', { name: 'Old view' }));
   await screen.findByText('Missing MFA 1');
-  await userEvent.click(screen.getByRole('button', { name: 'Overdue' }));
+  const asked = fetch.mock.calls.map(([url]) => url);
+  expect(asked.some((url) => url.includes('severity=warning'))).toBe(true);
+  expect(asked.some((url) => url.includes('assignedTo') || url.includes('overdue'))).toBe(false);
+});
+
+it('resets cursor pagination when changing views', async () => {
+  const fetch = view('Technician');
   await screen.findByText('Missing MFA 1');
-  expect(fetch.mock.calls.some(([url]) => url.includes('assignedTo=me') && url.includes('overdue=true') && !url.includes('cursor='))).toBe(true);
-  expect(screen.getByRole('button', { name: 'My tasks' }).getAttribute('aria-pressed')).toBe('true');
-  await userEvent.click(screen.getByRole('button', { name: 'My tasks' }));
-  expect(screen.getByRole('button', { name: 'My tasks' }).getAttribute('aria-pressed')).toBe('false');
-  expect(screen.getByRole('button', { name: 'Overdue' }).getAttribute('aria-pressed')).toBe('true');
+  await userEvent.click(screen.getByRole('button', { name: 'New critical issues' }));
+  await screen.findByText('Missing MFA 1');
+  expect(fetch.mock.calls.some(([url]) => url.includes('severity=critical') && url.includes('workflowState=new') && !url.includes('cursor='))).toBe(true);
+  expect(screen.getByRole('button', { name: 'New critical issues' }).getAttribute('aria-pressed')).toBe('true');
 });

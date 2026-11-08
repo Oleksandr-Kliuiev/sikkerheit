@@ -27,12 +27,22 @@ public sealed partial class MonthlyReportHtml
         _zone = TimeZoneInfo.FindSystemTimeZoneById(snapshot.Timezone);
     }
 
+    /// <summary>A text of the monthly table for the v9 renderer; missing means the report fails with translation_missing.</summary>
+    internal static string Text(string language, string key) => Copy.TryGetValue(language, out var texts) && texts.TryGetValue(key, out var text)
+        ? text : throw new MonthlyReportTranslationException(language, key);
+
+    /// <summary>«BitLocker slått på»: a verified fix in the customer's words, or the name of the check when it has no wording of its own.</summary>
+    internal static string FixedTitle(string checkId, string language) => Copy[language].TryGetValue("fix." + checkId, out var title)
+        ? title : CheckNames.Name(checkId, language);
+
     public static bool HasLanguage(string language) => Copy.TryGetValue(language, out var texts)
         && Copy.Values.SelectMany(v => v.Keys).All(texts.ContainsKey);
     public static string Render(ReportSnapshot snapshot) => new MonthlyReportHtml(snapshot).Build();
 
     /// <summary>v7: the sheets follow the sources the client has (see ReportHtml); older snapshots keep their bytes.</summary>
     private bool Integrated => _s.SnapshotVersion >= 7;
+    private string Title(string checkId) => ReportNames.Finding(checkId, _s.Language, _s.SnapshotVersion);
+    private string Recommendation(string checkId) => ReportNames.Recommendation(checkId, _s.Language, _s.SnapshotVersion);
 
     /// <summary>The PCs at month end, or null when the snapshot does not know them (before v7).</summary>
     private IReadOnlyList<ReportDevice>? Pcs => Integrated ? _s.Monitoring?.Devices : null;
@@ -153,7 +163,7 @@ public sealed partial class MonthlyReportHtml
         _html.Append("</div>");
         Section(T("decisions.title"), () =>
         {
-            var decisions = _s.OpenAtEnd.Where(o => o.CheckId is "SYS-002" or "SYS-001"
+            var decisions = _s.OpenAtEnd.Where(o => (o.CheckId is "SYS-002" or "SYS-001")
                 && o.WorkflowState is "new" or "in_progress").ToArray();
             // A PC silent for more than a week needs the client: switch it on or tell us it is gone.
             var silent = Integrated ? ReportMonitoringData.NeedAnswer(_s) : [];
@@ -163,9 +173,9 @@ public sealed partial class MonthlyReportHtml
             {
                 _html.Append("<li class=\"decision\">").Append(Icon(group.Key == "SYS-002" ? "critical" : "warning"))
                     .Append("<div class=\"decision-body\"><h3>")
-                    .Append(E(Texts.Title(group.Key, _s.Language))).Append(" (").Append(group.Count()).Append(")</h3><p>")
+                    .Append(E(Title(group.Key))).Append(" (").Append(group.Count()).Append(")</h3><p>")
                     .Append(E(string.Join(", ", group.Take(3).Select(o => Subject(o.Subject))))).Append("</p><p class=\"rec\">")
-                    .Append(E(Texts.Recommendation(group.Key, _s.Language))).Append("</p>");
+                    .Append(E(Recommendation(group.Key))).Append("</p>");
                 if (group.Key == "SYS-002") Note(T("d.win10.note"));
                 _html.Append("</div></li>");
             }
@@ -233,7 +243,7 @@ public sealed partial class MonthlyReportHtml
             _html.Append("<ul class=\"fixes one\">");
             foreach (var group in groups.Take(5))
             {
-                _html.Append("<li>").Append(Icon(group.Key.Severity)).Append("<span class=\"fix-title\">").Append(E(Texts.Title(group.Key.CheckId, _s.Language)))
+                _html.Append("<li>").Append(Icon(group.Key.Severity)).Append("<span class=\"fix-title\">").Append(E(Title(group.Key.CheckId)))
                     .Append(" (").Append(group.Count()).Append(")</span><span class=\"fix-meta fix-detail\">")
                     .Append(E(ReportTexts.Get("workflow." + group.Key.WorkflowState, _s.Language))).Append("</span>");
                 var work = _m.Work.Where(w => group.Any(o => o.FindingId == w.FindingId)).ToArray();
@@ -266,7 +276,7 @@ public sealed partial class MonthlyReportHtml
     }
 
     private string Fixed(string check) => Copy[_s.Language].TryGetValue("fix." + check, out var title)
-        ? title : Texts.Title(check, _s.Language) + ": " + T("fixed.suffix");
+        ? title : Title(check) + ": " + T("fixed.suffix");
 
     private void Coverage()
     {

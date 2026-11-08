@@ -80,6 +80,11 @@ describe('portal strings', () => {
     ];
     const conflict = (schemas.Device!.properties!.identityConflict as unknown as { properties: Record<string, { enum: string[] }> }).properties;
     expected.push(...conflict.kind!.enum.map((v) => `conflictKind.${v}`));
+    const blocks = values('ReportBlockInfo', 'id');
+    expected.push(...blocks.flatMap((id) => [`reportBlock.${id}.name`, `reportBlock.${id}.desc`]));
+    expected.push(...['glance', 'asks', 'wsummary', 'wunknown', 'limits'].map((id) => `reportBlock.${id}.lock`));
+    const options = (schemas.ReportCompositionBlock!.properties!.options as unknown as { properties: Record<string, { enum: string[] }> }).properties;
+    expected.push(...Object.entries(options).flatMap(([option, { enum: list }]) => list.map((value) => `reportBlock.option.${option}.${value}`)));
     expect(expected.filter((key) => !(key in dictionaries.nb))).toEqual([]);
   });
 

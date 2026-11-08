@@ -46,7 +46,7 @@ public static class PolicyTemplateApplications
                 var current = (await Policies.CurrentAsync(scope, ct))!;
                 using var document = JsonDocument.Parse(current.Configuration);
                 var before = document.RootElement.Clone();
-                var after = PolicyTemplateContent.Merge(schemas, before, template.Content);
+                var after = PolicyTemplateContent.Merge(schemas, before, template.Content, template.Name);
                 var unchanged = PolicyTemplateContent.Hash(before) == PolicyTemplateContent.Hash(after);
                 var token = unchanged ? null : tokens.Create(TokenOperation, org, Filter(templateId, template.Revision, actor),
                     [current.Version.ToString(CultureInfo.InvariantCulture), PolicyTemplateContent.Hash(after),
@@ -86,7 +86,7 @@ public static class PolicyTemplateApplications
         var current = (await Policies.CurrentAsync(scope, ct))!;
         PolicyTemplateStore.RequireVersion($"\"{viewedVersion}\"", current.Version);
         using var document = JsonDocument.Parse(current.Configuration);
-        var after = PolicyTemplateContent.Merge(schemas, document.RootElement, template.Content);
+        var after = PolicyTemplateContent.Merge(schemas, document.RootElement, template.Content, template.Name);
         if (PolicyTemplateContent.Hash(after) != position[1]) throw new ApiProblemException(ProblemCodes.RevisionMismatch);
         var now = clock.GetUtcNow();
         var revision = await PolicyWriting.CreateAsync(scope, organization, http.Request.Headers.IfMatch.ToString(),

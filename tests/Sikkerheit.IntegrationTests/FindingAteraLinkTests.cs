@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Sikkerheit.Contracts;
+using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Data;
 using Sikkerheit.IntegrationTests.Infrastructure;
 
@@ -57,6 +58,30 @@ public sealed class FindingAteraLinkTests(PostgresFixture postgres)
         await using var audit = new NpgsqlCommand("select count(*) from audit_event where action='finding.atera_link_change'",
             scope.Connection, scope.Transaction);
         Assert.Equal(2L, await audit.ExecuteScalarAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_saved_link_is_recorded_work_for_the_report_and_a_removed_one_is_not()
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        var admin = await StaffClient.SignInAsync(factory, "Admin");
+        var (org, id) = await Seed(factory, admin);
+        var path = $"/api/v1/organizations/{org}/findings/{id}";
+        async Task<IReadOnlyList<DateTimeOffset>> Signals(DateTimeOffset end)
+        {
+            await using var scope = await factory.Services.GetRequiredService<DbScopes>().OrganizationAsync(org, Ct);
+            return (await MonthlyFindingReads.ReadAsync(scope, org, end, Ct)).Single(work => work.FindingId == id).Signals;
+        }
+        var before = await admin.GetAsync(path, "Finding");
+        var now = factory.Clock.GetUtcNow();
+        Assert.Empty(await Signals(now.AddHours(1)));
+        await admin.PostAsync(path + "/atera-link", new { url = Url, customerAndFindingConfirmed = true }, ifMatch: before.ETag);
+        var linked = await admin.GetAsync(path, "Finding");
+        Assert.Single(await Signals(now.AddHours(1)));
+        // A link saved after the period is no work in the period.
+        Assert.Empty(await Signals(now.AddHours(-1)));
+        await admin.PostAsync(path + "/atera-link", new { url = (string?)null, customerAndFindingConfirmed = false }, ifMatch: linked.ETag);
+        Assert.Empty(await Signals(now.AddHours(1)));
     }
 
     [Fact]

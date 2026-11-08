@@ -81,12 +81,48 @@ def render(c):
         entries = ', '.join('"' + cid + '"' for cid in ids)
         lines.append('        ["' + family + '"] = [' + entries + '],')
     lines.append('    };')
+    for name, mapping in [('ReportBlocks', c.REPORT_BLOCKS), ('ReportAlwaysBlocks', c.REPORT_ALWAYS_BLOCKS),
+                          ('ReportDefaultBlocks', c.REPORT_DEFAULT_BLOCKS)]:
+        lines += [f'    public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> {name} =',
+                  '        new Dictionary<string, IReadOnlyList<string>>', '    {']
+        for key, ids in mapping.items():
+            entries = ', '.join('"' + item + '"' for item in ids)
+            lines.append(f'        ["{key}"] = [{entries}],')
+        lines.append('    };')
+    lines.append(f'    public const string ReportAsksBlock = "{c.REPORT_ASKS_BLOCK}";')
+    lines.append(string_list('ReportTailBlocks', c.REPORT_TAIL_BLOCKS))
+    lines += ['    public static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>> ReportBlockOptions =',
+              '        new Dictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>>', '    {']
+    for block, options in c.REPORT_BLOCK_OPTIONS.items():
+        entries = ', '.join('["' + option + '"] = new[] { ' + ', '.join('"' + v + '"' for v in values) + ' }'
+                            for option, values in options.items())
+        lines.append(f'        ["{block}"] = new Dictionary<string, IReadOnlyList<string>> {{ {entries} }},')
+    lines.append('    };')
+    lines += ['    public static readonly IReadOnlyList<ReportBuiltInTemplate> ReportBuiltInTemplates =', '    [']
+    for slug, template_id, kind, blocks, options in c.REPORT_BUILT_IN_TEMPLATES:
+        ids = ', '.join('"' + block + '"' for block in blocks)
+        chosen = ', '.join('new("' + block + '", "' + option + '", "' + value + '")' for block, values in options.items()
+                           for option, value in values.items())
+        lines.append(f'        new("{slug}", "{template_id}", "{kind}", [{ids}], [{chosen}]),')
+    lines += ['    ];']
     lines.append(string_list('AuditReads', c.AUDIT_READS))
     lines.append(string_list('CrossOrganizationOperations', c.CROSS_ORG_OPERATIONS))
     lines.append(string_list('LifecycleActions', c.LIFECYCLE_ACTIONS))
     lines.append(string_list('RetentionPurgeOrder', c.RETENTION_PURGE_ORDER))
     lines.append(string_list('SecurityLogActions', c.SECURITY_LOG_ACTIONS))
     lines.append(string_list('AlwaysInformational', c.ALWAYS_INFORMATIONAL))
+    lines.append(string_list('CoreAreas', c.CORE_AREAS))
+    lines.append(string_list('CoreCheckIds', c.CORE_CHECK_IDS))
+    lines.append(string_list('CorePrerequisiteIds', c.CORE_PREREQUISITES))
+    lines.append(string_list('CoreActiveIds', c.CORE_ACTIVE_IDS))
+    lines.append(string_list('DataPrerequisiteIds', c.DATA_PREREQUISITES))
+    lines.append(string_list('OffByDefaultServerIds', c.OFF_BY_DEFAULT_SERVER_IDS))
+    lines.append(f'    public const int EnabledReasonMaxLength = {c.ENABLED_REASON_MAX};')
+    lines += ['    public static readonly IReadOnlyList<CoreControl> CoreControls =', '    [']
+    for slug, (area, ids) in c.CORE_CONTROLS.items():
+        entries = ', '.join('"' + cid + '"' for cid in ids)
+        lines.append(f'        new("{slug}", "{area}", [{entries}]),')
+    lines += ['    ];']
     lines.append(string_list('OsFamilies', c.OS_FAMILIES))
     lines.append(string_list('ReleaseKinds', c.RELEASE_KINDS))
     lines.append('')

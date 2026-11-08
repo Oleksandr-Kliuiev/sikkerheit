@@ -1,0 +1,440 @@
+/* Explanations: a dotted word opens a short text from the glossary, pages open with what they are for, and the help page. */
+.term {
+  display: inline;
+  /* A 24 px target even in small table and report labels; an inline box does not make its line taller. */
+  padding: 4px 0;
+  margin: -4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  /* A word in a table header keeps the header's capitals. */
+  text-transform: inherit;
+  vertical-align: baseline;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--muted);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.term:hover {
+  color: var(--accent-text);
+  text-decoration-color: var(--accent);
+}
+
+.term:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* A closed popover keeps the browser's display: none; only an open one is laid out. */
+.hint {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(320px, calc(100vw - 24px));
+  padding: 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink-2);
+  box-shadow: var(--shadow-3);
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.55;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+}
+
+.hint:popover-open {
+  display: grid;
+  gap: 8px;
+}
+
+.hint:not([data-placed]) {
+  visibility: hidden;
+}
+
+.hint-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hint-head strong {
+  color: var(--ink);
+  font-size: 14.5px;
+}
+
+.hint-close.icon-button {
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px -6px 0;
+}
+
+.hint-example {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.hint-example > span {
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.hint-more {
+  justify-self: start;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+@media (max-width: 759px) {
+  .hint {
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    top: auto;
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px) + 12px);
+    width: auto;
+  }
+}
+
+.page-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 24px;
+  margin: -8px 0 24px;
+  padding: 16px 20px;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.page-intro-text {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.page-intro-title {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.page-intro ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.page-intro-line {
+  display: block;
+}
+
+.page-intro-mini {
+  display: flex;
+  justify-content: flex-end;
+  margin: -16px 0 16px;
+}
+
+.page-intro-mini .link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.page-intro-mini .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.help-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-step {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.help-step strong {
+  color: var(--ink);
+}
+
+.help-step-n {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.help-faq {
+  display: grid;
+  gap: 8px;
+}
+
+.help-faq details {
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.help-faq summary {
+  padding: 10px 0;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.help-faq details p {
+  max-width: 75ch;
+  margin: 0 0 12px;
+  line-height: 1.6;
+}
+
+.glossary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.glossary-entry {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  scroll-margin: 96px;
+}
+
+.glossary-entry:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.glossary-entry:target {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.glossary dt {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.glossary dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.glossary-example {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.glossary-example > span {
+  color: var(--ink-2);
+  font-weight: 700;
+}
+
+/* «Siden sist»: four figures with the report's definitions, then what is still open. */
+.since-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+
+.since-period-label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.since-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.since-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  align-items: start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.since-block {
+  /* Title, figure, text and links share rows across the tiles, so the figures line up when a title wraps. */
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+
+.since-block-foot {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.since-block-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.since-number {
+  margin: 0;
+  color: var(--ink);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.since-text,
+.since-extra {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.since-extra {
+  color: var(--muted);
+}
+
+.since-more {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.since-customers {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.since-open .help {
+  margin-top: 0;
+}
+
+/* On a phone the two weeks share the width and their words wrap instead of running into each other. */
+@media (max-width: 599px) {
+  .since-period .segmented-control {
+    display: grid;
+    width: 100%;
+  }
+
+  .since-period .segment {
+    padding: 6px 10px;
+    line-height: 1.3;
+    white-space: normal;
+  }
+}
+
+/* «Kontrollene»: the 18 controls by area. A card says what and why; its answers open on demand. */
+.control-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-top: 12px;
+}
+
+.control-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  scroll-margin: 96px;
+  overflow-wrap: anywhere;
+}
+
+.control-card h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15.5px;
+}
+
+.control-card p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.control-card summary {
+  min-height: 24px;
+  padding: 4px 0;
+  color: var(--accent-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.control-facts {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.control-facts dt {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.control-facts dd {
+  margin: 0;
+  line-height: 1.5;
+}

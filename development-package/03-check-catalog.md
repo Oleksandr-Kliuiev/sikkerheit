@@ -10,6 +10,33 @@
 
 Колонки «Объект» и «Режим по умолчанию» в таблицах ниже совпадают с этими полями каталога.
 
+## Ядро
+
+Ядро — 18 контролей в четырёх областях. Контроль — один вопрос к клиенту; за ним стоит одна проверка каталога, а для Windows и Mac — по одной на платформу. Ядро задано в `scripts/contract_core.py`; сервер и портал получают его из каталога.
+
+| Область | Контроль | Проверки |
+| --- | --- | --- |
+| Учётные записи и вход | mfa-required | M365-003 |
+| Учётные записи и вход | mfa-users | M365-001 |
+| Учётные записи и вход | mfa-admins | M365-002 |
+| Учётные записи и вход | legacy-auth | M365-004 |
+| Учётные записи и вход | global-admins | M365-005 |
+| Учётные записи и вход | app-consent | M365-006 |
+| Компьютеры | disk-encryption | WIN-002, MAC-002 |
+| Компьютеры | antivirus | WIN-003 |
+| Компьютеры | av-updates | WIN-004 |
+| Компьютеры | firewall | WIN-005, MAC-003 |
+| Компьютеры | os-supported | SYS-002 |
+| Компьютеры | os-updates | SYS-003 |
+| Компьютеры | local-admins | WIN-008, MAC-007 |
+| Компьютеры | exploited-software | WIN-016 |
+| Резервные копии | backup | SYS-005 |
+| Резервные копии | restore-test | SYS-006 |
+| Видимость | agent-coverage | SYS-004 |
+| Видимость | fresh-data | SYS-001 |
+
+Новый клиент начинает с ядра. Вместе с ним активны проверки данных, без которых ядро нельзя оценить, и решением техника они не являются: WIN-011 (редакция для WIN-002, сборка для SYS-002 и SYS-003), WIN-015 (программы для WIN-016) и MAC-008 (обязательна при любой активной проверке macOS). Такая же проверка данных LIN-010 активна только вместе с проверкой Linux. Все остальные проверки каталога у нового клиента выключены и включаются у конкретного клиента с причиной (`05`, «Политика клиента»). Сохранённые политики клиентов при этом не меняются; перевод на ядро — встроенный шаблон Kjerne.
+
 ## Внешние сервисы TLS, SSH и HTTP
 
 TLS-*, SSH-* и WEB-* — optional P2 server controls с subjectType=service. Subject.key — стабильный UUID внешнего service asset; displayName — canonical service/host/port. Никакой tenant/device identity не создаётся. Defaults informational/freshness72h не добавляют контроль в сохранённые activeCheckIds автоматически. Policy не даёт разрешение на scan: отдельно нужен approved scope/profile. RuleEngine version1.0.6.
@@ -124,7 +151,7 @@ Informational-оценка всегда имеет `result=null`, `severity=null
 | M365-001 | Регистрация MFA пользователя: `accountEnabled`, `userType`, признак учётной записи синхронизации, `methodKinds` | user | assessed | По правилу M365-001 ниже; входные настройки не нужны | warning | `User.Read.All`, `UserAuthenticationMethod.Read.All`; без лицензии P1. Регистрация метода не доказывает обязательность MFA |
 | M365-002 | Регистрация MFA администратора: роли, способ назначения, временные активации PIM, `methodKinds` | user | assessed | По правилу M365-002 ниже; список ролей не пуст по схеме | critical; гость с ролью — warning | `RoleManagement.Read.Directory`, `GroupMember.Read.All`; активные назначения, включая временные активации PIM |
 | M365-003 | Принуждение к MFA: Security Defaults, политики CA с MFA, per-user MFA | tenant | assessed | По правилу M365-003 ниже | critical | `Policy.Read.All`; Conditional Access требует Entra ID P1; per-user MFA — только Graph beta |
-| M365-004 | Блокировка устаревшей аутентификации: Security Defaults и политики CA | tenant | informational | Инвентаризация; правило для assessed — ниже | warning | `Policy.Read.All` |
+| M365-004 | Блокировка устаревшей аутентификации: Security Defaults и политики CA | tenant | assessed | Правило M365-004 ниже | warning | `Policy.Read.All` |
 | M365-005 | Число включённых глобальных администраторов | tenant | assessed | fail вне [`minGlobalAdmins`, `maxGlobalAdmins`] (2…4) | warning | Активные назначения, прямые или через группу; отключённые учётные записи не считаются |
 | M365-006 | Согласие пользователей на приложения: `permissionGrantPolicies` | tenant | assessed | По правилу M365-006 ниже | warning | `Policy.Read.All` |
 | M365-007 | Неактивные учётные записи: последний успешный вход | user | informational | Инвентаризация; для assessed — `inactiveDays` (90) | warning | Отложена: `AuditLog.Read.All` не входит в первый consent. Требует Entra ID P1; лимит `signInActivity` — 10 запросов в минуту |
@@ -265,7 +292,7 @@ Per-user MFA читается только в Graph beta (`/beta/users/{id}/auth
 
 ### Правило M365-004
 
-Informational по умолчанию: показывает, блокирует ли tenant устаревшую аутентификацию. Блокировку дают включённые Security Defaults либо политика CA с grant control block, которая отвечает всем условиям:
+Assessed по умолчанию (входит в ядро и может открыть проблему у нового клиента): показывает, блокирует ли tenant устаревшую аутентификацию. Блокировку дают включённые Security Defaults либо политика CA с grant control block, которая отвечает всем условиям:
 
 - state `enabled`;
 - все пользователи и все приложения без исключённых приложений;
@@ -273,7 +300,7 @@ Informational по умолчанию: показывает, блокирует 
 - типы клиентов Exchange ActiveSync и «другие клиенты»;
 - без исключений вне `excludedUserIds`.
 
-Если политика переводит проверку в `assessed`:
+В режиме `assessed`:
 
 - блокировка есть — pass;
 - Conditional Access доступен, Security Defaults выключены, такой политики нет — fail warning;
@@ -404,12 +431,12 @@ Intune/MDE ограничены 2000 устройствами; превышен�
 | --- | --- | --- | --- | --- | --- | --- |
 | WIN-001 | Свободное место на томе ОС: `totalBytes`, `freeBytes` | volume | assessed | fail warning при менее 10% или 10 GiB; fail critical при менее 5% или 2 GiB | по порогу | Объект — том ОС (`volumeId`, `role=os`); эксплуатационный показатель, не доказательство защиты |
 | WIN-002 | BitLocker тома ОС: `volumeStatus`, `protectionStatus`, `encryptionPercentage` | volume | assessed | По таблице правила WIN-002 ниже: pass только при завершённом шифровании и включённой защите, приостановленная защита — fail (эталонный отрицательный тест). Редакции из `notApplicableEditionIds` по `editionId` WIN-011 — not_applicable | critical | Recovery password никогда не извлекается и не передаётся |
-| WIN-003 | Антивирусы: `products[]` до 10 элементов и объект `defender` | device | informational | По таблице решений WIN-003; для assessed нужен непустой `approvedProviders` или `defenderApproved=true` | critical | Сторонний продукт — только статус, который он сообщает Windows Security Center |
+| WIN-003 | Антивирусы: `products[]` до 10 элементов и объект `defender` | device | assessed | По таблице решений WIN-003; для assessed нужен непустой `approvedProviders` или `defenderApproved=true` | critical | Сторонний продукт — только статус, который он сообщает Windows Security Center |
 | WIN-004 | Давность сигнатур Defender: `signatureLastUpdatedAt` | device | assessed | fail warning старше `warnDays` (3) суток, critical — старше `criticalDays` (7); время позже `observedAt` — unknown/`evidence_time_invalid`. Применима только при `defenderApproved=true` и `amRunningMode=normal` по WIN-003 того же пакета | по порогу | Без пригодного WIN-003 — unknown/`applicability_input_missing`. Плановый сбор начинается не раньше чем через 60 минут после загрузки ОС, чтобы после отпуска Defender успел обновить сигнатуры |
 | WIN-005 | Брандмауэр: `domainEnabled`, `privateEnabled`, `publicEnabled`, `firewallProducts[]` | device | assessed | Включены все профили из `requiredProfiles` либо активен одобренный сторонний firewall (правило WIN-005 ниже) | critical | Сторонний firewall — по статусу, который он сообщает Windows Security Center |
 | WIN-006 | Служба обновлений: `lastSearchSuccessAt`, `lastInstallSuccessAt`, `wsusConfigured` | device | informational | По правилу WIN-006 ниже | warning | Уровень установленных исправлений оценивает SYS-003 |
 | WIN-007 | Требование перезагрузки: `rebootRequired`, `lastBootAt` | device | assessed | Эпизод по правилу WIN-007 длится не меньше `warnDays` (3) суток — fail warning | warning | Снятие требования внутри одного сеанса между сборами не обнаруживается |
-| WIN-008 | Прямые члены группы локальных администраторов: `members[]` до 100 — SID, класс и RID | device | informational | По правилу WIN-008 ниже | warning | Вложенные группы AD и Entra не раскрываются |
+| WIN-008 | Прямые члены группы локальных администраторов: `members[]` до 100 — SID, класс и RID | device | assessed | По правилу WIN-008 ниже | warning | Вложенные группы AD и Entra не раскрываются |
 | WIN-009 | Secure Boot: `enabled`, `platform` | device | assessed | При `secureBootRequired=true` выключенный Secure Boot или `legacy_bios` — fail | critical | Нет доступа — unknown/`permission_denied` |
 | WIN-010 | Присоединение устройства: `joinType`, `tenantId`, `entraDeviceId` | device | informational | По правилу WIN-010 ниже; для assessed нужен `expectedTenantId` | warning | Регистрация уровня пользователя (workplace join) не наблюдается |
 | WIN-011 | OS-инвентарь: `editionId`, `displayVersion` (у старых сборок — `ReleaseId`), `build`, `ubr`, `architecture` | device | informational | Всегда informational; вход SYS-002, SYS-003 и применимости WIN-002 | — | Обязательна в `activeCheckIds` |

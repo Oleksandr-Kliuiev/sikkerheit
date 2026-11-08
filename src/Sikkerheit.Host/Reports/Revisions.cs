@@ -15,7 +15,8 @@ public sealed record RevisionCreateBody(DateTimeOffset? PeriodStart, DateTimeOff
 public sealed record RevisionChecklistItemDto(string Key, string Status, string? Note);
 public sealed record RevisionDeviceDto(string Kind, string Name, string? Model, string? Version, string Action, string? Note);
 public sealed record RevisionRecommendationInputDto(Guid? Id, string Text, string Status);
-public sealed record RevisionMetricDto(string CheckId, int Pass, int Fail, int Unknown, bool Manual = false);
+/// <summary>Informational: the policy only reported the check at period end; its pairs stay unknown (INV-314), the flag says why.</summary>
+public sealed record RevisionMetricDto(string CheckId, int Pass, int Fail, int Unknown, bool Manual = false, bool Informational = false);
 public sealed record RevisionMetricInputDto(string CheckId, int Pass, int Fail, int Unknown);
 public sealed record RevisionUpdateBody(DateTimeOffset PeriodEnd, IReadOnlyList<Guid> PerformerIds, IReadOnlyList<string> Work,
     IReadOnlyList<RevisionChecklistItemDto> Checklist, IReadOnlyList<RevisionDeviceDto> Devices,
@@ -32,7 +33,13 @@ public sealed record RevisionBackupsDto(int Total, int Ok, int Failed, int Unkno
 public sealed record RevisionDirectoryDto(DateTimeOffset ObservedAt, bool Complete, int InactiveDays, int Users, int StaleUsers, int Computers,
     int StaleComputers, int Admins);
 public sealed record RevisionSummaries(RevisionBackupsDto? Backups, RevisionDirectoryDto? Directory);
-public sealed record RevisionSnapshot(RevisionDto Revision, string OrganizationName, string Language, string Timezone);
+/// <summary>
+/// What a final revision report is rendered from, stored as JSON when the revision is finalized. InformationalChecks are the metric
+/// checks the policy only reported at the end of the period; Layout is the report layout written at finalizing (1 for every
+/// snapshot stored before the field existed, so those render as they did).
+/// </summary>
+public sealed record RevisionSnapshot(RevisionDto Revision, string OrganizationName, string Language, string Timezone,
+    IReadOnlyList<string>? InformationalChecks = null, int Layout = 1);
 public sealed record RevisionSummaryDto(Guid Id, string Number, string State, DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd,
     DateTimeOffset? FinalizedAt);
 
@@ -70,16 +77,36 @@ public static class Revisions
         return new RevisionMetricDto(check, pass, fail, pairs.Count - pass - fail);
     }).Where(m => m.Pass + m.Fail + m.Unknown > 0).ToList();
 
+    /// <summary>
+    /// The metric checks the policy only reports at the end of the period: their pairs stay unknown in <see cref="Metrics"/>
+    /// (INV-314), and the report from layout 2 names them apart instead of counting them as «Ikke målt».
+    /// </summary>
+    public static IReadOnlyList<string> InformationalMetricChecks(CoverageResult coverage) => MetricChecks.Where(check =>
+        coverage.Rows.Any(r => r is { ActiveAtEnd: true, Category: "informational" } && r.CheckId == check)
+        && !coverage.Rows.Any(r => r is { ActiveAtEnd: true, Category: "required" } && r.CheckId == check)).ToList();
+
+    /// <summary>
+    /// Marks the metrics of the checks that were only informational; the counts stay as they are. A final revision has no such
+    /// list when its snapshot was stored before the list existed: then nothing is marked.
+    /// </summary>
+    private static List<RevisionMetricDto> MarkInformational(IEnumerable<RevisionMetricDto> metrics, IReadOnlyCollection<string>? checks) =>
+        metrics.Select(m => m with { Informational = checks?.Contains(m.CheckId) == true }).ToList();
+
     private sealed record Row(Guid Id, int Year, int Seq, DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, string State,
         Guid[] PerformerIds, string? Performers, string Work, string Checklist, string Devices, string? Metrics, string ManualPrevious,
-        DateTimeOffset CreatedAt, Guid CreatedBy, DateTimeOffset? FinalizedAt, Guid? FinalizedBy, int Revision, string? Summaries)
+        DateTimeOffset CreatedAt, Guid CreatedBy, DateTimeOffset? FinalizedAt, Guid? FinalizedBy, int Revision, string? Summaries,
+        string? SnapshotInformational)
     {
         public string Number => $"{Seq}-{Year}";
+
+        /// <summary>The informational metric checks stored with the snapshot of a final revision; null without that list.</summary>
+        public IReadOnlyList<string>? InformationalChecks => SnapshotInformational is { } json ? Read<List<string>?>(json) : null;
     }
 
     private const string Columns = """
         id, year, seq, period_start, period_end, state, performer_ids, performers::text, work::text, checklist::text, devices::text,
-        metrics::text, manual_previous_metrics::text, created_at, created_by, finalized_at, finalized_by, revision, summaries::text
+        metrics::text, manual_previous_metrics::text, created_at, created_by, finalized_at, finalized_by, revision, summaries::text,
+        (snapshot -> 'informationalChecks')::text
         """;
 
     private static async Task<List<Row>> RowsAsync(DbScope scope, string where, CancellationToken ct, params (string, object)[] values)
@@ -97,7 +124,7 @@ public static class Revisions
             rows.Add(new Row(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetFieldValue<DateTimeOffset>(3),
                 reader.GetFieldValue<DateTimeOffset>(4), reader.GetString(5), reader.GetFieldValue<Guid[]>(6), Text(7), reader.GetString(8),
                 reader.GetString(9), reader.GetString(10), Text(11), reader.GetString(12), reader.GetFieldValue<DateTimeOffset>(13),
-                reader.GetGuid(14), Time(15), reader.IsDBNull(16) ? null : reader.GetGuid(16), reader.GetInt32(17), Text(18)));
+                reader.GetGuid(14), Time(15), reader.IsDBNull(16) ? null : reader.GetGuid(16), reader.GetInt32(17), Text(18), Text(19)));
         }
         return rows;
     }
@@ -143,23 +170,37 @@ public static class Revisions
     private static T Read<T>(string json) => JsonSerializer.Deserialize<T>(json, ApiJson.Options)!;
     private static string Json(object value) => JsonSerializer.Serialize(value, ApiJson.Options);
 
-    private static async Task<RevisionDto> DtoAsync(DbScope scope, Row row, CancellationToken ct)
+    private static async Task<RevisionDto> DtoAsync(DbScope scope, Row row, CancellationToken ct) => (await ReadAsync(scope, row, ct)).Dto;
+
+    /// <summary>The revision and, when it was counted now (a draft), the metric checks that were only informational.</summary>
+    private static async Task<(RevisionDto Dto, IReadOnlyList<string>? Informational)> ReadAsync(DbScope scope, Row row, CancellationToken ct)
     {
         // A final revision keeps what it had; a draft counts again at the end of its period on every read.
         CoverageResult? coverage = row.Metrics is null || row.Summaries is null
             ? await Coverage.PeriodAsync(scope, scope.OrganizationId!.Value, row.PeriodStart, row.PeriodEnd, ct) : null;
-        var metrics = row.Metrics is { } stored ? Read<List<RevisionMetricDto>>(stored) : Metrics(coverage!);
+        var informational = coverage is null ? null : InformationalMetricChecks(coverage);
+        // Which metric checks were only informational: a draft by its policy at periodEnd, a final revision as its snapshot kept it.
+        var metrics = row.Metrics is { } stored ? MarkInformational(Read<List<RevisionMetricDto>>(stored), row.InformationalChecks)
+            : MarkInformational(Metrics(coverage!), informational);
         var summaries = row.Summaries is { } kept ? Read<RevisionSummaries>(kept) : await SummariesAsync(scope, row.PeriodEnd, coverage!, ct);
         var previous = await PreviousAsync(scope, row.PeriodStart, ct);
-        var previousMetrics = previous?.Metrics is { } earlier ? Read<List<RevisionMetricDto>>(earlier)
+        // Numbers a technician entered from the old workbook are never informational.
+        var previousMetrics = previous?.Metrics is { } earlier ? MarkInformational(Read<List<RevisionMetricDto>>(earlier), previous.InformationalChecks)
             : Read<List<RevisionMetricInputDto>>(row.ManualPrevious).Select(m => new RevisionMetricDto(m.CheckId, m.Pass, m.Fail, m.Unknown, true)).ToList();
+        if (coverage is not null)
+        {
+            // A check that left the policy since the last revision is not reported, not even as «not measured».
+            var (_, text) = await Policies.AtAsync(scope, scope.OrganizationId!.Value, row.PeriodEnd, ct);
+            using var policy = JsonDocument.Parse(text);
+            previousMetrics = previousMetrics.Where(m => Sikkerheit.Host.Assessment.PolicyImpact.Active(policy.RootElement, m.CheckId)).ToList();
+        }
         var performers = row.Performers is { } names ? Read<List<RevisionPerformerDto>>(names)
             : (await StaffDirectory.NamesAsync(scope, row.PerformerIds, ct)) is var found
                 ? row.PerformerIds.Select(id => new RevisionPerformerDto(id, found.GetValueOrDefault(id))).ToList() : [];
-        return new RevisionDto(row.Id, row.Number, row.State, row.PeriodStart, row.PeriodEnd, row.PerformerIds, Read<List<string>>(row.Work),
+        return (new RevisionDto(row.Id, row.Number, row.State, row.PeriodStart, row.PeriodEnd, row.PerformerIds, Read<List<string>>(row.Work),
             Read<List<RevisionChecklistItemDto>>(row.Checklist), Read<List<RevisionDeviceDto>>(row.Devices), performers,
             await RecommendationsAsync(scope, row.Id, ct), metrics, previousMetrics, previous?.Number, row.CreatedAt, row.CreatedBy,
-            row.FinalizedAt, row.FinalizedBy, row.Revision, summaries.Backups, summaries.Directory);
+            row.FinalizedAt, row.FinalizedBy, row.Revision, summaries.Backups, summaries.Directory), informational);
     }
 
     /// <summary>
@@ -336,10 +377,12 @@ public static class Revisions
         OrganizationEndpoints.RequireActive(await OrganizationEndpoints.RequireOrganizationAsync(scope, forUpdate: false, ct));
         var row = RequireDraft(await RequireAsync(scope, revisionId, forUpdate: true, ct), http);
         if (row.PeriodEnd > now) throw new ApiProblemException(ProblemCodes.ValidationFailed, "periodEnd must not be in the future");
-        var draft = await DtoAsync(scope, row, ct);
+        var (draft, informational) = await ReadAsync(scope, row, ct);
         var organization = (await OrganizationLifecycle.FindAsync(scope, forUpdate: false, ct))!;
         var final = draft with { State = "final", FinalizedAt = now, FinalizedBy = actor.EntraUserId, Revision = row.Revision + 1 };
-        var snapshot = new RevisionSnapshot(final, organization.Name, organization.ReportLanguage, organization.Timezone);
+        // The report of a final revision is rendered from this snapshot in the layout it was finalized with.
+        var snapshot = new RevisionSnapshot(final, organization.Name, organization.ReportLanguage, organization.Timezone,
+            informational ?? [], RevisionReportHtml.CurrentLayout);
         await ExecuteAsync(scope, """
             update revision set state = 'final', metrics = @metrics_json, performers = @performers_json, snapshot = @snapshot_json,
                 summaries = @summaries_json,
@@ -371,9 +414,16 @@ public static class Revisions
             read.Parameters.AddWithValue("org", organizationId);
             read.Parameters.AddWithValue("id", revisionId);
             var snapshot = Read<RevisionSnapshot>((string)(await read.ExecuteScalarAsync(ct))!);
-            model = new RevisionReportModel(snapshot.Revision, snapshot.OrganizationName, snapshot.Language, snapshot.Timezone, Draft: false);
+            // «Rapporten lages alltid slik den var da den ble fullført»: the layout stored with the snapshot, 1 before it existed.
+            model = new RevisionReportModel(snapshot.Revision, snapshot.OrganizationName, snapshot.Language, snapshot.Timezone, Draft: false,
+                snapshot.Layout, snapshot.InformationalChecks);
         }
-        else model = new RevisionReportModel(await DtoAsync(scope, row, ct), organization.Name, organization.ReportLanguage, organization.Timezone, Draft: true);
+        else
+        {
+            var (draft, informational) = await ReadAsync(scope, row, ct);
+            model = new RevisionReportModel(draft, organization.Name, organization.ReportLanguage, organization.Timezone, Draft: true,
+                RevisionReportHtml.CurrentLayout, informational);
+        }
         var content = System.Text.Encoding.UTF8.GetBytes(RevisionReportHtml.Build(model));
         AuditLog.Staff(scope, actor, "revision.download", "revision", revisionId.ToString(), http.TraceIdentifier);
         await scope.CommitAsync(ct);

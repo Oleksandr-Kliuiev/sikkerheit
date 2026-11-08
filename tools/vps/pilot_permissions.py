@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pilot_aws import aws, policy
-from pilot_common import ACCOUNT, AWS_BUCKET, WORK, plan, private_write, timestamp
+from pilot_common import ACCOUNT, AWS_BUCKET, WORK, is_permanent, plan, private_write, timestamp
 
 POLICIES = {}
 
@@ -33,7 +33,7 @@ def simulate(kind, at, resources, actions):
     return response['EvaluationResults']
 
 
-def verify():
+def verify(output=None):
     settings = plan()
     now = datetime.now(timezone.utc)
     results = {}
@@ -45,17 +45,24 @@ def verify():
                     's3:DeleteObject': 'explicitDeny', 's3:DeleteObjectVersion': 'explicitDeny'}
         if len(current) != 4 or any(e['EvalDecision'] != expected[e['EvalActionName']] for e in current):
             raise ValueError('current_policy_mismatch')
-        deadline = timestamp(settings['endsAt'] if kind == 'writer' else settings['recoveryUntil'])
-        expired = simulate(kind, deadline + timedelta(seconds=1), [resource], actions)
-        if len(expired) != 4 or any(e['EvalDecision'] != 'explicitDeny' for e in expired):
-            raise ValueError('expiry_policy_mismatch')
+        if is_permanent(settings):
+            # No date may change a decision: the same simulation ten years from now must give the same answers.
+            later = simulate(kind, now + timedelta(days=3650), [resource], actions)
+            if len(later) != 4 or any(e['EvalDecision'] != expected[e['EvalActionName']] for e in later):
+                raise ValueError('time_limited_policy_found')
+        else:
+            deadline = timestamp(settings['endsAt'] if kind == 'writer' else settings['recoveryUntil'])
+            expired = simulate(kind, deadline + timedelta(seconds=1), [resource], actions)
+            if len(expired) != 4 or any(e['EvalDecision'] != 'explicitDeny' for e in expired):
+                raise ValueError('expiry_policy_mismatch')
         outside = simulate(kind, now, ['arn:aws:s3:::sikkerheit-test-journal-20261018-926804199556/example.json'], actions)
         if len(outside) != 4 or any(e['EvalDecision'] != 'explicitDeny' for e in outside):
             raise ValueError('outside_scope_not_denied')
         results[kind] = {'currentScopePassed': True, 'outsideBucketDenied': True,
-                         'allActionsDeniedAfterCutoff': True, 'cutoff': deadline.isoformat(),
+                         'allActionsDeniedAfterCutoff': not is_permanent(settings),
+                         'cutoff': None if is_permanent(settings) else deadline.isoformat(),
                          'deleteVersionDenied': True, 'readOnly': kind == 'recovery'}
-    private_write(WORK / 'aws/permission-simulation.json', {'readOnlySimulation': True,
+    private_write(output or WORK / 'aws/permission-simulation.json', {'readOnlySimulation': True,
                   'kind': 'fresh_identity_policy_and_permissions_boundary',
                   'principalOrganizationsSimulationUsable': False, 'results': results})
     return results

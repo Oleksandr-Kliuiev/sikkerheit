@@ -29,7 +29,7 @@
       "checkId": "M365-004",
       "name": "legacy_auth_blocking",
       "phase": "P1",
-      "defaultAssessmentMode": "informational",
+      "defaultAssessmentMode": "assessed",
       "source": "graph",
       "subjectType": "tenant"
     },
@@ -117,7 +117,7 @@
       "checkId": "WIN-003",
       "name": "antivirus_state",
       "phase": "P2",
-      "defaultAssessmentMode": "informational",
+      "defaultAssessmentMode": "assessed",
       "source": "agent",
       "subjectType": "device"
     },
@@ -157,7 +157,7 @@
       "checkId": "WIN-008",
       "name": "local_admin_membership",
       "phase": "P2",
-      "defaultAssessmentMode": "informational",
+      "defaultAssessmentMode": "assessed",
       "source": "agent",
       "subjectType": "device"
     },

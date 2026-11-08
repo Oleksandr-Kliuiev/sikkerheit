@@ -69,7 +69,7 @@ def configure():
            'HTTPS_PROXY': 'http://egress:3128', 'HTTP_PROXY': 'http://egress:3128', 'NO_PROXY': 'db,localhost,127.0.0.1',
            'ASPNETCORE_URLS': 'http://0.0.0.0:8080', 'M365__ApplicationGovernanceEnabled': 'false',
            'M365__IntuneEnabled': 'false', 'M365__DefenderEndpointEnabled': 'false', 'M365__SecureScoreEnabled': 'false',
-           'Assurance__Enabled': 'false', 'AteraTickets__Enabled': 'false', 'Teams__WebhookUrl': ''}
+           'Assurance__Enabled': 'false', 'AteraTickets__Enabled': 'false'}
     mounts = [subpath('config', '/etc/sikkerheit'), subpath('runtime-secrets', '/run/sikkerheit-secrets'),
               subpath('certificates', '/run/sikkerheit-certs'), subpath('dataprotection', '/var/lib/sikkerheit/keys', False),
               subpath('files', '/var/lib/sikkerheit/files', False)]

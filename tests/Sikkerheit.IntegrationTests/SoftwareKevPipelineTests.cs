@@ -76,9 +76,11 @@ public sealed class SoftwareKevPipelineTests(PostgresFixture postgres)
         Assert.Contains("CISA KEV", detail.Explanation, StringComparison.Ordinal);
         Assert.Single(snapshot.OpenAtEnd, row => row.CheckId == "WIN-016");
         var download = await host.Admin.DownloadAsync(prefix + "/reports/" + id + "/download");
-        Assert.Equal(HttpStatusCode.OK, download.Status); Assert.Contains("CISA KEV", download.Text, StringComparison.Ordinal);
-        Assert.Contains("CVE-2026-12345", download.Text, StringComparison.Ordinal);
-        Assert.Contains(ReportTexts.Get("softwareRisk.title", language), WebUtility.HtmlDecode(download.Text), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, download.Status);
+        // The issue is in the report in plain words; the list of programs and CVEs stays in the snapshot and on the customer page.
+        Assert.Contains(Sikkerheit.Host.Assessment.CheckNames.Name("WIN-016", language), WebUtility.HtmlDecode(download.Text), StringComparison.Ordinal);
+        Assert.Contains("CVE-2026-12345", saved.Snapshot!, StringComparison.Ordinal);
+        Assert.DoesNotContain("CVE-2026-12345", download.Text.Split("<section class=\"block appendix\"")[0], StringComparison.Ordinal);
         var originalHtml = ReportHtml.Render(snapshot);
         Assert.Equal(download.Text, originalHtml);
         // A new review after period end must not decorate the older report with a newer source.

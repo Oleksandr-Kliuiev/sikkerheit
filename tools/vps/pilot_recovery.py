@@ -12,13 +12,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from archive import extract
 from b2_lab_s3 import Client, xml, value
 from pilot_b2 import authorize, check_child
-from pilot_common import WORK, ROOT, PREFIX, B2_BUCKET, AWS_BUCKET, private_json, private_write
+from pilot_common import WORK, ROOT, PREFIX, B2_BUCKET, AWS_BUCKET, is_permanent, plan, private_json, private_write
 
 RESTIC_SHA256 = '20d4142678d0d95ec11a4759def1b73fd9190abc9ca19e4b62d067c0b387e639'
 IMAGE = 'sha256:d278be1d65b94496ab221d20292369de8f615b17244763c7565f5a5dc099a1ac'
 LAYOUT = r'config|(?:keys|index|snapshots)/[a-f0-9]{64}|data/[a-f0-9]{2}/[a-f0-9]{64}'
 RECOVERY = WORK / 'recovery'
 LAB_LABEL = 'sikkerheit.recovery=company-pilot'
+WINDOW_LIMITS = {'files': 128, 'bytes': 128 * 1024 * 1024, 'file': 16 * 1024 * 1024, 'archive': 64_000_000,
+                 'pageKeys': 1000, 'pages': 1, 'timeout': 180}
 
 
 def write(path, data):
@@ -30,6 +32,48 @@ def write(path, data):
         out.write(data)
         out.flush()
         os.fsync(out.fileno())
+
+
+def repository_limits():
+    """The window-plan bounds are too small for a repository that grows for years, so a permanent plan scales them."""
+    settings = plan()
+    if not is_permanent(settings):
+        return WINDOW_LIMITS
+    # Pages stay inside the 256 KiB bound of the S3 helper; up to 200 keys per page, about 500 bytes each.
+    return {'files': 100_000, 'bytes': settings['maxActiveRepositoryBytes'], 'file': 64 * 1024 * 1024,
+            'archive': settings['maxPayloadBytes'], 'pageKeys': 200, 'pages': 1000, 'timeout': 7200}
+
+
+def recovery_credential():
+    """Newest recovery key first: the permanent key never expires, the older two end on 2026-12-31 and 2027-01-31."""
+    for folder in ('b2-permanent', 'b2-extension', 'b2'):
+        if (WORK / folder / 'recovery.verified.json').exists():
+            return private_json(WORK / folder / 'recovery.json')
+    raise ValueError('recovery_key_missing')
+
+
+def current_versions(client, limits):
+    """Latest file versions of the prefix, following the S3 version listing across pages."""
+    base = {'versions': '', 'prefix': PREFIX, 'max-keys': str(limits['pageKeys'])}
+    versions, query, pages = [], dict(base), 0
+    while True:
+        pages += 1
+        if pages > limits['pages']:
+            raise ValueError('inventory_exceeds_reviewed_bounds')
+        status, _, data = client.request('GET', query=query, maximum=256 * 1024)
+        if status != 200:
+            raise ValueError('version_inventory_failed')
+        document = xml(data)
+        versions.extend(item for item in document if item.tag.rsplit('}', 1)[-1] == 'Version' and value(item, 'IsLatest') == 'true')
+        truncated = value(document, 'IsTruncated')
+        if truncated == 'false':
+            return versions
+        marker, version_marker = value(document, 'NextKeyMarker'), value(document, 'NextVersionIdMarker')
+        if truncated != 'true' or not marker or pages >= limits['pages']:
+            raise ValueError('inventory_exceeds_reviewed_bounds')
+        query = {**base, 'key-marker': marker}
+        if version_marker:
+            query['version-id-marker'] = version_marker
 
 
 def material():
@@ -57,39 +101,32 @@ def material():
 def download(snapshot):
     if not re.fullmatch('[a-f0-9]{64}', snapshot):
         raise ValueError('exact_snapshot_required')
-    key = private_json(WORK / 'b2/recovery.json')
+    key = recovery_credential()
     check_child(authorize(key), 'recovery')
     if key['bucket'] != B2_BUCKET or key['prefix'] != PREFIX:
         raise ValueError('wrong_scope')
     client = Client(key['keyId'], key['applicationKey'])
-    status, _, data = client.request('GET', query={'versions': '', 'prefix': PREFIX, 'max-keys': '1000'}, maximum=256 * 1024)
-    if status != 200:
-        raise ValueError('version_inventory_failed')
-    document = xml(data)
-    if value(document, 'IsTruncated') != 'false':
-        raise ValueError('inventory_exceeds_reviewed_bounds')
+    limits = repository_limits()
     files = []
-    for item in document:
-        if item.tag.rsplit('}', 1)[-1] != 'Version' or value(item, 'IsLatest') != 'true':
-            continue
+    for item in current_versions(client, limits):
         name, version = value(item, 'Key'), value(item, 'VersionId')
         relative = name[len(PREFIX):]
         size = int(value(item, 'Size'))
         if (not name.startswith(PREFIX) or not re.fullmatch(LAYOUT, relative)
-                or not re.fullmatch('[A-Za-z0-9_-]{1,512}', version) or not 0 <= size <= 16 * 1024 * 1024):
+                or not re.fullmatch('[A-Za-z0-9_-]{1,512}', version) or not 0 <= size <= limits['file']):
             raise ValueError('unexpected_repository_file_or_active_lock')
         files.append({'relative': relative, 'version': version, 'size': size})
     names = [f['relative'] for f in files]
     snapshots = {n.split('/')[1] for n in names if n.startswith('snapshots/')}
-    if (not 1 <= len(files) <= 128 or len(set(names)) != len(names) or 'config' not in names
+    if (not 1 <= len(files) <= limits['files'] or len(set(names)) != len(names) or 'config' not in names
             or snapshot not in snapshots
-            or sum(f['size'] for f in files) > 128 * 1024 * 1024):
+            or sum(f['size'] for f in files) > limits['bytes']):
         raise ValueError('incomplete_or_oversized_repository')
     repository = RECOVERY / 'repository'
     repository.mkdir(mode=0o700)  # Never overwrite an earlier download.
     for item in files:
         status, _, content = client.request('GET', PREFIX + item['relative'], {'versionId': item['version']},
-                                            maximum=16 * 1024 * 1024)
+                                            maximum=limits['file'])
         if status != 200 or len(content) != item['size']:
             raise ValueError('pinned_version_unavailable')
         item['sha256'] = hashlib.sha256(content).hexdigest()
@@ -126,8 +163,9 @@ def offline():
                '-e', 'RESTIC_CACHE_DIR=/work/cache', '-e', 'GOMAXPROCS=1',
                '--entrypoint=/material/restic-linux-amd64', IMAGE]
     phases = []
+    limits = repository_limits()
     def run(phase, args, output=subprocess.PIPE):
-        result = subprocess.run([*command, *args], stdout=output, stderr=subprocess.PIPE, timeout=180, check=False)
+        result = subprocess.run([*command, *args], stdout=output, stderr=subprocess.PIPE, timeout=limits['timeout'], check=False)
         phases.append({'phase': phase, 'exitCode': result.returncode})
         if result.returncode:
             raise ValueError('offline_restic_failed_' + phase)
@@ -146,7 +184,7 @@ def offline():
         with archive.open('xb') as output:
             os.chmod(archive, 0o600)
             run('dump_authenticated_archive', ['dump', manifest['snapshotId'], 'sikkerheit.tar'], output)
-        if archive.stat().st_size > 64_000_000:
+        if archive.stat().st_size > limits['archive']:
             raise ValueError('archive_size_refused')
         metadata = extract(archive, work / 'restored')
         config = private_json(work / 'restored/config/appsettings.vps.json')

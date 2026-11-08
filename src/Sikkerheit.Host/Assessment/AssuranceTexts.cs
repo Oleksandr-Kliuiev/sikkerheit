@@ -6,7 +6,7 @@ internal static class AssuranceTexts
     {
         ["SYS-004"] = ("Dekning av enheter", "Dekning av einingar", "Device coverage"),
         ["SYS-005"] = ("Sikkerhetskopiering og oppbevaring", "Tryggingskopiering og oppbevaring", "Backup health and retention"),
-        ["SYS-006"] = ("Bekreftet gjenoppretting", "Stadfesta gjenoppretting", "Verified restore testing"),
+        ["SYS-006"] = ("Gjenoppretting er ikke bekreftet", "Gjenoppretting er ikkje stadfesta", "Restore is not confirmed"),
         ["SYS-007"] = ("Videresending og innboksregler", "Vidaresending og innboksreglar", "Mail forwarding and inbox rules"),
         ["SYS-008"] = ("SMTP-autentisering", "SMTP-autentisering", "SMTP authentication"),
         ["SYS-009"] = ("SPF, DKIM og DMARC", "SPF, DKIM og DMARC", "SPF, DKIM and DMARC"),
