@@ -5,9 +5,12 @@ The file is read by pilot_common.heartbeat after each backup and each health che
 """
 import getpass
 import json
+from pathlib import Path
+import shlex
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pilot_common import HEARTBEAT_FILE, HEARTBEAT_URL
 
 ROOT = '/srv/sikkerheit-test'
@@ -52,9 +55,10 @@ def ask():
 def main():
     urls = ask()
     payload = {**urls, '__target': ROOT + '/' + HEARTBEAT_FILE}
-    done = subprocess.run([*SSH, 'python3', '-I', '-c', REMOTE], input=json.dumps(payload).encode(), capture_output=True, timeout=120)
+    # ssh joins its arguments and hands them to the remote shell, so the program has to be quoted as one word.
+    done = subprocess.run([*SSH, 'python3 -I -c ' + shlex.quote(REMOTE)], input=json.dumps(payload).encode(), capture_output=True, timeout=120)
     if done.returncode:
-        raise ValueError('remote_setup_failed')
+        raise ValueError('remote_setup_failed_' + str(done.returncode))
     print(json.dumps({'stored': sorted(urls), 'testPing': json.loads(done.stdout)}))
 
 

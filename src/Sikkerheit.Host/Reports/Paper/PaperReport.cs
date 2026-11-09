@@ -18,6 +18,10 @@ internal sealed partial class PaperReport
     /// <summary>The first snapshot version rendered as blocks (05 «Состав отчёта»); older snapshots keep their bytes.</summary>
     public const int FirstVersion = ReportNames.OneNameVersion;
 
+    /// <summary>From this snapshot on a weekly report names every open issue, also one opened by a change of policy or rules, and every
+    /// backup job that is not in order. Reports delivered as v9 keep their bytes.</summary>
+    public const int EveryOpenIssueVersion = 10;
+
     private static readonly HtmlEncoder Encoder = HtmlEncoder.Create(UnicodeRanges.All);
     private static readonly string Css = Resource("PaperReport.css");
 

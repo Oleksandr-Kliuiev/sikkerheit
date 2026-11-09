@@ -21,6 +21,29 @@ public sealed class PublishedLayoutTests
 
     private static string Sheets(string html) => html.Split("<main class=\"report\">")[1].Split("</main>")[0];
 
+    /// <summary>A busy week as v9 saw it: also holds what v10 adds, an issue opened by a change of policy and backup jobs that failed or were not measured.</summary>
+    private static ReportSnapshot DeliveredAsV9(string language)
+    {
+        var week = PaperReportFixture.BusyWeek(language);
+        var coverage = new ReportOpenFinding(Guid.Parse("00000000-0000-4000-8000-000000000901"), "SYS-004", new("organization", "org-1", "Fjellstad"), "warning", "new",
+            week.PeriodStart.AddDays(3), true);
+        var opened = new ReportEvent(coverage.FindingId, "SYS-004", coverage.Subject, "opened", "policy_change", "warning", week.PeriodStart.AddDays(3));
+        var jobs = week.Backups!.Jobs.Append(new ReportBackupJob("Veeam B&R", "FJR-HV02", "Uten oppbevaring", "unknown", week.PeriodEnd.AddHours(-20), "success", null, null, null, null, null)).ToList();
+        return week with { SnapshotVersion = 9, OpenAtEnd = [.. week.OpenAtEnd, coverage], Events = [.. week.Events, opened], Backups = week.Backups with { Jobs = jobs } };
+    }
+
+    public static TheoryData<string, string> V9Digests => new()
+    {
+        { "nb", "3c07c322fe672768e93ddf9c7b61f4405cb080436a80f440dd9baad080124c99" },
+        { "nn", "3d117885310ec6d5234222ed65bfb381675213655dcc3be800e94bbc8ecaf2db" },
+        { "en", "a724500d846707ea40abc3fd418f368a8a87cbf2222f8781735143d8acbb8187" },
+    };
+
+    [Theory]
+    [MemberData(nameof(V9Digests))]
+    public void A_weekly_report_delivered_as_v9_keeps_its_bytes(string language, string digest) =>
+        Assert.Equal(digest, Sha256(ReportHtml.Render(DeliveredAsV9(language))));
+
     public static TheoryData<string, int, string> WeekDigests => new()
     {
         { "nb", 7, "459891e8f5962d8201678e4f070c47a087f0960b95caab09cf38276eeed83576" },

@@ -393,6 +393,29 @@ public sealed class ReportCompositionWorkerInvariantTests(PostgresFixture postgr
     }
 
     [Fact]
+    [Invariant("INV-346")]
+    public void Every_open_issue_and_every_failed_backup_job_is_in_the_week()
+    {
+        var subject = new ReportSubject("organization", "org", "Kontrakt AS");
+        var id = Guid.NewGuid();
+        var snapshot = Snapshot("weekly",
+            [new(id, "SYS-004", subject, "opened", "policy_change", "warning", WeekStart.AddDays(1))],
+            [new(id, "SYS-004", subject, "warning", "new", WeekStart.AddDays(1), true)]);
+        snapshot = snapshot with { Backups = new(WeekEnd.AddHours(-2), true, [new("Veeam Agent", "HV01", "Natt-jobb", "fail", WeekEnd.AddDays(-8), "success", null, null, null, null, null)]) };
+        var facts = new ReportFacts(snapshot);
+        Assert.Empty(facts.New);
+        Assert.Empty(facts.StillOpen);
+        Assert.Single(facts.OpenedByChange);
+        var html = ReportHtml.Render(snapshot);
+        Assert.Contains("(SYS-004)", html, StringComparison.Ordinal);
+        Assert.Contains("Natt-jobb", html, StringComparison.Ordinal);
+        // A report made as v9 did not have these rows and must not get them.
+        var delivered = snapshot with { SnapshotVersion = 9 };
+        Assert.Empty(new ReportFacts(delivered).OpenedByChange);
+        Assert.DoesNotContain("Natt-jobb", ReportHtml.Render(delivered), StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Invariant("INV-339")]
     public void Only_a_source_change_counts_as_improved()
     {

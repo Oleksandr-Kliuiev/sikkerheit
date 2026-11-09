@@ -107,11 +107,11 @@ public static class ReportPreviews
     };
 
     /// <summary>What each block holds in this period; blocks whose numbers need the HTML data say nothing (a monthly daily grid).</summary>
-    private static int? Count(string block, ReportSnapshot s, ReportFacts f) => block switch
+    internal static int? Count(string block, ReportSnapshot s, ReportFacts f) => block switch
     {
-        "wnew" => f.New.Count, "wfixed" => f.Improved.Count + f.Closed.Count, "wopen" => f.StillOpen.Count, "wunknown" => f.UnknownPoints,
+        "wnew" => f.New.Count, "wfixed" => f.Improved.Count, "wopen" => f.StillOpen.Count, "wunknown" => f.UnknownPoints,
         "wdecisions" => f.Decisions.Count, "glance" => s.OpenAtEnd.Count(o => o.Severity == "critical"), "asks" => f.AskItems,
-        "done" => f.Improved.Count + f.Closed.Count, "open" => s.OpenAtEnd.Count,
+        "done" => f.Improved.Count, "open" => s.OpenAtEnd.Count,
         "coverage" => (s.Connection.Status != "not_connected" ? 1 : 0) + (s.Monitoring is { Devices.Count: > 0 } ? 1 : 0) + (s.Backups is { Jobs.Count: > 0 } ? 1 : 0),
         _ => null,
     };

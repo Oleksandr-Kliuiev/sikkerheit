@@ -48,10 +48,10 @@ class Gates(unittest.TestCase):
 
     def test_only_pinned_prefix_up_to_the_full_inventory(self):
         g.migrations(self.pins[:15],self.pins,prefix=True);g.migrations(self.pins,self.pins)
-        # The live test server has 22; the release applies 0023-0025 after them.
-        g.migrations(self.pins[:22],self.pins,prefix=True)
-        self.assertEqual(['0023_backup_upload.sql','0024_revision.sql','0025_directory.sql'],[r['name'] for r in self.pins[22:]])
-        with self.assertRaises(g.GateError):g.migrations(self.pins[:22],self.pins)
+        # The live test server has 25; the release applies 0026-0028 after them.
+        g.migrations(self.pins[:25],self.pins,prefix=True)
+        self.assertEqual(['0026_retire_teams_digest.sql','0027_core_policy_template.sql','0028_report_composition.sql'],[r['name'] for r in self.pins[25:]])
+        with self.assertRaises(g.GateError):g.migrations(self.pins[:25],self.pins)
         for rows in [self.pins[:12],self.pins[:14]+[{'name':'x','sha256':'0'*64}],list(reversed(self.pins))]:
             with self.assertRaises(g.GateError):g.migrations(rows,self.pins,prefix=True)
         with self.assertRaises(g.GateError):g.inventory(PINS+b' ')
@@ -129,6 +129,19 @@ class LocalIO(unittest.TestCase):
             io.query=query;state=io.snapshot()
             self.assertEqual('a'*64,state['companyPolicy']['allPolicyDigest'])
             self.assertEqual(1,sum('policy_revision' in q for q in queries))
+
+    def test_row_comparison_leaves_out_only_the_reviewed_migration_changes(self):
+        with tempfile.TemporaryDirectory() as d:
+            io=IO(Path(d));sql=[]
+            io.query=lambda q,database='sikkerheit':sql.append(q) or {'n':0}
+            io.run=lambda args,**kw:sql.append(args[-1]) or types.SimpleNamespace(stdout=b'')
+            io.fingerprint(cols={'device':['id'],'job':['id','type'],'policy_template':['id'],'policy_template_revision':['template_id']})
+            device=[q for q in sql if '"device"' in q]
+            self.assertEqual(2,len(device));self.assertFalse(any(' where ' in q for q in device))
+            self.assertEqual({'job','policy_template','policy_template_revision'},set(g.REVIEWED_ROW_CHANGES))
+            for table,scope in g.REVIEWED_ROW_CHANGES.items():
+                rows=[q for q in sql if '"'+table+'"' in q]
+                self.assertEqual(2,len(rows));self.assertTrue(all(' where '+scope in q for q in rows),table)
 
     def test_streaming_capture_hashes_without_retaining_rows(self):
         with tempfile.TemporaryDirectory() as d:

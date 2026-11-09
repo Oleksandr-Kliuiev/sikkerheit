@@ -6,7 +6,7 @@
 
 ## Подготовка на Mac — без сети
 
-`prepare_integration_release.py` получает frozen repository, exact OCI image archive, publish140 manifest, root-approved source delta и минимальные metadata capture. Он создаёт новый local output, проверяет OCI graph/migration hashes и формирует `approval.pending.json` с `approved=false`. Роли — только имена из согласованного preflight, без паролей. Упаковщик не вызывает Docker, SSH, HTTP или deploy.
+`prepare_integration_release.py` получает frozen repository, exact OCI image archive, publish161 manifest, root-approved source delta и минимальные metadata capture. Он создаёт новый local output, проверяет OCI graph/migration hashes и формирует `approval.pending.json` с `approved=false`. Роли — только имена из согласованного preflight, без паролей. Упаковщик не вызывает Docker, SSH, HTTP или deploy.
 
 ```text
 python3 -I tools/pilot/prepare_integration_release.py \
@@ -51,3 +51,11 @@ Backup является same-VPS копией с проверенным restore/
 Проверки: `python3 -I -m unittest discover -s tools/pilot/tests -p 'test_integration_release*.py'`. Синтетические unit/model tests не заменяют native capture, rehearsal и acceptance конкретного VPS.
 
 Миграции 2026-11-04: реестр дополнен 0023 (ключи загрузки и бэкапы), 0024 (ревизия) и 0025 (каталог AD). На test VPS применены 22; `rehearse` проигрывает три недостающие SQL на копии, `deploy` — на живой БД после свежего backup и повторной репетиции. Новые миграции создают только новые таблицы и функции, плюс колонку `revision.summaries` (`revision` создаётся в 0024), так что строки старых таблиц и их схема сверяются как раньше. Число миграций в `inventory`, проверке архива и receipts берётся из реестра, а не задаётся литералом.
+
+Миграции 2026-11-08: реестр дополнен 0026 (удаляет задания закрытой сводки Teams), 0027 (встроенный шаблон «Kjerne» в библиотеке) и 0028 (состав отчёта, шаблоны отчётов). На test VPS применены 25. 0026 и 0027 меняют строки старых таблиц, поэтому сверка «старые строки неизменны» читает `job`, `policy_template` и `policy_template_revision` без ровно этих строк (`REVIEWED_ROW_CHANGES`) и до, и после миграций, на копии и на живой БД; всё остальное в этих таблицах и все прочие таблицы сверяются как раньше. 0028 только добавляет колонки и меняет ограничения `report`; сравниваются старые колонки. Дельта окружения с 8 ноября включает `AteraInventory__StopAt=''`: площадка постоянная, импорт Atera без даты остановки.
+
+Перезакрепление 2026-11-08: `prepare_integration_release.py` закреплён на образ `47318e83…67f5` (исходник `59d54a1`, обновление apt в `infra/vps/Dockerfile`), публикация 161 файл, протокол — [2026-11-08-portal-release.md](../../docs/reports/2026-11-08-portal-release.md).
+
+Второй выпуск 2026-11-08: `prepare_integration_release.py` закреплён на образ `de41d360…78af` (исправления после просмотра портала, миграций нет), публикация 161 файл; протокол тот же.
+
+Выпуск 2026-11-09: `prepare_integration_release.py` закреплён на образ `d2815cfa…2228` (снимок отчёта v10, миграций нет), публикация 161 файл.

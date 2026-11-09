@@ -16,6 +16,10 @@ public sealed class ReportFacts
     public IReadOnlyList<MonthlyFix> Improved { get; }
     public IReadOnlyList<ReportEvent> Closed { get; }
     public IReadOnlyList<ReportOpenFinding> StillOpen { get; }
+    /// <summary>Open issues that came up in the period through a change of policy or rules, not through a collection: not new issues, but open (v10).</summary>
+    public IReadOnlyList<ReportOpenFinding> OpenedByChange { get; }
+    /// <summary>Backup jobs known not to be in order (v10); jobs nobody can judge are in <see cref="Unknown"/>.</summary>
+    public IReadOnlyList<ReportBackupJob> BackupsNotInOrder { get; }
     public IReadOnlyList<ReportDecision> Decisions { get; }
     /// <summary>Open findings the customer has to answer about (old Windows versions).</summary>
     public IReadOnlyList<ReportOpenFinding> AskWindows { get; }
@@ -33,6 +37,11 @@ public sealed class ReportFacts
         Improved = s.Monthly?.Fixes ?? s.Weekly?.Fixes
             ?? s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Verified).Select(e => new MonthlyFix(e, "unattributed")).ToList();
         StillOpen = s.OpenAtEnd.Where(o => !o.NewInPeriod && o.WorkflowState is not ("risk_accepted" or "suppressed")).ToList();
+        var everyIssue = s.SnapshotVersion >= PaperReport.EveryOpenIssueVersion;
+        OpenedByChange = everyIssue
+            ? s.OpenAtEnd.Where(o => o.NewInPeriod && o.WorkflowState is not ("risk_accepted" or "suppressed") && New.All(e => e.FindingId != o.FindingId)).ToList()
+            : [];
+        BackupsNotInOrder = everyIssue ? (s.Backups?.Jobs ?? []).Where(j => j.State == "fail").ToList() : [];
         Decisions = s.Decisions;
         AskWindows = s.OpenAtEnd.Where(o => o.CheckId == "SYS-002" && o.WorkflowState is "new" or "in_progress").ToList();
         AskSilent = s.SnapshotVersion >= 7 ? ReportMonitoringData.NeedAnswer(s) : [];

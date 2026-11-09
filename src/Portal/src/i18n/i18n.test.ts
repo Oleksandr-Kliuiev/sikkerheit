@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { dictionaries, translate } from './i18n';
+import { describe, expect, it, vi } from 'vitest';
+import { dictionaries, localeOf, translate } from './i18n';
 import schema from '../../../../development-package/specs/openapi.json';
 
 // Vitest runs from the portal folder (npm test); jsdom gives import.meta.url no file scheme.
@@ -86,6 +86,15 @@ describe('portal strings', () => {
     const options = (schemas.ReportCompositionBlock!.properties!.options as unknown as { properties: Record<string, { enum: string[] }> }).properties;
     expected.push(...Object.entries(options).flatMap(([option, { enum: list }]) => list.map((value) => `reportBlock.option.${option}.${value}`)));
     expect(expected.filter((key) => !(key in dictionaries.nb))).toEqual([]);
+  });
+
+  it('never lets a browser without Nynorsk answer in the language of the computer', () => {
+    expect(localeOf('nn')).toBe('nn-NO');
+    const noNynorsk = vi.spyOn(Intl.DateTimeFormat, 'supportedLocalesOf').mockReturnValue([]);
+    expect(localeOf('nn')).toBe('nb-NO');
+    expect(localeOf('nb')).toBe('nb-NO');
+    expect(localeOf('en')).toBe('en-GB');
+    noNynorsk.mockRestore();
   });
 
   it('fill placeholders and fall back to the key', () => {

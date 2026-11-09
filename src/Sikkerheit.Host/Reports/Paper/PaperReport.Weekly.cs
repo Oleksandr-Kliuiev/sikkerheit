@@ -8,10 +8,10 @@ internal sealed partial class PaperReport
     private int ImprovedByTechnician => _f.Improved.Count(f => f.Attribution == "technician");
 
     /// <summary>Nothing new, improved or closed in the week.</summary>
-    private bool NothingChanged => _f.New.Count == 0 && _f.Improved.Count == 0 && _f.Closed.Count == 0;
+    private bool NothingChanged => _f.New.Count == 0 && _f.OpenedByChange.Count == 0 && _f.Improved.Count == 0 && _f.Closed.Count == 0;
 
     /// <summary>The whole report is one page that says so: also nothing open, unknown or accepted.</summary>
-    private bool WeekQuiet => NothingChanged && _f.StillOpen.Count == 0 && _f.Unknown.Count == 0 && _f.Decisions.Count == 0;
+    private bool WeekQuiet => NothingChanged && _f.StillOpen.Count == 0 && _f.Unknown.Count == 0 && _f.Decisions.Count == 0 && _f.BackupsNotInOrder.Count == 0;
 
     /// <summary>What was unknown, as the short name used in the sentence of «Kort fortalt».</summary>
     private string UnknownName(ReportUnknown unknown) => unknown.Kind == "check" ? CheckName(unknown.Name)
@@ -29,8 +29,10 @@ internal sealed partial class PaperReport
         else
         {
             var opened = _f.New.Count == 0 ? T("paper.w.noNew") : Count("paper.w.new", _f.New.Count);
-            sentence = T("paper.w.sentence", ("new", opened), ("improved", _f.Improved.Count), ("open", _f.StillOpen.Count));
+            sentence = T(_f.StillOpen.Count == 1 ? "paper.w.sentence.one" : "paper.w.sentence", ("new", opened), ("improved", _f.Improved.Count), ("open", _f.StillOpen.Count));
         }
+        if (_f.OpenedByChange.Count > 0) sentence += " " + Count("paper.w.byChange", _f.OpenedByChange.Count);
+        if (_f.BackupsNotInOrder.Count > 0) sentence += " " + Count("paper.w.backupNotInOrder", _f.BackupsNotInOrder.Count);
         if (_f.Unknown.Count > 0)
             sentence += " " + T("paper.w.unknownSentence", ("what", _f.Unknown.Count == 1 ? UnknownName(_f.Unknown[0]) : Count("paper.w.things", _f.UnknownPoints)));
         return sentence;
@@ -38,7 +40,7 @@ internal sealed partial class PaperReport
 
     private void WeeklySummary() => Section("wsummary", T("block.wsummary.name"), null, () =>
     {
-        Headline(_f.New.Count > 0 ? "warn" : _f.Unknown.Count > 0 || _f.StillOpen.Count > 0 ? "warn" : "good", WeeklySentence(), null);
+        Headline(_f.New.Count > 0 || _f.OpenedByChange.Count > 0 || _f.BackupsNotInOrder.Count > 0 ? "warn" : _f.Unknown.Count > 0 || _f.StillOpen.Count > 0 ? "warn" : "good", WeeklySentence(), null);
         var critical = _f.New.Count(e => e.Severity == "critical");
         _html.Append("<div class=\"figures\">");
         Figure(_f.New.Count.ToString(CultureInfo.InvariantCulture), T("block.wnew.name"),
@@ -69,17 +71,36 @@ internal sealed partial class PaperReport
 
     private void WeeklyNew()
     {
-        if (_f.New.Count == 0) return;
+        if (_f.New.Count > 0) WeeklyFound();
+        if (_f.OpenedByChange.Count == 0) return;
+        Section("wnew", T("paper.byChange.title"), T("paper.byChange.sub"), () => Ticks(() =>
+        {
+            foreach (var o in _f.OpenedByChange.OrderBy(o => o.Severity == "critical" ? 0 : 1).ThenBy(o => o.OpenedAt))
+                Tick(SeverityIcon(o.Severity), SeverityIconClass(o.Severity), SubjectShort(o.Subject) + ": " + Title(o.CheckId), SeverityTag(o.Severity),
+                    Small(NextStep(o.CheckId), Ticket(o.AteraTicket), CheckName(o.CheckId) + " (" + o.CheckId + ")"), DayMonth(o.OpenedAt));
+        }));
+    }
+
+    private void WeeklyFound()
+    {
         Section("wnew", T("block.wnew.name"), T("paper.w.new.sub"), () => Ticks(() =>
         {
             foreach (var e in BySeverity(_f.New))
             {
                 var open = _s.OpenAtEnd.FirstOrDefault(o => o.FindingId == e.FindingId);
                 Tick(SeverityIcon(e.Severity), SeverityIconClass(e.Severity), SubjectShort(e.Subject) + ": " + Title(e.CheckId), SeverityTag(e.Severity),
-                    Small(open is null ? T(On("wfixed") ? "paper.w.goneAgainSee" : "paper.w.goneAgain") : NextStep(e.CheckId),
+                    Small(open is null ? GoneAgain(e) : NextStep(e.CheckId),
                         Ticket(open?.AteraTicket), CheckName(e.CheckId) + " (" + e.CheckId + ")"), DayMonth(e.OccurredAt));
             }
         }));
+    }
+
+    /// <summary>A new issue that is not open at the end of the week: only a verified fix may point at «Verified fixed».</summary>
+    private string GoneAgain(ReportEvent e)
+    {
+        var closedOtherwise = _f.Closed.Any(c => c.FindingId == e.FindingId) && _f.Improved.All(f => f.Event.FindingId != e.FindingId);
+        var key = closedOtherwise ? "paper.w.closedAgain" : "paper.w.goneAgain";
+        return T(On("wfixed") ? key + "See" : key);
     }
 
     private void WeeklyFixed()
@@ -145,13 +166,17 @@ internal sealed partial class PaperReport
         }
         _html.Append("</dl>");
         if (!any) _html.Append("<p>").Append(E(T("sources.none"))).Append("</p>");
-        if (_f.Unknown.Count == 0)
+        if (_f.Unknown.Count == 0 && _f.BackupsNotInOrder.Count == 0)
         {
             _html.Append("<p>").Append(E(T("paper.w.unknown.none"))).Append("</p>");
             return;
         }
         Ticks(() =>
         {
+            foreach (var job in _f.BackupsNotInOrder)
+                Tick("warning", "t-open-warn", T("paper.unknown.backup", ("name", job.Job + " (" + job.ServerText + ")")),
+                    $"<span class=\"state st-warn\">{E(T("paper.backup.notInOrder"))}</span>",
+                    job.LastSuccessAt is { } success ? T("paper.backup.lastOk", ("date", DateLong(success))) : T("paper.backup.noOk"), null);
             foreach (var unknown in _f.Unknown)
             {
                 var (what, why) = UnknownText(unknown);
@@ -176,11 +201,22 @@ internal sealed partial class PaperReport
             yield return (T("sources.pcs"), line);
         }
         if (_s.Backups is { Jobs.Count: > 0 } backups)
-            yield return (T("paper.src.backup.name"), T("paper.src.backup", ("ok", backups.Ok), ("total", backups.Jobs.Count), ("at", backups.ObservedAt is { } at ? DateTimeLong(at) : T("paper.src.backup.never"))));
+            yield return (T("paper.src.backup.name"), BackupLine(backups));
         var external = _s.Coverage.Rows.Where(r => r is { ActiveAtEnd: true, SubjectType: "domain" or "service" }).ToList();
         if (external.Count > 0)
             yield return (T("sources.external"), T("paper.src.external", ("n", external.Select(r => r.SubjectKey).Distinct(StringComparer.Ordinal).Count()),
                 ("at", DateTimeLong(external.Max(r => r.ObservedAt) ?? _s.GeneratedAt))));
+    }
+
+    /// <summary>The backup line of «Datagrunnlag»: from v10 it also says how many jobs failed and how many nobody could judge.</summary>
+    private string BackupLine(ReportBackups backups)
+    {
+        var at = backups.ObservedAt is { } observed ? DateTimeLong(observed) : T("paper.src.backup.never");
+        if (_s.SnapshotVersion < EveryOpenIssueVersion) return T("paper.src.backup", ("ok", backups.Ok), ("total", backups.Jobs.Count), ("at", at));
+        var parts = new List<string> { T("paper.src.backup.ok", ("ok", backups.Ok), ("total", backups.Jobs.Count)) };
+        if (backups.Failed > 0) parts.Add(T("paper.src.backup.failed", ("n", backups.Failed)));
+        if (backups.Unknown > 0) parts.Add(T("paper.src.backup.unknown", ("n", backups.Unknown)));
+        return T("paper.src.backup.line", ("parts", string.Join(", ", parts)), ("at", at));
     }
 
     /// <summary>How often Microsoft 365 was read: runs in a week, days with a collection in a month.</summary>
@@ -203,9 +239,13 @@ internal sealed partial class PaperReport
         "m365" => (T("paper.unknown.m365"), u.State == "active"
             ? u.At is { } at ? T("paper.unknown.m365.stale", ("date", DateTimeLong(at))) : T("sources.noCollection") + "."
             : T("paper.unknown.m365.connection", ("status", T("connection." + u.State)))),
-        "backup" => (T("paper.unknown.backup", ("name", u.Name + (u.State is { Length: > 0 } server ? " (" + server + ")" : ""))), T("backups.stale")),
+        "backup" => (T("paper.unknown.backup", ("name", u.Name + (u.State is { Length: > 0 } server ? " (" + server + ")" : ""))), BackupUnknownReason(u)),
         _ => (CheckName(u.CheckId!) + " (" + u.CheckId + "): " + Names(u.Subjects ?? []), Reason(u)),
     };
+
+    /// <summary>Fresh facts that still leave a job unjudged (no retention, say): v10 gives the last good backup instead of calling the data old.</summary>
+    private string BackupUnknownReason(ReportUnknown u) => _s.SnapshotVersion >= EveryOpenIssueVersion && _s.Backups is { Fresh: true } && u.At is { } success
+        ? T("paper.backup.incomplete", ("date", DateLong(success))) : T("backups.stale");
 
     private string Reason(ReportUnknown u) => u.ReasonKey!.StartsWith("reason.", StringComparison.Ordinal) && !ReportTexts.Has(u.ReasonKey) ? T("reason.none") : T(u.ReasonKey);
 

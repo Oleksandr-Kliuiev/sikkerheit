@@ -6,9 +6,16 @@ import json
 from pathlib import PurePosixPath
 import re
 
-PIN_SHA = '22e92054077b14ba53a7a484a8f39a7759baec5a2a0712088ef3890271f84c08'
-# Every pinned SQL is applied in order; the live test server ran 22 of them before the 0023-0025 release.
-MIGRATION_COUNT = 25
+PIN_SHA = '63de01dec1d35cbe58dee0a438b7eda11a035c7c04e8dc6ad402584fa0e02068'
+# Every pinned SQL is applied in order; the live test server ran 25 of them before the 0026-0028 release.
+MIGRATION_COUNT = 28
+# The only old rows the pinned migrations change. 0026 deletes the jobs of the retired Teams digest; 0027 adds the built-in
+# «Kjerne» template and its first revision. Everything else in every old table must stay byte-identical, so the comparison
+# reads each of these tables without exactly these rows, before and after, on the copy and on the live database.
+KJERNE_TEMPLATE_ID = 'ffffffff-0000-4000-8000-000000000001'
+REVIEWED_ROW_CHANGES = {'job': "type <> 'teams_digest'",
+                        'policy_template': "id <> '" + KJERNE_TEMPLATE_ID + "'",
+                        'policy_template_revision': "template_id <> '" + KJERNE_TEMPLATE_ID + "'"}
 # 2026-11-04: Assurance__Enabled evaluates the backup and directory uploads (SYS-005/006/011/012) hourly; with no
 # Assurance__Customers it reads only organizations that have an upload key and makes no outside calls.
 # 2026-11-08: the VPS is permanent, so the Atera import no longer has a stop date; an empty value overrides the 2026-11-01 overlay.

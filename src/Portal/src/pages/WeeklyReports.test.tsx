@@ -122,6 +122,20 @@ it('leads to the builder: a new version of a ready report, or a chosen content f
   expect(within(missing).queryByRole('link', { name: 'Create new version' })).toBeNull();
 });
 
+it('says a customer added after the week was not a customer yet, with nothing to create', async () => {
+  const late = row('org-l', 'Lysvik Regnskap AS', []);
+  late.organization = { ...late.organization, createdAt: '2026-10-20T09:00:00Z' };
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('/api/v1/reports?week=2026-W42')
+    ? Response.json({ items: [late], nextCursor: null }) : Response.json({ items: [], nextCursor: null }))));
+  view();
+  const preview = await screen.findByRole('region', { name: 'Lysvik Regnskap AS' });
+  expect(within(preview).getByText('The customer was added after this week, so there is no report.')).toBeTruthy();
+  expect(within(preview).queryByRole('link', { name: 'Choose content' })).toBeNull();
+  expect(within(preview).queryByRole('button')).toBeNull();
+  expect(screen.getByText('Not a customer yet: 1')).toBeTruthy();
+  expect(screen.queryByText(/Missing/)).toBeNull();
+});
+
 it('gives readers no way into the builder', async () => {
   view('Reader');
   const ready = await screen.findByRole('region', { name: 'Fjord Regnskap AS' });

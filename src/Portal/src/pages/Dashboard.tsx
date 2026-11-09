@@ -188,7 +188,7 @@ export function DashboardPage() {
           </p>
           {summary && (
             <ul className="legend">
-              {states.map((state) => (
+              {states.filter((state) => summary.byState[state] > 0).map((state) => (
                 <li key={state}><span className={`swatch tile-${state}`} aria-hidden="true" />{t(`overview.state.${state}`)} {summary.byState[state]}</li>
               ))}
             </ul>

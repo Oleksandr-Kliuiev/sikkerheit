@@ -18,13 +18,14 @@ import { useNarrow } from '../lib/use-narrow';
 import { useNow } from '../lib/use-now';
 import { parseWeekKey, primaryReport, shiftWeek, unknownPoints, weekOf, weekRange, weekReportStatus, type WeekReportStatus } from '../lib/weekly';
 
-const statusOrder: WeekReportStatus[] = ['ready', 'reserved', 'queued', 'failed', 'missing'];
+const statusOrder: WeekReportStatus[] = ['ready', 'reserved', 'queued', 'failed', 'missing', 'notYet'];
 const statusLook: Record<WeekReportStatus, { tone: string; icon: IconName }> = {
   ready: { tone: 'good', icon: 'ok' },
   reserved: { tone: 'neutral', icon: 'unknown' },
   queued: { tone: 'info', icon: 'clock' },
   failed: { tone: 'bad', icon: 'warning' },
   missing: { tone: 'neutral', icon: 'report' },
+  notYet: { tone: 'neutral', icon: 'clock' },
 };
 
 /** The state of a customer's report in words with its mark, never colour alone. */
@@ -182,6 +183,7 @@ function ReportPreview({ row, week, weekNumber, now }: {
         )}
         {report?.state === 'ready' && !report.summary && <p className="paper-muted">{t('weekly.noSummary')}</p>}
         {status === 'missing' && <p className="paper-muted">{t('weekly.missingText')}</p>}
+        {status === 'notYet' && <p className="paper-muted">{t('weekly.notYetText')}</p>}
         {status === 'queued' && <p className="paper-muted">{t('weekly.queuedText')}</p>}
         {status === 'failed' && report?.failureCode && (
           <p className="paper-muted">{t('weekly.failedText', { reason: t(`reportFailure.${report.failureCode}`) })}</p>

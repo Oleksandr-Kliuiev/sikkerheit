@@ -57,7 +57,7 @@ public sealed record ReportSnapshot(
     /// jobs the client asked us to watch (Backups), shown per job in the technical part and on the monthly client pages.
     /// v9: the reports are made of blocks (Composition, 05 «Состав отчёта»): the weekly report says only what changed, the monthly
     /// report answers first, facts per PC stay on the customer page, one name per check (ReportNames) and no percentages.</summary>
-    public const int CurrentVersion = 9;
+    public const int CurrentVersion = 10;
 
     public string PeriodKey => IsoWeek;
 

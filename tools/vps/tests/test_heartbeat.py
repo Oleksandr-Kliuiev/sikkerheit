@@ -1,9 +1,12 @@
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -110,6 +113,42 @@ class HeartbeatTests(unittest.TestCase):
 
 
 class SetupTests(unittest.TestCase):
+    def test_the_remote_program_survives_a_shell_stores_a_private_file_and_pings(self):
+        hits = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                hits.append(self.path)
+                self.send_response(200)
+                self.end_headers()
+
+            def log_message(self, *_):
+                pass
+
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = f'http://127.0.0.1:{server.server_port}/'
+        urls = {'backup': base + 'a', 'watch': base + 'b', 'notice': base + 'c'}
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / 'backup-credentials').mkdir()
+            output = io.StringIO()
+            # `sh -c` parses the command line the way the shell at the far end of ssh does.
+            with patch.object(heartbeat_setup, 'ask', return_value=urls), patch.object(heartbeat_setup, 'ROOT', folder), \
+                    patch.object(heartbeat_setup, 'SSH', ('sh', '-c')), patch('sys.stdout', new=output):
+                heartbeat_setup.main()
+            stored = Path(folder) / pilot_common.HEARTBEAT_FILE
+            self.assertEqual(json.loads(stored.read_text()), urls)
+            self.assertEqual(stored.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(sorted(hits), ['/a', '/b', '/c'])
+        self.assertEqual(json.loads(output.getvalue())['testPing'], {'backup': 200, 'watch': 200, 'notice': 200})
+
+    def test_the_script_starts_the_way_the_runbook_runs_it(self):
+        done = subprocess.run([sys.executable, '-I', '-c', 'import runpy,sys; runpy.run_path(sys.argv[1], run_name="check")', heartbeat_setup.__file__],
+                              capture_output=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
     def test_only_real_ping_urls_and_one_url_per_check(self):
         with patch('getpass.getpass', side_effect=[BACKUP, WATCH, NOTICE]):
             self.assertEqual(heartbeat_setup.ask(), {'backup': BACKUP, 'watch': WATCH, 'notice': NOTICE})

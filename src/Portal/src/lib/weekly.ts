@@ -54,7 +54,7 @@ export function weekRange(key: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).formatRange(monday, sunday);
 }
 
-export type WeekReportStatus = 'ready' | 'reserved' | 'queued' | 'failed' | 'missing';
+export type WeekReportStatus = 'ready' | 'reserved' | 'queued' | 'failed' | 'missing' | 'notYet';
 
 /** The report of the week in the customer's report language, otherwise the newest one (one report per language). */
 export function primaryReport(row: OrganizationWeekReports): Report | null {
@@ -76,7 +76,8 @@ export function unknownPoints(summary: ReportSummary): number {
 
 export function weekReportStatus(row: OrganizationWeekReports): WeekReportStatus {
   const report = primaryReport(row);
-  if (!report) return 'missing';
+  // A customer added after the week has no report to miss.
+  if (!report) return Date.parse(row.organization.createdAt) >= Date.parse(row.periodEnd) ? 'notYet' : 'missing';
   if (report.state !== 'ready') return report.state;
   return hasReservation(report.summary) ? 'reserved' : 'ready';
 }

@@ -184,6 +184,5 @@ export function templateNameProblem(name: string, others: readonly ReportTemplat
 
 /** «a, b og c» in the language of the portal. */
 export function joinList(locale: string, items: readonly string[]): string {
-  const tag = /^nn(?:-|$)/i.test(locale) && Intl.ListFormat.supportedLocalesOf([locale]).length === 0 ? 'nb-NO' : locale;
-  return new Intl.ListFormat(tag, { style: 'long', type: 'conjunction' }).format(items);
+  return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(items);
 }

@@ -101,6 +101,18 @@
     {
       "name": "0025_directory.sql",
       "sha256": "ac0554b9344d219f837161f051ead74b30b61a0b2e049ce98481f5e9ed88425a"
+    },
+    {
+      "name": "0026_retire_teams_digest.sql",
+      "sha256": "7e86451e716db5c0a74273ffa3d0e4db65b0427a5f904be3297597bd3f978cc5"
+    },
+    {
+      "name": "0027_core_policy_template.sql",
+      "sha256": "c3a8acee7c88e20a5852f354be1a0dab892deed5db4a0409345e99312f300034"
+    },
+    {
+      "name": "0028_report_composition.sql",
+      "sha256": "2947ac3e94c34b4dd4f32dde2421b134e188bccbd0e2342007cf493456d6f1bf"
     }
   ]
 }

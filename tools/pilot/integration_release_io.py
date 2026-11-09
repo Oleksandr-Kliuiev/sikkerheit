@@ -11,7 +11,7 @@ import subprocess
 import time
 import uuid
 
-from integration_release_guards import GateError, IDENTIFIER, digest, need
+from integration_release_guards import GateError, IDENTIFIER, REVIEWED_ROW_CHANGES, digest, need
 
 LEGACY_HELPER_SHA = 'd8e374ad73eceb0188671852799dabea4ca1564d942d4e5bc0c3bb0fd9cfa9c5'
 
@@ -163,10 +163,12 @@ class IO:
         for table, columns in sorted(cols.items()):
             need(IDENTIFIER.fullmatch(table) is not None and all(IDENTIFIER.fullmatch(c) for c in columns), 'plain_table_columns_required')
             quoted = ','.join('"' + c + '"' for c in columns)
-            count = self.query('select json_build_object(\'n\',count(*))from public."' + table + '"', database)['n']
+            # Reviewed row changes of the pinned migrations are left out on both sides of the comparison.
+            scope = ' where ' + REVIEWED_ROW_CHANGES[table] if table in REVIEWED_ROW_CHANGES else ''
+            count = self.query('select json_build_object(\'n\',count(*))from public."' + table + '"' + scope, database)['n']
             need(count <= 1000000, 'table_row_count_exceeds_reviewed_budget')
             sql = "begin read only;set local timezone='UTC';set local statement_timeout='30s';set local work_mem='8MB';"
-            sql += 'select j from (select row_to_json(t)::text j from (select ' + quoted + ' from public."' + table + '") t)x order by j;rollback;'
+            sql += 'select j from (select row_to_json(t)::text j from (select ' + quoted + ' from public."' + table + '"' + scope + ') t)x order by j;rollback;'
             hashed = hashlib.sha256()
             self.run(['docker', 'exec', self.r.DB, 'psql', '-X', '-qAt', '-U', 'postgres', '-d', database,
                       '-v', 'ON_ERROR_STOP=1', '-c', sql], timeout=40, maximum=256 * 1024 * 1024, stdout_sink=hashed.update)

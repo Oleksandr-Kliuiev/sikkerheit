@@ -72,6 +72,8 @@ it('puts the work that needs a person first and never calls missing data «in or
   expect(screen.getByRole('link', { name: 'Fjord AS: Critical' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Breheim Bygg: No fresh data' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Lysvik Regnskap: No open issues' })).toBeTruthy();
+  // The legend names the colours of the squares; a state no square has would only contradict the line about fresh data.
+  expect(document.querySelector('.legend')?.textContent).toBe('Critical 1No fresh data 2No open issues 1');
   // No dictionary keys, ids, contract codes or empty values in what the reader sees.
   expect(unreadable(document.body.textContent ?? '')).toEqual([]);
 });

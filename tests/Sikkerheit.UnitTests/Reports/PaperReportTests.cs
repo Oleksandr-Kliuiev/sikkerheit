@@ -29,7 +29,192 @@ public sealed class PaperReportTests
 
     private static string Block(string html, string id) => Regex.Match(html, $"<section class=\"block[^\"]*\" data-block=\"{id}\">.*?</section>", RegexOptions.Singleline).Value;
 
+    private static ReportOpenFinding OpenAt(int n, string check, string severity) =>
+        new(Guid.Parse("00000000-0000-4000-8000-" + (900 + n).ToString("000000000000", System.Globalization.CultureInfo.InvariantCulture)), check,
+            new("device", "pc-" + n, "PC-" + n), severity, "new", PaperReportFixture.WeekStart, true);
+
+    private static string MonthWith(string language, params ReportOpenFinding[] open) =>
+        Visible(ReportHtml.Render(PaperReportFixture.Month(language) with { OpenAtEnd = open }));
+
+    // --- One or several: the sentence a reader sees first follows the number ---
+
+    [Theory]
+    [InlineData("en", "1 critical issue is still open and waits for a decision from you.")]
+    [InlineData("nb", "1 kritisk problem er fortsatt åpent og venter på en beslutning fra dere.")]
+    [InlineData("nn", "1 kritisk problem er framleis ope og ventar på ei avgjerd frå dykk.")]
+    public void One_critical_issue_that_waits_is_written_in_the_singular(string language, string sentence) =>
+        Assert.Contains(sentence, MonthWith(language, OpenAt(1, "SYS-002", "critical")), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("en", "2 critical issues are still open, and 1 of them waits for a decision from you.")]
+    [InlineData("nb", "2 kritiske problemer er fortsatt åpne, og 1 av dem venter på en beslutning fra dere.")]
+    [InlineData("nn", "2 kritiske problem er framleis opne, og 1 av dei ventar på ei avgjerd frå dykk.")]
+    public void One_of_several_critical_issues_that_waits_is_written_in_the_singular(string language, string sentence) =>
+        Assert.Contains(sentence, MonthWith(language, OpenAt(1, "SYS-002", "critical"), OpenAt(2, "WIN-002", "critical")), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("en", "2 critical issues are still open, and 2 of them wait for a decision from you.")]
+    [InlineData("nb", "2 kritiske problemer er fortsatt åpne, og 2 av dem venter på en beslutning fra dere.")]
+    public void Several_critical_issues_that_wait_stay_in_the_plural(string language, string sentence) =>
+        Assert.Contains(sentence, MonthWith(language, OpenAt(1, "SYS-002", "critical"), OpenAt(2, "SYS-002", "critical")), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("en", "1 critical issue is still open.")]
+    [InlineData("nb", "1 kritisk problem er fortsatt åpent.")]
+    [InlineData("nn", "1 kritisk problem er framleis ope.")]
+    public void One_open_critical_issue_is_written_in_the_singular(string language, string sentence) =>
+        Assert.Contains(sentence, MonthWith(language, OpenAt(1, "WIN-002", "critical")), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("en", "No critical issues are open; 1 warning remains open.")]
+    [InlineData("nb", "Ingen kritiske problemer er åpne; 1 advarsel står åpen.")]
+    [InlineData("nn", "Ingen kritiske problem er opne; 1 åtvaring står open.")]
+    public void One_open_warning_is_written_in_the_singular(string language, string sentence) =>
+        Assert.Contains(sentence, MonthWith(language, OpenAt(1, "WIN-007", "warning")), StringComparison.Ordinal);
+
     // --- Weekly report ---
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void One_issue_left_from_before_is_written_in_the_singular(string language)
+    {
+        var week = PaperReportFixture.BusyWeek(language);
+        var left = week.OpenAtEnd.First(o => !o.NewInPeriod);
+        var text = Visible(ReportHtml.Render(week with { OpenAtEnd = [.. week.OpenAtEnd.Where(o => o.NewInPeriod || o.FindingId == left.FindingId)] }));
+        var sentence = L("paper.w.sentence.one", language).Replace("{new}", L("paper.w.new.other", language).Replace("{n}", "3")).Replace("{improved}", "3");
+        Assert.Contains(sentence, text, StringComparison.Ordinal);
+    }
+
+    private static (ReportSnapshot Week, ReportOpenFinding Coverage) WithIssueOpenedByChange(ReportSnapshot week)
+    {
+        var coverage = OpenAt(70, "SYS-004", "warning") with { Subject = new("organization", "org-1", "Fjellstad"), OpenedAt = week.PeriodStart.AddDays(3) };
+        var opened = new ReportEvent(coverage.FindingId, "SYS-004", coverage.Subject, "opened", "policy_change", "warning", coverage.OpenedAt);
+        return (week with { OpenAtEnd = [.. week.OpenAtEnd, coverage], Events = [.. week.Events, opened] }, coverage);
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void An_issue_opened_by_a_change_of_policy_is_in_the_report_but_is_not_a_new_issue(string language)
+    {
+        var (week, _) = WithIssueOpenedByChange(PaperReportFixture.BusyWeek(language));
+        var html = ReportHtml.Render(week);
+        Assert.Contains(L("paper.byChange.title", language), Headings(html));
+        var text = Visible(html);
+        Assert.Contains(Sikkerheit.Host.Assessment.CheckNames.Name("SYS-004", language) + " (SYS-004)", text, StringComparison.Ordinal);
+        Assert.Contains(L("paper.w.byChange.one", language), text, StringComparison.Ordinal);
+        Assert.Contains("3 " + L("block.wnew.name", language), text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void A_week_with_only_an_issue_opened_by_a_change_is_not_a_week_where_nothing_changed(string language)
+    {
+        var quiet = PaperReportFixture.QuietWeek(language);
+        var (week, _) = WithIssueOpenedByChange(quiet);
+        var text = Visible(ReportHtml.Render(week));
+        Assert.DoesNotContain(L("paper.w.nothingChanged", language), text, StringComparison.Ordinal);
+        Assert.DoesNotContain(L("paper.w.quiet", language), text, StringComparison.Ordinal);
+        Assert.Contains(L("paper.w.byChange.one", language), text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_issue_found_by_a_collection_is_listed_once()
+    {
+        var week = PaperReportFixture.BusyWeek("en");
+        var facts = new ReportFacts(week);
+        Assert.Empty(facts.OpenedByChange);
+        Assert.Equal(week.OpenAtEnd.Count, facts.New.Count(e => week.OpenAtEnd.Any(o => o.FindingId == e.FindingId)) + facts.StillOpen.Count);
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void A_backup_job_that_is_not_in_order_is_named_with_its_last_good_backup(string language)
+    {
+        var week = PaperReportFixture.BusyWeek(language);
+        var html = ReportHtml.Render(week);
+        var block = Visible(Block(html, "wunknown"));
+        Assert.Contains("Filserver natt", block, StringComparison.Ordinal);
+        Assert.Contains(L("paper.backup.notInOrder", language), block, StringComparison.Ordinal);
+        Assert.Contains(L("paper.src.backup.failed", language).Replace("{n}", "1"), block, StringComparison.Ordinal);
+        Assert.Contains(L("paper.w.backupNotInOrder.one", language), Visible(html), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void A_failed_backup_job_is_never_a_quiet_week(string language)
+    {
+        var quiet = PaperReportFixture.QuietWeek(language);
+        var failed = new ReportBackups(quiet.PeriodEnd.AddHours(-2), true, [new("Veeam Agent", "FJR-HV01", "Natt", "fail", null, "failed", null, null, null, null, null)]);
+        var text = Visible(ReportHtml.Render(quiet with { Backups = failed }));
+        Assert.DoesNotContain(L("paper.w.quiet", language), text, StringComparison.Ordinal);
+        Assert.Contains(L("paper.w.backupNotInOrder.one", language), text, StringComparison.Ordinal);
+        Assert.Contains(L("paper.backup.noOk", language), text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("nb", "1 ikke målt", "Serveren oppgir ikke alt vi trenger")]
+    [InlineData("nn", "1 ikkje målt", "Serveren oppgir ikkje alt vi treng")]
+    [InlineData("en", "1 not measured", "The server does not report everything we need")]
+    public void A_backup_job_that_ran_but_cannot_be_judged_says_so_with_its_last_good_backup(string language, string counted, string reason)
+    {
+        var week = PaperReportFixture.BusyWeek(language);
+        var job = new ReportBackupJob("Veeam B&R", "FJR-HV02", "Uten oppbevaring", "unknown", week.PeriodEnd.AddHours(-20), "success", null, null, null, null, null);
+        var block = Visible(Block(ReportHtml.Render(week with { Backups = week.Backups! with { Jobs = [.. week.Backups.Jobs, job] } }), "wunknown"));
+        Assert.Contains(counted, block, StringComparison.Ordinal);
+        Assert.Contains(reason, block, StringComparison.Ordinal);
+        Assert.DoesNotContain(L("backups.stale", language), block, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Old_backup_facts_still_say_they_are_old(string language)
+    {
+        var week = PaperReportFixture.BusyWeek(language);
+        var job = new ReportBackupJob("Veeam B&R", "FJR-HV02", "Gammel", "unknown", week.PeriodEnd.AddDays(-9), "success", 30, null, null, null, null);
+        var block = Visible(Block(ReportHtml.Render(week with { Backups = new(week.PeriodEnd.AddDays(-9), false, [job]) }), "wunknown"));
+        Assert.Contains(L("backups.stale", language), block, StringComparison.Ordinal);
+    }
+
+    private static ReportSnapshot NewIssueThatEnded(ReportSnapshot week, string eventType, string cause, Func<ReportEvent, ReportEvent, ReportSnapshot, ReportSnapshot>? also = null)
+    {
+        var first = week.Events[0];
+        var ended = first with { EventType = eventType, Cause = cause, OccurredAt = first.OccurredAt.AddDays(1) };
+        var snapshot = week with { OpenAtEnd = [.. week.OpenAtEnd.Where(o => o.FindingId != first.FindingId)], Events = [.. week.Events, ended] };
+        return also?.Invoke(first, ended, snapshot) ?? snapshot;
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void A_new_issue_closed_without_a_fix_never_points_at_verified_fixed(string language)
+    {
+        var html = ReportHtml.Render(NewIssueThatEnded(PaperReportFixture.BusyWeek(language), "subject_retired", "manual_action"));
+        var block = Visible(Block(html, "wnew"));
+        Assert.Contains(L("paper.w.closedAgainSee", language), block, StringComparison.Ordinal);
+        Assert.DoesNotContain(L("paper.w.goneAgainSee", language), block, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void A_new_issue_that_was_verified_fixed_points_at_verified_fixed(string language)
+    {
+        var html = ReportHtml.Render(NewIssueThatEnded(PaperReportFixture.BusyWeek(language), "resolved", "source_change",
+            (_, ended, s) => s with { Weekly = s.Weekly! with { Fixes = [.. s.Weekly.Fixes, new(ended, "technician", "Ola B.")] } }));
+        var block = Visible(Block(html, "wnew"));
+        Assert.Contains(L("paper.w.goneAgainSee", language), block, StringComparison.Ordinal);
+        Assert.DoesNotContain(L("paper.w.closedAgainSee", language), block, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_builder_counts_only_verified_fixes_on_the_blocks_about_fixes()
+    {
+        var week = PaperReportFixture.BusyWeek("en");
+        var facts = new ReportFacts(week);
+        Assert.NotEmpty(facts.Closed);
+        Assert.Equal(facts.Improved.Count, ReportPreviews.Count("wfixed", week, facts));
+        var month = PaperReportFixture.Month("en");
+        var monthFacts = new ReportFacts(month);
+        Assert.Equal(monthFacts.Improved.Count, ReportPreviews.Count("done", month, monthFacts));
+    }
 
     [Theory]
     [MemberData(nameof(Languages))]

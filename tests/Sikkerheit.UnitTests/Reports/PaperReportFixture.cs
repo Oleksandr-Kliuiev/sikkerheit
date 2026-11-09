@@ -8,7 +8,7 @@ namespace Sikkerheit.UnitTests.Reports;
 /// </summary>
 internal static class PaperReportFixture
 {
-    public const int V9 = ReportSnapshot.CurrentVersion;
+    public const int Current = ReportSnapshot.CurrentVersion;
     public static readonly DateTimeOffset WeekEnd = DateTimeOffset.Parse("2026-11-01T23:00:00Z");
     public static readonly DateTimeOffset WeekStart = WeekEnd.AddDays(-7);
 
@@ -90,7 +90,7 @@ internal static class PaperReportFixture
             new("user", Id(601).ToString(), "ola@fjellstad.example", "M365-001", "required", "pass", null, null, end.AddHours(-20), true, true, true),
         };
         var coverage = new CoverageResult(end, 4, rows.Count, 3, 0, 1, 1, 1, 0, 0, 0, 0.5, 1, 0.2, rows.Count, 3, 0.5, rows);
-        return new ReportSnapshot(V9, Id(100), Id(200), "Fjellstad Regnskap AS", "Europe/Oslo", language, "2026-W44", start, end, end.AddHours(7), [4],
+        return new ReportSnapshot(Current, Id(100), Id(200), "Fjellstad Regnskap AS", "Europe/Oslo", language, "2026-W44", start, end, end.AddHours(7), [4],
             new("active", Id(300), "Fjellstad", "fjellstad.example", true, end.AddHours(-20)), new("completed", null, end.AddHours(-20), []),
             [new("completed", null, 7)], events, open, decisions, [], coverage, false, null, false, Monitoring: Fleet(("FJR-PC09", end.AddDays(-11), "stale")), Backups: Backups(end),
             Composition: composition, Weekly: new([
@@ -106,7 +106,7 @@ internal static class PaperReportFixture
         var end = WeekEnd;
         var rows = new List<CoveragePair> { Row("FJR-PC01", 0, "WIN-002", "pass", true, end.AddHours(-6), type: "volume") };
         var coverage = new CoverageResult(end, 4, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, rows);
-        return new ReportSnapshot(V9, Id(101), Id(201), "Havbris Eiendom AS", "Europe/Oslo", language, "2026-W44", WeekStart, end, end.AddHours(7), [4],
+        return new ReportSnapshot(Current, Id(101), Id(201), "Havbris Eiendom AS", "Europe/Oslo", language, "2026-W44", WeekStart, end, end.AddHours(7), [4],
             new("active", Id(301), "Havbris", "havbris.example", true, end.AddHours(-20)), new("completed", null, end.AddHours(-20), []),
             [new("completed", null, 7)], [], [], [], [], coverage, false, null, false, Monitoring: Fleet(), Weekly: new([], Contact));
     }
@@ -114,7 +114,7 @@ internal static class PaperReportFixture
     /// <summary>The approved busy month with a critical issue found after the month ended and the contact of the service desk.</summary>
     public static ReportSnapshot Month(string language, ReportComposition? composition = null)
     {
-        var s = ReadabilityFixture.Month(language, V9);
+        var s = ReadabilityFixture.Month(language, Current);
         var m = s.Monthly!;
         var after = new MonthlyAfter(Id(700), "WIN-002", new("volume", "after/c", "TK-PC07 — C:"), s.PeriodEnd.AddDays(2));
         return s with

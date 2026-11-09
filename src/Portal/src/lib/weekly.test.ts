@@ -41,6 +41,15 @@ it('marks a report with reservations only when it names missing data', () => {
   expect(hasReservation(null)).toBe(false);
 });
 
+it('does not call a report missing for a week before the customer was added', () => {
+  const added = (createdAt: string): OrganizationWeekReports => ({ ...row([]), organization: { ...row([]).organization, createdAt } });
+  expect(weekReportStatus(added('2026-11-05T11:00:00Z'))).toBe('notYet');
+  expect(weekReportStatus(added('2026-10-18T22:00:00Z'))).toBe('notYet');
+  expect(weekReportStatus(added('2026-10-18T21:59:59Z'))).toBe('missing');
+  // A report someone made anyway keeps its state.
+  expect(weekReportStatus({ ...added('2026-11-05T11:00:00Z'), reports: [report()] })).toBe('ready');
+});
+
 it('gives each customer one state for the week, in its report language first', () => {
   expect(weekReportStatus(row([]))).toBe('missing');
   expect(weekReportStatus(row([report({ state: 'queued', summary: null })]))).toBe('queued');

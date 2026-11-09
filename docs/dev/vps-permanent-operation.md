@@ -2,7 +2,7 @@
 
 Решение владельца 8 ноября: этот VPS (Hostinger KVM 2, compose-проект `sikkerheit-test`) — постоянная production-платформа. Пилотов и окон больше нет; ничто не должно останавливать приложение, Jobs, сбор M365 или резервные копии из-за наступления даты.
 
-Состояние документа: всё ниже подготовлено и проверено **локально**. На VPS, в AWS и B2 ничего не менялось. Реальные шаги выполняются вместе с владельцем по порядку этого документа. Инструменты: `tools/vps/pilot_permanent.py`, `tools/vps/pilot_permanent_remote.py`, `tools/vps/pilot_b2.py --permanent`.
+Состояние: **переключено 2026-11-08** ([протокол](../reports/2026-11-08-portal-release.md), раздел «Постоянная работа»): шаги 1–6 выполнены, end-таймеры удалены, политики AWS `v3` и ключи B2 `…-permanent-20261108` без срока. Внеплановая копия шага 7 не запускалась, первой настоящей загрузкой новым ключом будет ночная копия. Оповещения healthchecks.io настроены в тот же день. Ниже — описание шагов, по которым это сделано. Инструменты: `tools/vps/pilot_permanent.py`, `tools/vps/pilot_permanent_remote.py`, `tools/vps/pilot_b2.py --permanent`.
 
 ## Что сейчас привязано к дате
 
@@ -15,7 +15,7 @@
 | B2 writer/monitor до 2026-12-31, recovery до 2027-01-31 | B2 | backup и watch перестают работать | новые ключи без срока, тот же scope и prefix |
 | Guard: только FREE, кредиты ≥ 90 USD, срок плана ≥ recoveryUntil | VPS | backup запрещён, watch останавливает app | тип плана и кредиты больше не условие: FREE и PAID оба допустимы |
 | Guard: активный репозиторий ≤ 128 МБ, payload ≤ 64 МБ | VPS | backup запрещён примерно через три месяца | 6 ГБ и 192 МБ, расчёт ниже |
-| `AteraInventory__StopAt` 2026-12-31 08:30 UTC | env контейнера app | импорт Atera и BrowserVersion останавливаются | см. раздел «Импорт Atera» |
+| ~~`AteraInventory__StopAt` 2026-12-31 08:30 UTC~~ — снято выпуском 2026-11-08 | env контейнера app | импорт Atera и BrowserVersion останавливались | значение пустое, см. раздел «Импорт Atera» |
 | `backup.py`: writer key с датой, `pilot_recovery.py`/`full_restore_material.py`: старый recovery key и лимиты 128 файлов/128 МБ | VPS, Mac | backup и восстановление отказывают | учтено в коде |
 
 `DEADLINE` в `control.py` проверяется только в `activate()` (она отказывает, потому что каталог уже существует), на `close` и на работу приложения не влияет — не трогаем. `stopAt` в `context.json` остаётся историческим значением (контроллер релизов только сравнивает его равенством).
@@ -142,19 +142,9 @@ Payload одной копии: лимит поднят с 64 МБ до 192 МБ 
 
 Когда понадобится очистка: нужен отдельный ключ с `deleteFiles` только на Mac, retention-решение и prune с независимого места. Этого инструмента нет и он не входит в эту работу. Если данные не помещаются в 10 ГБ, вариант — платное хранение B2 (`vps-storage-options.md`: ~6,95 USD/ТБ/мес, 100 ГиБ ≈ 0,75 USD/мес).
 
-## Импорт Atera: убрать `AteraInventory__StopAt`
+## Импорт Atera: дата остановки снята
 
-Значение живёт в env контейнера app и меняется только пересозданием контейнера. Цепочка overlay: релизный `compose.*` Atera-импорта задал `2026-11-05`; поверх него `/srv/sikkerheit-test-artifacts/atera-stopat-20261101/compose.stopat.json` (одна строка JSON) задаёт `AteraInventory__StopAt: 2026-12-31T08:30:00+00:00`; оба входят в `closedCommand`/`scheduledCommand` в `…/company-m365-20261022-candidate04/observation/context.json` и в labels контейнера.
-
-Предложение — включить в следующий релиз приложения. Одна строка: `tools/pilot/integration_release_guards.py:14`, в `ENV_DELTA` добавить `'AteraInventory__StopAt': ''`. Контроллер кладёт `ENV_DELTA` в собственный overlay последним (`integration_release_remote.py:130`, `create_overlay`), поэтому пустое значение переопределит обе даты для `app` и `migrate`; `operator_plan` перенесёт overlay в `context.json`, `preservation()` проверит `AteraInventory__StopAt=` в окружении. Файл `compose.stopat.json` можно оставить: его значение перекрывается. Пустая строка даёт `StopAt = null` для `DateTimeOffset?` (привязка ConfigurationBinder), условие в `AteraInventoryWorker.cs:27` и `BrowserVersionCatalog.cs:111` больше не срабатывает; проверить запуском в следующем релизе (здесь dotnet не запускался).
-
-Если релиза не будет до **2026-12-31 08:30 UTC**, запасной путь — отдельное пересоздание только контейнера app (те же проверки: заданий в работе нет, рендер compose отличается только этой переменной, соседи не меняются):
-
-```bash
-scp tools/pilot/atera_stopat_extension.py vardahei-vps:/root/atera_stopat_extension.py
-ssh vardahei-vps 'python3 -I /root/atera_stopat_extension.py remove dry'
-ssh vardahei-vps 'python3 -I /root/atera_stopat_extension.py remove'
-```
+Выпуском 2026-11-08 ([протокол](../reports/2026-11-08-portal-release.md)) `AteraInventory__StopAt` стал пустым: значение входит в `ENV_DELTA` контроллера, overlay выпуска лежит последним и перекрывает прежние даты для `app` и `migrate`. Проверено на живом контейнере: `AteraInventory__StopAt=`; настоящий класс настроек получает `StopAt` без значения, поэтому импорт Atera больше не останавливается. Файл `/srv/sikkerheit-test-artifacts/atera-stopat-20261101/compose.stopat.json` можно оставить: его значение перекрывается. Запасной путь `tools/pilot/atera_stopat_extension.py remove` больше не нужен.
 
 ## Напоминание: AWS Free plan заканчивается 2027-04-18
 

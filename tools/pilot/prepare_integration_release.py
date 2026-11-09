@@ -12,12 +12,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from integration_release_artifacts import file_sha, image_graph
 from integration_release_guards import ENV_DELTA, IDENTIFIER, inventory, need, source_delta
 
-# Pinned per release (INTEGRATION_RELEASE.md). 2026-11-04: backups/revision/AD image from 07aa693 (migrations 0023-0025)
-# on the aspnet 10.0.14 runtime base (GHSA-p3jp-9v83-76w9);
-# the 2 November image a7561f77 (config a272c449, archive 46224b56) and older pins are in git history.
-MANIFEST = 'sha256:a4a2b1bbafdc790ff71acb07abf3f8f09f3540fbee5fcd7d2cea594bb6ebeb02'
-CONFIG = 'sha256:521497e6995bb8b32d6b57eebfdb91d6073916bd9e2d5aceb8755204923e898f'
-IMAGE_ARCHIVE_SHA = 'b459d0cb216d3a18ee4fb44269971329b75127fae4e3c27e21c1304f5a781923'
+# Pinned per release (INTEGRATION_RELEASE.md). 2026-11-09, second release of the day: month names in the Nynorsk portal (no new migrations).
+# The earlier images, d2815cfa (config 4b549c53, archive b57b1d6d) and those of 8 November, are in docs/reports/2026-11-08-portal-release.md;
+# the 4 November image a4a2b1bb (config 521497e6, archive b459d0cb) and older pins are in git history.
+MANIFEST = 'sha256:5d8a19519ea9bc5d30bd303e6f351cb0d23bc2a3dfcb2a2cbb671a92d1a44a8a'
+CONFIG = 'sha256:2def673a1ba8cd8ea9f7adeeacd6dd9d561960eebf122c89883297c7bdaad442'
+IMAGE_ARCHIVE_SHA = '1d88bbb728d4c478da0a10e34e39b8d33a78ff75948b41e440ab18421da462c1'
 MODULES = ('integration_release_capture.py', 'integration_release_io.py', 'integration_release_guards.py',
            'integration_release_pins.json', 'integration_release_artifacts.py', 'integration_release_runtime.py',
            'integration_release_remote.py', 'report_delivery_release_remote.py')
@@ -36,7 +36,7 @@ def prepare(args):
         path = args.source / 'src/Sikkerheit.Host/Data/Migrations' / row['name']
         need(not path.is_symlink() and file_sha(path) == row['sha256'], 'frozen_migration_source_mismatch')
     publish = json.loads(args.publish.read_bytes())
-    need(publish['image'] == MANIFEST and len(publish['files']) == 140, 'exact_qualified_publish_map_required')
+    need(publish['image'] == MANIFEST and len(publish['files']) == 161, 'exact_qualified_publish_map_required')
     args.output.mkdir(mode=0o700, parents=True)
     for name in MODULES:
         shutil.copyfile(Path(__file__).with_name(name), args.output / name)

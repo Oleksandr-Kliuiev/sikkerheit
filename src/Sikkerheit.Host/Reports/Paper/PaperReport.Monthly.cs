@@ -61,10 +61,10 @@ internal sealed partial class PaperReport
         {
             var waiting = _f.AskWindows.Count(o => o.Severity == "critical");
             parts.Add(waiting > 0
-                ? T("paper.m.hl.critAsk", ("crit", Count("paper.n.criticalProblem", summary.OpenCritical)), ("n", waiting))
-                : T("paper.m.hl.crit", ("crit", Count("paper.n.criticalProblem", summary.OpenCritical))));
+                ? T("paper.m.hl.critAsk" + (summary.OpenCritical == 1 ? ".one" : waiting == 1 ? ".oneOfMany" : ".other"), ("n", summary.OpenCritical), ("waiting", waiting))
+                : Count("paper.m.hl.crit", summary.OpenCritical));
         }
-        else if (summary.OpenWarning > 0) parts.Add(T("paper.m.hl.warnings", ("n", Count("paper.n.warning", summary.OpenWarning))));
+        else if (summary.OpenWarning > 0) parts.Add(Count("paper.m.hl.warnings", summary.OpenWarning));
         else parts.Add(T("paper.m.hl.clean"));
         return string.Join(" ", parts);
     }
