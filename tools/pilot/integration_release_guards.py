@@ -135,12 +135,27 @@ def own_containers(neighbors):
     return {name: value for name, value in (neighbors or {}).items() if name.startswith('/sikkerheit-test')}
 
 
+def own_networks(networks):
+    """Every network's settings, but on another project's network only this service's containers: those projects start
+    short-lived containers on their own networks (atlas-api-run-* every two minutes), which stopped the deploy of
+    2026-12-01g for nothing. Our own networks keep every attached container, the shared proxy included."""
+    out = []
+    for network in networks or []:
+        network = dict(network)
+        if not str(network.get('Name', '')).startswith('sikkerheit-test'):
+            network['Containers'] = {key: item for key, item in (network.get('Containers') or {}).items()
+                                     if str(item.get('Name', '')).startswith('sikkerheit-test')}
+        out.append(network)
+    return out
+
+
 def state_binding(state, expected, expected_migrations):
     need(state['image'] == expected['image'], 'running_image_drift')
     migrations(state['migrations'], expected_migrations, prefix=True)
     need(state['migrations'] == expected['migrations'], 'preflight_migration_drift')
-    for key in ('appId', 'env', 'mounts', 'labels', 'networks', 'protectedHashes', 'operator', 'companyPolicy'):
+    for key in ('appId', 'env', 'mounts', 'labels', 'protectedHashes', 'operator', 'companyPolicy'):
         need(state[key] == expected[key], 'preflight_state_drift_' + key)
+    need(own_networks(state['networks']) == own_networks(expected['networks']), 'preflight_state_drift_networks')
     need(own_containers(state['neighbors']) == own_containers(expected['neighbors']), 'preflight_state_drift_neighbors')
     need(state.get('runningJobs') == 0, 'running_jobs_block_maintenance')
 
@@ -151,8 +166,9 @@ def preservation(before, after, *, operator=None, image_env=None):
     env.update({key: image_env[key] for key in IMAGE_RUNTIME_ENV if key in (image_env or {})})
     need(sorted(k + '=' + v for k, v in env.items()) == after['env'], 'runtime_environment_drift')
     # Client policies are not compared after the deploy: the new service may bring them to its standard on its own.
-    for key in ('mounts', 'networks', 'protectedHashes'):
+    for key in ('mounts', 'protectedHashes'):
         need(before[key] == after[key], 'protected_state_drift_' + key)
+    need(own_networks(before['networks']) == own_networks(after['networks']), 'protected_state_drift_networks')
     need(own_containers(before['neighbors']) == own_containers(after['neighbors']), 'protected_state_drift_neighbors')
     need(after['operator'] == (operator or before['operator']), 'company_operator_or_cutoff_drift')
 

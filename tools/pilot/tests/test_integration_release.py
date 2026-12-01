@@ -111,6 +111,18 @@ class Gates(unittest.TestCase):
             g.preservation(before, {**after, 'env': sorted(after['env'] + ['Other=1'])}, image_env=new_base)
 
 
+class Networks(unittest.TestCase):
+    def test_short_lived_containers_of_other_projects_do_not_stop_a_release(self):
+        ours = {'Name': 'sikkerheit-test_outbound', 'Id': '1', 'Containers': {'c': {'Name': 'atlas-edge-caddy-1'}}}
+        theirs = {'Name': 'atlas_internal', 'Id': '2', 'Containers': {'a': {'Name': 'atlas-api-1'}}}
+        busy = {**theirs, 'Containers': {**theirs['Containers'], 'r': {'Name': 'atlas-api-run-2ef0'}}}
+        self.assertEqual(g.own_networks([ours, theirs]), g.own_networks([ours, busy]))
+        # Our own network still counts every container, and another network's settings still count.
+        self.assertNotEqual(g.own_networks([ours]), g.own_networks([{**ours, 'Containers': {}}]))
+        self.assertNotEqual(g.own_networks([theirs]), g.own_networks([{**theirs, 'Id': '3'}]))
+        self.assertNotEqual(g.own_networks([theirs]), g.own_networks([{**theirs, 'Containers': {'s': {'Name': 'sikkerheit-test-app-1'}}}]))
+
+
 class LocalIO(unittest.TestCase):
     def test_protected_capture_files_reject_oversize_symlink_and_group_write(self):
         with tempfile.TemporaryDirectory() as d:
