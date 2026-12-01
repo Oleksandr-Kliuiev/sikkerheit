@@ -17,7 +17,7 @@ python3 -I tools/release/release.py all      ИМЯ --authority "слова вл
 
 ## Изолированный rollout Windows integration Host
 
-Новый контроллер не меняет исторические pinned release scripts. Capture — отдельный root-only read-only шаг. Все raw Compose/env/operator/backup inputs остаются в private VPS-каталоге; наружу возвращаются только hashes и минимальные результаты. Внешние scanners не включаются, новый BrowserVersion refresh явно выключается. Jobs/Scheduler, Graph/Atera flags, credentials, обе организационные policy и company cutoff сохраняются.
+Новый контроллер не меняет исторические pinned release scripts. Capture — отдельный root-only read-only шаг. Все raw Compose/env/operator/backup inputs остаются в private VPS-каталоге; наружу возвращаются только hashes и минимальные результаты. Внешние scanners не включаются. BrowserVersion refresh с 2026-12-01 включён: это общий каталог WIN-016 (только открытые данные о версиях Chrome и Edge). Jobs/Scheduler, Graph/Atera flags, credentials, обе организационные policy и company cutoff сохраняются.
 
 Контроллер принимает фактическую историю из capture, включая обнаруженные15 миграций. До исполнения проверяются все имена/SHA как prefix всех закреплённых SQL (`integration_release_pins.json`, с 4 ноября — 25). Историческое предположение candidate16/0013 не используется вместо live identity. Перед выкладкой обязателен root-reviewed source delta с сохранением pending registration/patch qualification и конкурентной работы.
 

@@ -143,7 +143,13 @@ public sealed class BrowserVersionRefresh(BrowserVersionCatalog catalog, AteraIn
         {
             if (scope.StopAt is { } stop && clock.GetUtcNow() >= stop) return;
             var success = false;
-            try { await catalog.RefreshAsync(stoppingToken); success = true; }
+            try
+            {
+                await catalog.RefreshAsync(stoppingToken);
+                success = true;
+                // A refresh that works is visible too: the WIN-016 catalog of every client depends on it.
+                logger.LogInformation("Browser version catalog refreshed: {Count} versions", catalog.Snapshot?.Targets.Count ?? 0);
+            }
             catch (Exception error) when (error is HttpRequestException or JsonException or InvalidOperationException
                 or OperationCanceledException or KeyNotFoundException or IOException)
             {
