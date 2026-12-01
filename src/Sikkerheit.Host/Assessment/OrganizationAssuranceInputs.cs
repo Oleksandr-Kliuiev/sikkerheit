@@ -120,13 +120,20 @@ public static class OrganizationAssuranceInputs
     /// SYS-004 from the Atera API (owner decision 2026-12-01): the customer's Atera agents, each bound to the active PC with the
     /// same computer name. A name that two PCs or two agents share is left unbound (it shows as a gap, never as a guess).
     /// </summary>
+    public const int AteraActiveDays = 30;
+
     private static async Task<JsonObject> CoverageFromAteraAsync(DbScope scope, AteraInventoryClient atera, long customerId,
         AssuranceCustomerOptions options, DateTimeOffset now, CancellationToken ct)
     {
-        var (agents, complete) = await atera.ListCustomerAgentsAsync(customerId, ct);
+        var (all, complete) = await atera.ListCustomerAgentsAsync(customerId, ct);
+        // Workstations in use only (owner decisions 2026-12-01): servers are not expected to carry the agent, and an Atera
+        // agent that has not reported for 30 days belongs to a PC out of use.
+        var agents = all.Where(a => a.OperatingSystem?.Contains("Server", StringComparison.OrdinalIgnoreCase) != true
+            && !(a.LastSeen is { } seen && now - seen > TimeSpan.FromDays(AteraActiveDays))).ToList();
         var customer = customerId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var devices = await Devices.ActiveAsync(scope, scope.OrganizationId!.Value, ct);
-        static string Key(string name) => name.Trim().ToUpperInvariant();
+        // A computer name without its DNS domain: Atera reports some Macs and Linux PCs by their full name.
+        static string Key(string name) => name.Trim().Split('.')[0].ToUpperInvariant();
         var deviceNames = devices.GroupBy(d => Key(d.DisplayName)).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.Single().Id);
         var agentNames = agents.GroupBy(a => Key(a.MachineName)).Where(g => g.Count() == 1).Select(g => g.Key).ToHashSet();
         var bindings = agents.Where(a => agentNames.Contains(Key(a.MachineName)) && deviceNames.ContainsKey(Key(a.MachineName)))

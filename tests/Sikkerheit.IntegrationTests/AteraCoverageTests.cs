@@ -28,7 +28,7 @@ public sealed class AteraCoverageTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task The_scheduler_reads_the_customers_atera_pcs_and_a_pc_without_our_agent_is_a_gap()
+    public async Task The_scheduler_reads_the_customers_atera_pcs_and_a_pc_without_our_agent_is_a_gap_but_servers_and_old_pcs_are_not()
     {
         var key = Path.GetTempFileName();
         await File.WriteAllTextAsync(key, "synthetic-token-only-not-a-live-key", Ct);
@@ -51,6 +51,9 @@ public sealed class AteraCoverageTests(PostgresFixture postgres)
             })).Status);
             agents.Add(new { AgentID = 898, CustomerID = 20, MachineName = "pc-anne", LastSeen = "2026-10-14T06:00:00Z" });
             agents.Add(new { AgentID = 899, CustomerID = 20, MachineName = "PC-BJORN", LastSeen = "2026-10-14T06:00:00Z" });
+            // Never gaps (owner decisions 2026-12-01): a server, and a PC that has not reported to Atera for 30 days.
+            agents.Add(new { AgentID = 900, CustomerID = 20, MachineName = "DC01", LastSeen = "2026-10-14T06:00:00Z", OS = "Microsoft Windows Server 2022 Standard" });
+            agents.Add(new { AgentID = 901, CustomerID = 20, MachineName = "OLD-PC", LastSeen = "2026-08-01T06:00:00Z" });
 
             await host.Factory.Services.GetRequiredService<Scheduler>().RunOnceAsync(Ct);
             await host.RunJobsAsync();
@@ -59,7 +62,7 @@ public sealed class AteraCoverageTests(PostgresFixture postgres)
             Assert.Equal("fail", gap.Result);
             Assert.Contains(atera.Requests, uri => uri.AbsolutePath == "/api/v3/agents/customer/20");
 
-            // Once the PC is no longer in Atera, every Atera PC has our agent.
+            // Once the PC is no longer in Atera, every Atera PC in use has our agent.
             agents.RemoveAt(1);
             await host.MoveToAsync(host.Clock.GetUtcNow().AddHours(1));
             await host.Factory.Services.GetRequiredService<Scheduler>().RunOnceAsync(Ct);

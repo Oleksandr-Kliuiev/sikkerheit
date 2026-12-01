@@ -57,12 +57,12 @@ public sealed class AteraInventoryClient(HttpClient http, AteraInventoryOptions 
 
     /// <summary>
     /// The agents of one Atera customer (SYS-004, owner decision 2026-12-01): pages of 50 by a typed customer number, never the
-    /// API's own next links. Every row must belong to that customer. Returns the agent number, computer name and last contact.
+    /// API's own next links. Every row must belong to that customer. Returns the agent number, computer name, last contact and OS.
     /// </summary>
-    public async Task<(IReadOnlyList<(long AgentId, string MachineName, DateTimeOffset? LastSeen)> Agents, bool Complete)> ListCustomerAgentsAsync(
+    public async Task<(IReadOnlyList<(long AgentId, string MachineName, DateTimeOffset? LastSeen, string? OperatingSystem)> Agents, bool Complete)> ListCustomerAgentsAsync(
         long customerId, CancellationToken ct)
     {
-        var agents = new List<(long, string, DateTimeOffset?)>();
+        var agents = new List<(long, string, DateTimeOffset?, string?)>();
         for (var page = 1; page <= 40; page++)
         {
             using var body = await GetAsync($"/api/v3/agents/customer/{customerId}?page={page}&itemsInPage=50", ct);
@@ -76,7 +76,7 @@ public sealed class AteraInventoryClient(HttpClient http, AteraInventoryOptions 
                     throw new AteraInventoryException("identity_mismatch");
                 var name = Text(row, "MachineName") ?? Text(row, "AgentName");
                 if (string.IsNullOrWhiteSpace(name)) continue;
-                agents.Add((agentId, name.Trim(), Timestamp(row, "LastSeen")));
+                agents.Add((agentId, name.Trim(), Timestamp(row, "LastSeen"), Text(row, "OS")));
             }
             var pages = root.TryGetProperty("totalPages", out var total) && total.TryGetInt32(out var count) ? count : 1;
             if (page >= pages) return (agents, true);
