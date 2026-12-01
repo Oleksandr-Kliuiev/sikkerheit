@@ -107,7 +107,7 @@ public sealed class RestoreReplayTests(PostgresFixture postgres)
             var configuration = (await admin.GetAsync(policies, "PolicyRevisionPage")).Body.GetProperty("items")[0].GetProperty("configuration");
             Assert.Equal(2, (await admin.PostAsync(policies, new { configuration }, "PolicyRevision", ifMatch: "\"1\"")).Body.GetProperty("version").GetInt32());
             var report = await admin.PostAsync($"/api/v1/organizations/{orgs["F"]}/reports",
-                new { periodStart = "2026-10-12T00:00:00+02:00", periodEnd = "2026-10-19T00:00:00+02:00", format = "html" }, "Report");
+                new { periodStart = "2026-10-12T00:00:00+02:00", periodEnd = "2026-10-19T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
             lostReport = Guid.Parse(report.Body.GetProperty("id").GetString()!);
             await RunJobsAsync(after);
             Assert.True(File.Exists(Path.Combine(_files, "reports", orgs["F"].ToString(), "2026-W42", lostReport + ".html")));
@@ -204,8 +204,6 @@ public sealed class RestoreReplayTests(PostgresFixture postgres)
         Assert.False(File.Exists(Path.Combine(_files, "reports", key)));
         Assert.True(File.Exists(Path.Combine(_files, "reports", "restore-orphans", key)));
         Assert.Equal([(orgs["F"], "2026-W42")], report.WeeklyReportsMarked.Select(m => (m.OrganizationId, m.Period)));
-        Assert.Equal(20, report.DigestPeriodsMarked.Count);
-        Assert.Equal(["2026-10-22", "2026-11-10"], new[] { report.DigestPeriodsMarked[0], report.DigestPeriodsMarked[^1] });
 
         // A second run changes nothing.
         var again = await replay.RunAsync(new RestoreOptions(T, Drill: false), Ct);
@@ -221,11 +219,14 @@ public sealed class RestoreReplayTests(PostgresFixture postgres)
         await RunJobsAsync(restored);
         Assert.Equal("disabled", (await OrganizationAsync("B")).GetProperty("status").GetString());
         Assert.Equal("deletion_scheduled", (await OrganizationAsync("G")).GetProperty("status").GetString());
-        var weeks = (await admin.GetAsync($"/api/v1/organizations/{orgs["F"]}/reports?limit=100", "ReportPage"))
-            .Body.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("periodStart").GetDateTimeOffset()).Order().ToList();
+        var reports = (await admin.GetAsync($"/api/v1/organizations/{orgs["F"]}/reports?limit=100", "ReportPage"))
+            .Body.GetProperty("items").EnumerateArray().ToList();
+        List<DateTimeOffset> Starts(string kind) => reports.Where(r => r.GetProperty("kind").GetString() == kind)
+            .Select(r => r.GetProperty("periodStart").GetDateTimeOffset()).Order().ToList();
         Assert.Equal([new DateTimeOffset(2026, 10, 18, 22, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 10, 25, 23, 0, 0, TimeSpan.Zero),
-            new DateTimeOffset(2026, 11, 1, 23, 0, 0, TimeSpan.Zero)], weeks);
-        Assert.Empty(restored.Teams.Requests);
+            new DateTimeOffset(2026, 11, 1, 23, 0, 0, TimeSpan.Zero)], Starts("weekly"));
+        // The completed October is made by the monthly_report job as well (INV-347).
+        Assert.Equal([new DateTimeOffset(2026, 9, 30, 22, 0, 0, TimeSpan.Zero)], Starts("monthly"));
     }
 
     [Fact]

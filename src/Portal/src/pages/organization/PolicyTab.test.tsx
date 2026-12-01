@@ -9,18 +9,30 @@ import { I18nProvider } from '../../i18n/i18n';
 import { AuthProvider } from '../../lib/auth';
 import { PolicyTab } from './PolicyTab';
 
-type Schema = { default?: unknown; properties?: Record<string, Schema> };
+type Schema = { default?: unknown; properties?: Record<string, Schema>; required?: string[] };
 const contract = JSON.parse(readFileSync('../../development-package/specs/openapi.json', 'utf8'));
 function defaults(schema: Schema): unknown {
   return 'default' in schema ? structuredClone(schema.default)
-    : Object.fromEntries(Object.entries(schema.properties ?? {}).map(([key, value]) => [key, defaults(value)]));
+    : Object.fromEntries(Object.entries(schema.properties ?? {})
+      .filter(([key, value]) => (schema.required ?? []).includes(key) || 'default' in value)
+      .map(([key, value]) => [key, defaults(value)]));
 }
 
-function view(role: 'Admin' | 'Reader') {
+function view(role: 'Admin' | 'Reader', edit?: (configuration: PolicyConfiguration) => void) {
   const configuration = defaults(contract.components.schemas.PolicyConfiguration) as PolicyConfiguration;
+  // A new customer has no entry for the server checks outside the core.
+  for (const id of ['SYS-007', 'SYS-008', 'SYS-009', 'SYS-010', 'SYS-011', 'SYS-012'] as const) delete configuration.checks[id];
+  // The service saves the standard: a full collection at least every 4 hours.
+  configuration.agent.scanIntervalHours = 4;
+  edit?.(configuration);
   const saved: { configuration: PolicyConfiguration; etag: string | null }[] = [];
   const revision = { version: 1, effectiveFrom: '2026-10-17T09:00:00Z', configuration };
   vi.stubGlobal('fetch', vi.fn(async (_path: string, init?: RequestInit) => {
+    if (_path.endsWith('/policy-impact')) {
+      const counts = { critical: 0, warning: 0, unknown: 2, pass: 3, informational: 1, notApplicable: 0, inactive: 0 };
+      return Response.json({ policyVersion: 1, evaluatedAt: '2026-10-23T09:00:00Z', subjects: 2, pairs: 6,
+        stalePairs: 2, before: counts, after: counts, transitions: [] });
+    }
     if (init?.method === 'POST') {
       const body = JSON.parse(init.body as string);
       saved.push({ configuration: body.configuration, etag: new Headers(init.headers).get('If-Match') });
@@ -43,45 +55,29 @@ function view(role: 'Admin' | 'Reader') {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it('saves Windows thresholds, agent settings and provider lists as a new revision while preserving the rest', async () => {
+const named = (label: string, id: string) => new RegExp(`^${label}: .*\\(${id}\\)$`);
+
+it('saves a client\'s exceptions as a new revision while preserving the rest', async () => {
   const { saved, configuration } = view('Admin');
-  const interval = await screen.findByLabelText('Scan interval (hours)');
-  await userEvent.clear(interval);
-  await userEvent.type(interval, '48');
-  await userEvent.type(screen.getByLabelText('Approved antivirus providers'), 'Example AV');
-  await userEvent.click(screen.getByLabelText('Require Secure Boot'));
-  expect((screen.getByLabelText('Active WIN-011') as HTMLInputElement).disabled).toBe(true);
+  await userEvent.type(await screen.findByLabelText('Approved antivirus providers'), 'Example AV');
   await userEvent.click(screen.getByRole('button', { name: 'Save a new policy version' }));
   expect(saved).toHaveLength(0);
   expect(await screen.findByRole('heading', { name: 'Review policy changes' })).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Apply policy changes' }));
   await waitFor(() => expect(saved).toHaveLength(1));
   expect(saved[0]!.etag).toBe('"1"');
-  expect(saved[0]!.configuration.agent.scanIntervalHours).toBe(48);
   expect(saved[0]!.configuration.checks['WIN-003'].parameters.approvedProviders).toEqual(['Example AV']);
-  expect(saved[0]!.configuration.checks['WIN-009'].parameters.secureBootRequired).toBe(false);
+  expect(saved[0]!.configuration.agent).toEqual(configuration.agent);
   expect(saved[0]!.configuration.m365).toEqual(configuration.m365);
-  expect(saved[0]!.configuration.checks['M365-003']).toEqual(configuration.checks['M365-003']);
   expect(saved[0]!.configuration.activeCheckIds).toContain('WIN-011');
 });
 
-it('keeps a reader from editing Windows policies', async () => {
+it('keeps a reader from editing policies', async () => {
   const { saved } = view('Reader');
-  const interval = await screen.findByLabelText('Scan interval (hours)');
-  expect(interval.matches(':disabled')).toBe(true);
+  const providers = await screen.findByLabelText('Approved antivirus providers');
+  expect(providers.matches(':disabled')).toBe(true);
   expect(screen.queryByRole('button', { name: 'Save a new policy version' })).toBeNull();
   expect(saved).toHaveLength(0);
-});
-
-it('never offers assessed mode for the informational-only health checks', async () => {
-  view('Admin');
-  await screen.findByLabelText('Scan interval (hours)');
-  for (const id of ['M365-007', 'WIN-011', 'SYS-001']) {
-    const control = screen.getByLabelText(`Mode ${id}`) as HTMLSelectElement;
-    expect(control.disabled).toBe(true);
-    expect([...control.options].map((option) => option.value)).toEqual(['informational']);
-  }
-  expect((screen.getByLabelText('Mode SYS-002') as HTMLSelectElement).disabled).toBe(false);
 });
 
 it('does not submit a malformed domain RID list', async () => {
@@ -96,7 +92,7 @@ it('does not submit a malformed domain RID list', async () => {
 
 it('allows cancelling a preview and prevents saving an unchanged revision', async () => {
   const { saved } = view('Admin');
-  await screen.findByLabelText('Scan interval (hours)');
+  await screen.findByLabelText('Approved antivirus providers');
   await userEvent.click(screen.getByRole('button', { name: 'Save a new policy version' }));
   expect(await screen.findByText('There are no policy changes to save.')).toBeTruthy();
   expect((screen.getByRole('button', { name: 'Apply policy changes' }) as HTMLButtonElement).disabled).toBe(true);
@@ -104,19 +100,36 @@ it('allows cancelling a preview and prevents saving an unchanged revision', asyn
   expect(saved).toHaveLength(0);
 });
 
-it('previews a template, applies only to the draft, then saves with the original ETag after a separate review', async () => {
+it('shows exceptions only: no switches, modes, reasons, thresholds, freshness or agent schedule', async () => {
+  view('Admin');
+  await screen.findByLabelText('Approved antivirus providers');
+  expect(screen.getByText(/Every check is on and assessed the same way for every customer/)).toBeTruthy();
+  for (const id of ['WIN-002', 'WIN-009', 'SYS-002', 'M365-001']) {
+    expect(screen.queryByLabelText(named('Active', id))).toBeNull();
+    expect(screen.queryByLabelText(named('Mode', id))).toBeNull();
+    expect(screen.queryByLabelText(named('Freshness window \\(hours\\)', id))).toBeNull();
+  }
+  for (const label of ['Scan interval (hours)', 'Require Secure Boot', 'Collection time (local hour)']) expect(screen.queryByLabelText(label)).toBeNull();
+  expect(screen.queryByText('Off by default')).toBeNull();
+  expect(screen.queryByText(/Apply template|Policy templates/)).toBeNull();
+});
+
+it('says that a change is not saved until a new policy version is saved, and takes it back when the change is undone', async () => {
   const { saved } = view('Admin');
-  await screen.findByLabelText('Template');
-  await userEvent.selectOptions(screen.getByLabelText('Template'), 'm365-stronger-mfa');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview template changes' }));
-  await screen.findByRole('heading', { name: 'Review template: Microsoft 365 — MFA without phone methods' });
+  const providers = await screen.findByLabelText('Approved antivirus providers');
+  const bar = screen.getByRole('button', { name: 'Save a new policy version' }).closest('.policy-savebar')!;
+  expect(bar.className).not.toContain('policy-savebar-unsaved');
+  await userEvent.type(providers, 'Example AV');
+  expect(bar.className).toContain('policy-savebar-unsaved');
+  expect(bar.textContent).toContain('Not saved. The changes apply only when you save a new policy version.');
   expect(saved).toHaveLength(0);
-  await userEvent.click(screen.getByRole('button', { name: 'Apply to draft' }));
-  expect(saved).toHaveLength(0);
-  expect((screen.getByLabelText('Phone (SMS/voice) counts as an MFA method') as HTMLInputElement).checked).toBe(false);
-  await userEvent.click(screen.getByRole('button', { name: 'Save a new policy version' }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Apply policy changes' }));
-  await waitFor(() => expect(saved).toHaveLength(1));
-  expect(saved[0]!.etag).toBe('"1"');
-  expect(saved[0]!.configuration.checks['M365-001'].parameters.phoneMethodsAccepted).toBe(false);
+  await userEvent.clear(providers);
+  expect(bar.className).not.toContain('policy-savebar-unsaved');
+});
+
+it('ties the help of a field to the field', async () => {
+  view('Admin');
+  const field = await screen.findByLabelText('Excluded users (object ID, one per line)');
+  const help = document.getElementById(field.getAttribute('aria-describedby')!);
+  expect(help?.textContent).toMatch(/Emergency access and service accounts/);
 });

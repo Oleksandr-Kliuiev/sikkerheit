@@ -40,7 +40,7 @@ ENVIRONMENTS = ('prod', 'test')
 CONTAINERS = ('agent-releases', 'dataprotection', 'exports', 'reports', 'security-log')
 ORPHAN_PREFIXES = ('reports/restore-orphans/', 'exports/restore-orphans/')
 SECRET_MARKERS = ('Password=', 'AccountKey=', 'SharedAccessSignature')
-KEY_VAULT_SETTINGS = ('Cursors__Key', 'Agents__NonceKey', 'Teams__WebhookUrl')
+KEY_VAULT_SETTINGS = ('Cursors__Key', 'Agents__NonceKey')
 
 
 # --- Checks of the template --------------------------------------------------------------------------------------

@@ -65,6 +65,7 @@ public sealed class SikkerheitDb(DbContextOptions<SikkerheitDb> options) : DbCon
             e.ToTable("collection_run");
             e.HasKey(x => new { x.OrganizationId, x.Id });
             e.Property(x => x.Capabilities).HasColumnType("jsonb");
+            e.Property(x => x.Progress).HasColumnType("jsonb");
         });
         model.Entity<Subject>(e => { e.ToTable("subject"); e.HasKey(x => new { x.OrganizationId, x.Id }); });
         model.Entity<Observation>(e =>
@@ -87,6 +88,8 @@ public sealed class SikkerheitDb(DbContextOptions<SikkerheitDb> options) : DbCon
             e.ToTable("report");
             e.HasKey(x => new { x.OrganizationId, x.Id });
             e.Property(x => x.Snapshot).HasColumnType("jsonb");
+            e.Property(x => x.Summary).HasColumnType("jsonb");
+            e.Property(x => x.Composition).HasColumnType("jsonb");
         });
         model.Entity<OrganizationExport>(e =>
         {
@@ -107,6 +110,7 @@ public sealed class SikkerheitDb(DbContextOptions<SikkerheitDb> options) : DbCon
             e.Property(x => x.PublicKeyJwk).HasColumnType("jsonb");
             e.Property(x => x.ConflictPublicKeyJwk).HasColumnType("jsonb");
             e.Property(x => x.Telemetry).HasColumnType("jsonb");
+            e.Property(x => x.SupportedCheckIds).HasColumnType("jsonb");
         });
         model.Entity<DevicePresence>(e => { e.ToTable("device_presence"); e.HasKey(x => new { x.OrganizationId, x.DeviceId, x.Day }); });
         model.Entity<RevokedInstallation>(e => { e.ToTable("revoked_installation"); e.HasKey(x => new { x.OrganizationId, x.InstallationId }); });

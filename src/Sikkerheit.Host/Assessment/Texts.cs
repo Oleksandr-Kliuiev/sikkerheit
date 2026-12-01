@@ -35,9 +35,9 @@ public static class Texts
 
     private static readonly Dictionary<string, (string Nb, string Nn, string En)> Titles = new(StringComparer.Ordinal)
     {
-        ["M365-001"] = ("Bruker uten registrert MFA-metode", "Brukar utan registrert MFA-metode", "User without a registered MFA method"),
-        ["M365-002"] = ("Administrator uten registrert MFA-metode", "Administrator utan registrert MFA-metode", "Administrator without a registered MFA method"),
-        ["M365-003"] = ("MFA er ikke påkrevd for alle brukere", "MFA er ikkje kravd for alle brukarar", "MFA is not required for all users"),
+        ["M365-001"] = ("Registrering av MFA-metoder for brukere", "Registrering av MFA-metodar for brukarar", "MFA method registration for users"),
+        ["M365-002"] = ("Registrering av MFA-metoder for administratorer", "Registrering av MFA-metodar for administratorar", "MFA method registration for administrators"),
+        ["M365-003"] = ("Krav om MFA ved pålogging", "Krav om MFA ved innlogging", "MFA enforcement at sign-in"),
         ["M365-004"] = ("Eldre autentisering er ikke blokkert", "Eldre autentisering er ikkje blokkert", "Legacy authentication is not blocked"),
         ["M365-005"] = ("Antall globale administratorer er utenfor anbefalt område", "Talet på globale administratorar er utanfor tilrådd område", "Number of global administrators is outside the recommended range"),
         ["M365-006"] = ("Brukere kan gi samtykke til apper", "Brukarar kan gje samtykke til appar", "Users can consent to applications"),
@@ -46,15 +46,15 @@ public static class Texts
 
     private static readonly Dictionary<string, (string Nb, string Nn, string En)> Recommendations = new(StringComparer.Ordinal)
     {
-        ["M365-001"] = ("Be brukeren registrere Microsoft Authenticator eller en FIDO2-nøkkel.",
-            "Be brukaren registrere Microsoft Authenticator eller ein FIDO2-nøkkel.",
-            "Ask the user to register Microsoft Authenticator or a FIDO2 key."),
-        ["M365-002"] = ("Registrer en sterk MFA-metode for administratoren, helst FIDO2. Gjest med administratorrolle bør få tilgang via GDAP eller egen konto i tenanten.",
-            "Registrer ein sterk MFA-metode for administratoren, helst FIDO2. Gjest med administratorrolle bør få tilgang via GDAP eller eigen konto i tenanten.",
-            "Register a strong MFA method for the administrator, preferably FIDO2. A guest with an administrator role should get access through GDAP or an account in the tenant."),
-        ["M365-003"] = ("Slå på Security Defaults eller en betinget tilgangspolicy som krever MFA for alle brukere og alle apper.",
-            "Slå på Security Defaults eller ein policy for vilkårsbunden tilgang som krev MFA for alle brukarar og alle appar.",
-            "Turn on Security Defaults or a Conditional Access policy that requires MFA for all users and all applications."),
+        ["M365-001"] = ("Kontroller registrerte metoder mot kundens policy. Registrer en godkjent metode, for eksempel Microsoft Authenticator eller FIDO2/passkey, dersom en slik metode mangler. Registrering alene bekrefter ikke at MFA kreves ved pålogging.",
+            "Kontroller registrerte metodar mot policyen til kunden. Registrer ein godkjend metode, til dømes Microsoft Authenticator eller FIDO2/passkey, dersom ein slik metode manglar. Registrering åleine stadfestar ikkje at MFA er kravd ved innlogging.",
+            "Check registered methods against the customer's policy. Register an accepted method, such as Microsoft Authenticator or FIDO2/passkey, if one is missing. Registration alone does not confirm MFA enforcement at sign-in."),
+        ["M365-002"] = ("Kontroller administratorens registrerte metoder mot kundens policy. Når phishing-resistent registrering kreves, registrer og test en egnet FIDO2/passkey, Windows Hello for Business eller støttet plattformlegitimasjon. Microsoft Authenticator eller telefon alene oppfyller ikke dette kravet. Registrering alene bekrefter ikke at metoden kreves ved pålogging eller fungerer på brukerens enhet.",
+            "Kontroller administratoren sine registrerte metodar mot policyen til kunden. Når phishing-resistent registrering er kravd, registrer og test ein eigna FIDO2/passkey, Windows Hello for Business eller støtta plattformlegitimasjon. Microsoft Authenticator eller telefon åleine oppfyller ikkje dette kravet. Registrering åleine stadfestar ikkje at metoden er kravd ved innlogging eller fungerer på eininga til brukaren.",
+            "Check the administrator's registered methods against the customer's policy. When phishing-resistant registration is required, register and test a suitable FIDO2/passkey, Windows Hello for Business or supported platform credential. Microsoft Authenticator or phone alone does not meet that requirement. Registration alone does not confirm sign-in enforcement or availability on the user's device."),
+        ["M365-003"] = ("Gjennomgå MFA-dekningen i Security Defaults, aktive policyer for betinget tilgang og MFA per bruker, inkludert unntak, roller, grupper og vilkår. Avklar ubekreftet dekning før endringer. Bekreft uavhengig nødtilgang og test faktiske pålogginger før en avtalt endring settes i drift.",
+            "Gå gjennom MFA-dekninga i Security Defaults, aktive policyar for vilkårsbunden tilgang og MFA per brukar, medrekna unntak, roller, grupper og vilkår. Avklar dekning som ikkje er stadfesta før endringar. Stadfest uavhengig naudtilgang og test faktiske innloggingar før ei avtalt endring vert sett i drift.",
+            "Review MFA coverage in Security Defaults, active Conditional Access policies and per-user MFA, including exclusions, roles, groups and conditions. Resolve unconfirmed coverage before changes. Verify independent emergency access and actual sign-ins before putting an agreed change into effect."),
         ["M365-004"] = ("Blokker eldre autentisering med Security Defaults eller en betinget tilgangspolicy.",
             "Blokker eldre autentisering med Security Defaults eller ein policy for vilkårsbunden tilgang.",
             "Block legacy authentication with Security Defaults or a Conditional Access policy."),
@@ -71,6 +71,9 @@ public static class Texts
 
     private static readonly Dictionary<string, (string Nb, string Nn, string En)> Explanations = new(StringComparer.Ordinal)
     {
+        ["common.informational_screen_lock"] = ("Låseinnstillingene vises til informasjon; faktisk låsing er ikke testet.", "Låseinnstillingane blir viste til informasjon; faktisk låsing er ikkje testa.", "The screen lock settings are shown for information; actual locking was not tested."),
+        ["common.informational_source"] = ("Opplysningene vises kun til informasjon og er ikke vurdert mot policyen.", "Opplysningane blir berre viste til informasjon og er ikkje vurderte mot policyen.", "The source facts are shown for information and are not assessed against the policy."),
+        ["common.informational_partial"] = ("Opplysningene er ufullstendige og vises kun til informasjon; de er ikke vurdert mot policyen.", "Opplysningane er ufullstendige og blir berre viste til informasjon; dei er ikkje vurderte mot policyen.", "The source facts are incomplete and shown for information; they are not assessed against the policy."),
         ["common.missing_observation"] = ("Ingen data for denne kontrollen i siste innsamling.", "Ingen data for denne kontrollen i siste innsamling.", "No data for this check in the last collection."),
         ["common.unavailable.permission_denied"] = ("Microsoft 365 nektet tilgang til dataene (manglende rettighet).", "Microsoft 365 nekta tilgang til dataa (manglande rett).", "Microsoft 365 denied access to the data (missing permission)."),
         ["common.unavailable.temporary_error"] = ("Dataene var midlertidig utilgjengelige; neste innsamling prøver igjen.", "Dataa var mellombels utilgjengelege; neste innsamling prøver igjen.", "The data was temporarily unavailable; the next collection retries."),
@@ -126,6 +129,31 @@ public static class Texts
 
     static Texts()
     {
+        foreach (var (key, value) in AssuranceTexts.Titles) Titles[key] = value;
+        foreach (var (key, value) in AssuranceTexts.Recommendations) Recommendations[key] = value;
+        foreach (var (key, value) in AssuranceTexts.Explanations) Explanations[key] = value;
+        foreach (var (key, value) in SecurityExpansionTexts.Titles) { Titles[key] = value; }
+        foreach (var (key, value) in SecurityExpansionTexts.Recommendations) { Recommendations[key] = value; }
+        foreach (var (key, value) in SecurityExpansionTexts.Explanations) { Explanations[key] = value; }
+        foreach (var (key, value) in ExtendedWindowsTexts.Titles) { Titles[key] = value; }
+        foreach (var (key, value) in ExtendedWindowsTexts.Recommendations) { Recommendations[key] = value; }
+        foreach (var (key, value) in ExtendedWindowsTexts.Explanations) { Explanations[key] = value; }
+        foreach (var (key, value) in MacTexts.Titles) { Titles[key] = value; }
+        foreach (var (key, value) in MacTexts.Recommendations) { Recommendations[key] = value; }
+        foreach (var (key, value) in MacTexts.Explanations) { Explanations[key] = value; }
+        foreach (var (key, value) in LinuxTexts.Titles) { Titles[key] = value; }
+        foreach (var (key, value) in LinuxTexts.Recommendations) { Recommendations[key] = value; }
+        foreach (var (key, value) in LinuxTexts.Explanations) { Explanations[key] = value; }
+        foreach (var (key, value) in MfaExpansionTexts.Explanations) { Explanations[key] = value; }
+        foreach (var (key, value) in PilotExpansionTexts.Titles) { Titles[key] = value; }
+        foreach (var (key, value) in PilotExpansionTexts.Recommendations) { Recommendations[key] = value; }
+        foreach (var (key, value) in PilotExpansionTexts.Explanations) { Explanations[key] = value; }
+        foreach (var (key, value) in DomainTexts.Titles) { Titles[key] = value; }
+        foreach (var (key, value) in DomainTexts.Recommendations) { Recommendations[key] = value; }
+        foreach (var (key, value) in DomainTexts.Explanations) { Explanations[key] = value; }
+        foreach (var (key, value) in ServiceTexts.Titles) { Titles[key] = value; }
+        foreach (var (key, value) in ServiceTexts.Recommendations) { Recommendations[key] = value; }
+        foreach (var (key, value) in ServiceTexts.Explanations) { Explanations[key] = value; }
         // The texts of the Windows and server rules (P2) sit beside the Microsoft 365 ones.
         foreach (var (key, value) in WindowsTexts.Titles) { Titles[key] = value; }
         foreach (var (key, value) in WindowsTexts.Recommendations) { Recommendations[key] = value; }
@@ -151,6 +179,24 @@ public static class Texts
             }
         }
         return text.Length > 2000 ? text[..2000] : text;
+    }
+
+    /// <summary>Information-only reports must not turn discarded policy outcomes into pass/fail claims.</summary>
+    public static string InformationalExplanation(string basisSnapshot, string language)
+    {
+        using var document = JsonDocument.Parse(basisSnapshot);
+        var root = document.RootElement;
+        var key = root.TryGetProperty("explanation", out var value) ? value.GetString() : null;
+        if (key == "common.unavailable.partial_data")
+            return Pick(Explanations, "common.informational_partial", language)!;
+        if (key is "pilot.lock.disabled" or "pilot.lock.delay" or "pilot.lock.configured")
+            return Pick(Explanations, "common.informational_screen_lock", language)!;
+        if (key is "service.pass" or "service.certificate_trust" or "service.certificate_hostname" or "service.certificate_expiry"
+            or "service.legacy_tls" or "service.modern_tls_missing" or "service.weak_ciphers" or "service.weak_algorithms" or "service.exposure")
+            return Pick(Explanations, "common.informational_source", language)!;
+        if (key is "cloud.pass" or "cloud.fail" or "assurance.pass" or "assurance.fail" or "mac.pass" or "linux.pass")
+            return Pick(Explanations, "common.informational_source", language)!;
+        return Explanation(basisSnapshot, language);
     }
 
     public static bool HasAllLanguages(string key) => Explanations.ContainsKey(key);

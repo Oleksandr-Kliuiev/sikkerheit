@@ -73,7 +73,11 @@
               "conditional_access",
               "authorization_policy",
               "sign_in_activity",
-              "per_user_mfa"
+              "per_user_mfa",
+              "intune_devices",
+              "defender_endpoint",
+              "secure_score",
+              "application_governance"
             ]
           },
           "status": {
@@ -93,8 +97,8 @@
           "status"
         ]
       },
-      "minItems": 10,
-      "maxItems": 10,
+      "minItems": 14,
+      "maxItems": 14,
       "uniqueItems": true
     },
     "observations": {

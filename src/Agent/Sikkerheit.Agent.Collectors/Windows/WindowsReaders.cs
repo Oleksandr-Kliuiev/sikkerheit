@@ -22,7 +22,8 @@ public static class WindowsReaderFactory
     private static WindowsReaders CreateWindows() => new(
         new VolumeSpaceReader(), new BitLockerReader(), new SecurityCenterReader(), new DefenderReader(), new FirewallReader(),
         new UpdateReader(), new RebootReader(), new LocalAdminReader(), new SecureBootReader(), new JoinReader(),
-        new OsInventoryReader(), new MachineIdentityReader(), new OsVolumeResolver());
+        new OsInventoryReader(), new MachineIdentityReader(), new OsVolumeResolver(),
+        new TpmReader(), new RdpSecurityReader(), new Smb1ServerReader(), new WindowsSecurityFactsReader());
 }
 
 [SupportedOSPlatform("windows")]

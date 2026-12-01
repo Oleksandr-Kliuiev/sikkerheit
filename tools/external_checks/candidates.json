@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "sikkerheit-external-tool-candidates-v1",
+  "status": "qualification_only",
+  "managedExecutionApproved": false,
+  "tool": "checkdmarc",
+  "version": "6.0.4",
+  "license": "Apache-2.0",
+  "wheelSha256": "5b17606aea365bbc52498b3e1c2705d3fdcd6ef5c8952b7fcab3bd61dc428bc2",
+  "source": "https://pypi.org/project/checkdmarc/6.0.4/",
+  "baseImage": "docker.io/library/python@sha256:281d39ff02e3b389401586134ff9e6572954687822a58055ec07a60ded4e0b7f",
+  "inputProtocol": "sikkerheit-checkdmarc-input-v1",
+  "outputProtocol": "sikkerheit-checkdmarc-output-v1",
+  "parserChecks": [
+    "spf",
+    "dmarc",
+    "mta_sts",
+    "tls_reporting"
+  ],
+  "unqualifiedChecks": [
+    "dnssec"
+  ],
+  "limits": {
+    "network": "none",
+    "user": "65532:65532",
+    "memoryBytes": 268435456,
+    "cpus": 0.5,
+    "pids": 32,
+    "tmpfsBytes": 16777216,
+    "inputBytes": 1048576,
+    "outputBytes": 1048576,
+    "normalizationDeadlineSeconds": 15,
+    "dnsRows": 256,
+    "parserLookups": 512,
+    "policyBytes": 65536,
+    "independentContainerDeadlineSeconds": 20,
+    "controllerRequestDeadlineSeconds": 30,
+    "collectionDeadlineSeconds": 90,
+    "collectionRounds": 32,
+    "spfAnalysisTerms": 2048,
+    "spfAnalysisRanges": 4096,
+    "spfAnalysisDepth": 32
+  },
+  "platforms": {
+    "linux/arm64": {
+      "imageId": "sha256:6185add8855bfa3a872fad56ee04cc016f275d1d899d350ba6229ff38880d903",
+      "buildInputsSha256": "3f3da255fb8a50336048711731fc20cb3a2c15c963f6495ebd8d586ac1130bda",
+      "requirementsSha256": "d50c72574365aa7d2dfab9a81c7d76673114d5e09efa9529d7eaa694b066e137",
+      "licensesSha256": "686ff73fded75fb5d528f1e4cc2012eff141d2e65dc5098a9ea3c53ce95651db",
+      "qualification": "native_docker_desktop_arm64",
+      "parserCases": 31,
+      "isolationProbesPassed": true,
+      "coordinatorCases": 3,
+      "authenticatedSocketProbesPassed": true
+    },
+    "linux/amd64": {
+      "imageId": "sha256:23071599c0dee78798b16b39420f96384eced1d16c120d147be9dcbb6ba49e28",
+      "buildInputsSha256": "bb8cabcbcde0f18fafe68eea3707eecbd93c9b3a8863afcb05e7c9f74ec3b677",
+      "requirementsSha256": "8db612f258f1b95ff95d9befed72be58e807d82a0bbdea42a2a9f0656e40bd9a",
+      "licensesSha256": "6136c5d03aeebfe7103917bd5494727330b047fbff2e0f2ecbc2032ddef0f26c",
+      "qualification": "native_linux_amd64_rootless_parser_and_managed_coordinator",
+      "parserCases": 31,
+      "isolationProbesPassed": true,
+      "coordinatorCases": 3,
+      "authenticatedSocketProbesPassed": true,
+      "nativeQualification": {
+        "parserCases": 31,
+        "managedCoordinatorCases": 3,
+        "syntheticNetworkOnly": false,
+        "cgroupVersion": "2",
+        "cgroupDriver": "systemd",
+        "uniqueLabUid": 60050,
+        "fullHttpJobDatabaseQualified": false,
+        "artifactManifestSha256": "749212ce6af118676e2dda8ab4da565b57080555cede3147f12f530c97096a4b",
+        "separateHostRunnerUidPermissionsPassed": true,
+        "nativeHostHttpJobDatabaseCases": 7,
+        "nativeHostRestartAfterDeadline": true,
+        "hostEnvironment": "Testing with actual Kestrel TLS, production session/authority/intake; synthetic failure cases and two explicit live DNS/HTTPS references",
+        "normalizerCrashWhileParserRunningQualified": true,
+        "earlyReclaimBeforeDeadlineQualified": true,
+        "nativeNormalizerRecoveryCases": 5,
+        "durablePrivateOwnershipJournal": true,
+        "cumulativeExecutionAndOrganizationBudgetsPreserved": true,
+        "httpCancellationWhileParserRunningQualified": true,
+        "hostFullRegressionWithRecoveryRuntime": true,
+        "nativeParserHttpCases": 3,
+        "leaseLossWhileParserRunningViaDatabaseFaultQualified": true,
+        "liveDnsHttpsBrokerQualified": true,
+        "liveReferences": 2,
+        "liveIndependentComparisonScope": [
+          "record presence",
+          "DMARC p/sp",
+          "MTA-STS policy presence/mode"
+        ],
+        "productionDeploymentQualified": false
+      }
+    }
+  },
+  "remainingGates": [
+    "40_org_400_device_capacity_and_authorized_client_pilots",
+    "exact_deployment_backup_restore_rollback",
+    "managed_deployment_and_profile_activation"
+  ]
+}

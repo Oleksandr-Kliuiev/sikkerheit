@@ -79,6 +79,14 @@ public sealed class PostgresFixture : IAsyncLifetime
         return new NpgsqlConnectionStringBuilder(AppConnectionString) { Database = name }.ConnectionString;
     }
 
+    /// <summary>An empty database for upgrade tests; only the schema owner can install its historical migrations.</summary>
+    public async Task<string> CreateUnmigratedDatabaseAsync()
+    {
+        var name = "sikkerheit_" + Guid.NewGuid().ToString("N")[..16];
+        await ExecuteAsync($"create database {name} owner {OwnerRole}");
+        return new NpgsqlConnectionStringBuilder(AppConnectionString) { Database = name }.ConnectionString;
+    }
+
     /// <summary>
     /// A copy of a database at this moment — the stand-in for a point-in-time restore. Sessions still open on the source
     /// are ended first (a template database must have none). Returns the app role connection string of the copy.

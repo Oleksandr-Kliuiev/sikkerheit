@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button, Notice } from '../components/ui';
 import { useI18n } from '../i18n/i18n';
+import { Logo } from '../components/Brand';
 import { LanguageSelect } from '../components/LanguageSelect';
 
 const reasons = ['cancelled', 'mfa_required', 'no_role', 'expired', 'error'];
@@ -43,8 +44,8 @@ export function SignInPage({ onSignedIn }: { onSignedIn: () => void }) {
       <div className="signin-card">
         <div className="signin-top">
           <div className="brand">
-            <span className="brand-mark" aria-hidden="true" />
-            {t('app.name')}
+            <Logo />
+            <span className="brand-product">{t('app.name')}</span>
           </div>
           <LanguageSelect />
         </div>

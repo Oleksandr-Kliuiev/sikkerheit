@@ -1,0 +1,147 @@
+{
+  "schemaVersion": "2.0",
+  "scanId": "11111111-1111-4111-8111-111111111111",
+  "sequence": 1,
+  "agentVersion": "0.1.0",
+  "policyVersion": 1,
+  "machineFingerprint": "9f2c4e6a8b0d1f3e5a7c9b1d3f5e7a9c0b2d4f6e8a1c3e5b7d9f0a2c4e6b8d0f",
+  "startedAt": "2026-10-14T10:00:00Z",
+  "completedAt": "2026-10-14T10:01:30Z",
+  "observations": [
+    {
+      "checkId": "MAC-001",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "totalBytes": 256000000000,
+        "freeBytes": 18000000000
+      }
+    },
+    {
+      "checkId": "MAC-002",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "enabled": true
+      }
+    },
+    {
+      "checkId": "MAC-003",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "enabled": true
+      }
+    },
+    {
+      "checkId": "MAC-004",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "enabled": true
+      }
+    },
+    {
+      "checkId": "MAC-005",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "enabled": true
+      }
+    },
+    {
+      "checkId": "MAC-006",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "automaticCheckEnabled": true,
+        "automaticDownloadEnabled": null,
+        "criticalUpdateInstallEnabled": true
+      }
+    },
+    {
+      "checkId": "MAC-007",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "count": 1,
+        "membershipScope": "direct_members"
+      }
+    },
+    {
+      "checkId": "MAC-008",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "productVersion": "26.0.1",
+        "buildVersion": "25A362",
+        "architecture": "arm64"
+      }
+    },
+    {
+      "checkId": "MAC-009",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "scope": "console_user",
+        "passwordRequired": true,
+        "passwordDelaySeconds": 0,
+        "maxDisplayIdleSeconds": 600,
+        "screenSaverIdleSeconds": null,
+        "powerProfilesComplete": true
+      }
+    },
+    {
+      "checkId": "MAC-010",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "configurationVersion": "5300",
+        "configurationInstalledAt": "2026-10-14T08:00:00Z",
+        "payloadVersion": null,
+        "payloadInstalledAt": null,
+        "automaticSecurityUpdatesEnabled": true
+      }
+    }
+  ]
+}

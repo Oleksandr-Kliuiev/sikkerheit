@@ -23,7 +23,7 @@ public static class JobMetrics
 
     public static void PublishQueue(IReadOnlyList<JobLaneSnapshot> snapshot) => Volatile.Write(ref _queue, snapshot.ToArray());
 
-    private static string Lane(string type) => type == "m365_collect" ? "collection" : "maintenance";
+    private static string Lane(string type) => type switch { "m365_collect"=>"collection", "external_dns"=>"external", _=>"maintenance" };
 
     public static void Queued(string type, TimeSpan wait) =>
         QueueWait.Record(Math.Max(0, wait.TotalSeconds), new KeyValuePair<string, object?>("lane", Lane(type)));

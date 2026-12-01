@@ -68,11 +68,19 @@ public sealed class AgentDatabase
     private SqliteConnection Open()
     {
         var connection = new SqliteConnection(_connectionString);
-        connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA synchronous = FULL;";
-        command.ExecuteNonQuery();
-        return connection;
+        try
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA synchronous = FULL;";
+            command.ExecuteNonQuery();
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
     }
 }
 
@@ -147,11 +155,14 @@ public static class StateKeys
     public const string BackoffOperation = "backoffOperation";
     public const string Configuration = "configuration";
     public const string ConfigRejected = "configRejected";
+    public const string DeliverySchemaBlocked = "deliverySchemaBlocked";
     public const string LastCheckInAt = "lastCheckInAt";
+    public const string ConfigurationRetryAfter = "configurationRetryAfter";
     public const string LastScanAt = "lastScanAt";
     public const string LastEnrollAttemptAt = "lastEnrollAttemptAt";
     public const string PendingEnrollment = "pendingEnrollment";
     public const string PendingEnrollmentAt = "pendingEnrollmentAt";
+    public const string PendingApprovalId = "pendingApprovalId";
     public const string LastReenrollAt = "lastReenrollAt";
     public const string LastAssignedSequence = "lastAssignedSequence";
     public const string DroppedBatchCount = "droppedBatchCount";

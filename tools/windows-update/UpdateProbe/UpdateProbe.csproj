@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Sikkerheit.UpdateProbe</AssemblyName>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../src/Agent/Sikkerheit.Agent.Collectors/Updates/*.cs" Link="Updates/%(Filename)%(Extension)" />
+    <Compile Include="../../../src/Agent/Sikkerheit.Agent/Windows/UpdateDiagnosticsCommand.cs" Link="UpdateDiagnosticsCommand.cs" />
+    <EmbeddedResource Include="../../../src/Agent/Sikkerheit.Agent.Collectors/Updates/*.cs" LogicalName="Source.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../../src/Agent/Sikkerheit.Agent/Windows/UpdateDiagnosticsCommand.cs" LogicalName="Source.UpdateDiagnosticsCommand.cs" />
+  </ItemGroup>
+</Project>

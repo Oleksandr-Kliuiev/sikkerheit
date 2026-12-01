@@ -12,10 +12,14 @@ public sealed record WindowsContext(
     bool ClockInconsistent, IReadOnlyDictionary<string, RuleInput> BatchInputs, DateTimeOffset? EpisodeSince)
 {
     public RuleInput? Input(string checkId) => BatchInputs.GetValueOrDefault(checkId);
+    public DateTimeOffset? EvaluatedAt { get; init; }
+
+    /// <summary>The Entra tenant of the organization's active Microsoft 365 connection: WIN-010 expects it when the policy names none.</summary>
+    public Guid? ConnectedTenantId { get; init; }
 }
 
 /// <summary>
-/// Rules WIN-001…WIN-011 of 03 «Проверки Windows». The order of 03 «Семантика результата»: clock flag of the batch →
+/// Rules WIN-001…WIN-014 of 03 «Проверки Windows». The order of 03 «Семантика результата»: clock flag of the batch →
 /// applicability from another observation of the batch → own observation → the rule. Informational mode keeps only the
 /// reasons of missing data and never gives a result.
 /// </summary>
@@ -66,8 +70,15 @@ public static class WindowsRules
             "WIN-007" => RebootPending(e, parameters, observation.ObservedAt!.Value, context.EpisodeSince),
             "WIN-008" => LocalAdministrators(e, parameters),
             "WIN-009" => SecureBoot(e),
-            "WIN-010" => EntraJoin(e, parameters),
+            "WIN-010" => EntraJoin(e, parameters, context.ConnectedTenantId),
             "WIN-011" => RuleOutcome.Pass("win-011.inventory"),
+            "WIN-012" => ExtendedWindowsRules.Tpm(e),
+            "WIN-013" => ExtendedWindowsRules.Rdp(e),
+            "WIN-014" => ExtendedWindowsRules.Smb1(e),
+            "WIN-024" => PilotExpansionRules.Firewall(e),
+            _ when checkId is "WIN-015" or "WIN-016" or "WIN-017" or "WIN-018" or "WIN-019" or "WIN-020"
+                or "WIN-021" or "WIN-022" or "WIN-023" or "WIN-025" => SecurityExpansionRules.Evaluate(checkId, e, parameters, context,
+                    observation.ObservedAt!.Value),
             _ => RuleOutcome.Unknown("missing_observation", "common.not_implemented"),
         };
     }
@@ -288,12 +299,14 @@ public static class WindowsRules
             ? RuleOutcome.Fail("critical", "win-009.fail", Args(("platform", e.GetProperty("platform").GetString()), ("enabled", e.GetProperty("enabled").GetBoolean() ? "true" : "false")))
             : RuleOutcome.Pass("win-009.pass");
 
-    private static RuleOutcome EntraJoin(JsonElement e, JsonElement p)
+    /// <summary>WIN-010: the tenant of the policy, otherwise the tenant of the organization's active Microsoft 365 connection.</summary>
+    private static RuleOutcome EntraJoin(JsonElement e, JsonElement p, Guid? connected)
     {
-        var expected = p.GetProperty("expectedTenantId");
+        var named = p.GetProperty("expectedTenantId");
+        var expected = named.ValueKind == JsonValueKind.String ? named.GetString() : connected?.ToString();
         var join = e.GetProperty("joinType").GetString();
         var args = Args(("joinType", join));
-        if (expected.ValueKind != JsonValueKind.String)
+        if (expected is null)
         {
             return RuleOutcome.Unknown("applicability_input_missing", "win-010.unknown.no_expected", args);
         }
@@ -306,7 +319,7 @@ public static class WindowsRules
         {
             return RuleOutcome.Unknown("unmapped_state", "win-010.unknown.tenant", args);
         }
-        return string.Equals(tenant.GetString(), expected.GetString(), StringComparison.OrdinalIgnoreCase)
+        return string.Equals(tenant.GetString(), expected, StringComparison.OrdinalIgnoreCase)
             ? RuleOutcome.Pass("win-010.pass", args)
             : RuleOutcome.Fail("warning", "win-010.fail.other_tenant", args);
     }

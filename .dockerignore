@@ -1,0 +1,12 @@
+.git
+.dev
+**/node_modules
+**/bin
+**/obj
+src/Sikkerheit.Host/wwwroot
+**/TestResults
+**/.env
+**/*.pfx
+**/*.password
+**/*.key
+sikkerheit-development-package-*.zip

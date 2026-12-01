@@ -16,7 +16,8 @@ namespace Sikkerheit.Host.Assessment;
 /// </summary>
 public static class M365Evaluator
 {
-    private static readonly string[] TenantChecks = ["M365-003", "M365-004", "M365-005", "M365-006"];
+    private static readonly string[] TenantChecks = Catalog.Checks.Where(c => c.Source == "graph" && c.SubjectType == "tenant")
+        .Select(c => c.CheckId).ToArray();
 
     /// <param name="policy">The revision in effect now: the current projection is evaluated by it.</param>
     /// <param name="sourcePolicyVersion">The revision in effect when the run started (05 «Выбор текущего состояния»).</param>
@@ -71,7 +72,7 @@ public static class M365Evaluator
             };
             scope.Db.Observations.Add(observation);
             var input = new RuleInput(checkId, subject.Key, observation.CollectionStatus,
-                collected ? JsonDocument.Parse(observation.Evidence!).RootElement : null, observation.ReasonCode, observation.ObservedAt);
+                collected ? JsonDocument.Parse(observation.Evidence!).RootElement : null, observation.ReasonCode, observation.ObservedAt) { EvaluatedAt = now };
             Evaluate(scope, machine, findings, subject, checkId, input, observation, policy, configuration, now,
                 "source_change", sourcePolicyVersion);
             evaluated.Add((subject.Id, checkId));
@@ -233,7 +234,7 @@ public static class M365Evaluator
                 }
                 var input = observation is null ? null : new RuleInput(check.CheckId, subject.Key, observation.CollectionStatus,
                     observation.Evidence is null ? null : JsonDocument.Parse(observation.Evidence).RootElement, observation.ReasonCode,
-                    observation.ObservedAt);
+                    observation.ObservedAt) { EvaluatedAt = now };
                 var cause = previous.TryGetValue((subject.Id, check.CheckId), out var last) && last.PolicyVersion == policy.Version
                             && last.RuleVersion != RuleEngine.RuleVersion
                     ? "rule_change"

@@ -77,7 +77,7 @@ public sealed class AgentWorkerInvariantTests(PostgresFixture postgres) : IAsync
         Assert.Equal("release_catalog_stale", before.ReasonCode);
         Assert.Empty(await _host.FindingsAsync("SYS-003"));
 
-        // The grace period of October has long passed when the month is verified: the lagging device gets opened/source_change.
+        // Putting the month into effect sweeps the device: the catalog alone decides, no new rule version is involved.
         Assert.Equal(HttpStatusCode.OK, (await _host.VerifyMonthAsync("2026-10")).Status);
         await _host.Factory.Services.GetRequiredService<Scheduler>().RunOnceAsync(Ct);
         await _host.RunJobsAsync();

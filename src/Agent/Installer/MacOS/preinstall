@@ -1,0 +1,43 @@
+#!/bin/sh
+set -eu
+# No offline volume/alternate root installation: launchctl must target this machine only.
+[ "${3:-/}" = / ] || exit 1
+[ "$(id -u)" = 0 ] || exit 1
+version=$(/usr/bin/sw_vers -productVersion)
+[ "${version%%.*}" -ge 14 ] || exit 1
+expected='@RUNTIME@'
+arm=$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null || /usr/bin/printf 0)
+if [ "$arm" = 1 ]; then [ "$expected" = osx-arm64 ]; else [ "$expected" = osx-x64 ]; fi
+base='/Library/Application Support/Sikkerheit/Agent'
+for path in /Library '/Library/Application Support' '/Library/Application Support/Sikkerheit' "$base" "$base/bin" "$base/data" "$base/verify-now.sh" /Library/LaunchDaemons /Library/LaunchDaemons/no.vardahei.sikkerheit.agent.plist; do
+    [ ! -L "$path" ] || exit 1
+    if [ -e "$path" ]; then
+        [ "$(/usr/bin/stat -f %u "$path")" = 0 ] || exit 1
+        [ -z "$(/bin/ls -ld "$path" | /usr/bin/awk 'substr($1,6,1)=="w" || substr($1,9,1)=="w" { print "unsafe" }')" ] || exit 1
+    fi
+done
+if [ '@INCLUDE_UI@' = 1 ]; then
+    for path in /Applications /Library/LaunchAgents /Library/LaunchAgents/no.vardahei.sikkerheit.desktop.plist /Applications/Sikkerheit.app; do
+        [ ! -L "$path" ] || exit 1
+        [ ! -e "$path" ] || [ "$(/usr/bin/stat -f %u "$path")" = 0 ] || exit 1
+    done
+    if [ -e /Applications/Sikkerheit.app ]; then
+        [ -z "$(/usr/bin/find /Applications/Sikkerheit.app -type l -print)" ] || exit 1
+        [ -z "$(/usr/bin/find /Applications/Sikkerheit.app -perm -022 -print)" ] || exit 1
+        [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /Applications/Sikkerheit.app/Contents/Info.plist)" = no.vardahei.sikkerheit.desktop ] || exit 1
+    fi
+fi
+# Older packages shipped bin/appsettings.json, so Installer removes it when a newer package no longer
+# does. Keep the operator's file outside bin; postinstall puts it back only if the file is still absent.
+config="$base/bin/appsettings.json"
+keep="$base/appsettings.json.preserved"
+if [ -f "$config" ] && [ ! -L "$config" ]; then
+    /bin/rm -f "$keep"
+    /bin/cp -p "$config" "$keep"
+    /usr/sbin/chown root:wheel "$keep"
+    /bin/chmod go-w "$keep"
+fi
+# Only our own label. Failure is expected on a first install; never target other daemons.
+if /bin/launchctl print system/no.vardahei.sikkerheit.agent >/dev/null 2>&1; then
+    /bin/launchctl bootout system/no.vardahei.sikkerheit.agent
+fi

@@ -143,6 +143,22 @@ public static partial class RestoreReplayCommand
     public static Stores? StoresOf(IServiceProvider services, IConfiguration configuration, bool drill, out string? refusal)
     {
         refusal = null;
+        if (VpsHosting.Enabled(configuration))
+        {
+            var options = configuration.GetSection("SecurityLog:S3").Get<S3LogOptions>()!;
+            options.AccessKey = configuration["Restore:S3:AccessKey"] ?? "";
+            options.SecretKey = configuration["Restore:S3:SecretKey"] ?? "";
+            // Restore identity must never inherit the runtime identity's token or expiration.
+            options.SessionToken = configuration["Restore:S3:SessionToken"];
+            options.CredentialsExpireAt = configuration.GetValue<DateTimeOffset?>("Restore:S3:CredentialsExpireAt");
+            if (options.AccessKey.Length == 0 || options.SecretKey.Length == 0)
+            {
+                refusal = "VPS replay requires separate read-only Restore:S3 credentials";
+                return null;
+            }
+            return new Stores(new S3SecurityLog(options, services.GetRequiredService<IHttpClientFactory>()
+                .CreateClient("S3SecurityLog"), services.GetRequiredService<TimeProvider>()), services.GetRequiredService<IFileStore>());
+        }
         var container = configuration["SecurityLog:ContainerUri"];
         if (string.IsNullOrEmpty(container))
         {

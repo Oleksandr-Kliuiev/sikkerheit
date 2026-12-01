@@ -17,5 +17,11 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <EmbeddedResource Include="../../development-package/examples/scan-batch.json" LogicalName="SecurityExpansionExample.json" />
+    <EmbeddedResource Include="Fixtures/LegacyAgent012Configuration.schema.json" LogicalName="LegacyAgent012Configuration.json" />
+    <!-- Shared process-local HTTPS fixtures, with no OS trust or network configuration changes. -->
+    <Compile Include="../../tools/macos/NetworkLab/Certificates.cs" Link="Support/Loopback/Certificates.cs" />
+    <Compile Include="../../tools/macos/NetworkLab/LoopbackServer.cs" Link="Support/Loopback/LoopbackServer.cs" />
+    <Compile Include="../../tools/macos/NetworkLab/LoopbackProxy.cs" Link="Support/Loopback/LoopbackProxy.cs" />
   </ItemGroup>
 </Project>

@@ -15,6 +15,7 @@ public sealed class FreshnessSweepJob(DbScopes scopes, TimeProvider clock) : IJo
     {
         var org = lease.OrganizationId!.Value;
         var now = clock.GetUtcNow();
+        await DomainRecalculation.RunAsync(scopes, lease, clock, "source_change", ct);
         await using var scope = await scopes.OrganizationAsync(org, ct);
         if (!await lease.HoldAsync(scope, ct))
         {

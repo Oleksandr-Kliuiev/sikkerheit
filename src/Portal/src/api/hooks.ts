@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, get, query, request, setCsrfToken } from './client';
 import type {
   Assessment,
@@ -9,13 +9,15 @@ import type {
   EnrollmentKeySummary,
   Finding,
   FindingEvent,
+  FindingWeeklySummary,
   Organization,
   OrganizationExport,
   OrganizationOverview,
+  OrganizationWeekReports,
   Page,
   PolicyRevision,
-  PolicyTemplate,
   Report,
+  ReportBlockCatalog,
   StaffUser,
   TenantConnection,
   WindowsRelease,
@@ -37,7 +39,7 @@ export function useMe() {
 }
 
 /** All pages of a cursor list; the service caps a page at 100 records. */
-async function all<T>(path: string, maxPages = 20): Promise<T[]> {
+export async function all<T>(path: string, maxPages = 20): Promise<T[]> {
   const items: T[] = [];
   let cursor: string | null = null;
   for (let pageNo = 0; pageNo < maxPages; pageNo++) {
@@ -53,11 +55,10 @@ async function all<T>(path: string, maxPages = 20): Promise<T[]> {
 }
 
 /** A cursor list read page by page («Vis flere»). */
-export function usePaged<T>(key: readonly unknown[], path: string, enabled = true, refetchInterval?: number) {
+export function usePaged<T>(key: readonly unknown[], path: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: key,
     enabled,
-    refetchInterval,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => {
       const separator = path.includes('?') ? '&' : '?';
@@ -71,19 +72,33 @@ export function useOrganizations() {
   return useQuery({ queryKey: ['organizations'], queryFn: () => all<OrganizationOverview>('/api/v1/organizations') });
 }
 
-export function useOrganization(id: string) {
-  return useQuery({ queryKey: ['organization', id], queryFn: () => get<Organization>(org(id)) });
+export function useOrganization(id: string, enabled = true) {
+  return useQuery({ queryKey: ['organization', id], enabled, queryFn: () => get<Organization>(org(id)) });
 }
 
 export function useConnection(id: string) {
   return useQuery({ queryKey: ['connection', id], queryFn: () => get<TenantConnection>(`${org(id)}/m365-connection`) });
 }
 
-export function useRuns(id: string) {
+/** While a run is queued or running it is read every 2 s: its progress moves module by module (05). */
+export function useRuns(id: string, enabled = true) {
+  const client = useQueryClient();
   return useQuery({
     queryKey: ['runs', id],
-    queryFn: () => get<Page<CollectionRun>>(`${org(id)}/collection-runs?limit=20`),
-    refetchInterval: (q) => (q.state.data?.items.some((r) => r.state === 'queued' || r.state === 'running') ? 5000 : false),
+    enabled,
+    queryFn: async () => {
+      const previous = client.getQueryData<Page<CollectionRun>>(['runs', id]);
+      const page = await get<Page<CollectionRun>>(`${org(id)}/collection-runs?limit=20`);
+      if (previous && page.items.some((run) => run.state !== 'queued' && run.state !== 'running'
+        && previous.items.find((old) => old.id === run.id)?.state !== run.state)) {
+        await Promise.all([
+          client.invalidateQueries({ queryKey: ['connection', id] }),
+          client.invalidateQueries({ queryKey: ['organizations'] }),
+        ]);
+      }
+      return page;
+    },
+    refetchInterval: (q) => (q.state.data?.items.some((r) => r.state === 'queued' || r.state === 'running') ? 2000 : false),
   });
 }
 
@@ -93,18 +108,18 @@ export interface FindingFilters {
   freshness?: string[];
   workflowState?: string[];
   checkId?: string[];
-  assignedTo?: 'me';
-  overdue?: 'true';
 }
 
-export function useFindings(organizationId: string | null, filters: FindingFilters, language: string, currentStaffId: string) {
+export function useFindings(organizationId: string | null, filters: FindingFilters, language: string) {
   const base = organizationId ? `${org(organizationId)}/findings` : '/api/v1/findings';
-  return usePaged<Finding>(['findings', organizationId ?? 'all', filters, language, filters.assignedTo ? currentStaffId : null], base + query({ ...filters }), true, filters.overdue ? 60_000 : undefined);
+  return usePaged<Finding>(['findings', organizationId ?? 'all', filters, language], base + query({ ...filters }));
 }
 
-export function useFinding(organizationId: string, findingId: string, language: string) {
+/** poll: re-read while a scan request waits for the device's next check-in. */
+export function useFinding(organizationId: string, findingId: string, language: string, poll?: number) {
   return useQuery({
     queryKey: ['finding', organizationId, findingId, language],
+    refetchInterval: poll,
     queryFn: async () => {
       const result = await request<Finding>(`${org(organizationId)}/findings/${encodeURIComponent(findingId)}`);
       return { finding: result.data, etag: result.etag, contentLanguage: result.contentLanguage };
@@ -112,10 +127,19 @@ export function useFinding(organizationId: string, findingId: string, language: 
   });
 }
 
-export function useFindingEvents(organizationId: string, findingId: string) {
+export function useFindingEvents(organizationId: string, findingId: string, poll?: number) {
   return useQuery({
     queryKey: ['finding-events', organizationId, findingId],
+    refetchInterval: poll,
     queryFn: () => all<FindingEvent>(`${org(organizationId)}/findings/${encodeURIComponent(findingId)}/events`, 5),
+  });
+}
+
+/** Every open finding of a customer (up to 2 000): counts per PC and the summary on the customer overview. */
+export function useOpenFindings(organizationId: string, language: string) {
+  return useQuery({
+    queryKey: ['findings', organizationId, 'open-all', language],
+    queryFn: () => all<Finding>(`${org(organizationId)}/findings${query({ technicalState: ['open'] })}`),
   });
 }
 
@@ -123,11 +147,59 @@ export function useAssessments(organizationId: string, scope: 'current' | 'all',
   return usePaged<Assessment>(['assessments', organizationId, scope, language], `${org(organizationId)}/assessments${query({ scope })}`);
 }
 
+/** The current result of one check on one subject; its explanation says in words what is wrong there. */
+export function useCurrentAssessment(finding: Pick<Finding, 'organizationId' | 'checkId' | 'subject'>, language: string, enabled = true) {
+  const { organizationId, checkId, subject } = finding;
+  return useQuery({
+    queryKey: ['assessment-current', organizationId, checkId, subject.type, subject.key, language],
+    enabled,
+    queryFn: async () => {
+      const page = await get<Page<Assessment>>(`${org(organizationId)}/assessments${query({ scope: 'current', checkId, subjectType: subject.type, subjectKey: subject.key, limit: 1 })}`);
+      return page.items[0] ?? null;
+    },
+  });
+}
+
+/** The current customer-wide result of one check (SYS-004, SYS-005, SYS-009): its evidence says what the source delivered. */
+export function useOrganizationCheck(organizationId: string, checkId: Assessment['checkId'], enabled = true) {
+  return useQuery({
+    queryKey: ['assessment-organization', organizationId, checkId],
+    enabled,
+    queryFn: async () => {
+      const page = await get<Page<Assessment>>(`${org(organizationId)}/assessments${query({ scope: 'current', checkId, subjectType: 'organization', limit: 1 })}`);
+      return page.items[0] ?? null;
+    },
+  });
+}
+
 export function useReports(organizationId: string) {
   return useQuery({
     queryKey: ['reports', organizationId],
     queryFn: () => get<Page<Report>>(`${org(organizationId)}/reports?limit=100`),
     refetchInterval: (q) => (q.state.data?.items.some((r) => r.state === 'queued') ? 5000 : false),
+  });
+}
+
+/** What a report can hold: the blocks of each kind, their locks and options. It only changes with a new version of the service. */
+export function useReportBlocks() {
+  return useQuery({ queryKey: ['report-blocks'], queryFn: () => get<ReportBlockCatalog>('/api/v1/report-blocks'), staleTime: 60 * 60_000 });
+}
+
+/** Opened and verified fixes per week across all customers, each week in the customer's own time zone (05). */
+export function useWeeklySummary(weeks = 8) {
+  return useQuery({
+    queryKey: ['weekly-summary', weeks],
+    queryFn: () => get<FindingWeeklySummary>(`/api/v1/findings/weekly-summary?weeks=${weeks}`),
+    staleTime: 60_000,
+  });
+}
+
+/** Every active customer with the week's boundaries in its time zone and the reports of that week. */
+export function useWeekReports(week: string) {
+  return useQuery({
+    queryKey: ['week-reports', week],
+    queryFn: () => all<OrganizationWeekReports>(`/api/v1/reports?week=${encodeURIComponent(week)}`),
+    refetchInterval: (q) => (q.state.data?.some((row) => row.reports.some((report) => report.state === 'queued')) ? 5000 : false),
   });
 }
 
@@ -182,11 +254,3 @@ export function useWindowsReleases(filters: ReleaseFilters) {
   return usePaged<WindowsRelease>(['windows-releases', filters], `/api/v1/windows-releases${query({ ...filters })}`);
 }
 
-export function usePolicyTemplates(includeArchived = false) {
-  return usePaged<PolicyTemplate>(['policy-templates', includeArchived],
-    '/api/v1/policy-templates' + query({ includeArchived: includeArchived ? 'true' : undefined }));
-}
-export function usePolicyTemplateHistory(id: string) {
-  return usePaged<PolicyTemplate>(['policy-template-history', id],
-    `/api/v1/policy-templates/${encodeURIComponent(id)}/revisions`, !!id);
-}

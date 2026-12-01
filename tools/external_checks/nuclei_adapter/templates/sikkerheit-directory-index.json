@@ -1,0 +1,43 @@
+{
+  "id": "sikkerheit-directory-index",
+  "info": {
+    "name": "Directory index at the approved service root",
+    "author": "Sikkerheit",
+    "severity": "low",
+    "description": "One root GET detects a directory-index title. No links are followed.",
+    "tags": "sikkerheit,exposure,reviewed"
+  },
+  "http": [
+    {
+      "method": "GET",
+      "path": [
+        "{{BaseURL}}/"
+      ],
+      "redirects": false,
+      "matchers-condition": "and",
+      "matchers": [
+        {
+          "type": "status",
+          "status": [
+            200
+          ]
+        },
+        {
+          "type": "word",
+          "part": "body",
+          "words": [
+            "<title>Index of"
+          ],
+          "case-insensitive": true
+        },
+        {
+          "type": "word",
+          "part": "header",
+          "words": [
+            "text/html"
+          ]
+        }
+      ]
+    }
+  ]
+}

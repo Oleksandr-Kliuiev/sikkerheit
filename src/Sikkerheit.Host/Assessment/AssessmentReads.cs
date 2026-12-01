@@ -8,7 +8,7 @@ public sealed record FindingSubject(string Type, string Key, string? Name);
 
 /// <summary>An event that changed the technical state of a finding, with the severity of the finding at that moment.</summary>
 public sealed record FindingStateEvent(Guid FindingId, string CheckId, FindingSubject Subject, string EventType, string Cause,
-    string Severity, DateTimeOffset OccurredAt);
+    string Severity, DateTimeOffset OccurredAt, Guid? AssessmentId = null);
 
 /// <summary>A finding open at a moment: its severity and workflow state then, and when it was opened last.</summary>
 public sealed record OpenFinding(Guid FindingId, string CheckId, FindingSubject Subject, string Severity, string WorkflowState,
@@ -19,10 +19,15 @@ public sealed record LatestDecision(Guid FindingId, string CheckId, FindingSubje
     DateTimeOffset? ReviewAt, Guid DecidedBy, DateTimeOffset DecidedAt);
 
 /// <summary>Critical findings of an organization and a check opened or reopened by the source.</summary>
-public sealed record CriticalCount(Guid OrganizationId, string CheckId, int Count);
 
 /// <summary>Open findings of an organization by severity.</summary>
 public sealed record OpenCounts(int Critical, int Warning);
+
+/// <summary>One week [Start, End) of an organization, named by its ISO week key.</summary>
+public sealed record OrganizationWeek(Guid OrganizationId, string Week, DateTimeOffset Start, DateTimeOffset End);
+
+/// <summary>State events of a week by event type and cause, summed over the organizations of the request.</summary>
+public sealed record WeekEventCount(string Week, string EventType, string Cause, int Count);
 
 /// <summary>A subject seen in a period; ActiveAtEnd is false for subjects active only earlier in it.</summary>
 public sealed record SubjectInPeriod(Guid Id, string Type, string Key, string? Name, bool ActiveAtEnd, Guid? DeviceId = null);
@@ -51,7 +56,7 @@ public static class FindingHistory
                         where p.organization_id = f.organization_id and p.subject_id = f.subject_id
                           and p.check_id = f.check_id and p.result = 'fail' and p.evaluated_at <= e.occurred_at
                         order by p.evaluated_at desc, p.id desc limit 1),
-                       f.severity)
+                       f.severity),e.assessment_id
             from finding_event e
             join finding f on f.organization_id = e.organization_id and f.id = e.finding_id
             join subject s on s.organization_id = f.organization_id and s.id = f.subject_id
@@ -69,9 +74,44 @@ public static class FindingHistory
         while (await reader.ReadAsync(ct))
         {
             events.Add(new FindingStateEvent(reader.GetGuid(0), reader.GetString(1), Subject(reader, 2), reader.GetString(5),
-                reader.GetString(6), reader.GetString(8), reader.GetFieldValue<DateTimeOffset>(7)));
+                reader.GetString(6), reader.GetString(8), reader.GetFieldValue<DateTimeOffset>(7), reader.IsDBNull(9) ? null : reader.GetGuid(9)));
         }
         return events;
+    }
+
+    /// <summary>
+    /// The Atera ticket of each finding that has one, as a number for the report: from the manual link, otherwise from a created ticket
+    /// delivery. An empty string means a ticket exists without a number that can be read from its link.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<Guid, string>> AteraTicketsAsync(DbScope scope, Guid organizationId, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand("""
+            select f.id, f.atera_ticket_url,
+                   (select d.ticket_id from atera_ticket_delivery d
+                    where d.organization_id = f.organization_id and d.finding_id = f.id and d.state = 'created'
+                    order by d.updated_at desc limit 1)
+            from finding f
+            where f.organization_id = @org and (f.atera_ticket_url is not null or exists(
+                select 1 from atera_ticket_delivery d
+                where d.organization_id = f.organization_id and d.finding_id = f.id and d.state = 'created'))
+            """, scope.Connection, scope.Transaction);
+        command.Parameters.AddWithValue("org", organizationId);
+        var tickets = new Dictionary<Guid, string>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            var number = reader.IsDBNull(1) ? null : TicketNumber(reader.GetString(1));
+            tickets[reader.GetGuid(0)] = number ?? (reader.IsDBNull(2) ? "" : reader.GetInt64(2).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return tickets;
+    }
+
+    /// <summary>The last all-digit path segment of an Atera ticket link; null when the link has none.</summary>
+    internal static string? TicketNumber(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
+        var segment = uri.Segments.Select(s => s.Trim('/')).LastOrDefault(s => s.Length > 0 && s.All(char.IsAsciiDigit));
+        return segment;
     }
 
     /// <summary>
@@ -119,27 +159,35 @@ public static class FindingHistory
     }
 
     /// <summary>
-    /// Critical findings opened or reopened by the source in [since, until), by organization and check, ordered by check;
-    /// only for the read-all scope.
+    /// State events of the given weeks of organizations, by week key, type and cause: the same events that
+    /// StateEventsAsync gives the report of that week (05 «Сводка недель по всем клиентам»); only for the read-all scope.
     /// </summary>
-    public static async Task<IReadOnlyList<CriticalCount>> NewCriticalAsync(DbScope all, DateTimeOffset since,
-        DateTimeOffset until, CancellationToken ct)
+    public static async Task<IReadOnlyList<WeekEventCount>> WeeklyEventCountsAsync(DbScope all,
+        IReadOnlyList<OrganizationWeek> weeks, CancellationToken ct)
     {
+        if (weeks.Count == 0)
+        {
+            return [];
+        }
         await using var command = new NpgsqlCommand("""
-            select e.organization_id, f.check_id, count(*)::int
-            from finding_event e
-            join finding f on f.organization_id = e.organization_id and f.id = e.finding_id
-            where e.occurred_at >= @since and e.occurred_at < @until and e.event_type in ('opened', 'reopened')
-              and e.cause = 'source_change' and f.severity = 'critical'
-            group by e.organization_id, f.check_id order by f.check_id
+            select w.week, e.event_type, e.cause, count(*)::int
+            from unnest(@org, @week, @start, @end) as w(organization_id, week, period_start, period_end)
+            join finding_event e on e.organization_id = w.organization_id
+             and e.occurred_at >= w.period_start and e.occurred_at < w.period_end
+            where e.event_type = any(@state_events)
+            group by w.week, e.event_type, e.cause
+            order by w.week, e.event_type, e.cause
             """, all.Connection, all.Transaction);
-        command.Parameters.AddWithValue("since", since);
-        command.Parameters.AddWithValue("until", until);
-        var counts = new List<CriticalCount>();
+        command.Parameters.AddWithValue("org", weeks.Select(w => w.OrganizationId).ToArray());
+        command.Parameters.AddWithValue("week", weeks.Select(w => w.Week).ToArray());
+        command.Parameters.AddWithValue("start", weeks.Select(w => w.Start.ToUniversalTime()).ToArray());
+        command.Parameters.AddWithValue("end", weeks.Select(w => w.End.ToUniversalTime()).ToArray());
+        command.Parameters.AddWithValue("state_events", StateEvents);
+        var counts = new List<WeekEventCount>();
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            counts.Add(new CriticalCount(reader.GetGuid(0), reader.GetString(1), reader.GetInt32(2)));
+            counts.Add(new WeekEventCount(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3)));
         }
         return counts;
     }
@@ -198,7 +246,7 @@ public static class RiskDecisions
 }
 
 /// <summary>Assessments for the coverage of 05 «Отчёт и покрытие»; the assessment table belongs to this module.</summary>
-public static class Assessments
+public static partial class Assessments
 {
     /// <summary>The latest current assessment of every pair evaluated at the moment or earlier.</summary>
     public static async Task<IReadOnlyList<CurrentAssessment>> LatestAsync(DbScope scope, Guid organizationId,

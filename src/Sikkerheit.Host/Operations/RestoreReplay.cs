@@ -1,7 +1,9 @@
 using System.Globalization;
+using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Agents;
 using Sikkerheit.Host.Data;
 using Sikkerheit.Host.Exports;
+using Sikkerheit.Host.ExternalChecks;
 using Sikkerheit.Host.Jobs;
 using Sikkerheit.Host.M365;
 using Sikkerheit.Host.Organizations;
@@ -41,8 +43,8 @@ public sealed class RestoreReport
     public List<RestorePostponedDeletion> DeletionsPostponed { get; } = [];
     public List<RestorePolicyEpoch> PolicyEpochs { get; } = [];
     public List<RestoreOrphanFile> OrphanFiles { get; } = [];
-    public List<string> DigestPeriodsMarked { get; } = [];
     public List<RestoreWeekMark> WeeklyReportsMarked { get; } = [];
+    public List<RestoreWeekMark> MonthlyReportsMarked { get; } = [];
     public List<Guid> OrganizationsWithoutEnrollmentKey { get; } = [];
     public int LeasesReset { get; set; }
     public RestoreVerification Verification { get; set; } = new(false, []);
@@ -62,7 +64,7 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
     public const string AppliedAction = "restore.replay_applied";
     public static readonly TimeSpan ReplayMargin = TimeSpan.FromMinutes(5);
 
-    private static readonly string[] AgentActions = ["device.revoke", "enrollment_key.revoke"];
+    private static readonly string[] AgentActions = ["device.revoke", "enrollment_key.revoke", "backup_upload_key.revoke"];
 
     private static readonly string[] LifecycleActions =
         ["organization.disable", "organization.schedule_deletion", "organization.cancel_deletion", "organization.delete"];
@@ -91,6 +93,10 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
                 report.Records.Add(await ReplayAsync(run, record, ct));
             }
         });
+        // A restored DB can predate a proof revocation. Quarantine all proofs before reopening the service;
+        // an administrator must explicitly reverify them after restore.
+        await StepAsync(report, "quarantine_patch_proofs", () => QuarantinePatchProofsAsync(run, ct));
+        await StepAsync(report, "quarantine_external_scopes", () => QuarantineExternalScopesAsync(run, ct));
         await StepAsync(report, "postpone_deletions", () => PostponeDeletionsAsync(run, report, ct));
         await StepAsync(report, "policy_epochs", () => AdvancePolicyEpochsAsync(run, report, ct));
         await StepAsync(report, "quarantine_files", () => QuarantineFilesAsync(run, report, ct));
@@ -168,6 +174,7 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
             "organization.cancel_deletion" => OrganizationLifecycle.ReplayCancelDeletion(organization),
             "device.revoke" => await AgentReplay.RevokeDeviceAsync(scope, record, run.Now, ct),
             "enrollment_key.revoke" => await AgentReplay.RevokeKeyAsync(scope, record, ct),
+            "backup_upload_key.revoke" => await BackupUploads.ReplayRevokeAsync(scope, record, ct),
             _ => await TenantConnections.DisconnectAsync(scope, run.Now, ct),
         };
         if (!applied)
@@ -204,6 +211,36 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
     {
         await using var all = await scopes.ReadAllAsync(ct);
         return await OrganizationLifecycle.ListAsync(all, ct);
+    }
+
+    private async Task QuarantinePatchProofsAsync(Run run, CancellationToken ct)
+    {
+        await using (var platform = await scopes.PlatformAsync(ct))
+        {
+            await PatchQualificationStore.QuarantineBranchProofsAsync(platform, run.Now, ct);
+            await platform.CommitAsync(ct);
+        }
+        foreach (var state in await OrganizationsAsync(ct))
+        {
+            await using var scope = await scopes.OrganizationAsync(state.Id, ct);
+            if (await PatchQualificationStore.QuarantineDeviceProofsAsync(scope, run.Now, ct) > 0)
+                AuditLog.System(scope, "restore.patch_proofs_quarantined", "organization", state.Id.ToString(),
+                    run.Correlation("patch_proofs"));
+            await scope.CommitAsync(ct);
+            await PatchQualificationStore.RecalculateAfterRestoreAsync(scopes, state.Id, run.Now, ct);
+        }
+    }
+
+    private async Task QuarantineExternalScopesAsync(Run run, CancellationToken ct)
+    {
+        foreach (var state in await OrganizationsAsync(ct))
+        {
+            await using var scope = await scopes.OrganizationAsync(state.Id, ct);
+            if (await ExternalData.QuarantineScopesAfterRestoreAsync(scope, run.Now, ct) > 0)
+                AuditLog.System(scope, "restore.external_scopes_quarantined", "organization", state.Id.ToString(),
+                    run.Correlation("external_scopes"));
+            await scope.CommitAsync(ct);
+        }
     }
 
     /// <summary>Step 4: no organization is deleted earlier than 7 days after the restore; Admin checks the list.</summary>
@@ -290,23 +327,26 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
     }
 
     /// <summary>
-    /// Step 5: digests of the days after T were sent already, and a week whose report file was found in quarantine already
-    /// reached the client; neither is repeated. Collection and retention run in their usual order.
+    /// Step 5: a week whose report file was found in quarantine already reached the client and is not repeated. Collection
+    /// and retention run in their usual order.
     /// </summary>
     private async Task MarkDonePeriodsAsync(Run run, RestoreReport report, CancellationToken ct)
     {
         var existing = (await OrganizationsAsync(ct)).Select(o => o.Id).ToHashSet();
         await using var platform = await scopes.PlatformAsync(ct);
-        foreach (var period in TeamsDigestJob.PeriodsBetween(run.Options.Since, run.Now))
-        {
-            await TeamsDigestJob.MarkSentAsync(platform, period, run.Now, ct);
-            report.DigestPeriodsMarked.Add(period);
-        }
         foreach (var file in report.OrphanFiles.Where(f => f.Container == FileContainers.Reports))
         {
             if (ReportService.TryParseFileKey(file.Key, out var organizationId, out var period) && existing.Contains(organizationId)
                 && report.WeeklyReportsMarked.All(m => m.OrganizationId != organizationId || m.Period != period))
             {
+                if (ReportPeriod.TryParseMonthKey(period, out _, out _))
+                {
+                    // A quarantined month already reached the client: its monthly_report is marked done, never a weekly job.
+                    if (report.MonthlyReportsMarked.All(m => m.OrganizationId != organizationId || m.Period != period))
+                        report.MonthlyReportsMarked.Add(new(organizationId, period,
+                            await JobQueue.MarkDoneAsync(platform, "monthly_report", organizationId, period, run.Now, ct)));
+                    continue;
+                }
                 var marked = await JobQueue.MarkDoneAsync(platform, "weekly_report", organizationId, period, run.Now, ct);
                 report.WeeklyReportsMarked.Add(new RestoreWeekMark(organizationId, period, marked));
             }
@@ -347,12 +387,15 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
                 problems.Add($"organization {organizationId} still has an open Microsoft 365 connection after m365.disconnect");
             }
         }
-        foreach (var record in records.Where(r => r.Action is "device.revoke" or "enrollment_key.revoke" && organizations.ContainsKey(r.OrganizationId)))
+        foreach (var record in records.Where(r => AgentActions.Contains(r.Action) && organizations.ContainsKey(r.OrganizationId)))
         {
             await using var scope = await scopes.OrganizationAsync(record.OrganizationId, ct);
-            var satisfied = record.Action == "device.revoke"
-                ? await AgentReplay.InstallationRevokedAsync(scope, record, ct)
-                : await AgentReplay.KeyRevokedAsync(scope, record, ct);
+            var satisfied = record.Action switch
+            {
+                "device.revoke" => await AgentReplay.InstallationRevokedAsync(scope, record, ct),
+                "backup_upload_key.revoke" => await BackupUploads.RevokedAsync(scope, record, ct),
+                _ => await AgentReplay.KeyRevokedAsync(scope, record, ct),
+            };
             if (!satisfied)
             {
                 problems.Add($"{record.Action} {record.Id} of organization {record.OrganizationId} is not in effect after the restore");
@@ -362,6 +405,12 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
                                                               && o.DeletionDueAt < run.Now + OrganizationLifecycle.RestoreDeletionGrace))
         {
             problems.Add($"organization {state.Id} is due for deletion at {state.DeletionDueAt:O}, earlier than 7 days after the restore");
+        }
+        foreach (var state in organizations.Values)
+        {
+            await using var scope = await scopes.OrganizationAsync(state.Id, ct);
+            if (await ExternalData.HasUnquarantinedScopesAsync(scope, ct))
+                problems.Add($"organization {state.Id} still has unquarantined external scopes after restore");
         }
         await using (var platform = await scopes.PlatformAsync(ct))
         {

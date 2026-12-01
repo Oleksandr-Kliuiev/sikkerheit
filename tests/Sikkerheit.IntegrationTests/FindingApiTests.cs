@@ -53,7 +53,7 @@ public sealed class FindingApiTests(PostgresFixture postgres) : IAsyncLifetime
         var items = page.Body.GetProperty("items").EnumerateArray().ToList();
         Assert.Equal(2, items.Count);
         Assert.All(items, i => Assert.Equal("fresh", i.GetProperty("freshness").GetString()));
-        Assert.Equal("Bruker uten registrert MFA-metode", items[0].GetProperty("title").GetString());
+        Assert.Equal("Registrering av MFA-metoder for brukere", items[0].GetProperty("title").GetString());
 
         var across = await _admin.GetAsync("/api/v1/findings?severity=warning&limit=100", "FindingPage");
         Assert.Contains(across.Body.GetProperty("items").EnumerateArray(), i => i.GetProperty("organizationId").GetString() == _org);

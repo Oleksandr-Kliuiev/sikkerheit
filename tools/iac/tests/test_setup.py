@@ -23,7 +23,10 @@ def rules(site="app-sikkerheit-prod-ab12c", connection=app_settings(), server_fo
         r"^postgres flexible-server show .*storageSizeGb", out="32")):
     return [*extra, disk,
             rule(r"^account show --query tenantId", out="tenant-1"),
+            rule(r"^account show --query id", out="subscription-1"),
             rule(r"^account show --query name", out="Subscription"),
+            rule(r"^rest --method GET .*billingProperty/default", out="USD"),
+            rule(r"^rest --method GET .*Microsoft.Consumption/budgets/", rc=3, err="ResourceNotFound"),
             rule(r"^ad signed-in-user show", out="me-1"),
             rule(r"^webapp list --resource-group " + GROUP, out=site),
             rule(r"^webapp config appsettings list .*Hosting__AgentHosts", out="[]"),

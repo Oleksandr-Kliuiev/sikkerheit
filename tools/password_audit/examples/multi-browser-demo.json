@@ -1,0 +1,158 @@
+{
+  "schemaVersion": "password-audit-local-v2",
+  "mode": "synthetic_demo",
+  "observedAt": "2026-10-25T17:43:40Z",
+  "sourceFreshness": "not_verified",
+  "assessmentStatus": "partial",
+  "scope": {
+    "sourceRows": 4,
+    "excludedRows": 0,
+    "unmappedRows": 0,
+    "selectedEntries": 4,
+    "checkedEntries": 3,
+    "passwordUnavailableEntries": 1
+  },
+  "policy": {
+    "minimumLength": 15,
+    "blocklistProvided": false,
+    "breachCorpusProvided": true,
+    "strengthModel": "length_and_optional_exact_blocklist"
+  },
+  "summary": {
+    "policyFlaggedEntries": 1,
+    "reusedEntries": 2,
+    "exposedEntries": 2
+  },
+  "entries": [
+    {
+      "entry": 1,
+      "accountRef": "scope-account-1",
+      "service": "app.example.test",
+      "passwordAvailable": true,
+      "policyFlags": [],
+      "otherAccountsSharingPassword": 1,
+      "breachStatus": "found_in_supplied_corpus",
+      "mfaStatus": "not_checked",
+      "sourceId": "source-1"
+    },
+    {
+      "entry": 1,
+      "accountRef": "scope-account-1",
+      "service": "mail.example.test",
+      "passwordAvailable": true,
+      "policyFlags": [],
+      "otherAccountsSharingPassword": 1,
+      "breachStatus": "found_in_supplied_corpus",
+      "mfaStatus": "not_checked",
+      "sourceId": "source-2"
+    },
+    {
+      "entry": 1,
+      "accountRef": "scope-account-1",
+      "service": "app.example.test",
+      "passwordAvailable": true,
+      "policyFlags": [
+        "below_policy_minimum_length"
+      ],
+      "otherAccountsSharingPassword": 0,
+      "breachStatus": "not_found_in_supplied_corpus",
+      "mfaStatus": "not_checked",
+      "sourceId": "source-3"
+    },
+    {
+      "entry": 2,
+      "accountRef": "scope-account-1",
+      "service": "mail.example.test",
+      "passwordAvailable": false,
+      "policyFlags": [],
+      "otherAccountsSharingPassword": 0,
+      "breachStatus": "not_checked",
+      "mfaStatus": "not_checked",
+      "sourceId": "source-3"
+    }
+  ],
+  "limitations": [
+    "only_selected_accounts_and_services_in_supplied_export",
+    "no_live_vault_or_browser_access",
+    "no_password_strength_or_account_safety_guarantee",
+    "reuse_only_within_selected_entries",
+    "no_match_does_not_prove_password_is_not_leaked",
+    "export_may_not_reflect_current_account_state",
+    "mfa_not_assessed",
+    "declared_sources_only_not_a_complete_browser_inventory"
+  ],
+  "organizationId": "00000000-0000-4000-8000-000000000001",
+  "scopeId": "00000000-0000-4000-8000-000000000042",
+  "sources": [
+    {
+      "sourceId": "source-1",
+      "application": "chrome",
+      "format": "chromium",
+      "status": "screened",
+      "coverage": {
+        "sourceRows": 1,
+        "excludedRows": 0,
+        "unmappedRows": 0,
+        "selectedEntries": 1,
+        "checkedEntries": 1,
+        "passwordUnavailableEntries": 0
+      }
+    },
+    {
+      "sourceId": "source-2",
+      "application": "firefox",
+      "format": "firefox",
+      "status": "screened",
+      "coverage": {
+        "sourceRows": 1,
+        "excludedRows": 0,
+        "unmappedRows": 0,
+        "selectedEntries": 1,
+        "checkedEntries": 1,
+        "passwordUnavailableEntries": 0
+      }
+    },
+    {
+      "sourceId": "source-3",
+      "application": "safari",
+      "format": "apple",
+      "status": "partial",
+      "coverage": {
+        "sourceRows": 2,
+        "excludedRows": 0,
+        "unmappedRows": 0,
+        "selectedEntries": 2,
+        "checkedEntries": 1,
+        "passwordUnavailableEntries": 1
+      }
+    },
+    {
+      "sourceId": "source-4",
+      "application": "edge",
+      "format": "chromium",
+      "status": "not_provided",
+      "coverage": {
+        "sourceRows": 0,
+        "excludedRows": 0,
+        "unmappedRows": 0,
+        "selectedEntries": 0,
+        "checkedEntries": 0,
+        "passwordUnavailableEntries": 0
+      }
+    },
+    {
+      "sourceId": "source-5",
+      "application": "other_browser",
+      "format": null,
+      "status": "unsupported",
+      "coverage": {
+        "sourceRows": 0,
+        "excludedRows": 0,
+        "unmappedRows": 0,
+        "selectedEntries": 0,
+        "checkedEntries": 0,
+        "passwordUnavailableEntries": 0
+      }
+    }
+  ]
+}

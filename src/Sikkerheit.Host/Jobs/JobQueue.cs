@@ -9,6 +9,14 @@ namespace Sikkerheit.Host.Jobs;
 /// </summary>
 public static class JobQueue
 {
+    public static async Task<bool> HasInputAsync(DbScope scope,string type,Guid organizationId,string inputId,CancellationToken ct)
+    {
+        if (scope.OrganizationId!=organizationId) throw new InvalidOperationException("Job identity requires organization scope");
+        await using var command=new NpgsqlCommand("select exists(select 1 from job where type=@type and organization_id=@org and coalesce(input_id,period_key)=@input)",scope.Connection,scope.Transaction);
+        command.Parameters.AddWithValue("type",type);command.Parameters.AddWithValue("org",organizationId);command.Parameters.AddWithValue("input",inputId);
+        return (bool)(await command.ExecuteScalarAsync(ct))!;
+    }
+
     public static async Task EnqueueAsync(DbScope scope, string type, Guid? organizationId, string? inputId,
         string? periodKey, DateTimeOffset now, CancellationToken ct)
     {

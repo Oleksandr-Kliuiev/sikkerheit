@@ -16,14 +16,20 @@ public sealed class FakeTenant
     public bool EntraP1 { get; set; } = true;
     public bool SecurityDefaults { get; set; }
     public bool Consented { get; set; } = true;
+    /// <summary>Closed token failure injected by resilience tests; never uses a real identity provider.</summary>
+    public string? TokenFailureCode { get; set; }
     public List<FakeUser> Users { get; } = [];
     public List<(Guid Principal, string Role, bool IsGroup)> Assignments { get; } = [];
     public Dictionary<Guid, List<Guid>> GroupMembers { get; } = [];
     public List<JsonObject> ConditionalAccessPolicies { get; } = [];
     public List<string> GrantPolicies { get; } = ["ManagePermissionGrantsForSelf.microsoft-user-default-legacy"];
     public Dictionary<Guid, string> PerUserMfa { get; } = [];
+
+    /// <summary>Conditional Access What If answers by (user, application id); a missing key answers an empty list.</summary>
+    public Dictionary<(Guid User, string Application), JsonArray> WhatIf { get; } = [];
     public int UsersPageSize { get; set; } = 999;
     public HashSet<string> Forbidden { get; } = [];
+    public Dictionary<string, JsonNode> ExtraResponses { get; } = [];
 
     /// <summary>An answer of identitySecurityDefaultsEnforcementPolicy in another shape than {"isEnabled": bool}.</summary>
     public JsonObject? SecurityDefaultsBody { get; set; }
@@ -53,10 +59,14 @@ public sealed class FakeTenant
 
 public sealed class FakeGraphTokens(FakeGraph graph) : IGraphTokenProvider
 {
-    public Task<string> GetTokenAsync(Guid tenantId, CancellationToken ct) =>
-        graph.Tenants.TryGetValue(tenantId, out var tenant) && tenant.Consented
+    public Task<string> GetTokenAsync(Guid tenantId, CancellationToken ct)
+    {
+        if (graph.Tenants.TryGetValue(tenantId, out var tenant) && tenant.TokenFailureCode is { } failure)
+            throw new GraphTokenException(failure, "synthetic token refusal");
+        return tenant is not null && tenant.Consented
             ? Task.FromResult("fake:" + tenantId)
             : throw new GraphTokenException("consent_missing", "AADSTS700016 application not found in the directory");
+    }
 }
 
 public sealed class FakeTenantResolver(FakeGraph graph) : ITenantResolver
@@ -126,6 +136,17 @@ public sealed class FakeGraph : HttpMessageHandler
             }
             return Json(200, new JsonObject { ["responses"] = responses });
         }
+        if (request.Method == HttpMethod.Post && relative == "/identity/conditionalAccess/evaluate")
+        {
+            if (tenant.Forbidden.Any(f => relative.StartsWith(f, StringComparison.Ordinal)))
+            {
+                return Json(403, new JsonObject { ["error"] = new JsonObject { ["code"] = "Authorization_RequestDenied" } });
+            }
+            var evaluation = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
+            var key = (Guid.Parse(evaluation["signInIdentity"]!["userId"]!.GetValue<string>()),
+                evaluation["signInContext"]!["includeApplications"]![0]!.GetValue<string>());
+            return Json(200, new JsonObject { ["value"] = (tenant.WhatIf.GetValueOrDefault(key) ?? []).DeepClone() });
+        }
         var (code, json) = Answer(tenant, path, request.RequestUri.Query);
         return Json(code, json);
     }
@@ -140,6 +161,7 @@ public sealed class FakeGraph : HttpMessageHandler
                 return (403, new JsonObject { ["error"] = new JsonObject { ["code"] = "Authorization_RequestDenied" } });
             }
         }
+        if (tenant.ExtraResponses.TryGetValue(path, out var extra)) return (200, extra.DeepClone());
         if (path == "/organization")
         {
             return (200, Value(new JsonObject
@@ -265,6 +287,18 @@ public sealed class FakeGraph : HttpMessageHandler
 
 public static class ConditionalAccess
 {
+    public const string ExchangeOnline = "00000002-0000-0ff1-ce00-000000000000";
+    public const string SharePointOnline = "00000003-0000-0ff1-ce00-000000000000";
+
+    /// <summary>One What If result row; grant controls are the built-in ones only.</summary>
+    public static JsonObject WhatIfRow(string state, bool applies, params string[] controls) => new()
+    {
+        ["id"] = Guid.NewGuid().ToString(), ["displayName"] = "SYNTHETIC-POLICY-NAME", ["state"] = state, ["policyApplies"] = applies,
+        ["analysisReasons"] = "notSet",
+        ["grantControls"] = controls.Length == 0 ? null
+            : new JsonObject { ["operator"] = "OR", ["builtInControls"] = new JsonArray(controls.Select(c => (JsonNode)c).ToArray()) },
+    };
+
     public static JsonObject MfaPolicy(string state, bool allUsers = true, string[]? excludeUsers = null) => new()
     {
         ["id"] = Guid.NewGuid().ToString(), ["displayName"] = "Require MFA", ["state"] = state,

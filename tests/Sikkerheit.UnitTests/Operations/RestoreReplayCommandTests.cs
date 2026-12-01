@@ -104,17 +104,6 @@ public sealed class RestoreReplayCommandTests
     }
 
     [Fact]
-    public void Digest_periods_after_the_restore_point_follow_the_oslo_sending_time()
-    {
-        // 07:30 Oslo on 21 October (05:30 UTC) is before T, on 25 October summer time ends.
-        var periods = TeamsDigestJob.PeriodsBetween(new DateTimeOffset(2026, 10, 21, 8, 0, 0, TimeSpan.Zero),
-            new DateTimeOffset(2026, 10, 26, 6, 30, 0, TimeSpan.Zero));
-        Assert.Equal(["2026-10-22", "2026-10-23", "2026-10-24", "2026-10-25", "2026-10-26"], periods);
-        Assert.Empty(TeamsDigestJob.PeriodsBetween(new DateTimeOffset(2026, 10, 26, 6, 31, 0, TimeSpan.Zero),
-            new DateTimeOffset(2026, 10, 27, 6, 29, 0, TimeSpan.Zero)));
-    }
-
-    [Fact]
     public void Report_file_names_carry_the_week_for_the_restore()
     {
         var org = Guid.NewGuid();

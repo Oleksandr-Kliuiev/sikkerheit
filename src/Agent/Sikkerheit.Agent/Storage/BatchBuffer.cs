@@ -34,29 +34,38 @@ public sealed class BatchBuffer(AgentDatabase database, AgentStateStore state)
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
             command.CommandText = """
-                INSERT INTO batch (scan_id, sequence, completed_at, body, bytes) VALUES ($id, $seq, $completed, $body, $bytes)
+                INSERT INTO batch (scan_id, sequence, completed_at, body, bytes) VALUES ($id, $seq, $completed, $body, $bytes);
+                INSERT INTO kv (key, value) VALUES ($sequenceKey, $sequenceValue)
+                ON CONFLICT(key) DO UPDATE SET value = CASE
+                    WHEN CAST(kv.value AS INTEGER) > CAST(excluded.value AS INTEGER) THEN kv.value
+                    ELSE excluded.value END;
                 """;
             command.Parameters.AddWithValue("$id", batch.ScanId);
             command.Parameters.AddWithValue("$seq", batch.Sequence);
             command.Parameters.AddWithValue("$completed", Format(batch.CompletedAt));
             command.Parameters.AddWithValue("$body", batch.Body);
             command.Parameters.AddWithValue("$bytes", batch.Body.Length);
+            command.Parameters.AddWithValue("$sequenceKey", StateKeys.LastAssignedSequence);
+            command.Parameters.AddWithValue("$sequenceValue", batch.Sequence.ToString(CultureInfo.InvariantCulture));
             command.ExecuteNonQuery();
         });
-        state.Set(StateKeys.LastAssignedSequence, batch.Sequence.ToString(CultureInfo.InvariantCulture));
         Trim(maxBufferBytes, maxBufferDays, now);
     }
 
     /// <summary>Applies the limits: batches older than the days and then the oldest above the size are deleted.</summary>
     public int Trim(long maxBufferBytes, int maxBufferDays, DateTimeOffset now)
     {
-        var dropped = 0;
         var cutoff = now - TimeSpan.FromDays(maxBufferDays);
-        foreach (var batch in All().Where(b => b.CompletedAt < cutoff))
+        // CompletedAt is always stored as fixed-precision UTC O text. Compare that metadata
+        // directly; periodic retention must not materialize up to maxBufferBytes of BLOBs.
+        var dropped = database.InTransaction((connection, transaction) =>
         {
-            Remove(batch.ScanId);
-            dropped++;
-        }
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "DELETE FROM batch WHERE completed_at < $cutoff";
+            command.Parameters.AddWithValue("$cutoff", Format(cutoff));
+            return command.ExecuteNonQuery();
+        });
         while (Bytes > maxBufferBytes && Oldest() is { } oldest)
         {
             Remove(oldest.ScanId);

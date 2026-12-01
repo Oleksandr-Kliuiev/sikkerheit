@@ -22,7 +22,22 @@ internal static class FakeReaders
         new FakeJoin(new JoinRaw(false, true, "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333")),
         new FakeInventory(new OsInventoryRaw("Professional", "25H2", "2009", 26200, 9711, "x64")),
         new FakeIdentity(),
-        new FakeVolume());
+        new FakeVolume(), new FakeTpm(), new FakeRdp(), new FakeSmb1(), new SecurityFactsExamples());
+}
+
+internal sealed class FakeTpm : ITpmReader
+{
+    public TpmState Read() => new(true, true, true, "2.0, 0, 1.59");
+}
+
+internal sealed class FakeRdp : IRdpSecurityReader
+{
+    public RdpSecurityState Read() => new(true, true);
+}
+
+internal sealed class FakeSmb1 : ISmb1ServerReader
+{
+    public bool ReadEnabled() => false;
 }
 
 internal sealed class FakeBitLocker(BitLockerRaw? value) : IBitLockerReader

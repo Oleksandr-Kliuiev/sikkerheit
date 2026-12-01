@@ -13,9 +13,11 @@ public sealed record OrganizationDto(
         new(o.Id, o.Name, o.Timezone, o.ReportLanguage, o.Status, o.DeletionDueAt, o.CreatedAt);
 }
 
+/// <summary>FreshPairs and RequiredPairs are the numerator and the denominator of CoverageAt, the report's fresh check points.</summary>
 public sealed record OrganizationOverviewDto(
     OrganizationDto Organization, string M365Status, DateTimeOffset? LastCollectedAt, int OpenCritical,
-    int OpenWarning, int ActiveDevices, double? CoverageAt);
+    int OpenWarning, int ActiveDevices, double? CoverageAt, int FreshDevices, DateTimeOffset? LastDeviceDataAt,
+    IReadOnlyList<string> DevicePlatforms, int FreshPairs, int RequiredPairs);
 
 public sealed record OrganizationCreateBody(string Name, string Timezone, string ReportLanguage);
 

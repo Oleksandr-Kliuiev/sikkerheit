@@ -9,25 +9,27 @@ namespace Sikkerheit.Host.M365;
 /// App-only Graph tokens by client credentials. The client assertion (PS256, header x5t#S256) is signed by Key Vault
 /// with the non-exportable key of the application certificate, so the private key never enters the process (02).
 /// </summary>
-public sealed class KeyVaultGraphTokenProvider(M365Options options, TimeProvider clock) : IGraphTokenProvider
+public sealed class KeyVaultGraphTokenProvider(M365Options options, TimeProvider clock)
+    : AssertionGraphTokenProvider(options.ClientId!, new KeyVaultClientAssertion(options.ClientId!,
+        new Uri(options.KeyVaultUri!), options.CertificateName!, clock));
+
+public class AssertionGraphTokenProvider(string clientId, IClientAssertion assertion,
+    string resource = "https://graph.microsoft.com") : IGraphTokenProvider
 {
-    private static readonly string[] Scopes = ["https://graph.microsoft.com/.default"];
+    private readonly string[] _scopes = resource is "https://graph.microsoft.com" or "https://api.securitycenter.microsoft.com"
+        ? [resource + "/.default"] : throw new ArgumentException("Unsupported token resource", nameof(resource));
     private readonly ConcurrentDictionary<Guid, IConfidentialClientApplication> _applications = new();
-    private readonly KeyVaultClientAssertion _assertion = new(
-        options.ClientId ?? throw new InvalidOperationException("M365:ClientId is required"),
-        new Uri(options.KeyVaultUri ?? throw new InvalidOperationException("M365:KeyVaultUri is required")),
-        options.CertificateName ?? throw new InvalidOperationException("M365:CertificateName is required"), clock);
 
     public async Task<string> GetTokenAsync(Guid tenantId, CancellationToken ct)
     {
         var application = _applications.GetOrAdd(tenantId, tenant => ConfidentialClientApplicationBuilder
-            .Create(options.ClientId ?? throw new InvalidOperationException("M365:ClientId is required"))
+            .Create(clientId)
             .WithAuthority(AzureCloudInstance.AzurePublic, tenant)
             .WithClientAssertion(assertion => AssertionAsync(assertion.TokenEndpoint, assertion.CancellationToken))
             .Build());
         try
         {
-            var result = await application.AcquireTokenForClient(Scopes).ExecuteAsync(ct);
+            var result = await application.AcquireTokenForClient(_scopes).ExecuteAsync(ct);
             return result.AccessToken;
         }
         catch (MsalServiceException error)
@@ -53,13 +55,17 @@ public sealed class KeyVaultGraphTokenProvider(M365Options options, TimeProvider
         {
             throw new GraphTokenException("credential_error", "Key Vault signing failed", error);
         }
+        catch (System.Security.Cryptography.CryptographicException error)
+        {
+            throw new GraphTokenException("credential_error", "certificate signing failed", error);
+        }
         catch (HttpRequestException error)
         {
             throw new GraphTokenException("temporary_error", "token request failed", error);
         }
     }
 
-    private Task<string> AssertionAsync(string audience, CancellationToken ct) => _assertion.CreateAsync(audience, ct);
+    private Task<string> AssertionAsync(string audience, CancellationToken ct) => assertion.CreateAsync(audience, ct);
 }
 
 /// <summary>Used until the Graph application is configured: every token request is a credential error.</summary>

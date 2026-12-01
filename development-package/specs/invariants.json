@@ -1,5 +1,5 @@
 {
-  "version": "0.3.2",
+  "version": "0.3.3",
   "invariants": [
     {
       "id": "INV-001",
@@ -920,7 +920,7 @@
       },
       "phase": "P1",
       "enforcement": "portal_api",
-      "negativeExample": "WIN-010 assessed при expectedTenantId = null.",
+      "negativeExample": "WIN-010 assessed при expectedTenantId = null без активного подключения Microsoft 365.",
       "expectedError": {
         "http": 422,
         "code": "policy_inputs_missing"
@@ -1339,14 +1339,14 @@
     },
     {
       "id": "INV-084",
-      "rule": "Периодическое задание без организации уникально по (type, periodKey): индекс NULLS NOT DISTINCT не даёт второй сводки Teams.",
+      "rule": "Периодическое задание без организации уникально по (type, periodKey): индекс NULLS NOT DISTINCT не даёт второго задания за период.",
       "sourceDoc": {
         "file": "05-data-and-api.md",
         "section": "Фоновые задания и планировщик"
       },
       "phase": "P1",
       "enforcement": "worker",
-      "negativeExample": "Два экземпляра при переключении слотов планируют teams_digest за одни сутки.",
+      "negativeExample": "Два экземпляра при переключении слотов планируют release_catalog_check за одни сутки.",
       "expectedError": {
         "effect": "single"
       },
@@ -2570,7 +2570,7 @@
       },
       "phase": "P2",
       "enforcement": "evaluator",
-      "negativeExample": "Windows 11 25H2 на ARM64.",
+      "negativeExample": "Windows 10 22H2 на ARM64.",
       "expectedError": {
         "assessmentMode": "assessed",
         "result": "unknown",
@@ -2728,14 +2728,14 @@
     },
     {
       "id": "INV-170",
-      "rule": "Записи каталога в состоянии draft в оценку SYS-003 не попадают: месяц вводит в действие только verifyWindowsReleaseMonth.",
+      "rule": "Записи каталога в состоянии draft в оценку SYS-003 не попадают: месяц вводит в действие автоматический импорт сервиса (release_import из планировщика) или verifyWindowsReleaseMonth.",
       "sourceDoc": {
         "file": "03-check-catalog.md",
         "section": "Правило SYS-003 и каталог выпусков"
       },
       "phase": "P2",
       "enforcement": "evaluator",
-      "negativeExample": "Импорт CVRF за месяц без сверки при наступившем сроке.",
+      "negativeExample": "Ручной импорт CVRF за месяц без сверки при наступившем сроке.",
       "expectedError": {
         "assessmentMode": "assessed",
         "result": "unknown",
@@ -2987,33 +2987,34 @@
     },
     {
       "id": "INV-186",
-      "rule": "Сводка Teams за период отмечается в teams_digest после принятия webhook: повтор задания с отметкой ничего не отправляет.",
+      "rule": "Новая ревизия, которая включает проверку вне ядра и его данных, не активную в предыдущей ревизии, несёт непустой enabledReason этой проверки; проверка, активная в предыдущей ревизии, причины не требует.",
       "sourceDoc": {
         "file": "05-data-and-api.md",
-        "section": "Фоновые задания и планировщик"
+        "section": "Политика клиента"
       },
       "phase": "P1",
-      "enforcement": "worker",
-      "negativeExample": "Задание teams_digest захвачено повторно после отправки.",
+      "enforcement": "portal_api",
+      "negativeExample": "Новая ревизия добавляет WIN-009 в activeCheckIds без enabledReason.",
       "expectedError": {
-        "effect": "single"
+        "http": 422,
+        "code": "validation_failed"
       },
-      "acceptance": "AT-10"
+      "acceptance": "AT-09"
     },
     {
       "id": "INV-187",
-      "rule": "Недоверенные строки в сводке Teams передаются только элементами TextRun Adaptive Card: разметка Markdown не обрабатывается, адреса из данных не строятся.",
+      "rule": "Применение шаблона записывает его имя в enabledReason заново включённых проверок вне ядра; встроенный Kjerne оставляет активными ровно ядро и его данные, снимает записи серверных проверок вне ядра и не меняет настройки остальных проверок.",
       "sourceDoc": {
-        "file": "04-security-and-privacy.md",
-        "section": "Недоверенные строки и выдача отчёта"
+        "file": "05-data-and-api.md",
+        "section": "Политика клиента"
       },
       "phase": "P1",
-      "enforcement": "worker",
-      "negativeExample": "Имя организации «[x](https://example.invalid)».",
+      "enforcement": "portal_api",
+      "negativeExample": "Шаблон включает WIN-009 у клиента, где она выключена.",
       "expectedError": {
-        "effect": "none"
+        "effect": "single"
       },
-      "acceptance": "AT-07"
+      "acceptance": "AT-09"
     },
     {
       "id": "INV-188",
@@ -3221,14 +3222,14 @@
     },
     {
       "id": "INV-201",
-      "rule": "Скрипт RMM устанавливает только утверждённый MSI: кроме подписи и издателя проверяются версия и SHA-256, закреплённые в задании.",
+      "rule": "Скрипт RMM устанавливает только утверждённый MSI: версия и SHA-256 закреплены в задании; для внутреннего распространения подпись необязательна, при RequireAuthenticode дополнительно проверяются подпись и издатель.",
       "sourceDoc": {
         "file": "06-azure-and-operations.md",
         "section": "Распространение агента через RMM"
       },
       "phase": "P2",
       "enforcement": "infra",
-      "negativeExample": "Старая подписанная версия с известной уязвимостью.",
+      "negativeExample": "Старая версия с известной уязвимостью, даже с действительной подписью.",
       "expectedError": {
         "effect": "none"
       },
@@ -3323,6 +3324,2305 @@
       "phase": "P1",
       "enforcement": "portal_api",
       "negativeExample": "У клиента собственные провайдеры, tenant ID и исключения; применён общий Windows-шаблон.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-06"
+    },
+    {
+      "id": "INV-208",
+      "rule": "Подписанная platform=macos неизменяема; Mac не принимает WIN-* наблюдения и не получает Windows-оценки.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки macOS"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "Mac отправляет WIN-001 после регистрации.",
+      "expectedError": {
+        "http": 422,
+        "code": "unexpected_subject"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-209",
+      "rule": "MAC-001, MAC-002, MAC-003, MAC-004 и MAC-005 при недоступном факте дают unknown, никогда pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки macOS"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "permission_denied вместо факта любой MAC-проверки безопасности.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "permission_denied"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-210",
+      "rule": "Неизвестный, custom или переходный вывод macOS команды не превращается в enabled=true/false.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки macOS"
+      },
+      "phase": "P2",
+      "enforcement": "agent",
+      "negativeExample": "SIP с custom configuration или FileVault encryption in progress.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-211",
+      "rule": "WIN-012 не даёт pass при неизвестной версии или неполном состоянии TPM.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "TPM присутствует, но specVersion=unknown или enabled=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-212",
+      "rule": "WIN-013 при включённом RDP и неизвестном требовании NLA даёт unknown.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "rdpEnabled=true, nlaRequired=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-213",
+      "rule": "Недоступный SMB-провайдер не доказывает отключение SMBv1: WIN-014 даёт unknown.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-014 unavailable/unsupported вместо smb1ServerEnabled.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unsupported"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-214",
+      "rule": "WIN-016 не даёт pass при неоднозначном сопоставлении или неполном каталоге CVE; продукт вне каталога не проверяется и пробелом не считается.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "Сопоставленный продукт с advisoriesComplete=false.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-215",
+      "rule": "Неизвестные обязательные настройки Defender не становятся включённой защитой.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-017 tamperProtected=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-216",
+      "rule": "LAPS без подтверждённого успешного backup не доказывает ротацию.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-021 с политикой, но lastBackupAt=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-217",
+      "rule": "Отсутствующая обязательная подкатегория аудита не даёт pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-019 с пустым subcategories.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-218",
+      "rule": "Неизвестное состояние SMBv1 клиента не считается отключённым.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-023 smb1ClientEnabled=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-219",
+      "rule": "Неизвестная машинная блокировка и локальная политика паролей не дают pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-018 inactivitySeconds=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-220",
+      "rule": "Неизвестное состояние VBS/HVCI не становится активной защитой.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-022 hvciRunning=null при обязательной HVCI.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-221",
+      "rule": "Неполный перечень локальных аккаунтов не даёт pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-020 complete=false без выявленного отрицательного факта.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-222",
+      "rule": "После неопределённого результата создания заявки Atera повторный POST не выполняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Интеграция с Atera PSA"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Atera приняла заявку, но ответ потерян.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-06"
+    },
+    {
+      "id": "INV-223",
+      "rule": "Журнал Atera изолирован organization scope и не даёт клиенту менять чужую доставку.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Интеграция с Atera PSA"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Клиент A пытается получить запись доставки клиента B.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-224",
+      "rule": "Без явного включения отправки и подтверждённого API-контракта Atera сетевых записей нет.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Интеграция с Atera PSA"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "LiveWritesApproved=false при включённом планировании.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-06"
+    },
+    {
+      "id": "INV-225",
+      "rule": "Неполные или устаревшие данные Intune не подтверждают соответствие устройств.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Дополнительные облачные проверки"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "M365-008 с устаревшей lastSeenAt.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-226",
+      "rule": "Defender без списка ожидаемых идентификаторов не подтверждает покрытие парка.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Дополнительные облачные проверки"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "M365-009 с expectedEntraDeviceIds=[].",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-227",
+      "rule": "Устаревший, будущий или некорректный Secure Score не даёт pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Дополнительные облачные проверки"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "M365-010 createdAt позже observedAt.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-228",
+      "rule": "Неполный источник или неоднозначные привязки устройств не подтверждают охват.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "SYS-004 ambiguousBindings>0.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-229",
+      "rule": "Успешное копирование без подтверждённых retention/immutability не даёт pass обязательным требованиям.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "SYS-005 retentionDays=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-230",
+      "rule": "Успешный backup не является успешным restore test.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "SYS-006 lastRestoreTestAt=null при свежем lastSuccessAt.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-231",
+      "rule": "Неразрешённые или неполные сведения о grants приложений не доказывают безопасные права.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "M365-011 permissionsComplete=false.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-232",
+      "rule": "Неизвестный срок credential не считается безопасным сроком.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "M365-012 expiresAt=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-233",
+      "rule": "Неизвестные правила и переадресация почты не считаются отключёнными.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "SYS-007 externalInboxRules=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-234",
+      "rule": "Неизвестное наследуемое состояние SMTP AUTH не считается отключённым.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "SYS-008 smtpAuthDisabled=null.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-235",
+      "rule": "Отсутствующий ожидаемый домен не доказывает SPF/DKIM/DMARC.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Охват, резервные копии, приложения и почта"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "SYS-009 expectedDomains задан, но domains пуст.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-236",
+      "rule": "Snapshot другой организации не становится источником её оценок.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Организационные источники проверок"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Snapshot organizationId=B загружен для A.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-237",
+      "rule": "Общие шаблоны не переносят workload/mailbox/domain/app исключения клиента.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Организационные источники проверок"
+      },
+      "phase": "P1",
+      "enforcement": "schema",
+      "negativeExample": "PolicyTemplateContent содержит expectedWorkloadIds.",
+      "expectedError": {
+        "http": 422,
+        "code": "schema_violation"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-238",
+      "rule": "M365-002 при явном требовании phishing-resistant регистрации не засчитывает SMS/Authenticator/OATH.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило M365-001 и M365-002"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "Только microsoft_authenticator при новом требовании.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "fail"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-239",
+      "rule": "Диагностика CA-исключений и пустых групп не доказывает отсутствие MFA у конкретного пользователя.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило M365-003"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "Активная условная MFA policy с исключённой привилегированной ролью.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "enforcement_unconfirmed"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-240",
+      "rule": "WIN-024 не даёт pass при неполном ActiveStore или неразобранном фильтре.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "complete=false без найденной широкой разрешающей записи.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-241",
+      "rule": "MAC-009 не выводит безопасную блокировку из неизвестного требования пароля.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки macOS"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "passwordRequired=null при известном display timeout.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-242",
+      "rule": "MAC-009 не читает настройки root/SSH-пользователя как настройки другого консольного пользователя.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки macOS"
+      },
+      "phase": "P2",
+      "enforcement": "agent",
+      "negativeExample": "Непривилегированный UID процесса не совпадает с владельцем /dev/console.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-243",
+      "rule": "Linux platform закреплена отдельной enrollment-подписью и получает только LIN-возможности в v2.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Расширение P2: платформа Linux"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "Подписать linux enrollment, затем заменить platform на windows.",
+      "expectedError": {
+        "http": 401,
+        "code": "challenge_invalid"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-244",
+      "rule": "Недоступный или неизвестный Linux источник не доказывает безопасное состояние.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Linux"
+      },
+      "phase": "P2",
+      "enforcement": "agent",
+      "negativeExample": "UFW permission denied или неизвестный EFI payload вместо известного значения.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-245",
+      "rule": "Linux software keys не заменяются при неизвестном состоянии и не принимаются с широкими правами.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Расширение P2: Linux"
+      },
+      "phase": "P2",
+      "enforcement": "agent",
+      "negativeExample": "PKCS8 файл читаем группой или уже существует при Create.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-246",
+      "rule": "Linux transport не принимает embedded credentials и сохраняет системное доверие с минимумом TLS1.2.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Расширение P2: Linux"
+      },
+      "phase": "P2",
+      "enforcement": "agent",
+      "negativeExample": "Agent origin содержит user:secret или непустой path/query.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-247",
+      "rule": "Недоступный источник оцениваемой Linux-проверки даёт unknown, а не pass или fail.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Linux"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "LIN-001, LIN-002, LIN-007 или LIN-008: источник unavailable/permission_denied при assessed.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "permission_denied"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-248",
+      "rule": "Сводка недель относит событие к ISO-неделе в timezone клиента с границами его недельного отчёта, поэтому opened и verified завершённой недели равны сумме «Новых проблем» и «Исправленных» отчётов клиентов.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сводка недель по всем клиентам"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Событие opened в понедельник 00:30 Europe/Oslo, то есть в воскресенье по UTC.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-249",
+      "rule": "В verified входят только resolved с source_change; resolved с rule_change, policy_change или applicability_change, policy_changed и subject_retired считаются в closedOther.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сводка недель по всем клиентам"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Проблема закрыта как неприменимая (resolved, applicability_change).",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-250",
+      "rule": "Недельная сводка и отчёты недели учитывают только клиентов в статусе active; сводка содержит только числа, без имён клиентов, субъектов и идентификаторов.",
+      "sourceDoc": {
+        "file": "02-architecture-and-stack.md",
+        "section": "Разделение клиентов"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "События и отчёт отключённого клиента за неделю.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-251",
+      "rule": "getFindingWeeklySummary принимает weeks только от 1 до 26.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "API портала"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "weeks=27.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-252",
+      "rule": "listReportsAcrossOrganizations принимает только существующую ISO-неделю не позже текущей.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сводка недель по всем клиентам"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "week=2026-W54 или неделя после текущей.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-253",
+      "rule": "Cursor listReportsAcrossOrganizations связан с неделей: cursor другой недели отклоняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "API портала"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Cursor недели 2026-W41 в запросе недели 2026-W42.",
+      "expectedError": {
+        "http": 400,
+        "code": "invalid_cursor"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-254",
+      "rule": "Отчёт получает summary из снимка в том же UPDATE, что и переход в ready, и summary совпадает со сводкой HTML; summary готового отчёта не переписывается.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Генерация, которая переводит отчёт в ready без summary.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-255",
+      "rule": "progress есть только у запуска running: при выходе из running база обнуляет его при любом завершении, отмене и закрытии зависшего запуска.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Подключение M365 и сбор"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Подключение отключено во время сбора, запуск отменён.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-04"
+    },
+    {
+      "id": "INV-256",
+      "rule": "Ход сбора пишется только при удержании аренды задания и только для запуска running: он не меняет отменённый запуск и TenantConnection.capabilities, а в пределах попытки задания завершённые модули не повторяются и не исчезают.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Подключение M365 и сбор"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Запись хода после отмены запуска и после потери аренды.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-04"
+    },
+    {
+      "id": "INV-257",
+      "rule": "Печать выдаёт исходные байты готового HTML в отдельном same-origin документе со своей CSP; стили сохранённого отчёта не зависят от версии портала, скрипты и внешние ресурсы запрещены.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Недоверенные строки и выдача отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Старый отчёт со стилями, чей хэш отсутствует в CSP портала, теряет оформление или пересоздаётся.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-258",
+      "rule": "CSV формируется только из immutable snapshot готового отчёта: одна строка на находку OpenAtEnd, на языке и в timezone отчёта; новые события и закрытые находки других секций не добавляются.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "После новых событий CSV готового отчёта меняется или включает находку, закрытую до конца периода.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-259",
+      "rule": "CSV экранирует разделитель, кавычки и переводы строк; недоверенная ячейка не исполняет формулу, в том числе при пробелах перед =,+,-,@ и начальных табуляции/CR/LF.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Недоверенные строки и выдача отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Имя устройства «  =HYPERLINK(...)» становится формулой при открытии CSV.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-260",
+      "rule": "Границы завершённого календарного месяца в timezone организации, включая DST; неверные границы отвергаются.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Текущий месяц или начало 2-го числа приняты.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-261",
+      "rule": "Уникальность отчёта включает organization_id, kind, period_start и language.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "db_rls",
+      "negativeExample": "Месяц с понедельника конфликтует с неделей.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-262",
+      "rule": "Повтор месяца возвращает ready без изменений; failed ставится в очередь заново.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Повторный POST переписывает ready или не повторяет failed.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-263",
+      "rule": "Готовый месячный отчёт и снимок неизменяемы после новых событий.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Worker пересчитывает ready по текущим данным.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-264",
+      "rule": "Атрибуция исправления использует записанные сигналы текущего эпизода, включая сохранённую техником ссылку на заявку Atera; SYS-003/WIN-004/WIN-007 automatic, а unattributed в отчёте не называется исправившимся само.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Старый сигнал до reopen приписывает исправление технику.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-265",
+      "rule": "Только resolved/source_change считается исправлением; risk_accepted и ESU не являются исправлениями.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Принятый риск SYS-002 увеличивает счётчик исправлений.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-266",
+      "rule": "День без свежих данных применимого ПК unknown; неприменимая платформа не портит семейство.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Спящий Windows при остальных pass превращает Defender в ok.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-267",
+      "rule": "Дата siden ограничена доступной историей, урезанное начало помечается.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Дата siden раньше доступной истории без пометки.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-268",
+      "rule": "Ответственный и срок месячного отчёта отображаются только из записанных значений.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Пустые значения получают выдуманного техника и срок.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-269",
+      "rule": "Тренд содержит 12 ISO-недель в timezone организации; последняя обрезана концом месяца.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Последняя неделя включает события следующего месяца.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-270",
+      "rule": "report_generate и месячные чтения ограничены своей организацией через RLS.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "db_rls",
+      "negativeExample": "Чужой reportId или finding виден в месяце.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-271",
+      "rule": "Месячные отчёты не входят в недельный список по клиентам.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Месяц с понедельника входит в отчёты недели.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-272",
+      "rule": "Ключ файла месяца содержит YYYY-MM; restore отличает месяц от ISO-недели.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "infra",
+      "negativeExample": "Ключ месяца не разбирается или создаёт weekly_report при restore.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-273",
+      "rule": "Месячный HTML статичен, без скриптов, внешних ресурсов и клиентских UPN; выдача сохраняет CSP.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "HTML выполняет script или выдаёт UPN на клиентской странице.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-274",
+      "rule": "Отсутствующий месячный перевод даёт translation_missing без резервного языка.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Неизвестный язык незаметно получает nb.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-275",
+      "rule": "CSV месяца содержит только OpenAtEnd immutable snapshot с ключом YYYY-MM.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Закрытая находка или новое событие попадают в CSV месяца.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-276",
+      "rule": "Детали observation/scan_batch/collection_run ограничены 90 днями; старый отчёт помечает истечение деталей.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Месячный отчёт старше 90 дней обещает доступные сырые детали.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-277",
+      "rule": "История оценок/событий/отчётов хранится 12 месяцев; даты месячного отчёта не выходят за окно.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Сетка подтверждает состояние до окна доступной истории.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-278",
+      "rule": "Регулярный импорт Atera отключён по умолчанию, работает только по явным взаимно-однозначным ID-связям.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сущности и ограничения"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Дублированный agentId/deviceGuid или связь клиента с двумя организациями приняты.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-17"
+    },
+    {
+      "id": "INV-279",
+      "rule": "AgentID, CustomerID, DeviceGuid и platform проверяются до patch GET; имя не устанавливает identity.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сущности и ограничения"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Карточка другого клиента вызвала patch requests и запись данных.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-17"
+    },
+    {
+      "id": "INV-280",
+      "rule": "Пустой массив с подтверждённым временем отличается от null; старое/неопределённое время не обновляется временем импорта.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сущности и ограничения"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "null превратился в ноль обновлений или старый source timestamp стал свежим.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-17"
+    },
+    {
+      "id": "INV-281",
+      "rule": "Импорт использует только GET официального API и не создаёт observations, assessments, findings или команды исправления.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сущности и ограничения"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Импорт делает POST/исполняет команду или подменяет подписанный результат.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-17"
+    },
+    {
+      "id": "INV-282",
+      "rule": "Atera inventory хранится в области организации под FORCE RLS, экспортируется и удаляется не позднее 90 суток.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сущности и ограничения"
+      },
+      "phase": "P2",
+      "enforcement": "db_rls",
+      "negativeExample": "Чужой run виден/изменяется или просроченная строка не удаляется.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-17"
+    },
+    {
+      "id": "INV-283",
+      "rule": "Один period_key импорта на организацию; повтор/параллельный worker не создаёт второй run и не теряет последнюю историю.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сущности и ограничения"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Повтор одного периода вызвал вторую коллекцию или перезаписал старый снимок.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-17"
+    },
+    {
+      "id": "INV-284",
+      "rule": "Operator report не может задавать provenance или произвольный raw output; closed adapter facts обязательны.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "portal_api",
+      "negativeExample": "Upload содержит sourceKind=managed_runner или сырой scanner response.",
+      "expectedError": {
+        "http": 422,
+        "code": "schema_violation"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-285",
+      "rule": "Повтор receipt возвращает прежний digest; другие байты не заменяют terminal результат.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "portal_api",
+      "negativeExample": "После commit отправлены изменённые факты того же run.",
+      "expectedError": {
+        "http": 409,
+        "code": "idempotency_conflict"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-286",
+      "rule": "Первый импорт требует действующий scope вне restore quarantine, активный asset той же revision и immutable profile.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "portal_api",
+      "negativeExample": "Scope отозван/истёк/в quarantine после restore либо asset retired до первого импорта.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-287",
+      "rule": "External assets/profiles/scopes/runs/execution/budgets/schedules имеют FORCE RLS и organization-bound ссылки; чужие строки невидимы.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "db_rls",
+      "negativeExample": "Чтение или INSERT результата в области другой организации.",
+      "expectedError": {
+        "rows": 0
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-288",
+      "rule": "External API ограничивает запросы до чтения тела, возвращает 429 и Retry-After при исчерпании окна.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "portal_api",
+      "negativeExample": "Сотрудник превышает read/write budget, затем посылает некорректное тело.",
+      "expectedError": {
+        "http": 429,
+        "code": "rate_limited"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-289",
+      "rule": "Managed execution резервирует persistent run/organization budgets под свежим exact job lease; retry не сбрасывает counters/deadline.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Lease истёк без recapture либо повторный worker пытается сбросить использованный budget.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-10"
+    },
+    {
+      "id": "INV-290",
+      "rule": "Managed provenance требует server-approved profile и HMAC receipts того же run/job/lease; qualification и operator upload не могут его назначить.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Неодобренный profile, qualification receipt, чужой execution binding или operator report для managed run.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-291",
+      "rule": "External jobs имеют отдельный общий PostgreSQL admission limit и не выполняются параллельно для одной организации.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Два процесса уже заняли external slots; третий процесс пытается захватить ещё одно задание.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-10"
+    },
+    {
+      "id": "INV-292",
+      "rule": "Отмену managed run запрашивает только Admin/Technician; marker необратим, после него новый I/O и receipt запрещены.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "portal_api",
+      "negativeExample": "Reader вызывает cancelExternalRun для существующего queued run.",
+      "expectedError": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-293",
+      "rule": "DNS current projection выбирает последний terminal attempt каждого контроля по server createdAt; pending/поздний старый импорт не подменяют новое состояние, новый failed/cancelled не восстанавливает старый pass.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "После managed pass принят старый operator report либо новый managed run завершён без доказательства.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-294",
+      "rule": "DNS finding сохраняет binding последнего подтверждённого fail через unknown; повторный pass другого scope/profile не закрывает его как исправленный.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Два последовательных свежих managed pass другого scope пытаются разрешить открытый finding.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-295",
+      "rule": "Внешний report snapshot сохраняет исходные версии, время и non-secret execution manifest; несовпадающие source bindings отклоняются, новые live данные не заменяют ready basis.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Observation с другим scope/tool digest или приватные поля execution manifest пытаются попасть в ready snapshot.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-296",
+      "rule": "Регулярная внешняя проверка требует отдельного Admin intent с exact scope/profile; один UTC slot создаёт не более одного managed run, пропущенные интервалы не воспроизводятся, disabled/quarantined scope или schedule запрещает новые probes.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Независимые внешние объекты и operator intake"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Два scheduler instances повторяют slot после простоя или пытаются использовать восстановленное/отключённое расписание.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-10"
+    },
+    {
+      "id": "INV-297",
+      "rule": "Настроенная LSA protection не доказывает работающую защиту процесса; неизвестные обязательные факты не дают pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-025 lsaProtectionMode=uefi_lock, lsaProtectionRunning=null, wdigestUseLogonCredential=false.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "unmapped_state"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-298",
+      "rule": "Наличие CVE в KEV не доказывает применимость к установленному продукту; отсутствие в KEV не превращает неизвестную версию в pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Проверки Windows"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-016 с KEV entry, но версия продукта неизвестна или вне применимого reviewed диапазона CVE.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-299",
+      "rule": "Отсутствие Nuclei finding и version-only совпадение не доказывают безопасность или подтверждённую экспозицию; WEB не даёт pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Внешние сервисы TLS, SSH и HTTP"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WEB-002 managed result matched=false либо matched=true/evidenceKind=version.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-300",
+      "rule": "Service assessment требует свежий managed source; pass другого scope/profile не закрывает последний подтверждённый fail.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Внешние сервисы TLS, SSH и HTTP"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "TLS-001 trusted=true из operator report либо другого sourceBinding открытой находки.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-301",
+      "rule": "Неизвестный или отозванный ключ загрузки, как и ключ неактивной организации, не принимает документ.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "uploadBackupEvidence с отозванным sikb_-ключом.",
+      "expectedError": {
+        "http": 401,
+        "code": "upload_key_invalid"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-302",
+      "rule": "Документ другой организации не принимается ключом этой организации.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "Ключ организации A, organizationId=B в теле.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-303",
+      "rule": "Ключ загрузки хранится только как SHA-256 и не заменяет ключ регистрации: enrollAgent его не принимает.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Ключ загрузки доказательств бэкапа"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "enrollAgent с Authorization: Enrollment sikb_….",
+      "expectedError": {
+        "http": 401,
+        "code": "enrollment_key_invalid"
+      },
+      "acceptance": "AT-12"
+    },
+    {
+      "id": "INV-304",
+      "rule": "Документ с более ранним observedAt, чем сохранённый для ключа, не заменяет более новый.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "Повтор вчерашнего документа после сегодняшнего.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-305",
+      "rule": "Документ отозванного ключа не участвует в SYS-005/SYS-006.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Ключ отозван, его последний документ остался в таблице.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-306",
+      "rule": "Заявленный техником срок хранения дополняет только пустое значение источника; без него журнал не даёт pass.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "Задание из журнала с retentionDays=null без declaredWorkloads.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-307",
+      "rule": "Загруженные документы хранятся в области организации под FORCE RLS, экспортируются и удаляются с организацией.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P1",
+      "enforcement": "db_rls",
+      "negativeExample": "Документ организации A виден в области B.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-308",
+      "rule": "Restore-тест с testedAt в будущем не записывается и не подтверждает восстановление.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "createBackupRestoreTest с testedAt через сутки.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-309",
+      "rule": "Более новый неудачный restore-тест перекрывает прежний успешный: SYS-006 даёт fail.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Загрузка доказательств бэкапа"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "success 1 марта, failed 2 марта по тому же заданию.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "fail"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-310",
+      "rule": "Финальная ревизия неизменяема: сохранение черновика после финализации отклоняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "updateRevision финальной ревизии с актуальным If-Match.",
+      "expectedError": {
+        "http": 409,
+        "code": "workflow_transition_forbidden"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-311",
+      "rule": "Показатели ревизии считает сервер: клиент не передаёт их в черновике.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "schema",
+      "negativeExample": "RevisionUpdate с полем metrics.",
+      "expectedError": {
+        "http": 422,
+        "code": "schema_violation"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-312",
+      "rule": "Открытая рекомендация не исчезает молча: черновик без неё не сохраняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "updateRevision без рекомендации прошлой ревизии в статусе open.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-313",
+      "rule": "Следующая ревизия начинается в конце прошлой финальной; второй черновик не создаётся.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "createRevision с собственным periodStart после финальной ревизии.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-314",
+      "rule": "Пара без свежих, полных или вовсе без данных считается unknown, а не pass.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "ПК без наблюдения SYS-003 к periodEnd.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "missing_observation"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-315",
+      "rule": "Ревизии хранятся в области организации под FORCE RLS, экспортируются и удаляются только с организацией.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "db_rls",
+      "negativeExample": "Ревизия организации A видна в области B.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-316",
+      "rule": "SYS-010 не даёт pass по неполному инвентарю без совпадений.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило SYS-010"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-015 complete=false, ни одна программа не совпала с правилом.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-317",
+      "rule": "SYS-010 без свежего инвентаря WIN-015 — unknown, а не pass.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило SYS-010"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "Последний collected WIN-015 старше окна свежести WIN-015.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "missing_observation"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-318",
+      "rule": "Найденная по списку программа даёт fail и при неполном инвентаре.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило SYS-010"
+      },
+      "phase": "P2",
+      "enforcement": "evaluator",
+      "negativeExample": "WIN-015 complete=false, программа PokerStars совпала с правилом critical.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "fail"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-319",
+      "rule": "Assessed SYS-010 требует WIN-015 в activeCheckIds и хотя бы одно правило.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило SYS-010"
+      },
+      "phase": "P2",
+      "enforcement": "portal_api",
+      "negativeExample": "createPolicyRevision: SYS-010 assessed, rules=[].",
+      "expectedError": {
+        "http": 422,
+        "code": "policy_inputs_missing"
+      },
+      "acceptance": "AT-14"
+    },
+    {
+      "id": "INV-320",
+      "rule": "Документ каталога AD другой организации не принимается ключом этой организации.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Данные каталога AD"
+      },
+      "phase": "P2",
+      "enforcement": "agent_api",
+      "negativeExample": "Ключ организации A, organizationId=B в документе directory-evidence-v1.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-13"
+    },
+    {
+      "id": "INV-321",
+      "rule": "SYS-011 и SYS-012 не дают pass по неполному или старому документу каталога.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило SYS-011 и SYS-012"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "directory-evidence-v1 complete=false, ни одной устаревшей записи.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "unknown",
+        "reasonCode": "partial_data"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-322",
+      "rule": "Учётная запись, созданная позже inactiveDays и ещё без входа, не считается устаревшей.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило SYS-011 и SYS-012"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "Пользователь создан 10 суток назад, lastLogonAt=null, inactiveDays=90, maxStaleAccounts=0.",
+      "expectedError": {
+        "assessmentMode": "assessed",
+        "result": "pass"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-323",
+      "rule": "Имена учётных записей AD не видны роли Reader.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Данные каталога AD"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "listDirectoryAccounts от Reader.",
+      "expectedError": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-324",
+      "rule": "Evidence оценок SYS-011 и SYS-012 не содержит имён и идентификаторов учётных записей.",
+      "sourceDoc": {
+        "file": "04-security-and-privacy.md",
+        "section": "Данные каталога AD"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Документ с sAMAccountName и objectGUID прошёл цикл оценки.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-05"
+    },
+    {
+      "id": "INV-325",
+      "rule": "Документы каталога AD хранятся в области организации под FORCE RLS, экспортируются и удаляются с организацией.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Данные каталога AD"
+      },
+      "phase": "P1",
+      "enforcement": "db_rls",
+      "negativeExample": "Документ организации A виден в области B.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-01"
+    },
+    {
+      "id": "INV-326",
+      "rule": "freshPairs и requiredPairs списка клиентов — числитель и знаменатель coverageAt той же функции покрытия, что и отчёт на тот же момент: устаревший ответ, unknown и пара без данных в freshPairs не входят, а при requiredPairs = 0 coverageAt равен null. Report.summary несёт те же два числа из снимка отчёта; сводка, записанная до появления полей, отдаёт null и не пересчитывается.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Пара с pass старше окна свежести учтена в freshPairs.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-327",
+      "rule": "Повторное открытие не меняет openedAt; reopenedAt — время последнего события reopened, а до первого повторного открытия — null.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состояния проблем"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Проблема закрыта свежим pass и дважды снова открыта свежим fail.",
+      "expectedError": {
+        "event": {
+          "eventType": "reopened",
+          "cause": "source_change"
+        }
+      },
+      "acceptance": "AT-06"
+    },
+    {
+      "id": "INV-328",
+      "rule": "Признак informational показателя ревизии не меняет счёт: пары остаются unknown, признак истинен только для проверки, которую политика на конец периода только показывает, у финальной ревизии берётся из снимка финализации, а у ручных чисел прошлой ревизии всегда ложен.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Полугодовая ревизия"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "WIN-003 informational в политике клиента: его пары учтены как pass или показатель отдан без признака; политика изменена после финализации.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-329",
+      "rule": "Состав отчёта без закреплённого блока отклоняется: неделя — wsummary, wunknown, limits, месяц — glance, limits; перед итоговым блоком может стоять только guide, limits и appendix последние. Правило проверяет сервис, а не только портал, и для отчёта, и для черновика, и для шаблона.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "createReport с составом без блока wunknown.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-330",
+      "rule": "Блок «Trenger svar fra dere» нельзя убрать, пока в нём есть пункты: в снимке и HTML он стоит сразу после итогового блока, даже если состав его не включал.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Состав без asks при открытой SYS-002: вопрос клиенту пропадает из отчёта.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-331",
+      "rule": "Убранный блок назван одной строкой в «Hva rapporten ikke sier», а фразы, ссылающиеся на него, меняются.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Приложение убрано, а отчёт отсылает к нему или молчит о нём.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-332",
+      "rule": "Составом управляет только снимок: повторный createReport с другим составом возвращает готовый отчёт без изменений; состав ready не меняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Повторный POST с другим составом переписывает composition или snapshot готового отчёта.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-333",
+      "rule": "Исправление — следующая версия того же kind, периода и языка только для ready-отчёта; прежняя версия остаётся ready, её файл скачивается, она отмечена replacedByReportId.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "replacesReportId указывает на queued-отчёт.",
+      "expectedError": {
+        "http": 409,
+        "code": "resource_not_ready"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-334",
+      "rule": "Задание weekly_report создаёт не больше одной версии за неделю и язык: при наличии отчёта новой строки нет, в том числе после исправления сотрудником.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Повторный weekly_report создаёт следующую версию за ту же неделю.",
+      "expectedError": {
+        "effect": "single"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-335",
+      "rule": "Версия больше первой — только с replaces_report_id и автором: ограничение базы не даёт записать исправление без человека.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "db_rls",
+      "negativeExample": "INSERT второй версии без created_by.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-336",
+      "rule": "Черновик ничего не хранит: previewReport и getReportPreview не создают строку report, файл или задание и строят HTML из текущих данных.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Предпросмотр создаёт строку report или задание report_generate.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-337",
+      "rule": "Черновик доступен тем же ролям, что создание отчёта: Admin и Technician; Reader получает 403.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Reader запрашивает previewReport.",
+      "expectedError": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-338",
+      "rule": "Ссылка на черновик связана с сотрудником, клиентом и сроком: чужая, изменённая или просроченная ссылка не открывает отчёт.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "getReportPreview с токеном другого сотрудника.",
+      "expectedError": {
+        "http": 400,
+        "code": "invalid_cursor"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-339",
+      "rule": "В «Verifisert løst» входит только resolved с source_change; принятый риск и «Andre lukkinger» показаны отдельно и не считаются улучшением.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Закрытие policy_changed увеличивает число «Verifisert løst».",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-340",
+      "rule": "Неизвестное никогда не в порядке: ПК без свежих данных и контрольная точка без ответа названы с причиной; день с неизвестным не входит в «I orden hele måneden».",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Молчащий ПК не назван, строка с неизвестным днём показана в порядке.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-341",
+      "rule": "Клиентские страницы месячного отчёта не содержат checkId, процентов и имён учётных записей; техническое приложение необязательно и короткое.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "UPN или WIN-002 на странице клиента.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-342",
+      "rule": "Шаблон не содержит данных клиента: комментарий в составе шаблона отклоняется схемой.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "createReportTemplate с полем comment в composition.",
+      "expectedError": {
+        "http": 422,
+        "code": "schema_violation"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-343",
+      "rule": "Встроенный шаблон не меняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "updateReportTemplate с id встроенного шаблона.",
+      "expectedError": {
+        "http": 409,
+        "code": "workflow_transition_forbidden"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-344",
+      "rule": "Сохранённые шаблоны создаёт и меняет только Admin; Technician и Reader их читают.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "Technician вызывает createReportTemplate.",
+      "expectedError": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-345",
+      "rule": "Шаблон недельного отчёта клиента — только неархивный шаблон вида weekly; задание берёт шаблон клиента, а архивный заменяет встроенным.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "updateOrganizationReportSettings с шаблоном вида monthly.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-346",
+      "rule": "Со снимка v10 каждая открытая проблема видна в недельном отчёте: открытая сменой политики или правил идёт отдельным разделом и новой не считается, задание резервного копирования не в порядке названо поимённо. Отчёты снимка v9 сохраняют байты.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Проблема, открытая сменой политики в отчётной неделе, не попала ни в один список отчёта.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-347",
+      "rule": "Задание monthly_report 1-го числа с 06:00 по времени организации создаёт отчёт за завершённый календарный месяц встроенным составом без участия сотрудника; догоняет не глубже 2 месяцев и не раньше месяца создания организации; существующий отчёт месяца и языка не меняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Задание создаёт отчёт за текущий месяц, до 06:00 1-го числа, за месяц до создания организации или новую версию готового.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-348",
+      "rule": "Со снимка v11 отчёты не называют техника и заявку Atera; месяц, наблюдение за которым началось не с первого дня, говорит об этом и не сравнивает с началом месяца; переустановка агента не даёт новых проблем и закрытий. Снимки v9 и v10 сохраняют байты.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Автоматический месячный отчёт пишет «Ваш техник исправил» или «Opp fra 0 ved månedsstart» для месяца, наблюдение за которым началось 26-го.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-349",
+      "rule": "Со снимка v12 блок «Hva vi sjekker» перечисляет каждую проверку, включённую у клиента и имеющую субъект на конец периода, с состоянием: проверка с отклонением названа отклонением, без свежего ответа — неизвестной и никогда не «I orden»; informational — «registreres, vurderes ikke». Снимки v9–v11 сохраняют байты.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Блок показывает WIN-002 «I orden», когда у одного ПК нет свежего ответа, или пропускает включённую WIN-008.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-350",
+      "rule": "Со снимка v13 informational-проверка в «Hva vi sjekker» без данных ни от одного субъекта (у последней оценки есть reasonCode) показана «Ingen data» с причиной, а не как сбор данных; с данными — «Vurderes ikke»; informational-проверка ядра стоит в своей области ядра. Снимки v9–v12 сохраняют байты.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "SYS-005 без единой загрузки бэкапов показан «Registreres · Data samles inn», а WIN-003 в режиме informational спрятан в конце списка.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-351",
+      "rule": "WIN-010 без expectedTenantId ожидает Entra tenant активного подключения Microsoft 365 организации; без активного подключения — unknown/applicability_input_missing. Политика с WIN-010 assessed и expectedTenantId = null принимается только при активном подключении.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило WIN-010"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "ПК присоединён к Entra подключённого tenant, policy без expectedTenantId — оценка unknown/applicability_input_missing.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-06"
+    },
+    {
+      "id": "INV-352",
+      "rule": "Стандартная политика: сохранённая ревизия всегда в стандартном виде — все проверки агента, ядро Microsoft 365 и серверные проверки организации включены и оцениваются; без оценки только сведения (WIN-011, WIN-015, SYS-001, MAC-006…008, MAC-010, Linux-сведения), отложенная M365-007 и проверки без собственных входных данных (WIN-003 без одобренного антивируса, WIN-010 без tenant, SYS-010 без правил; WIN-016 берёт каталог, который ведёт сервис); полный сбор агента не реже раза в 4 часа (scanIntervalHours ≤ 4); причины включения не хранятся; настройки и исключения клиента сохраняются.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Стандартная политика"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "createPolicyRevision с WIN-009 вне activeCheckIds и WIN-001 в режиме informational сохраняет их выключенными.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-06"
+    },
+    {
+      "id": "INV-353",
+      "rule": "Задание recalculate_policy сначала приводит текущую политику организации к стандарту — новой ревизией от системы, только если она отличается (с tenant активного подключения в WIN-010); новая ruleVersion или новая версия стандарта (inputId standard:<версия>) ставит это задание всем активным организациям, подключение tenant — своей. Серверная проверка организации, источник которой ни разу не дал данных, не оценивается.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Стандартная политика"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "После выпуска политика клиента остаётся с выключенными проверками, а SYS-005 без единой загрузки бэкапов каждую неделю «Ukjent».",
       "expectedError": {
         "effect": "none"
       },

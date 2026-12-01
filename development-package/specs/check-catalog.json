@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "0.3.2",
+  "catalogVersion": "0.3.3",
   "checks": [
     {
       "checkId": "M365-001",
@@ -29,7 +29,7 @@
       "checkId": "M365-004",
       "name": "legacy_auth_blocking",
       "phase": "P1",
-      "defaultAssessmentMode": "informational",
+      "defaultAssessmentMode": "assessed",
       "source": "graph",
       "subjectType": "tenant"
     },
@@ -58,6 +58,46 @@
       "subjectType": "user"
     },
     {
+      "checkId": "M365-008",
+      "name": "intune_device_compliance",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "graph",
+      "subjectType": "tenant"
+    },
+    {
+      "checkId": "M365-009",
+      "name": "defender_endpoint_health",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "graph",
+      "subjectType": "tenant"
+    },
+    {
+      "checkId": "M365-010",
+      "name": "secure_score",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "graph",
+      "subjectType": "tenant"
+    },
+    {
+      "checkId": "M365-011",
+      "name": "application_permissions",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "graph",
+      "subjectType": "tenant"
+    },
+    {
+      "checkId": "M365-012",
+      "name": "application_lifecycle",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "graph",
+      "subjectType": "tenant"
+    },
+    {
       "checkId": "WIN-001",
       "name": "disk_space",
       "phase": "P2",
@@ -77,7 +117,7 @@
       "checkId": "WIN-003",
       "name": "antivirus_state",
       "phase": "P2",
-      "defaultAssessmentMode": "informational",
+      "defaultAssessmentMode": "assessed",
       "source": "agent",
       "subjectType": "device"
     },
@@ -117,7 +157,7 @@
       "checkId": "WIN-008",
       "name": "local_admin_membership",
       "phase": "P2",
-      "defaultAssessmentMode": "informational",
+      "defaultAssessmentMode": "assessed",
       "source": "agent",
       "subjectType": "device"
     },
@@ -140,6 +180,294 @@
     {
       "checkId": "WIN-011",
       "name": "os_inventory",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-012",
+      "name": "tpm_state",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-013",
+      "name": "rdp_network_authentication",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-014",
+      "name": "smb1_server",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-015",
+      "name": "software_inventory",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-016",
+      "name": "software_version_risk",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-017",
+      "name": "defender_hardening",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-018",
+      "name": "local_login_policy",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-019",
+      "name": "audit_policy",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-020",
+      "name": "local_account_hygiene",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-021",
+      "name": "windows_laps",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-022",
+      "name": "virtualization_security",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-023",
+      "name": "legacy_services",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-024",
+      "name": "firewall_management_rules",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-025",
+      "name": "credential_process_protection",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-001",
+      "name": "mac_disk_space",
+      "phase": "P2",
+      "defaultAssessmentMode": "assessed",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-002",
+      "name": "filevault_protection",
+      "phase": "P2",
+      "defaultAssessmentMode": "assessed",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-003",
+      "name": "mac_firewall",
+      "phase": "P2",
+      "defaultAssessmentMode": "assessed",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-004",
+      "name": "gatekeeper",
+      "phase": "P2",
+      "defaultAssessmentMode": "assessed",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-005",
+      "name": "system_integrity_protection",
+      "phase": "P2",
+      "defaultAssessmentMode": "assessed",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-006",
+      "name": "mac_update_settings",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-007",
+      "name": "mac_local_admin_count",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-008",
+      "name": "mac_os_inventory",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-009",
+      "name": "mac_screen_lock",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-010",
+      "name": "mac_security_update_receipts",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "LIN-001",
+      "name": "linux_root_disk_space",
+      "phase": "P2",
+      "defaultAssessmentMode": "assessed",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "LIN-002",
+      "name": "linux_root_encryption",
+      "phase": "P2",
+      "defaultAssessmentMode": "assessed",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "LIN-003",
+      "name": "linux_firewall_management",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "LIN-004",
+      "name": "linux_ssh_settings",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "LIN-005",
+      "name": "linux_automatic_updates",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "LIN-006",
+      "name": "linux_security_modules",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "LIN-007",
+      "name": "linux_secure_boot",
+      "phase": "P2",
+      "defaultAssessmentMode": "assessed",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "LIN-008",
+      "name": "linux_time_sync",
+      "phase": "P2",
+      "defaultAssessmentMode": "assessed",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "LIN-009",
+      "name": "linux_kernel_hardening",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "LIN-010",
+      "name": "linux_os_inventory",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "LIN-011",
+      "name": "linux_privileged_groups",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "LIN-012",
+      "name": "linux_audit_persistence",
       "phase": "P2",
       "defaultAssessmentMode": "informational",
       "source": "agent",
@@ -329,6 +657,4227 @@
           "monthsBehind",
           "missingKb",
           "verifiedThroughMonth"
+        ]
+      }
+    },
+    {
+      "checkId": "SYS-010",
+      "name": "unwanted_software",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "device",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "complete": {
+            "type": "boolean"
+          },
+          "products": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "rules": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "publisher": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "machine",
+                    "loaded_user"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "warning",
+                    "critical"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "publisher",
+                "version",
+                "scope",
+                "severity"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "complete",
+          "products",
+          "rules",
+          "matches"
+        ]
+      }
+    },
+    {
+      "checkId": "SYS-004",
+      "name": "device_coverage",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "organization",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "atera": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "observedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "complete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "observedAt",
+              "complete"
+            ]
+          },
+          "agent": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "observedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "complete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "observedAt",
+              "complete"
+            ]
+          },
+          "intune": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "observedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "complete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "observedAt",
+              "complete"
+            ]
+          },
+          "defender": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "observedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "complete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "observedAt",
+              "complete"
+            ]
+          },
+          "unmatchedAgentCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ambiguousBindings": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "excludedDevices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "atera",
+                    "agent"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[A-Za-z0-9_.:-]+$"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500,
+                  "pattern": "^[^\\u0000-\\u001F<>]+$"
+                },
+                "expiresAt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                }
+              },
+              "required": [
+                "source",
+                "id",
+                "reason",
+                "expiresAt"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 2000
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ateraAgentId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[A-Za-z0-9_.:-]+$"
+                },
+                "deviceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+                },
+                "entraDeviceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+                },
+                "agent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "present",
+                    "missing",
+                    "stale",
+                    "unmapped",
+                    "conflict",
+                    null
+                  ]
+                },
+                "intune": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "present",
+                    "missing",
+                    "stale",
+                    "unmapped",
+                    "conflict",
+                    null
+                  ]
+                },
+                "defender": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "present",
+                    "missing",
+                    "stale",
+                    "unmapped",
+                    "conflict",
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "ateraAgentId",
+                "deviceId",
+                "entraDeviceId",
+                "agent",
+                "intune",
+                "defender"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 2000
+          }
+        },
+        "required": [
+          "atera",
+          "agent",
+          "intune",
+          "defender",
+          "unmatchedAgentCount",
+          "ambiguousBindings",
+          "devices"
+        ]
+      }
+    },
+    {
+      "checkId": "SYS-005",
+      "name": "backup_sla",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "organization",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9_.:-]+$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "workloads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[A-Za-z0-9_.:-]+$"
+                },
+                "lastSuccessAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "lastAttemptAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "lastAttemptStatus": {
+                  "type": "string",
+                  "enum": [
+                    "success",
+                    "failed",
+                    "running",
+                    "unknown"
+                  ]
+                },
+                "retentionDays": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 36500
+                },
+                "immutable": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "lastRestoreTestAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "lastRestoreTestResult": {
+                  "type": "string",
+                  "enum": [
+                    "success",
+                    "failed",
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "lastSuccessAt",
+                "lastAttemptAt",
+                "lastAttemptStatus",
+                "retentionDays",
+                "immutable",
+                "lastRestoreTestAt",
+                "lastRestoreTestResult"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 2000
+          }
+        },
+        "required": [
+          "provider",
+          "observedAt",
+          "complete",
+          "workloads"
+        ]
+      }
+    },
+    {
+      "checkId": "SYS-006",
+      "name": "restore_verification",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "organization",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9_.:-]+$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "workloads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[A-Za-z0-9_.:-]+$"
+                },
+                "lastSuccessAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "lastAttemptAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "lastAttemptStatus": {
+                  "type": "string",
+                  "enum": [
+                    "success",
+                    "failed",
+                    "running",
+                    "unknown"
+                  ]
+                },
+                "retentionDays": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 36500
+                },
+                "immutable": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "lastRestoreTestAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "lastRestoreTestResult": {
+                  "type": "string",
+                  "enum": [
+                    "success",
+                    "failed",
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "lastSuccessAt",
+                "lastAttemptAt",
+                "lastAttemptStatus",
+                "retentionDays",
+                "immutable",
+                "lastRestoreTestAt",
+                "lastRestoreTestResult"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 2000
+          }
+        },
+        "required": [
+          "provider",
+          "observedAt",
+          "complete",
+          "workloads"
+        ]
+      }
+    },
+    {
+      "checkId": "SYS-007",
+      "name": "mail_forwarding",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "organization",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "smtpAuthDisabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "mailboxes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+                },
+                "forwardingExternal": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "externalInboxRules": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "suspiciousInboxRules": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "smtpAuthDisabled": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "forwardingExternal",
+                "externalInboxRules",
+                "suspiciousInboxRules",
+                "smtpAuthDisabled"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 2000
+          },
+          "domains": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253,
+                  "pattern": "^[a-z0-9.-]+$"
+                },
+                "spf": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown"
+                  ]
+                },
+                "dkim": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown"
+                  ]
+                },
+                "dmarc": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "spf",
+                "dkim",
+                "dmarc"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "tenantId",
+          "observedAt",
+          "complete",
+          "smtpAuthDisabled",
+          "mailboxes",
+          "domains"
+        ]
+      }
+    },
+    {
+      "checkId": "SYS-008",
+      "name": "smtp_authentication",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "organization",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "smtpAuthDisabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "mailboxes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+                },
+                "forwardingExternal": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "externalInboxRules": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "suspiciousInboxRules": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "smtpAuthDisabled": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "forwardingExternal",
+                "externalInboxRules",
+                "suspiciousInboxRules",
+                "smtpAuthDisabled"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 2000
+          },
+          "domains": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253,
+                  "pattern": "^[a-z0-9.-]+$"
+                },
+                "spf": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown"
+                  ]
+                },
+                "dkim": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown"
+                  ]
+                },
+                "dmarc": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "spf",
+                "dkim",
+                "dmarc"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "tenantId",
+          "observedAt",
+          "complete",
+          "smtpAuthDisabled",
+          "mailboxes",
+          "domains"
+        ]
+      }
+    },
+    {
+      "checkId": "SYS-009",
+      "name": "mail_domain_protection",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "organization",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "smtpAuthDisabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "mailboxes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+                },
+                "forwardingExternal": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "externalInboxRules": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "suspiciousInboxRules": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "smtpAuthDisabled": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "forwardingExternal",
+                "externalInboxRules",
+                "suspiciousInboxRules",
+                "smtpAuthDisabled"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 2000
+          },
+          "domains": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253,
+                  "pattern": "^[a-z0-9.-]+$"
+                },
+                "spf": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown"
+                  ]
+                },
+                "dkim": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown"
+                  ]
+                },
+                "dmarc": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "spf",
+                "dkim",
+                "dmarc"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "tenantId",
+          "observedAt",
+          "complete",
+          "smtpAuthDisabled",
+          "mailboxes",
+          "domains"
+        ]
+      }
+    },
+    {
+      "checkId": "SYS-011",
+      "name": "stale_directory_accounts",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "organization",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "domains": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "computer"
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "lastLogonAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "createdAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "privileged": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind",
+                "enabled",
+                "lastLogonAt",
+                "createdAt",
+                "privileged"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 200000
+          }
+        },
+        "required": [
+          "observedAt",
+          "complete",
+          "domains",
+          "accounts"
+        ],
+        "description": "Без имён и идентификаторов: только вид, состояние и даты учётных записей (04, «Данные каталога AD»)."
+      }
+    },
+    {
+      "checkId": "SYS-012",
+      "name": "domain_admin_count",
+      "phase": "P1",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "organization",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "domains": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "computer"
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "lastLogonAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "createdAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "format": "date-time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                },
+                "privileged": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind",
+                "enabled",
+                "lastLogonAt",
+                "createdAt",
+                "privileged"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 200000
+          }
+        },
+        "required": [
+          "observedAt",
+          "complete",
+          "domains",
+          "accounts"
+        ],
+        "description": "Без имён и идентификаторов: только вид, состояние и даты учётных записей (04, «Данные каталога AD»)."
+      }
+    },
+    {
+      "checkId": "DNS-001",
+      "name": "domain_spf_policy",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "domain",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "dkimStatus": {
+            "type": "string",
+            "enum": [
+              "not_checked"
+            ]
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "recordPresent": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "valid": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "lookupCount": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 100
+              },
+              "allAction": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "pass",
+                  "fail",
+                  "softfail",
+                  "neutral",
+                  null
+                ]
+              },
+              "authorization": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "complete": {
+                    "type": "boolean"
+                  },
+                  "ipv4PassPrefixMinimum": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 32
+                  },
+                  "ipv6PassPrefixMinimum": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 128
+                  }
+                },
+                "required": [
+                  "complete",
+                  "ipv4PassPrefixMinimum",
+                  "ipv6PassPrefixMinimum"
+                ]
+              }
+            },
+            "required": [
+              "recordPresent",
+              "valid",
+              "lookupCount",
+              "allAction"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "dkimStatus",
+          "facts"
+        ]
+      }
+    },
+    {
+      "checkId": "DNS-002",
+      "name": "domain_dmarc_policy",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "domain",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "dkimStatus": {
+            "type": "string",
+            "enum": [
+              "not_checked"
+            ]
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "recordPresent": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "valid": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "policy": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "none",
+                  "quarantine",
+                  "reject",
+                  null
+                ]
+              },
+              "subdomainPolicy": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "none",
+                  "quarantine",
+                  "reject",
+                  null
+                ]
+              },
+              "legacyPercentage": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "valid": {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      "value": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "required": [
+                      "valid",
+                      "value"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "valid": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "value": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "valid",
+                      "value"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "recordPresent",
+              "valid",
+              "policy",
+              "subdomainPolicy"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "dkimStatus",
+          "facts"
+        ]
+      }
+    },
+    {
+      "checkId": "DNS-003",
+      "name": "domain_mta_sts",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "domain",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "dkimStatus": {
+            "type": "string",
+            "enum": [
+              "not_checked"
+            ]
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "policyPresent": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "valid": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "mode": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "none",
+                  "testing",
+                  "enforce",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "policyPresent",
+              "valid",
+              "mode"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "dkimStatus",
+          "facts"
+        ]
+      }
+    },
+    {
+      "checkId": "DNS-004",
+      "name": "domain_tls_reporting",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "domain",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "dkimStatus": {
+            "type": "string",
+            "enum": [
+              "not_checked"
+            ]
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "recordPresent": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "valid": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "recordPresent",
+              "valid"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "dkimStatus",
+          "facts"
+        ]
+      }
+    },
+    {
+      "checkId": "DNS-005",
+      "name": "domain_dnssec",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "domain",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "dkimStatus": {
+            "type": "string",
+            "enum": [
+              "not_checked"
+            ]
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "validated": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "validated"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "dkimStatus",
+          "facts"
+        ]
+      }
+    },
+    {
+      "checkId": "TLS-001",
+      "name": "service_certificate_trust",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "service",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "positive_only",
+                "gost_engine_unsupported",
+                "client_simulation_not_run"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "trusted": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "trusted"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "limitations",
+          "facts"
+        ]
+      }
+    },
+    {
+      "checkId": "TLS-002",
+      "name": "service_certificate_hostname",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "service",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "positive_only",
+                "gost_engine_unsupported",
+                "client_simulation_not_run"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "matches": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "matches"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "limitations",
+          "facts"
+        ]
+      }
+    },
+    {
+      "checkId": "TLS-003",
+      "name": "service_certificate_expiry",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "service",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "positive_only",
+                "gost_engine_unsupported",
+                "client_simulation_not_run"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "notAfter": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              }
+            },
+            "required": [
+              "notAfter"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "limitations",
+          "facts"
+        ]
+      }
+    },
+    {
+      "checkId": "TLS-004",
+      "name": "service_tls_protocols",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "service",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "positive_only",
+                "gost_engine_unsupported",
+                "client_simulation_not_run"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "tls10": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "tls11": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "tls12": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "tls13": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "tls10",
+              "tls11",
+              "tls12",
+              "tls13"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "limitations",
+          "facts"
+        ]
+      }
+    },
+    {
+      "checkId": "TLS-005",
+      "name": "service_tested_ciphers",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "service",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "positive_only",
+                "gost_engine_unsupported",
+                "client_simulation_not_run"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "weakCipherCount": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 10000
+              }
+            },
+            "required": [
+              "weakCipherCount"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "limitations",
+          "facts"
+        ]
+      }
+    },
+    {
+      "checkId": "SSH-001",
+      "name": "service_ssh_algorithms",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "service",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "positive_only",
+                "gost_engine_unsupported",
+                "client_simulation_not_run"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "weakAlgorithmCount": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "hostKeyMinimumBits": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 32768
+              }
+            },
+            "required": [
+              "weakAlgorithmCount",
+              "hostKeyMinimumBits"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "limitations",
+          "facts"
+        ]
+      }
+    },
+    {
+      "checkId": "WEB-001",
+      "name": "service_directory_index",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "service",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "positive_only",
+                "gost_engine_unsupported",
+                "client_simulation_not_run"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "matched": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "evidenceKind": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "content",
+                  "protocol",
+                  "version",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "matched",
+              "evidenceKind"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "limitations",
+          "facts"
+        ]
+      }
+    },
+    {
+      "checkId": "WEB-002",
+      "name": "service_git_head",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "service",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "positive_only",
+                "gost_engine_unsupported",
+                "client_simulation_not_run"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "matched": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "evidenceKind": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "content",
+                  "protocol",
+                  "version",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "matched",
+              "evidenceKind"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "limitations",
+          "facts"
+        ]
+      }
+    },
+    {
+      "checkId": "WEB-003",
+      "name": "service_registry_catalog",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "server",
+      "subjectType": "service",
+      "evidenceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "assetRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "scopeRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "toolVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolSha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rulesRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sourceBinding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "managed_runner",
+              "operator_provided",
+              null
+            ]
+          },
+          "runCreatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "observedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "receivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+          },
+          "runState": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "skipped",
+              "unsupported",
+              "error",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "checkReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cancelled",
+              "not_executed",
+              "scope_expired",
+              "unsupported",
+              "permission_denied",
+              "timeout",
+              "network_error",
+              "tool_error",
+              null
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "positive_only",
+                "gost_engine_unsupported",
+                "client_simulation_not_run"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "matched": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "evidenceKind": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "content",
+                  "protocol",
+                  "version",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "matched",
+              "evidenceKind"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "assetRevision",
+          "runId",
+          "scopeId",
+          "scopeRevision",
+          "profileId",
+          "profileRevision",
+          "toolVersion",
+          "toolSha256",
+          "rulesRevision",
+          "sourceBinding",
+          "sourceKind",
+          "runCreatedAt",
+          "observedAt",
+          "receivedAt",
+          "runState",
+          "checkStatus",
+          "checkReason",
+          "limitations",
+          "facts"
         ]
       }
     }

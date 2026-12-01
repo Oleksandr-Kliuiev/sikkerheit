@@ -13,11 +13,14 @@ on:
       server_url:
         description: HTTPS agent hostname verified in SP-05
         required: true
-      wix_license_confirmed:
-        description: Owner has accepted the WiX v7 EULA and resolved applicable fees
+      sign_artifacts:
+        description: Optional Authenticode signing (requires configured Azure signing account)
         type: boolean
         default: false
-        required: true
+      include_tray:
+        description: Include optional Norwegian Windows tray interface
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,17 +32,23 @@ concurrency:
 
 jobs:
   candidate:
-    if: inputs.wix_license_confirmed && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x64, arm64]
     runs-on: windows-2025
     environment: agent-release
     timeout-minutes: 45
     env:
+      AGENT_ARCHITECTURE: ${{ matrix.architecture }}
       AGENT_VERSION: ${{ inputs.version }}
       AGENT_MANUFACTURER: ${{ inputs.manufacturer }}
       AGENT_SERVER_URL: ${{ inputs.server_url }}
-      WIX_VERSION: '7.0.0'
       PUBLISHER_CN: ${{ vars.PUBLISHER_COMMON_NAME }}
       PUBLISHER_O: ${{ vars.PUBLISHER_ORGANIZATION }}
+      SIGN_ARTIFACTS: ${{ inputs.sign_artifacts }}
+      INCLUDE_TRAY: ${{ inputs.include_tray }}
     defaults:
       run:
         shell: pwsh
@@ -55,18 +64,17 @@ jobs:
           if ($uri.Scheme -ne 'https' -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or $uri.AbsolutePath -ne '/') {
             throw 'Server URL must be an HTTPS origin without credentials'
           }
-          if (-not $env:PUBLISHER_CN -or -not $env:PUBLISHER_O -or -not $env:AGENT_MANUFACTURER) { throw 'Publisher is required' }
-      - name: Install the pinned WiX version and record owner EULA acceptance
-        run: |
-          dotnet tool install --global wix --version $env:WIX_VERSION
-          if ($LASTEXITCODE) { throw 'WiX installation failed' }
-          wix eula accept wix7
-          if ($LASTEXITCODE) { throw 'WiX EULA acceptance failed' }
-      - name: Windows tests (required for release)
+          if (-not $env:AGENT_MANUFACTURER) { throw 'Manufacturer is required' }
+          if ($env:SIGN_ARTIFACTS -eq 'true' -and (-not $env:PUBLISHER_CN -or -not $env:PUBLISHER_O)) { throw 'Signed mode requires publisher CN/O' }
+      - name: Windows x64 tests (required for release; native ARM64 acceptance is separate)
         run: |
           dotnet test --project tests/Sikkerheit.Agent.Tests -c Release
           if ($LASTEXITCODE) { throw 'Agent tests failed' }
           ./tools/rmm/tests/Run-RmmTests.ps1
+          if ($LASTEXITCODE) { throw 'RMM tests failed' }
+          ./tools/rmm/tests/Run-ReleaseTests.ps1
+          if ($LASTEXITCODE) { throw 'Release verification tests failed' }
+          ./tools/rmm/tests/Run-PayloadTests.ps1
       - name: RMM syntax and tests in Windows PowerShell 5.1 (required for release)
         shell: powershell
         run: |
@@ -74,43 +82,66 @@ jobs:
           if ($LASTEXITCODE) { throw 'PowerShell 5.1 syntax check failed' }
           ./tools/rmm/tests/Run-RmmTests.ps1
           if ($LASTEXITCODE) { throw 'PowerShell 5.1 RMM tests failed' }
+          ./tools/rmm/tests/Run-ReleaseTests.ps1
+          if ($LASTEXITCODE) { throw 'PowerShell 5.1 release verification tests failed' }
+          ./tools/rmm/tests/Run-PayloadTests.ps1
+          if ($LASTEXITCODE) { throw 'PowerShell 5.1 payload tests failed' }
       - name: Publish the Windows agent
-        run: ./src/Agent/Installer/build.ps1 -Version $env:AGENT_VERSION -Manufacturer $env:AGENT_MANUFACTURER -ServerUrl $env:AGENT_SERVER_URL -PublishOnly
+        run: ./src/Agent/Installer/build.ps1 -Version $env:AGENT_VERSION -Manufacturer $env:AGENT_MANUFACTURER -ServerUrl $env:AGENT_SERVER_URL -Architecture $env:AGENT_ARCHITECTURE -PublishOnly -IncludeTray:($env:INCLUDE_TRAY -eq 'true')
+      - name: Verify optional Norwegian UI on native x64
+        if: inputs.include_tray && matrix.architecture == 'x64'
+        run: |
+          $exe = Join-Path (Get-Location) 'src/Agent/Installer/out/x64/publish/Tray/Sikkerheit.Agent.Tray.exe'
+          $output = Join-Path (Get-Location) 'TestResults/tray-ui-release'
+          $process = Start-Process -FilePath $exe -ArgumentList @('--verify-ui', ('"' + $output + '"')) -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw 'Native tray UI qualification failed' }
       - uses: azure/login@v2
+        if: inputs.sign_artifacts
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Sign the agent binaries before packaging
+        if: inputs.sign_artifacts
         uses: azure/artifact-signing-action@v2
         with:
           endpoint: ${{ vars.SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
           certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
-          files-folder: ${{ github.workspace }}\src\Agent\Installer\out\publish
+          files-folder: ${{ github.workspace }}\src\Agent\Installer\out\${{ matrix.architecture }}\publish
           files-folder-filter: Sikkerheit*.exe,Sikkerheit*.dll
+          files-folder-recurse: true
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
-      - name: Build and validate MSI from the signed payload
-        run: ./src/Agent/Installer/build.ps1 -Version $env:AGENT_VERSION -Manufacturer $env:AGENT_MANUFACTURER -ServerUrl $env:AGENT_SERVER_URL -WixVersion $env:WIX_VERSION -PackageOnly
+      - name: Build and validate MSI from the approved payload
+        shell: powershell
+        run: ./src/Agent/Installer/build.ps1 -Version $env:AGENT_VERSION -Manufacturer $env:AGENT_MANUFACTURER -ServerUrl $env:AGENT_SERVER_URL -Architecture $env:AGENT_ARCHITECTURE -PackageOnly -IncludeTray:($env:INCLUDE_TRAY -eq 'true')
       - name: Sign the MSI
+        if: inputs.sign_artifacts
         uses: azure/artifact-signing-action@v2
         with:
           endpoint: ${{ vars.SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
           certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
-          files: ${{ github.workspace }}\src\Agent\Installer\out\Sikkerheit.Agent.msi
+          files: ${{ github.workspace }}\src\Agent\Installer\out\${{ matrix.architecture }}\Sikkerheit.Agent.msi
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
-      - name: Verify publisher, timestamps and create the candidate manifest
-        run: ./tools/rmm/Verify-Release.ps1 -Version $env:AGENT_VERSION -PublisherCommonName $env:PUBLISHER_CN -PublisherOrganization $env:PUBLISHER_O
+      - name: Verify provenance and create the internal candidate manifest
+        shell: powershell
+        run: |
+          $signing = @{}
+          if ($env:SIGN_ARTIFACTS -eq 'true') {
+            $signing = @{ RequireAuthenticode = $true; PublisherCommonName = $env:PUBLISHER_CN; PublisherOrganization = $env:PUBLISHER_O }
+          }
+          ./tools/rmm/Verify-Release.ps1 -Version $env:AGENT_VERSION -Architecture $env:AGENT_ARCHITECTURE @signing
       - uses: actions/upload-artifact@v4
         with:
-          name: agent-${{ inputs.version }}-candidate
+          name: agent-${{ inputs.version }}-${{ matrix.architecture }}-candidate
           path: |
-            src/Agent/Installer/out/Sikkerheit.Agent.msi
-            src/Agent/Installer/out/release.json
+            src/Agent/Installer/out/${{ matrix.architecture }}/Sikkerheit.Agent.msi
+            src/Agent/Installer/out/${{ matrix.architecture }}/release.json
+            src/Agent/Installer/out/${{ matrix.architecture }}/Sikkerheit.Agent.msi.build.json
           if-no-files-found: error
           retention-days: 30

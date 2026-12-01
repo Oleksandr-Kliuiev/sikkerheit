@@ -10,9 +10,12 @@ it('restores only known, bounded filter preferences', () => {
   expect(readFindingViews('x'.repeat(10001))).toEqual([]);
 });
 
-it('persists current-user and overdue filters without storing a staff identity', () => {
+it('opens a view saved with filters the portal no longer has, without those filters', () => {
   const view = { name: 'Mine overdue', filters: { assignedTo: 'me', overdue: 'true', severity: ['critical'] } };
-  expect(readFindingViews(JSON.stringify([view]))).toEqual([view]);
-  expect(readFindingViews(JSON.stringify([{ name: 'bad', filters: { assignedTo: 'someone' } }]))).toEqual([]);
-  expect(readFindingViews(JSON.stringify([{ name: 'bad', filters: { overdue: false } }]))).toEqual([]);
+  expect(readFindingViews(JSON.stringify([view]))).toEqual([{ name: 'Mine overdue', filters: { severity: ['critical'] } }]);
+  expect(readFindingViews(JSON.stringify([{ name: 'Old', filters: { assignedTo: 'someone', overdue: false } }]))).toEqual([{ name: 'Old', filters: {} }]);
+  expect(readFindingViews(JSON.stringify([{ name: 'Work', filters: { technicalState: ['open'], workflowState: ['in_progress'] } }])))
+    .toEqual([{ name: 'Work', filters: { technicalState: ['open'] } }]);
+  expect(readFindingViews(JSON.stringify([{ name: 'Mixed', filters: { workflowState: ['in_progress', 'risk_accepted'] } }])))
+    .toEqual([{ name: 'Mixed', filters: { workflowState: ['risk_accepted'] } }]);
 });

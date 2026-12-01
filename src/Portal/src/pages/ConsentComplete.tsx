@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Logo } from '../components/Brand';
 import { LanguageSelect } from '../components/LanguageSelect';
 import { useI18n } from '../i18n/i18n';
 
@@ -19,8 +20,8 @@ export function ConsentCompletePage() {
       <div className="signin-card">
         <div className="signin-top">
           <div className="brand">
-            <span className="brand-mark" aria-hidden="true" />
-            {t('app.name')}
+            <Logo />
+            <span className="brand-product">{t('app.name')}</span>
           </div>
           <LanguageSelect />
         </div>

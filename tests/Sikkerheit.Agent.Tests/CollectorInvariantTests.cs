@@ -139,7 +139,7 @@ public sealed class CollectorInvariantTests
         Assert.True(f.Engine.ShouldExit);
         var batch = f.Server.Accepted.Single()["observations"]!.AsArray();
         Assert.Equal(3, batch.Count(o => o!["reasonCode"]?.GetValue<string>() == "collector_timeout"));
-        Assert.Equal(8, batch.Count(o => o!["collectionStatus"]!.GetValue<string>() == "collected"));
+        Assert.Equal(StubCollectors.CheckIds.Length - 3, batch.Count(o => o!["collectionStatus"]!.GetValue<string>() == "collected"));
         release.Set();
     }
 
@@ -170,7 +170,7 @@ public sealed class CollectorInvariantTests
         var items = await new CollectorRunner().RunAsync(CollectorSet.Create(readers), Context, CollectorLimits.Default);
 
         var schemas = new ContractSchemas();
-        Assert.Equal(11, items.Count);
+        Assert.Equal(StubCollectors.CheckIds.Length, items.Count);
         foreach (var item in items)
         {
             Assert.True(item.Outcome.IsCollected, item.Collector.CheckId + " " + item.Outcome.ReasonCode);

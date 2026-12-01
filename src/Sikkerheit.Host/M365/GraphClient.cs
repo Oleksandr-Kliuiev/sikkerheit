@@ -47,7 +47,8 @@ public sealed class GraphRetryPolicy
 
 /// <summary>
 /// Read-only Graph client: fixed paths on graph.microsoft.com only, next pages only by @odata.nextLink of the same
-/// host and path, Retry-After always honoured, exponential pause without it.
+/// host and path, Retry-After always honoured, exponential pause without it. POST is used only for $batch of GET
+/// requests and for the typed Conditional Access What If simulation, which changes nothing in the tenant.
 /// </summary>
 public sealed partial class GraphClient(HttpClient http, IGraphTokenProvider tokens, GraphLimiter limiter, TimeProvider clock,
     GraphRetryPolicy retry)
@@ -132,7 +133,8 @@ public sealed partial class GraphClient(HttpClient http, IGraphTokenProvider tok
             {
                 var text = await response.Content.ReadAsStringAsync(ct);
                 var status = (int)response.StatusCode;
-                GraphMetrics.Response(limit, status, method == HttpMethod.Post ? "batch" : "request");
+                GraphMetrics.Response(limit, status, method == HttpMethod.Post && url.AbsolutePath.EndsWith("/$batch", StringComparison.Ordinal)
+                    ? "batch" : method == HttpMethod.Post ? "whatif" : "request");
                 if (response.IsSuccessStatusCode)
                 {
                     try

@@ -10,20 +10,21 @@ public sealed record IdentityConflictDto(DateTimeOffset At, string Kind, string?
 public sealed record DeviceDto(
     Guid Id, string DisplayName, string Status, bool Dormant, string IdentityState, IdentityConflictDto? IdentityConflict,
     string ClockStatus, string KeyProtection, string? AgentVersion, DateTimeOffset EnrolledAt, DateTimeOffset? LastSeenAt,
-    DateTimeOffset? LastFullScanAt, Guid? EnrollmentKeyId)
+    DateTimeOffset? LastFullScanAt, Guid? EnrollmentKeyId, string Platform = "windows", AteraInventoryDevice? Atera = null)
 {
     public static DeviceDto From(Device d, DateTimeOffset now) => new(d.Id, d.DisplayName, d.Status, Devices.IsDormant(d, now),
         d.IdentityState,
         d.IdentityState == "identity_conflict"
             ? new IdentityConflictDto(d.IdentityConflictAt!.Value, d.ConflictKind ?? "fingerprint", d.ConflictDisplayName)
             : null,
-        d.ClockStatus, d.KeyProtection, d.AgentVersion, d.EnrolledAt, d.LastSeenAt, d.LastFullScanAt, d.EnrollmentKeyId);
+        d.ClockStatus, d.KeyProtection, d.AgentVersion, d.EnrolledAt, d.LastSeenAt, d.LastFullScanAt, d.EnrollmentKeyId, d.Platform);
 }
 
 /// <summary>A device as the other modules read it: what the assessment of its subjects needs.</summary>
 public sealed record DeviceState(
     Guid Id, string DisplayName, string Status, DateTimeOffset EnrolledAt, DateTimeOffset? LastSeenAt, DateTimeOffset? LastFullScanAt,
-    long? ProjectionSequence, DateTimeOffset? ProjectionCompletedAt, DateTimeOffset? RebootEpisodeSince, DateTimeOffset? RebootEpisodeBootAt);
+    long? ProjectionSequence, DateTimeOffset? ProjectionCompletedAt, DateTimeOffset? RebootEpisodeSince, DateTimeOffset? RebootEpisodeBootAt,
+    string Platform = "windows");
 
 /// <summary>
 /// The device table and the reads of it that other modules use (the table belongs to this module): the dormant limits of
@@ -40,7 +41,7 @@ public static class Devices
     public static bool IsDormant(Device device, DateTimeOffset now) => (device.LastSeenAt ?? device.EnrolledAt) < now - DormantAfter;
 
     public static DeviceState State(Device d) => new(d.Id, d.DisplayName, d.Status, d.EnrolledAt, d.LastSeenAt,
-        d.LastFullScanAt, d.ProjectionSequence, d.ProjectionCompletedAt, d.RebootEpisodeSince, d.RebootEpisodeBootAt);
+        d.LastFullScanAt, d.ProjectionSequence, d.ProjectionCompletedAt, d.RebootEpisodeSince, d.RebootEpisodeBootAt, d.Platform);
 
     /// <summary>The device of the scope's organization, locked for update when asked.</summary>
     public static async Task<Device?> FindAsync(DbScope scope, Guid deviceId, bool forUpdate, CancellationToken ct)
@@ -60,6 +61,10 @@ public static class Devices
         await FindAsync(scope, deviceId, forUpdate: true, ct) is { } device ? State(device) : null;
 
     /// <summary>Devices of the organization that have not been revoked, oldest first (also in the read-all scope).</summary>
+    /// <summary>Immutable platform also for revoked devices in historical coverage.</summary>
+    public static Task<Dictionary<Guid, string>> PlatformsAsync(DbScope scope, Guid org, CancellationToken ct) =>
+        scope.Db.Devices.AsNoTracking().Where(d => d.OrganizationId == org).ToDictionaryAsync(d => d.Id, d => d.Platform, ct);
+
     public static async Task<IReadOnlyList<DeviceState>> ActiveAsync(DbScope scope, Guid org, CancellationToken ct)
     {
         var devices = await scope.Db.Devices.AsNoTracking().Where(d => d.OrganizationId == org && d.Status == "active")
@@ -99,6 +104,11 @@ public static class Devices
             .Where(b => b.OrganizationId == org && b.DeviceId == deviceId && b.Sequence == sequence)
             .Select(b => (Guid?)b.Id).SingleOrDefaultAsync(ct);
     }
+
+    /// <summary>Operational review only consumes a full, accepted projection with consistent timestamps.</summary>
+    public static Task<bool> ProjectionUsableAsync(DbScope scope, Guid batchId, CancellationToken ct) =>
+        scope.Db.ScanBatches.AsNoTracking().AnyAsync(b => b.OrganizationId == scope.OrganizationId && b.Id == batchId
+            && b.IsFull && b.ReplacedProjection && !b.ClockInconsistent, ct);
 
     /// <summary>The policyVersion the batch was collected under.</summary>
     public static async Task<int> BatchPolicyVersionAsync(DbScope scope, Guid batchId, CancellationToken ct)
@@ -196,7 +206,9 @@ public static class Devices
         {
             if (checkIn.TryGetProperty(key, out var value))
             {
-                node[key] = System.Text.Json.Nodes.JsonNode.Parse(value.GetRawText());
+                node[key] = value.ValueKind == System.Text.Json.JsonValueKind.Number
+                    ? System.Text.Json.Nodes.JsonValue.Create(Sikkerheit.Host.Platform.JsonNumbers.Int64(value))
+                    : System.Text.Json.Nodes.JsonNode.Parse(value.GetRawText());
             }
         }
         return node.ToJsonString();

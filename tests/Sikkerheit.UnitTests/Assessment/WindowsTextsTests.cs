@@ -7,9 +7,10 @@ namespace Sikkerheit.UnitTests.Assessment;
 /// <summary>The texts of the Windows and server rules exist in nb, nn and en for every check and every outcome key (01).</summary>
 public sealed partial class WindowsTextsTests
 {
-    private static readonly string[] Sources = ["WindowsRules.cs", "ServerRules.cs", "ServerChecks.cs"];
+    private static readonly string[] Sources = ["WindowsRules.cs", "ExtendedWindowsRules.cs", "SecurityExpansionRules.cs",
+        "SoftwareVersionRules.cs", "CloudExtensionRules.cs", "ServerRules.cs", "ServerChecks.cs"];
 
-    [GeneratedRegex("\"((?:win|sys)[-.][a-z0-9._-]*)\"")]
+    [GeneratedRegex("\"((?:(?:win|sys)[-.]|(?:security|software|cloud)\\.)[a-z0-9._-]*)\"")]
     private static partial Regex ExplanationKey();
 
     [Fact]

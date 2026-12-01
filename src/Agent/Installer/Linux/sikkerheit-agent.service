@@ -1,0 +1,42 @@
+[Unit]
+Description=Sikkerheit Linux security agent
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=4
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/sikkerheit/agent
+ExecStart=/opt/sikkerheit/agent/Sikkerheit.Agent
+Restart=on-failure
+RestartSec=60
+TimeoutStopSec=120
+UMask=0077
+StateDirectory=sikkerheit-agent
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# lsblk needs the real block-device topology. Permit block reads while denying block writes and mknod.
+PrivateDevices=false
+DevicePolicy=closed
+DeviceAllow=block-* r
+LimitCORE=0
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_NET_ADMIN
+ReadWritePaths=/var/lib/sikkerheit-agent
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sikkerheit-agent
+
+[Install]
+WantedBy=multi-user.target

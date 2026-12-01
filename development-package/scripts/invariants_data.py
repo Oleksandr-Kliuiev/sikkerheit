@@ -242,7 +242,7 @@ P1 = [
      'subject_retired/source_change; при usersComplete=false пользователи не выводятся.', CURRENT, 'evaluator',
      'Пользователь удалён в tenant.', event('subject_retired', 'source_change'), 'AT-06'),
     ('assessed без входных настроек, activeCheckIds без WIN-011 и WIN-004 без WIN-003 отклоняются.', POLICY,
-     'portal_api', 'WIN-010 assessed при expectedTenantId = null.', http(422, 'policy_inputs_missing'), 'AT-06'),
+     'portal_api', 'WIN-010 assessed при expectedTenantId = null без активного подключения Microsoft 365.', http(422, 'policy_inputs_missing'), 'AT-06'),
     ('maxBatchAgeDays меньше maxBufferDays + 1, minGlobalAdmins больше maxGlobalAdmins и порог warning строже '
      'порога critical (WIN-001, WIN-004) отклоняются.', POLICY, 'portal_api', 'warnDays=10 при criticalDays=7.',
      http(422, 'validation_failed'), 'AT-06'),
@@ -314,8 +314,8 @@ P1 = [
      'пишет ролью Storage Blob Data Contributor: запрет даёт заблокированная политика контейнера.', SECURITY_LOG,
      'infra', 'Удаление blob identity приложения.', effect('none'), 'AT-11'),
     ('Периодическое задание без организации уникально по (type, periodKey): индекс NULLS NOT DISTINCT не даёт '
-     'второй сводки Teams.', SCHEDULER, 'worker', 'Два экземпляра при переключении слотов планируют teams_digest '
-     'за одни сутки.', effect('single'), 'AT-10'),
+     'второго задания за период.', SCHEDULER, 'worker', 'Два экземпляра при переключении слотов планируют '
+     'release_catalog_check за одни сутки.', effect('single'), 'AT-10'),
     ('Задания выполняет только production-слот: в слоте staging они выключены настройкой слота, а слот '
      'останавливается после переключения.', DEPLOY, 'infra', 'Прежняя версия в staging после swap захватывает '
      'retention_purge.', effect('none'), 'AT-10'),
@@ -507,7 +507,7 @@ P2 = [
     ('SYS-002: версия вне срока обслуживания — fail; Windows 10 22H2 после окончания обслуживания — fail.',
      LIFECYCLE_OS, 'evaluator', 'Windows 10 Pro 22H2.', result(A, 'fail'), 'AT-14'),
     ('SYS-002: архитектура или редакция вне матрицы агента не даёт fail: unknown/os_version_unknown.',
-     LIFECYCLE_OS, 'evaluator', 'Windows 11 25H2 на ARM64.', result(A, 'unknown', 'os_version_unknown'), 'AT-14'),
+     LIFECYCLE_OS, 'evaluator', 'Windows 10 22H2 на ARM64.', result(A, 'unknown', 'os_version_unknown'), 'AT-14'),
     ('SYS-002: сборка home_pro или enterprise_education ниже 19045 без строки таблицы — fail.', LIFECYCLE_OS,
      'evaluator', 'Windows 10 Enterprise 21H2 (19044).', result(A, 'fail'), 'AT-14'),
     ('SYS-002: IoTEnterpriseS относится к семейству iot_ltsc со своими сроками обслуживания.', LIFECYCLE_OS,
@@ -529,8 +529,9 @@ P2 = [
     ('SYS-003: отставание на один месяц безопасности с истёкшим graceDays — fail warning, на criticalBehindMonths и '
      'больше — fail critical; внеочередные выпуски месяца отставание не увеличивают.', PATCH, 'evaluator',
      'UBR двухмесячной давности.', result(A, 'fail'), 'AT-14'),
-    ('Записи каталога в состоянии draft в оценку SYS-003 не попадают: месяц вводит в действие только '
-     'verifyWindowsReleaseMonth.', PATCH, 'evaluator', 'Импорт CVRF за месяц без сверки при наступившем сроке.',
+    ('Записи каталога в состоянии draft в оценку SYS-003 не попадают: месяц вводит в действие автоматический импорт '
+     'сервиса (release_import из планировщика) или verifyWindowsReleaseMonth.', PATCH, 'evaluator',
+     'Ручной импорт CVRF за месяц без сверки при наступившем сроке.',
      result(A, 'unknown', 'release_catalog_stale'), 'AT-14'),
     ('Ввод месяца каталога в действие не меняет ruleVersion SYS-003 и ставит пересчёт; отставшие устройства '
      'получают opened с source_change.', PATCH, 'worker', 'Сверка ноябрьского месяца при graceDays, уже истёкшем.',
@@ -579,12 +580,13 @@ P1_031 = [
     ('Каждая транзакция порции recalculate_policy проверяет lease задания: после потери lease прежний владелец не '
      'пишет следующую порцию.', SCHEDULER, 'worker', 'Lease истёк между второй и третьей порцией.', effect('none'),
      'AT-10'),
-    ('Сводка Teams за период отмечается в teams_digest после принятия webhook: повтор задания с отметкой ничего не '
-     'отправляет.', SCHEDULER, 'worker', 'Задание teams_digest захвачено повторно после отправки.', effect('single'),
-     'AT-10'),
-    ('Недоверенные строки в сводке Teams передаются только элементами TextRun Adaptive Card: разметка Markdown не '
-     'обрабатывается, адреса из данных не строятся.', UNTRUSTED, 'worker',
-     'Имя организации «[x](https://example.invalid)».', effect('none'), 'AT-07'),
+    ('Новая ревизия, которая включает проверку вне ядра и его данных, не активную в предыдущей ревизии, несёт непустой '
+     'enabledReason этой проверки; проверка, активная в предыдущей ревизии, причины не требует.', POLICY, 'portal_api',
+     'Новая ревизия добавляет WIN-009 в activeCheckIds без enabledReason.', http(422, 'validation_failed'), 'AT-09'),
+    ('Применение шаблона записывает его имя в enabledReason заново включённых проверок вне ядра; встроенный Kjerne '
+     'оставляет активными ровно ядро и его данные, снимает записи серверных проверок вне ядра и не меняет настройки '
+     'остальных проверок.', POLICY, 'portal_api', 'Шаблон включает WIN-009 у клиента, где она выключена.', effect('single'),
+     'AT-09'),
     ('Каждое решение decideFindingRisk, включая withdrawn, создаёт ровно одну неизменяемую запись risk_decision со '
      'ссылкой на событие workflow_changed.', WORKFLOW, 'portal_api',
      'Смена risk_accepted на suppressed без записи прежнего основания.', effect('single'), 'AT-08'),
@@ -627,8 +629,9 @@ P2_031 = [
      'при активных M365-проверках, а пара без наблюдения получает unknown/missing_observation.', INTAKE,
      'evaluator', 'Пакет без WIN-009 при политике со всеми проверками.', result(A, 'unknown', 'missing_observation'),
      'AT-13'),
-    ('Скрипт RMM устанавливает только утверждённый MSI: кроме подписи и издателя проверяются версия и SHA-256, '
-     'закреплённые в задании.', RMM, 'infra', 'Старая подписанная версия с известной уязвимостью.', effect('none'),
+    ('Скрипт RMM устанавливает только утверждённый MSI: версия и SHA-256 закреплены в задании; для внутреннего '
+     'распространения подпись необязательна, при RequireAuthenticode дополнительно проверяются подпись и издатель.',
+     RMM, 'infra', 'Старая версия с известной уязвимостью, даже с действительной подписью.', effect('none'),
      'AT-16'),
 ]
 
@@ -651,7 +654,26 @@ P1_032 = [
 ]
 
 # Release order of the blocks; the order fixes the IDs (see the module docstring).
-BLOCKS = [('P1', P1), ('P2', P2), ('P1', P1_031), ('P2', P2_031), ('P1', P1_032)]
+P2_033 = [
+    ('Подписанная platform=macos неизменяема; Mac не принимает WIN-* наблюдения и не получает Windows-оценки.',
+     ('03', 'Проверки macOS'), 'agent_api', 'Mac отправляет WIN-001 после регистрации.',
+     http(422, 'unexpected_subject'), 'AT-14'),
+    ('MAC-001, MAC-002, MAC-003, MAC-004 и MAC-005 при недоступном факте дают unknown, никогда pass.',
+     ('03', 'Проверки macOS'), 'evaluator', 'permission_denied вместо факта любой MAC-проверки безопасности.',
+     result(A, 'unknown', 'permission_denied'), 'AT-14'),
+    ('Неизвестный, custom или переходный вывод macOS команды не превращается в enabled=true/false.',
+     ('03', 'Проверки macOS'), 'agent', 'SIP с custom configuration или FileVault encryption in progress.',
+     effect('none'), 'AT-14'),
+]
+BLOCKS = [('P1', P1), ('P2', P2), ('P1', P1_031), ('P2', P2_031), ('P1', P1_032), ('P2', P2_033)]
+BLOCKS.append(('P2', [
+    ('WIN-012 не даёт pass при неизвестной версии или неполном состоянии TPM.', WINDOWS, 'evaluator',
+     'TPM присутствует, но specVersion=unknown или enabled=null.', result(A, 'unknown', 'unmapped_state'), 'AT-14'),
+    ('WIN-013 при включённом RDP и неизвестном требовании NLA даёт unknown.', WINDOWS, 'evaluator',
+     'rdpEnabled=true, nlaRequired=null.', result(A, 'unknown', 'unmapped_state'), 'AT-14'),
+    ('Недоступный SMB-провайдер не доказывает отключение SMBv1: WIN-014 даёт unknown.', WINDOWS, 'evaluator',
+     'WIN-014 unavailable/unsupported вместо smb1ServerEnabled.', result(A, 'unknown', 'unsupported'), 'AT-14'),
+]))
 
 
 def build_invariants():
@@ -663,3 +685,16 @@ def build_invariants():
                             'enforcement': enforcement, 'negativeExample': negative,
                             'expectedError': expected, 'acceptance': acceptance})
     return records
+
+
+from invariants_security_expansion import P1 as SECURITY_P1, P2 as SECURITY_P2
+BLOCKS.extend([('P2', SECURITY_P2), ('P1', SECURITY_P1)])
+from invariants_assurance import P1 as ASSURANCE_P1
+BLOCKS.append(('P1', ASSURANCE_P1))
+from importlib import import_module
+for module in ('invariants_mfa_expansion', 'invariants_pilot_expansion', 'invariants_linux', 'invariants_portal_overview',
+               'invariants_report_delivery', 'invariants_monthly_report', 'invariants_atera_inventory',
+               'invariants_external_checks', 'invariants_windows_hardening', 'invariants_service', 'invariants_backup_upload',
+               'invariants_revision', 'invariants_unwanted_software', 'invariants_directory', 'invariants_portal_fields',
+               'invariants_report_composition', 'invariants_monthly_schedule'):
+    BLOCKS.extend(import_module(module).BLOCKS)

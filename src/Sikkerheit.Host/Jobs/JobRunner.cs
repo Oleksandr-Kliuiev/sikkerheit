@@ -26,16 +26,17 @@ public sealed class JobRunner(DbScopes scopes, IEnumerable<IJobHandler> handlers
     }
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.WhenAll(
-        Enumerable.Range(0, _options.CollectionConcurrency).Select(_ => WorkerAsync(true, stoppingToken))
-            .Concat(Enumerable.Range(0, _options.MaintenanceConcurrency).Select(_ => WorkerAsync(false, stoppingToken))));
+        Enumerable.Range(0, _options.CollectionConcurrency).Select(_ => WorkerAsync("collection", stoppingToken))
+            .Concat(Enumerable.Range(0, _options.MaintenanceConcurrency).Select(_ => WorkerAsync("maintenance", stoppingToken)))
+            .Concat(Enumerable.Range(0, _options.ExternalConcurrency).Select(_ => WorkerAsync("external", stoppingToken))));
 
-    private async Task WorkerAsync(bool collectionLane, CancellationToken ct)
+    private async Task WorkerAsync(string lane, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                if (!await RunOnceAsync(collectionLane, ct))
+                if (!await RunOnceAsync(lane, ct))
                 {
                     await Task.Delay(TimeSpan.FromSeconds(1), clock, ct);
                 }
@@ -59,12 +60,12 @@ public sealed class JobRunner(DbScopes scopes, IEnumerable<IJobHandler> handlers
         }
     }
 
-    /// <summary>Captures and runs one ready job; false when both shared lanes are full or none is ready.</summary>
+    /// <summary>Captures and runs one ready job; false when its shared lane is full or none is ready.</summary>
     public Task<bool> RunOnceAsync(CancellationToken ct) => RunOnceAsync(null, ct);
 
-    private async Task<bool> RunOnceAsync(bool? collectionLane, CancellationToken ct)
+    private async Task<bool> RunOnceAsync(string? lane, CancellationToken ct)
     {
-        var lease = await JobClaims.CaptureAsync(scopes, clock, _owner, _options, collectionLane, ct);
+        var lease = await JobClaims.CaptureAsync(scopes, clock, _owner, _options, lane, ct);
         if (lease is null)
         {
             return false;
@@ -82,6 +83,10 @@ public sealed class JobRunner(DbScopes scopes, IEnumerable<IJobHandler> handlers
                 throw new InvalidOperationException($"No handler for job type {lease.Type}");
             }
             await handler.ExecuteAsync(lease, execution.Token);
+        }
+        catch (JobDeferredException deferred) when(deferred.JobId==lease.JobId && deferred.Token==lease.Token)
+        {
+            outcome="deferred";
         }
         catch (JobLeaseLostException)
         {
@@ -117,8 +122,12 @@ public sealed class JobRunner(DbScopes scopes, IEnumerable<IJobHandler> handlers
             }
             catch (Exception error)
             {
-                outcome = "lease_lost";
-                logger.LogWarning(error, "Lease renewal stopped job {JobId}", lease.JobId);
+                // A committed queued deferral intentionally invalidates the old claim, including a racing renewal.
+                if(outcome!="deferred")
+                {
+                    outcome = "lease_lost";
+                    logger.LogWarning(error, "Lease renewal stopped job {JobId}", lease.JobId);
+                }
             }
             JobMetrics.Finished(lease.Type, outcome, Stopwatch.GetElapsedTime(started));
         }

@@ -39,6 +39,7 @@ public sealed class AgentHost : IAsyncDisposable
         var created = await host.Admin.PostAsync("/api/v1/organizations", new { name = "Fjord AS", timezone = Oslo, reportLanguage = "nb" }, "Organization");
         Assert.Equal(HttpStatusCode.Created, created.Status);
         host.Org = Guid.Parse(created.Body.GetProperty("id").GetString()!);
+        await TestPolicy.WidenFirstPolicyAsync(host.Scopes, host.Org, Ct);
         (host.KeyId, host.KeySecret) = await host.CreateKeyAsync("RMM");
         return host;
     }
@@ -100,6 +101,7 @@ public sealed class AgentHost : IAsyncDisposable
     {
         var (configuration, version) = await PolicyAsync();
         edit(configuration);
+        TestPolicy.WithReasons(configuration);
         return await Admin.SendAsync(HttpMethod.Post, $"/api/v1/organizations/{Org}/policy-revisions",
             new System.Text.Json.Nodes.JsonObject { ["configuration"] = configuration.DeepClone() }.ToJsonString(), "PolicyRevision",
             ifMatch: $"\"{version}\"");

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { dictionaries, translate } from './i18n';
+import { describe, expect, it, vi } from 'vitest';
+import { dictionaries, localeOf, translate } from './i18n';
 import schema from '../../../../development-package/specs/openapi.json';
 
 // Vitest runs from the portal folder (npm test); jsdom gives import.meta.url no file scheme.
@@ -60,6 +60,8 @@ describe('portal strings', () => {
       ...values('CollectionRun', 'state').map((v) => `runState.${v}`),
       ...values('CollectionRun', 'failureCode').map((v) => `runFailure.${v}`),
       ...values('CollectionRun', 'trigger').map((v) => `trigger.${v}`),
+      ...values('CollectionRunProgress', 'phase').map((v) => `runPhase.${v}`),
+      ...values('ReportSummary', 'lastRunState').map((v) => `runState.${v}`),
       ...values('TenantConnection', 'status').map((v) => `connection.status.${v}`),
       ...values('Capability', 'module').map((v) => `module.${v}`),
       ...values('Capability', 'status').map((v) => `capability.${v}`),
@@ -78,7 +80,21 @@ describe('portal strings', () => {
     ];
     const conflict = (schemas.Device!.properties!.identityConflict as unknown as { properties: Record<string, { enum: string[] }> }).properties;
     expected.push(...conflict.kind!.enum.map((v) => `conflictKind.${v}`));
+    const blocks = values('ReportBlockInfo', 'id');
+    expected.push(...blocks.flatMap((id) => [`reportBlock.${id}.name`, `reportBlock.${id}.desc`]));
+    expected.push(...['glance', 'asks', 'wsummary', 'wunknown', 'limits'].map((id) => `reportBlock.${id}.lock`));
+    const options = (schemas.ReportCompositionBlock!.properties!.options as unknown as { properties: Record<string, { enum: string[] }> }).properties;
+    expected.push(...Object.entries(options).flatMap(([option, { enum: list }]) => list.map((value) => `reportBlock.option.${option}.${value}`)));
     expect(expected.filter((key) => !(key in dictionaries.nb))).toEqual([]);
+  });
+
+  it('never lets a browser without Nynorsk answer in the language of the computer', () => {
+    expect(localeOf('nn')).toBe('nn-NO');
+    const noNynorsk = vi.spyOn(Intl.DateTimeFormat, 'supportedLocalesOf').mockReturnValue([]);
+    expect(localeOf('nn')).toBe('nb-NO');
+    expect(localeOf('nb')).toBe('nb-NO');
+    expect(localeOf('en')).toBe('en-GB');
+    noNynorsk.mockRestore();
   });
 
   it('fill placeholders and fall back to the key', () => {

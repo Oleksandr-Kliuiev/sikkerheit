@@ -119,18 +119,20 @@ public static class AgentRequests
         Devices.RecoverIdentity(device, now);
         var observedAt = DateTimeOffset.Parse(body.GetProperty("observedAt").GetString()!, CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+        var telemetry = Devices.Telemetry(body) ?? "{}";
         device.LastSeenAt = now;
         device.ClockStatus = (observedAt - now).Duration() > ClockTolerance ? "inconsistent" : "ok";
         device.AgentVersion = body.GetProperty("agentVersion").GetString();
-        device.ConfigSchemaVersion = body.GetProperty("configSchemaVersion").GetInt32();
-        device.Telemetry = Devices.Telemetry(body) ?? "{}";
+        device.ConfigSchemaVersion = JsonNumbers.Int32(body.GetProperty("configSchemaVersion"));
+        AgentCapabilities.Record(device, body, now);
+        device.Telemetry = telemetry;
         AgentMetrics.CheckIn(context.OrganizationId, device.Id, body, device.ClockStatus == "inconsistent", now);
         await Devices.MarkPresentAsync(scope, device.Id, now, ct);
         await DeviceSubjects.SeenAsync(scope, device.Id, now, ct);
 
         var policy = await Policies.CurrentAsync(scope, ct) ?? throw new InvalidOperationException("Organization has no policy revision");
         var pending = await PendingScanRequestAsync(scope, device.Id, now, ct);
-        var configuration = Configuration(device, policy, options, Math.Min(device.ConfigSchemaVersion ?? 1, options.ConfigSchemaVersion),
+        var configuration = Configuration(device, policy, options, Math.Min(device.ConfigSchemaVersion ?? 1, Math.Clamp(options.ConfigSchemaVersion, 1, 2)),
             pending, now);
         await scope.CommitAsync(ct);
         return Results.Json(configuration, ApiJson.Options);
@@ -158,12 +160,14 @@ public static class AgentRequests
     public static object Configuration(Device device, PolicyRevision policy, AgentOptions options, int schemaVersion, Guid? pending,
         DateTimeOffset now)
     {
+        if (device.Platform == AgentPlatforms.Linux && schemaVersion != 2)
+            throw new ApiProblemException(ProblemCodes.SchemaViolation, "Linux requires configuration v2");
         using var document = JsonDocument.Parse(policy.Configuration);
         var root = document.RootElement;
         var agent = root.GetProperty("agent");
         var active = root.GetProperty("activeCheckIds").EnumerateArray().Select(e => e.GetString()!)
-            .Where(id => id.StartsWith("WIN-", StringComparison.Ordinal)).ToArray();
-        return new
+            .Where(id => AgentPlatforms.Owns(device.Platform, id)).ToArray();
+        return AgentCapabilities.Negotiate(new
         {
             configSchemaVersion = schemaVersion, policyVersion = policy.Version, activeCheckIds = active,
             scanIntervalHours = agent.GetProperty("scanIntervalHours").GetInt32(),
@@ -173,6 +177,6 @@ public static class AgentRequests
             maxBufferDays = agent.GetProperty("maxBufferDays").GetInt32(), lastAcceptedSequence = device.LastAcceptedSequence,
             lastAcceptedCompletedAt = device.ProjectionCompletedAt, minimumAgentVersion = options.MinimumAgentVersion,
             pendingScanRequestId = pending, serverTime = now,
-        };
+        }, device, schemaVersion);
     }
 }

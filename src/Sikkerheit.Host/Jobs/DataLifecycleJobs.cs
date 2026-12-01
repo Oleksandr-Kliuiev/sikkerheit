@@ -4,6 +4,7 @@ using Sikkerheit.Host.Agents;
 using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Data;
 using Sikkerheit.Host.Exports;
+using Sikkerheit.Host.ExternalChecks;
 using Sikkerheit.Host.M365;
 using Sikkerheit.Host.Operations;
 using Sikkerheit.Host.Organizations;
@@ -65,8 +66,11 @@ public static class OrganizationDeletion
         }
         await AuditLog.DeleteOrganizationDataAsync(scope, ct);
         await ReportService.DeleteOrganizationDataAsync(scope, ct);
+        await Revisions.DeleteOrganizationDataAsync(scope, ct);
         await OrganizationExports.DeleteOrganizationDataAsync(scope, ct);
+        await ExternalData.DeleteOrganizationDataAsync(scope, ct);
         await AssessmentData.DeleteOrganizationDataAsync(scope, ct);
+        await BackupUploads.DeleteOrganizationDataAsync(scope, ct);
         await AgentData.DeleteOrganizationDataAsync(scope, ct);
         await TenantConnections.DeleteOrganizationDataAsync(scope, ct);
         await Idempotency.DeleteOrganizationDataAsync(scope, ct);
@@ -129,6 +133,9 @@ public sealed class RetentionPurgeJob(DbScopes scopes, IFileStore files, TimePro
             ["collection_run"] = await CollectionRuns.PurgeAsync(scope, cuts, await AssessmentData.ObservedRunsAsync(scope, ct), ct),
             ["scan_batch"] = await AgentData.PurgeBatchesAsync(scope, cuts, await AssessmentData.ObservedBatchesAsync(scope, ct), ct),
             ["scan_request"] = await AgentData.PurgeRequestsAsync(scope, cuts, ct),
+            ["atera_inventory_run"] = await AgentData.PurgeAteraInventoryAsync(scope, cuts, ct),
+            ["external_run"] = await ExternalData.PurgeRunsAsync(scope, cuts, ct),
+            ["external_budget"] = await ExternalData.PurgeBudgetsAsync(scope, cuts, ct),
             ["subject"] = await AssessmentData.PurgeSubjectsAsync(scope, cuts, ct),
             ["device_presence"] = await AgentData.PurgePresenceAsync(scope, cuts, ct),
             ["device"] = await AgentData.PurgeDevicesAsync(scope, cuts, ct),

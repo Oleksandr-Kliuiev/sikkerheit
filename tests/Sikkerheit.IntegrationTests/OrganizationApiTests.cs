@@ -56,8 +56,14 @@ public sealed class OrganizationApiTests(PostgresFixture postgres) : IAsyncLifet
         var policies = await _admin.GetAsync($"/api/v1/organizations/{org}/policy-revisions", "PolicyRevisionPage");
         var revision = Assert.Single(policies.Body.GetProperty("items").EnumerateArray());
         Assert.Equal(1, revision.GetProperty("version").GetInt32());
-        var activeChecks = revision.GetProperty("configuration").GetProperty("activeCheckIds").GetArrayLength();
-        Assert.Equal(Catalog.Checks.Count(c => c.Source != "server"), activeChecks);
+        var activeChecks = revision.GetProperty("configuration").GetProperty("activeCheckIds")
+            .EnumerateArray().Select(check => check.GetString()!).Order().ToArray();
+        // Optional cloud modules are deliberately inactive in policy v1; the schema owns the defaults.
+        var defaults = new ContractSchemas().Api.GetProperty("components").GetProperty("schemas")
+            .GetProperty("PolicyConfiguration").GetProperty("properties").GetProperty("activeCheckIds")
+            .GetProperty("default").EnumerateArray().Select(check => check.GetString()!).Order().ToArray();
+        Assert.Equal(defaults, activeChecks);
+        Assert.All(activeChecks, id => Assert.Contains(Catalog.Checks, check => check.CheckId == id && check.Source != "server"));
 
         var list = await _admin.GetAsync("/api/v1/organizations?limit=100", "OrganizationOverviewPage");
         var overview = list.Body.GetProperty("items").EnumerateArray()

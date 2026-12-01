@@ -132,6 +132,19 @@ public sealed class WindowsRuleInvariantTests
         Outcome(Run(Input("WIN-010", evidence), "WIN-010", policy), result, reason);
     }
 
+    [Theory]
+    [Invariant("INV-351")]
+    [InlineData("\"22222222-2222-4222-8222-222222222222\"", "22222222-2222-4222-8222-222222222222", "pass", null)]
+    [InlineData("\"99999999-2222-4222-8222-222222222222\"", "22222222-2222-4222-8222-222222222222", "fail", null)]
+    [InlineData("\"22222222-2222-4222-8222-222222222222\"", null, "unknown", "applicability_input_missing")]
+    public void Inv351_without_an_expected_tenant_the_connected_tenant_is_expected(string tenant, string? connected, string result, string? reason)
+    {
+        var policy = Assessed("WIN-010", _ => { });
+        var evidence = $$"""{"joinType":"entra_joined","tenantId":{{tenant}},"entraDeviceId":null}""";
+        var context = Context(inputs: Professional) with { ConnectedTenantId = connected is null ? null : Guid.Parse(connected) };
+        Outcome(Run(Input("WIN-010", evidence), "WIN-010", policy, context), result, reason);
+    }
+
     [Fact]
     [Invariant("INV-146")]
     public void Inv146_disabled_windows_profiles_with_an_active_approved_third_party_firewall_pass()
@@ -206,8 +219,9 @@ public sealed class WindowsRuleInvariantTests
     [Invariant("INV-151")]
     public void Inv151_an_unavailable_observation_of_an_informational_check_keeps_the_reason_of_the_collector()
     {
-        Outcome(Run(Gone("WIN-008", "permission_denied"), "WIN-008", Policy()), null, "permission_denied");
-        Outcome(Run(Gone("WIN-008", "collector_timeout"), "WIN-008", Policy()), null, "collector_timeout");
+        var informational = Policy(p => p["checks"]!["WIN-008"]!["assessmentMode"] = "informational");
+        Outcome(Run(Gone("WIN-008", "permission_denied"), "WIN-008", informational), null, "permission_denied");
+        Outcome(Run(Gone("WIN-008", "collector_timeout"), "WIN-008", informational), null, "collector_timeout");
         Outcome(Run(Gone("WIN-008", "permission_denied"), "WIN-008", Assessed("WIN-008")), "unknown", "permission_denied");
     }
 
@@ -303,8 +317,20 @@ public sealed class WindowsRuleInvariantTests
     [Invariant("INV-160")]
     public void Inv160_an_architecture_or_edition_outside_the_matrix_is_unknown_not_a_failure()
     {
-        Support(ServerRules.OsSupport(Inventory("Professional", 26200, architecture: "arm64"), At("2026-10-14")), "unknown", "os_version_unknown");
+        Support(ServerRules.OsSupport(Inventory("Professional", 19045, architecture: "arm64"), At("2026-10-14")), "unknown", "os_version_unknown");
         Support(ServerRules.OsSupport(Inventory("ServerStandard", 26100, "24H2"), At("2026-10-14")), "unknown", "os_version_unknown");
+    }
+
+    [Theory]
+    [InlineData("Professional", 28000, "26H1", "2026-10-18", "pass")]
+    [InlineData("Professional", 26100, "24H2", "2026-10-18", "fail")]
+    [InlineData("Enterprise", 26100, "24H2", "2026-10-18", "pass")]
+    [InlineData("Professional", 29000, "27H2", "2026-10-18", "unknown")]
+    public void Windows_11_arm64_uses_the_lifecycle_table_without_inventing_support_for_new_builds(
+        string edition, int build, string version, string date, string expected)
+    {
+        Support(ServerRules.OsSupport(Inventory(edition, build, version, "arm64"), At(date)), expected,
+            expected == "unknown" ? "os_version_unknown" : null);
     }
 
     [Fact]
@@ -349,6 +375,7 @@ public sealed class WindowsRuleInvariantTests
         JsonDocument.Parse($$"""{"graceDays":{{grace}},"criticalBehindMonths":{{critical}}}""").RootElement;
 
     private static ServerOutcome Patch(JsonElement inventory, ReleaseCatalogView catalog, string date, int grace = 14) =>
+        // The catalog is Microsoft's release data put into effect by the service: no attestation per branch and month.
         ServerRules.PatchLevel(inventory, catalog, Parameters_(grace), At(date));
 
     [Fact]
@@ -402,8 +429,9 @@ public sealed class WindowsRuleInvariantTests
         // Out-of-band and preview releases of September are one month with the monthly release, not extra months.
         var oob = Patch(Inventory("Professional", 26200, ubr: 9650), catalog, "2026-10-27");
         Assert.Equal(1, oob.Evidence!["monthsBehind"]!.GetValue<int>());
-        // A UBR below the earliest record of the branch counts as critical.
-        Assert.Equal("critical", Patch(Inventory("Professional", 26200, ubr: 5), catalog, "2026-10-27").Outcome.Severity);
+        // A PC older than every release of the catalog is at least criticalBehindMonths behind.
+        var older = Patch(Inventory("Professional", 26200, ubr: 5), catalog, "2026-10-27");
+        Assert.Equal(("fail", "critical"), (older.Outcome.Result, older.Outcome.Severity));
         Support(Patch(Inventory("Professional", 26200, ubr: 9711), catalog, "2026-10-27"), "pass");
     }
 

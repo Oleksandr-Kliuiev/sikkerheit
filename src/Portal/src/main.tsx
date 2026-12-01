@@ -10,6 +10,19 @@ import './styles/forms-tables.css';
 import './styles/dialogs.css';
 import './styles/workflows.css';
 import './styles/template-library.css';
+import './styles/vardahei.css';
+import './styles/customer-status.css';
+import './styles/backups.css';
+import './styles/revisions.css';
+import './styles/directory.css';
+import './styles/explain.css';
+import './styles/report-builder.css';
+import { AppBoundary } from './components/ErrorBoundary';
+import { ToastProvider } from './components/Toasts';
+import { bootPreferences, PreferencesProvider } from './lib/preferences';
+
+// Theme and motion choices land on <html> before the first paint.
+bootPreferences();
 
 /**
  * An expired session anywhere sends the person back to sign-in: the session query is checked again. Its own 401
@@ -37,9 +50,15 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
       <I18nProvider>
-        <BrowserRouter>
-          <Root />
-        </BrowserRouter>
+        <AppBoundary>
+          <PreferencesProvider>
+            <ToastProvider>
+              <BrowserRouter>
+                <Root />
+              </BrowserRouter>
+            </ToastProvider>
+          </PreferencesProvider>
+        </AppBoundary>
       </I18nProvider>
     </QueryClientProvider>
   </StrictMode>,

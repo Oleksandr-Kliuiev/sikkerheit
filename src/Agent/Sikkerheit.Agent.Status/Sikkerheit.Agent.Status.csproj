@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>Sikkerheit.Agent.Status</RootNamespace></PropertyGroup>
+</Project>

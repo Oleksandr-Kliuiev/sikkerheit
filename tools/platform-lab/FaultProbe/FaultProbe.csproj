@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>Sikkerheit.FaultProbe</AssemblyName><RestorePackagesWithLockFile>false</RestorePackagesWithLockFile></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../../src/Agent/Sikkerheit.Agent/Sikkerheit.Agent.csproj" /></ItemGroup>
+</Project>

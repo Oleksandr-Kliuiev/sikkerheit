@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><RuntimeIdentifiers>linux-arm64;linux-x64</RuntimeIdentifiers></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../../src/Agent/Sikkerheit.Agent.Status/Sikkerheit.Agent.Status.csproj" /></ItemGroup>
+</Project>

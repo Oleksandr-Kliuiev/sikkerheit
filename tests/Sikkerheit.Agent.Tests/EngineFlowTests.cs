@@ -111,24 +111,32 @@ public sealed class EngineFlowTests
     }
 
     [Fact]
-    public async Task A_batch_rejected_with_schema_violation_is_dropped_the_configuration_is_refreshed_and_the_queue_goes_on()
+    public async Task A_locally_invalid_batch_rejected_with_schema_violation_is_dropped_and_the_queue_goes_on()
     {
         using var f = new AgentFixture();
         await f.EnrolledAsync();
+        var invalid = f.Server.Accepted.Single().DeepClone().AsObject();
+        var scanId = Guid.NewGuid().ToString("D");
+        invalid["scanId"] = scanId; invalid["sequence"] = 2;
+        invalid["observations"]![0]!["checkId"] = "WIN-999";
+        var bytes = System.Text.Encoding.UTF8.GetBytes(invalid.ToJsonString());
+        f.Buffer.Enqueue(new Sikkerheit.Agent.Storage.BufferedBatch(scanId, 2, f.Time.GetUtcNow(), bytes, 0),
+            f.Engine.Configuration!.MaxBufferBytes, f.Engine.Configuration.MaxBufferDays, f.Time.GetUtcNow());
         var reject = true;
         f.Server.Script(Scans, _ => reject ? FakeServer.Problem(HttpStatusCode.UnprocessableEntity, "schema_violation") : null);
         var checkIns = f.Count(CheckIns);
 
-        f.Advance(TimeSpan.FromHours(25));
+        f.Advance(TimeSpan.FromHours(5));
         await f.StepAsync(1);
         reject = false;
         await f.StepAsync(2);
 
         Assert.Equal(0, f.Buffer.Count);
         Assert.Equal(1, f.Buffer.RejectedBatchCount);
+        Assert.False(f.State.GetBool(Sikkerheit.Agent.Storage.StateKeys.DeliverySchemaBlocked));
         Assert.True(f.Count(CheckIns) > checkIns);
         await f.StepAsync(1);
-        f.Advance(TimeSpan.FromHours(5));
+        f.Advance(TimeSpan.FromHours(25));
         await f.StepAsync(2);
         Assert.Equal(1, f.Server.Devices.Values.Single().LastCheckIn!["rejectedBatchCount"]!.GetValue<int>());
     }

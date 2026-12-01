@@ -23,7 +23,7 @@ public sealed class FakeAgent : IDisposable
     public FakeAgent(ApiFactory factory, string enrollmentKey, Guid? installationId = null, string displayName = "PC-ANNE",
         string smbiosUuid = "4C4C4544-0042-3510-8058-B4C04F4E3732", string machineGuid = "8C1F7A2E-3B4D-4E5F-9A6B-7C8D9E0F1A2B")
     {
-        _http = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = false });
+        _http = factory.TransportClient(cookies: false);
         _clock = factory.Clock;
         EnrollmentKey = enrollmentKey;
         InstallationId = installationId ?? Guid.NewGuid();
@@ -33,6 +33,7 @@ public sealed class FakeAgent : IDisposable
     }
 
     public string EnrollmentKey { get; set; }
+    public string Platform { get; private set; } = "windows";
     public Guid InstallationId { get; }
     public string DisplayName { get; set; }
     public string Fingerprint { get; set; }
@@ -117,6 +118,7 @@ public sealed class FakeAgent : IDisposable
         public string? Key { get; init; }
         public string? KeyProtection { get; init; }
         public string? Authorization { get; init; }
+        public string Platform { get; init; } = "windows";
         public Func<JsonObject, JsonObject>? Edit { get; init; }
     }
 
@@ -129,7 +131,8 @@ public sealed class FakeAgent : IDisposable
         var publicKey = options.PublicKey ?? Key;
         var (x, y) = Jwk(publicKey);
         var protection = options.KeyProtection ?? "software";
-        var signed = AgentCrypto.EnrollmentString(nonce, request, InstallationId, Fingerprint, protection, Thumbprint(publicKey));
+        var signed = AgentCrypto.EnrollmentString(nonce, request.ToString("D"), InstallationId.ToString("D"), Fingerprint,
+            protection, Thumbprint(publicKey), options.Platform);
         var body = new JsonObject
         {
             ["registrationRequestId"] = request.ToString(), ["installationId"] = InstallationId.ToString(), ["displayName"] = DisplayName,
@@ -137,6 +140,7 @@ public sealed class FakeAgent : IDisposable
             ["publicKey"] = new JsonObject { ["kty"] = "EC", ["crv"] = "P-256", ["x"] = x, ["y"] = y },
             ["keyProtection"] = protection, ["nonce"] = nonce, ["signature"] = Sign(options.SigningKey ?? publicKey, signed),
         };
+        if (options.Platform != "windows") body["platform"] = options.Platform;
         if (options.PreviousKey is not null)
         {
             body["previousKeySignature"] = Sign(options.PreviousKey, signed);
@@ -167,6 +171,7 @@ public sealed class FakeAgent : IDisposable
         var reply = await EnrollAsync(options);
         Assert.Equal(HttpStatusCode.Created, reply.Status);
         DeviceId = Guid.Parse(reply.Body.GetProperty("deviceId").GetString()!);
+        Platform = options?.Platform ?? "windows";
         return DeviceId.Value;
     }
 
@@ -193,7 +198,9 @@ public sealed class FakeAgent : IDisposable
     {
         var body = new JsonObject
         {
-            ["observedAt"] = Time(_clock.GetUtcNow()), ["agentVersion"] = DefaultVersion, ["configSchemaVersion"] = 1,
+            ["observedAt"] = Time(_clock.GetUtcNow()), ["agentVersion"] = DefaultVersion, ["configSchemaVersion"] = 2,
+            ["supportedCheckIds"] = new JsonArray(Sikkerheit.Contracts.AgentPlatforms.Checks(Platform)
+                .Select(id => (JsonNode?)JsonValue.Create(id)).ToArray()),
             ["machineFingerprint"] = Fingerprint, ["reportedDisplayName"] = DisplayName, ["queueDepth"] = 0, ["bufferBytes"] = 0,
             ["droppedBatchCount"] = 0, ["rejectedBatchCount"] = 0, ["configRejected"] = false, ["serviceStarts"] = 1,
             ["lastCrashAt"] = null, ["workingSetMb"] = 40, ["cpuSeconds"] = 2, ["abandonedCollectors"] = 0,
@@ -260,8 +267,22 @@ public sealed class FakeAgent : IDisposable
                 {
                     ["editionId"] = "Professional", ["displayVersion"] = "25H2", ["build"] = 26200, ["ubr"] = 9711, ["architecture"] = "x64",
                 }),
+                Observation("WIN-012", Device(), new JsonObject
+                {
+                    ["present"] = true, ["enabled"] = true, ["activated"] = true, ["specVersion"] = "2.0",
+                }),
+                Observation("WIN-013", Device(), new JsonObject { ["rdpEnabled"] = true, ["nlaRequired"] = true }),
+                Observation("WIN-014", Device(), new JsonObject { ["smb1ServerEnabled"] = false }),
             },
         };
+        foreach (var id in Sikkerheit.Contracts.AgentPlatforms.Checks("windows").Where(id => string.CompareOrdinal(id, "WIN-015") >= 0))
+        {
+            var item = Observation(id, Device(), new JsonObject());
+            item.Remove("evidence");
+            item["collectionStatus"] = "unavailable";
+            item["reasonCode"] = "unsupported";
+            batch["observations"]!.AsArray().Add(item);
+        }
         edit?.Invoke(batch);
         return batch;
     }

@@ -21,7 +21,6 @@ public static partial class ScanIntake
 {
     public const string SchemaVersion = "2.0";
     public const string SentAtHeader = "Sikkerheit-Sent-At";
-    private static readonly string[] AgentChecks = Catalog.Checks.Where(c => c.Source == "agent").Select(c => c.CheckId).ToArray();
 
     [GeneratedRegex(@"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z$")]
     private static partial Regex UtcTime();
@@ -94,11 +93,11 @@ public static partial class ScanIntake
         {
             throw new ApiProblemException(ProblemCodes.SchemaViolation, "Idempotency-Key must equal scanId");
         }
-        foreach (var item in batch.Observations.Where(o => o.CheckId == "WIN-001" && o.CollectionStatus == "collected"))
+        foreach (var item in batch.Observations.Where(o => o.CheckId is "WIN-001" or "MAC-001" or "LIN-001" && o.CollectionStatus == "collected"))
         {
             if (item.Evidence!.Value.GetProperty("freeBytes").GetInt64() > item.Evidence!.Value.GetProperty("totalBytes").GetInt64())
             {
-                throw new ApiProblemException(ProblemCodes.SchemaViolation, "WIN-001 freeBytes is greater than totalBytes");
+                throw new ApiProblemException(ProblemCodes.SchemaViolation, "Disk freeBytes is greater than totalBytes");
             }
         }
 
@@ -156,7 +155,7 @@ public static partial class ScanIntake
                 throw new ApiProblemException(ProblemCodes.DuplicateObservation);
             }
         }
-        if (wrongType || batch.Observations.Any(o => !active.Contains(o.CheckId)
+        if (wrongType || batch.Observations.Any(o => !active.Contains(o.CheckId) || !AgentPlatforms.Owns(device.Platform, o.CheckId)
                                                     || o.SubjectType != Catalog.Check(o.CheckId).SubjectType))
         {
             throw new ApiProblemException(ProblemCodes.UnexpectedSubject);
@@ -170,7 +169,8 @@ public static partial class ScanIntake
         }
 
         var clockInconsistent = ClockInconsistent(batch, sentAt, receivedAt);
-        var full = !clockInconsistent && AgentChecks.Where(active.Contains).All(id => batch.Observations.Any(o => o.CheckId == id));
+        var full = !clockInconsistent && AgentPlatforms.Checks(device.Platform).Where(active.Contains)
+            .All(id => batch.Observations.Any(o => o.CheckId == id));
         var replaces = !clockInconsistent && (device.ProjectionCompletedAt is null || batch.CompletedAt >= device.ProjectionCompletedAt);
         var row = new ScanBatch
         {

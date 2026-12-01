@@ -1,5 +1,27 @@
 # Первичные источники и технические основания
 
+## Источники расширений проверок
+
+Организационный пакет, документация сверена 2026-10-20:
+
+- [Graph application metadata](https://learn.microsoft.com/en-us/graph/api/application-list?view=graph-rest-1.0), [appRoleAssignments](https://learn.microsoft.com/en-us/graph/api/serviceprincipal-list-approleassignments?view=graph-rest-1.0), [delegated grants](https://learn.microsoft.com/en-us/graph/api/oauth2permissiongrant-list?view=graph-rest-1.0).
+- [Exchange app-only и RBAC](https://learn.microsoft.com/en-us/powershell/exchange/app-only-auth-powershell-v2), [границы preview Admin API](https://learn.microsoft.com/en-us/exchange/reference/admin-api-overview). Полный набор необходимых mail metadata требует read-only PowerShell collection, не недокументированного API.
+- [Cloudflare DoH JSON API](https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/make-api-requests/dns-json/). Использование ограничено явным --fetch; это проверка DNS-конфигурации, не проверка реальной доставки почты.
+- Источник backup API добавляется после выбора поставщика и сверки его read-only schema/permissions; общая схема не является подтверждением интеграции с конкретным сервисом.
+
+Сверка документации: 2026-10-20; чтение источников не означает квалификацию рабочего tenant.
+
+- [Intune managedDevices / application permissions](https://learn.microsoft.com/en-us/graph/api/intune-devices-manageddevice-list?view=graph-rest-1.0).
+- [Microsoft Secure Score API](https://learn.microsoft.com/en-us/graph/api/security-list-securescores?view=graph-rest-1.0).
+- [Defender for Endpoint machines / Machine.Read.All / quotas](https://learn.microsoft.com/en-us/defender-endpoint/api/get-machines).
+- [MDE application authentication и legacy audience](https://learn.microsoft.com/en-us/defender-endpoint/api/exposed-apis-create-app-webapp).
+- [Windows LAPS policy precedence и параметры](https://learn.microsoft.com/en-us/windows-server/identity/laps/laps-management-policy-settings), [CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/laps-csp), [event 10018/10029](https://learn.microsoft.com/en-us/windows-server/identity/laps/laps-management-event-log).
+- [NVD CVE API 2.0](https://nvd.nist.gov/developers/vulnerabilities): exact product CPE, страницы, applicability ranges; не доказательство отсутствия всех CVE.
+- [Chrome VersionHistory API](https://developer.chrome.com/docs/web-platform/versionhistory/examples).
+- [Microsoft Edge enterprise update feed](https://edgeupdates.microsoft.com/api/products?view=enterprise): runtime JSON требует сверки channel/platform/architecture при импорте.
+- [Mozilla Product Details API](https://wiki.mozilla.org/Release_Management/Product_details).
+- [Официальное описание Atera API и прав ключа](https://support.atera.com/hc/en-us/articles/219083397-Using-the-Atera-API); [текущая авторизованная спецификация](https://app.atera.com/apidocs). Ticket schema и права записи должны быть подтверждены в аккаунте до включения отправки.
+
 «Сверено» означает сверку документации, а не поведения: поведение API Microsoft 365 подтверждает SP-01, поведение Windows — SP-04, хостинг — SP-02. Даты — день сверки по первоисточнику. Перед реализацией этапа его endpoints, права, лицензии, версии и доступность услуг в регионе сверяются повторно.
 
 ## Microsoft 365 и Entra ID
@@ -95,7 +117,6 @@
 | [PostgreSQL CREATE INDEX](https://www.postgresql.org/docs/current/sql-createindex.html) | `NULLS NOT DISTINCT` для уникальных индексов с PostgreSQL 15 | 2026-10-15 |
 | [App Service deployment slots](https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots) | Настройки, закреплённые за слотом, и порядок переключения | 2026-10-15 |
 | [Azure Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices) | Цены Norway East: P0v3 Linux около 0,0985 USD/ч, PostgreSQL B2s около 0,0876 USD/ч, ключ HSM RSA 3072 — 5 USD в месяц | 2026-10-15 |
-| [Retirement of Office 365 connectors in Teams](https://devblogs.microsoft.com/microsoft365dev/retirement-of-office-365-connectors-within-microsoft-teams/) | Коннекторы Office 365 в Teams отключены в 2026 году; замена — Workflows | 2026-10-15 |
 | [Adaptive Cards text features](https://learn.microsoft.com/en-us/adaptive-cards/authoring-cards/text-features) | Markdown поддерживает TextBlock; RichTextBlock с элементами TextRun Markdown не обрабатывает | 2026-10-16 |
 | [Политика поддержки .NET](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core) | .NET 10 LTS до 2028-11-14 | 2026-10-15 |
 | [Npgsql EF Core provider](https://www.nuget.org/packages/Npgsql.EntityFrameworkCore.PostgreSQL) | Выпуск 10.x для EF Core 10 | 2026-10-15 |
@@ -104,10 +125,34 @@
 | [Artifact Signing FAQ](https://learn.microsoft.com/en-us/azure/artifact-signing/faq) | Нужна платная подписка; сертификаты хранятся в сервисе | 2026-10-15 |
 | [Artifact Signing pricing](https://azure.microsoft.com/en-us/pricing/details/artifact-signing/) | Basic — 9,99 USD в месяц, 5 000 подписей | 2026-10-15 |
 | [Authenticode](https://learn.microsoft.com/en-us/windows/win32/seccrypto/time-stamping-authenticode-signatures) | Подпись и отметка времени | 2026-10-12 |
-| [WiX Toolset OSMF](https://docs.firegiant.com/wix/osmf/) | WiX v7 под MS-RL; взнос для коммерческого использования (10 USD в месяц до 20 сотрудников, 40 USD при 20–100) и явное принятие EULA | 2026-10-15 |
+| [Windows Installer database](https://learn.microsoft.com/en-us/windows/win32/msi/using-the-installer-database), [makecab](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/makecab) | Авторинг стандартной MSI-базы через API и CAB штатными средствами Windows; код авторинга сопровождается проектом | 2026-10-18 |
 | [CSP sandbox](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox) | Директива sandbox запрещает скрипты и даёт непрозрачный origin | 2026-10-13 |
 | [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng) | Минимизация, сроки хранения и обязанности обработчика | 2026-10-12 |
+
+## Самостоятельное размещение VPS
+
+| Источник | Что подтверждает | Проверено |
+| --- | --- | --- |
+| [S3 SigV4](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) | Canonical request, signed payload и эталонные подписи для проверки клиента | 2026-10-18 |
+| [S3 PutObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html) | Conditional create, checksum, retention и server-side encryption | 2026-10-18 |
+| [ASP.NET Core Data Protection](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview) | Шифрование keyring сертификатом и сохранение старых сертификатов для расшифровки при ротации | 2026-10-18 |
+| [Restic backup](https://restic.readthedocs.io/en/stable/040_backup.html), [check](https://restic.readthedocs.io/en/stable/manual_rest.html) | Зашифрованные snapshots, stdin-from-command, восстановление и проверка репозитория | 2026-10-18 |
 
 ## Источник продуктовой идеи
 
 [Полная переписка](source/boss-chat.md) сохранена на языке оригинала. Она объясняет происхождение идеи: агент на ПК, проверки Microsoft 365 и MFA, еженедельный отчёт «улучшено, новые отклонения, сохраняются», портал по клиентам. Технические предложения переписки спецификацией не являются. Масштаб, команда, канал установки и порядок этапов определены 2026-10-15.
+
+## Расширение проверок Windows: TPM, RDP/NLA и SMBv1 server
+
+Сверено 2026-10-19. Документация задаёт поля и семантику; фактические ответы WMI под LocalSystem подтверждаются отдельно в SP-04.
+
+- [Win32_Tpm](https://learn.microsoft.com/en-us/windows/win32/secprov/win32-tpm): namespace, IsEnabled_InitialValue, IsActivated_InitialValue и формат SpecVersion.
+- [Win32_TerminalServiceSetting](https://learn.microsoft.com/en-us/windows/win32/termserv/win32-terminalservicesetting): AllowTSConnections.
+- [Win32_TSGeneralSetting](https://learn.microsoft.com/en-us/windows/win32/termserv/win32-tsgeneralsetting): UserAuthenticationRequired и обязательный PacketPrivacy.
+- [SMBv1: обнаружение и отключение](https://learn.microsoft.com/en-us/windows-server/storage/file-server/troubleshoot/detect-enable-and-disable-smbv1-v2-v3): EnableSMB1Protocol, разграничение серверной и клиентской конфигураций.
+
+## macOS агент
+
+- Apple, [Key Generation Attributes](https://developer.apple.com/documentation/security/key-generation-attributes), [kSecAttrIsExtractable](https://developer.apple.com/documentation/security/ksecattrisextractable), [SecKeyCreateSignature](https://developer.apple.com/documentation/security/seckeycreatesignature(_:_:_:_:)): нативные ключи и подписи.
+- Apple, [TN3137: On Mac keychain APIs and implementations](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains): различия Keychain и выбор конкретного хранилища для headless macOS.
+- Apple, [исходник Security/SecKey.cpp](https://github.com/apple-oss-distributions/Security/blob/main/OSX/libsecurity_keychain/lib/SecKey.cpp): поведение legacy macOS key-generation attributes проверяется дополнительно нативным readback, без экспорта закрытого ключа.

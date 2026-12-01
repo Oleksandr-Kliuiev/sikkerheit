@@ -3,6 +3,7 @@ using Sikkerheit.Contracts;
 using Sikkerheit.Host.Agents;
 using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Data;
+using Sikkerheit.Host.ExternalChecks;
 using Sikkerheit.Host.M365;
 using Sikkerheit.Host.Organizations;
 
@@ -10,7 +11,7 @@ namespace Sikkerheit.Host.Reports;
 
 /// <summary>A subject of the calculation; ActiveAtEnd is false for subjects active only earlier in the period.</summary>
 public sealed record CoverageSubject(Guid Id, string Type, string Key, string? Name, bool ActiveAtEnd, bool Dormant = false,
-    bool NoPresence = false);
+    bool NoPresence = false, string Platform = "windows", string? ServiceKind = null);
 
 /// <summary>The latest current assessment of a pair at the moment of the calculation.</summary>
 public sealed record LatestAssessment(string Mode, string? Result, string? Severity, string? ReasonCode, DateTimeOffset ObservedAt);
@@ -51,11 +52,14 @@ public static class Coverage
         {
             foreach (var check in Catalog.Checks.Where(c => c.SubjectType == subject.Type))
             {
+                if (subject.Type == "service" && !ServiceControls.Applies(check.CheckId, subject.ServiceKind)) continue;
+                if (check.Source == "agent" && !AgentPlatforms.Owns(subject.Platform, check.CheckId) ||
+                    subject.Platform != "windows" && check.CheckId is "SYS-002" or "SYS-003") continue;
                 if (!settings.TryGetProperty(check.CheckId, out var setting))
                 {
                     continue;
                 }
-                var collected = check.Source != "server";
+                var collected = check.Source != "server" || check.CheckId.StartsWith("DNS-", StringComparison.Ordinal) || ServiceControls.IsControl(check.CheckId);
                 if (collected && !active.Contains(check.CheckId))
                 {
                     continue;
@@ -174,11 +178,13 @@ public static class Coverage
         var inPeriod = await Subjects.InPeriodAsync(scope, organizationId, SubjectTypes, start ?? at, at, ct);
         // Windows devices: dormant ones (14 days without a check-in) and those without a day of presence in the period.
         var devices = (await Devices.ActiveAsync(scope, organizationId, ct)).ToDictionary(d => d.Id);
+        var platforms = await Devices.PlatformsAsync(scope, organizationId, ct);
         var presence = await Devices.PresenceDaysAsync(scope, organizationId, start ?? at.AddDays(-1), at, ct);
         bool Dormant(Guid? id) => id is { } d && devices.TryGetValue(d, out var device) && (device.LastSeenAt ?? device.EnrolledAt) < at - Devices.DormantAfter;
         bool NoPresence(Guid? id) => start is not null && id is { } d && !presence.ContainsKey(d);
+        var serviceKinds = await ExternalServiceInputs.KindsAsync(scope, ct, inPeriod.Where(s => s.Type == "service").Select(s => s.Key).ToArray());
         var subjects = inPeriod.Select(s => new CoverageSubject(s.Id, s.Type, s.Key, s.Name, s.ActiveAtEnd, Dormant(s.DeviceId),
-            NoPresence(s.DeviceId))).ToList();
+            NoPresence(s.DeviceId), s.DeviceId is { } id && platforms.TryGetValue(id, out var platform) ? platform : "windows", serviceKinds.GetValueOrDefault(s.Key))).ToList();
         // A connected tenant before its first collection: its checks count as pairs without data.
         if (!subjects.Any(s => s is { Type: "tenant", ActiveAtEnd: true })
             && await TenantConnections.ActiveTenantAtAsync(scope, organizationId, at, ct) is { } tenant)

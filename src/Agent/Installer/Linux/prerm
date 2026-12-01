@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+case "$1" in
+ upgrade)
+  umask 077
+  service_active() {
+   if systemctl is-active --quiet sikkerheit-agent.service; then return 0
+   else status=$?; [ "$status" = 3 ] || exit 1; return 1
+   fi
+  }
+  marker=/var/lib/sikkerheit-agent/.upgrade-running
+  [ ! -L "$marker" ] || exit 1
+  if [ ! -e "$marker" ]; then
+   if service_active; then printf '1\n' > "$marker"
+   else printf '0\n' > "$marker"; fi
+  fi
+  [ -f "$marker" ] && [ "$(stat -c %u "$marker")" = 0 ] && [ "$(stat -c %h "$marker")" = 1 ] && [ "$(stat -c %a "$marker")" = 600 ] || exit 1
+  case "$(cat "$marker")" in 0|1) ;; *) exit 1;; esac
+  # Retain the first state across dpkg retries, including a partially successful stop.
+  systemctl stop sikkerheit-agent.service
+  if service_active; then exit 1; fi
+ ;;
+ remove|deconfigure)
+  if systemctl is-active --quiet sikkerheit-agent.service; then systemctl stop sikkerheit-agent.service; fi
+ ;;
+esac
+case "$1" in remove) systemctl disable sikkerheit-agent.service;; esac

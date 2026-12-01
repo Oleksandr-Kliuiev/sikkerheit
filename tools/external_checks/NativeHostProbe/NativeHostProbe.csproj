@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Sikkerheit.Host/Sikkerheit.Host.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <Compile Include="../QualificationProbe/SyntheticDnsNetwork.cs" Link="SyntheticDnsNetwork.cs" />
+  </ItemGroup>
+</Project>

@@ -60,6 +60,9 @@ public sealed class Organization
     public DateTimeOffset? DisabledAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public int NextPolicyVersion { get; set; } = 2;
+
+    /// <summary>The template of the scheduled weekly report; null means the built-in one (05 «Состав отчёта»).</summary>
+    public Guid? WeeklyReportTemplateId { get; set; }
 }
 
 public sealed class PolicyRevision
@@ -118,6 +121,9 @@ public sealed class CollectionRun
     public bool UsersComplete { get; set; }
     public bool? EntraP1 { get; set; }
     public int? PolicyVersion { get; set; }
+
+    /// <summary>Phase and current module while running (05); the database clears it when the run leaves running.</summary>
+    public string? Progress { get; set; }
 }
 
 public sealed class Subject
@@ -171,6 +177,7 @@ public sealed class Assessment
     public DateTimeOffset EvaluatedAt { get; set; }
     public string BasisSnapshot { get; set; } = "{}";
     public string EvidenceAvailability { get; set; } = "available";
+    public string? SourceBinding { get; set; }
 }
 
 public sealed class Finding
@@ -184,6 +191,7 @@ public sealed class Finding
     public string AssessmentResult { get; set; } = "fail";
     public string Severity { get; set; } = "warning";
     public string Quality { get; set; } = "fresh_fail";
+    public string? SourceBinding { get; set; }
     public Guid? LatestAssessmentId { get; set; }
     public DateTimeOffset? LatestObservedAt { get; set; }
     public Guid? AssigneeId { get; set; }
@@ -191,6 +199,9 @@ public sealed class Finding
     public string? WorkflowReason { get; set; }
     public DateTimeOffset? ReviewAt { get; set; }
     public Guid? WorkflowDecidedBy { get; set; }
+    public string? AteraTicketUrl { get; set; }
+    public DateTimeOffset? AteraTicketLinkedAt { get; set; }
+    public Guid? AteraTicketLinkedBy { get; set; }
     public int Revision { get; set; } = 1;
     public DateTimeOffset OpenedAt { get; set; }
     public DateTimeOffset? ResolvedAt { get; set; }
@@ -212,6 +223,7 @@ public sealed class FindingEvent
 
 public sealed class Report
 {
+    public string Kind { get; set; } = "weekly";
     public Guid OrganizationId { get; set; }
     public Guid Id { get; set; }
     public DateTimeOffset PeriodStart { get; set; }
@@ -224,8 +236,20 @@ public sealed class Report
     public string? BlobKey { get; set; }
     public int[] PolicyVersions { get; set; } = [];
     public string? Snapshot { get; set; }
+
+    /// <summary>The numbers of the summary cards, written from the snapshot with the transition to ready (05).</summary>
+    public string? Summary { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Guid? CreatedBy { get; set; }
+
+    /// <summary>1 for the first report of a kind, period and language; a correction is the next version (05 «Состав отчёта»).</summary>
+    public int Version { get; set; } = 1;
+
+    /// <summary>The ready report this version corrects; null for version 1.</summary>
+    public Guid? ReplacesReportId { get; set; }
+
+    /// <summary>The composition asked for while queued, the applied one from the transition to ready; null before compositions existed.</summary>
+    public string? Composition { get; set; }
 }
 
 public sealed class RiskDecision
@@ -284,6 +308,7 @@ public sealed class EnrollmentKey
 
 public sealed class Device
 {
+    public string Platform { get; set; } = "windows";
     public Guid OrganizationId { get; set; }
     public Guid Id { get; set; }
     public string DisplayName { get; set; } = "";
@@ -310,6 +335,8 @@ public sealed class Device
     public DateTimeOffset? ProjectionCompletedAt { get; set; }
     public string? AgentVersion { get; set; }
     public int? ConfigSchemaVersion { get; set; }
+    public string? SupportedCheckIds { get; set; }
+    public DateTimeOffset? CapabilitiesObservedAt { get; set; }
     public string Telemetry { get; set; } = "{}";
     public DateTimeOffset? RebootEpisodeSince { get; set; }
     public DateTimeOffset? RebootEpisodeBootAt { get; set; }

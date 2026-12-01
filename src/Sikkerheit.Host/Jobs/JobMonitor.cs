@@ -28,7 +28,7 @@ public sealed class JobMonitor(DbScopes scopes, TimeProvider clock, ILogger<JobM
     {
         await using var scope = await scopes.PlatformAsync(ct);
         await using var read = new NpgsqlCommand("""
-            select case when type = 'm365_collect' then 'collection' else 'maintenance' end as lane,
+            select case type when 'm365_collect' then 'collection' when 'external_dns' then 'external' else 'maintenance' end as lane,
                    count(*), greatest(0, extract(epoch from (@now - min(next_attempt_at))))::double precision
             from job where (state = 'queued' and next_attempt_at <= @now)
                         or (state = 'running' and lease_until < @now)
@@ -38,6 +38,7 @@ public sealed class JobMonitor(DbScopes scopes, TimeProvider clock, ILogger<JobM
         var snapshots = new Dictionary<string, JobLaneSnapshot>(StringComparer.Ordinal)
         {
             ["collection"] = new("collection", 0, 0), ["maintenance"] = new("maintenance", 0, 0),
+            ["external"] = new("external",0,0),
         };
         await using var reader = await read.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))

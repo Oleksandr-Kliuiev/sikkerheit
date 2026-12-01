@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Sikkerheit.Contracts;
 using Sikkerheit.Host.Organizations;
 using Sikkerheit.Host.Reports;
@@ -8,10 +9,33 @@ namespace Sikkerheit.UnitTests.Reports;
 /// <summary>The worked example of 05 «Отчёт и покрытие»: coverageAt 75 %, coveragePeriod 87,5 %, compliance 50 %.</summary>
 public sealed class CoverageTests
 {
-    private static readonly JsonElement Policy =
-        JsonDocument.Parse(new PolicyRules(new ContractSchemas()).DefaultConfiguration).RootElement.Clone();
+    private static readonly JsonElement Policy = WholeCatalog();
+
+    /// <summary>The worked example covers more than the core: Microsoft 365, Windows and Mac checks are all active.</summary>
+    private static JsonElement WholeCatalog()
+    {
+        var policy = JsonNode.Parse(new PolicyRules(new ContractSchemas()).DefaultConfiguration)!;
+        policy["activeCheckIds"] = new JsonArray(Catalog.Checks.Select(c => c.CheckId)
+            .Where(id => id.StartsWith("WIN-", StringComparison.Ordinal) || id.StartsWith("MAC-", StringComparison.Ordinal)
+                         || string.CompareOrdinal(id, "M365-001") >= 0 && string.CompareOrdinal(id, "M365-007") <= 0)
+            .Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
+        // The example of the package keeps M365-004 informational in this client's policy.
+        policy["checks"]!["M365-004"]!["assessmentMode"] = "informational";
+        return JsonSerializer.SerializeToElement(policy);
+    }
 
     private static readonly DateTimeOffset End = new(2026, 10, 11, 22, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Mixed_fleet_only_counts_checks_of_each_registered_platform()
+    {
+        var mac = new CoverageSubject(Guid.NewGuid(), "device", "mac", "Mac", true, Platform: "macos");
+        var windows = new CoverageSubject(Guid.NewGuid(), "device", "pc", "PC", true);
+        var result = Coverage.Compute(Policy, 1, [mac, windows], new Dictionary<(Guid, string), LatestAssessment>(), null, End);
+        Assert.DoesNotContain(result.Rows, r => r.SubjectKey == "mac" && (r.CheckId.StartsWith("WIN-", StringComparison.Ordinal) || r.CheckId is "SYS-002" or "SYS-003"));
+        Assert.DoesNotContain(result.Rows, r => r.SubjectKey == "pc" && r.CheckId.StartsWith("MAC-", StringComparison.Ordinal));
+        Assert.Equal(5, result.Rows.Count(r => r.SubjectKey == "mac"));
+    }
 
     [Fact]
     public void Worked_example_of_the_package()

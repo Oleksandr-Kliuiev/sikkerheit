@@ -1,0 +1,4 @@
+title = "Sikkerheit CI: pinned default rules, explicit review required for exceptions"
+
+[extend]
+useDefault = true

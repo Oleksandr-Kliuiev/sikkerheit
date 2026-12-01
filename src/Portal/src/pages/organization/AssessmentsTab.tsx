@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAssessments } from '../../api/hooks';
 import { subjectText } from '../../components/Findings';
+import { Reason } from '../../components/Hint';
 import { Badge, Button, Empty, ErrorMessage, Loading, resultTone } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { formatDateTime } from '../../lib/format';
@@ -57,7 +58,7 @@ export function AssessmentsTab() {
                         <Badge tone="warn">{t('freshness.stale')}</Badge>
                       </>
                     )}
-                    {assessment.reasonCode && <div className="muted small">{t(`reason.${assessment.reasonCode}`)}</div>}
+                    {assessment.reasonCode && <div className="muted small"><Reason code={assessment.reasonCode} /></div>}
                   </td>
                   <td className="wrap">
                     {assessment.explanation}

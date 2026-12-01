@@ -10,9 +10,9 @@
     SetEnrollmentKey   writes enrollment.key only (rotation of the key, RB-10); no reinstall;
     Uninstall          removes the agent through its product code.
 
-  The MSI is installed only if ALL of these hold: a client OS (not a server), native x64 (not ARM64 under emulation), a build
-  of Windows 10 1809 or newer; the SHA-256 of the file equals the pinned one; the Authenticode status is Valid with a timestamp;
-  the subject of the signer has exactly the pinned CN and O; ProductVersion of the MSI equals the pinned version (INV-201).
+  Internal deployment requires a client OS (not a server), native x64 on Windows 10 1809+ or native ARM64 on Windows 11;
+  the MSI platform matches -Architecture; SHA-256 and ProductVersion equal the approved pins (INV-201).
+  Authenticode is optional. -RequireAuthenticode additionally requires Valid status, a timestamp and exactly the pinned CN/O.
   The file is copied to a directory that only SYSTEM can write before any check, so the file that was checked is the file that
   is installed.
 
@@ -21,15 +21,16 @@
   would be logged by PowerShell as event 4104), is written to a file that only SYSTEM can read and is not echoed anywhere.
   Every line of the output is "SIKKERHEIT-RMM result=<ok|refused|failed> code=<n> reason=<word>" plus numbers and versions.
 
-  Exit codes: 0 ok; 10 invalid arguments; 11 invalid proxy; 20 not a client OS; 21 not native x64; 22 build too old;
+  Exit codes: 0 ok; 10 invalid arguments; 11 invalid proxy; 20 not a client OS; 21 architecture mismatch; 22 build too old;
   30 MSI missing; 31 SHA-256 differs; 32 signature not valid or without timestamp; 33 publisher differs; 34 version differs;
-  35 download failed; 40 install failed; 41 uninstall failed; 50 key variable empty; 51 key format invalid; 52 key write failed;
+  35 download failed; 36 MSI architecture mismatch; 40 install failed; 41 uninstall failed; 50 key variable empty; 51 key format invalid; 52 key write failed;
   53 agent not installed; 60 unexpected error.
+  Codes 32 and 33 apply only when -RequireAuthenticode is explicitly requested.
 
 .EXAMPLE
   # The RMM sets SIKKERHEIT_ENROLLMENT_KEY as a secret environment variable of the job.
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File Sikkerheit-Rmm.ps1 -Action Install -MsiPath .\Sikkerheit.Agent.msi `
-    -ApprovedVersion 0.3.1 -ApprovedSha256 <sha256> -PublisherCommonName "<CN>" -PublisherOrganization "<O>"
+    -ApprovedVersion 0.3.3 -ApprovedSha256 <sha256>
 #>
 [CmdletBinding()]
 param(
@@ -37,8 +38,10 @@ param(
     [string]$Action = 'Install',
     [string]$MsiPath,
     [string]$MsiUrl,
+    [ValidateSet('x64', 'arm64')][string]$Architecture = 'x64',
     [string]$ApprovedVersion,
     [string]$ApprovedSha256,
+    [switch]$RequireAuthenticode,
     [string]$PublisherCommonName,
     [string]$PublisherOrganization,
     [string]$Proxy,
@@ -108,6 +111,23 @@ function Get-MsiProductVersion([string]$Path) {
     }
 }
 
+function Get-MsiArchitecture([string]$Path) {
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    $database = $null
+    $summary = $null
+    try {
+        $database = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($Path, 0))
+        $summary = $database.GetType().InvokeMember('SummaryInformation', 'GetProperty', $null, $database, @(0))
+        $template = [string]$summary.GetType().InvokeMember('Property', 'GetProperty', $null, $summary, @(7))
+        return $template.Split(';')[0].ToLowerInvariant()
+    }
+    finally {
+        foreach ($value in @($summary, $database, $installer)) {
+            if ($null -ne $value) { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($value) }
+        }
+    }
+}
+
 function Get-InstalledAgent {
     $roots = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall')
     foreach ($root in $roots) {
@@ -123,8 +143,15 @@ function Get-InstalledAgent {
 }
 
 function Invoke-Msiexec([string[]]$Arguments) {
-    $process = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList $Arguments -Wait -PassThru -WindowStyle Hidden
-    return [int]$process.ExitCode
+    # Retain the native process handle: Start-Process can lose ExitCode for fast exits on PowerShell 5.1.
+    $start = New-Object Diagnostics.ProcessStartInfo
+    $start.FileName = "$env:SystemRoot\System32\msiexec.exe"
+    $start.Arguments = $Arguments -join ' '
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $process = [Diagnostics.Process]::Start($start)
+    try { $process.WaitForExit(); return $process.ExitCode }
+    finally { $process.Dispose() }
 }
 
 function Save-FromUrl([string]$Url, [string]$Destination) {
@@ -164,21 +191,23 @@ function Clear-KeyFromEnvironment([string]$Variable) {
 function Test-Arguments {
     if ($ApprovedVersion -notmatch '^\d{1,5}\.\d{1,5}\.\d{1,5}(\.\d{1,5})?$') { Stop-Rmm 10 'approved_version_invalid' }
     if ($ApprovedSha256 -notmatch '^[0-9A-Fa-f]{64}$') { Stop-Rmm 10 'approved_sha256_invalid' }
-    if ([string]::IsNullOrWhiteSpace($PublisherCommonName) -or [string]::IsNullOrWhiteSpace($PublisherOrganization)) { Stop-Rmm 10 'publisher_missing' }
+    if ($RequireAuthenticode -and ([string]::IsNullOrWhiteSpace($PublisherCommonName) -or [string]::IsNullOrWhiteSpace($PublisherOrganization))) { Stop-Rmm 10 'publisher_missing' }
     if ([string]::IsNullOrWhiteSpace($MsiPath) -eq [string]::IsNullOrWhiteSpace($MsiUrl)) { Stop-Rmm 10 'msi_source_ambiguous' }
     if ($MsiUrl -and $MsiUrl -notmatch '^https://') { Stop-Rmm 10 'msi_url_not_https' }
     if ($Proxy) {
         # The command line of msiexec is logged (4688): a proxy with credentials must not be passed.
         $uri = $null
         if (-not [Uri]::TryCreate($Proxy, [UriKind]::Absolute, [ref]$uri) -or $uri.Scheme -notin @('http', 'https') -or $uri.UserInfo `
-                -or $Proxy -match '[\s"&|<>^%]') { Stop-Rmm 11 'proxy_invalid' }
+                -or $Proxy -match '[\s"\\&|<>^%]') { Stop-Rmm 11 'proxy_invalid' }
     }
 }
 
 function Test-Machine {
     $facts = Get-OsFacts
     if ($facts.ProductType -ne 1) { Stop-Rmm 20 'os_not_client' }
-    if ($facts.NativeArchitecture -ne 'AMD64') { Stop-Rmm 21 'arch_not_x64' }
+    $expected = if ($Architecture -eq 'arm64') { 'ARM64' } else { 'AMD64' }
+    if ($facts.NativeArchitecture -ne $expected) { Stop-Rmm 21 'architecture_mismatch' }
+    if ($Architecture -eq 'arm64' -and $facts.Build -lt 22000) { Stop-Rmm 22 'build_too_old' }
     if ($facts.Build -lt $script:MinimumBuild) { Stop-Rmm 22 'build_too_old' }
 }
 
@@ -241,10 +270,13 @@ function Get-StagedMsi {
 
 function Assert-ApprovedMsi([string]$Path) {
     if ((Get-FileSha256 $Path) -ne $ApprovedSha256.ToLowerInvariant()) { Stop-Rmm 31 'sha256_mismatch' }
-    $signature = Get-SignatureFacts $Path
-    if ($signature.Status -ne 'Valid' -or -not $signature.Timestamped) { Stop-Rmm 32 'signature_invalid' }
-    if (-not (Test-Publisher $signature.Subject)) { Stop-Rmm 33 'publisher_mismatch' }
+    if ($RequireAuthenticode) {
+        $signature = Get-SignatureFacts $Path
+        if ($signature.Status -ne 'Valid' -or -not $signature.Timestamped) { Stop-Rmm 32 'signature_invalid' }
+        if (-not (Test-Publisher $signature.Subject)) { Stop-Rmm 33 'publisher_mismatch' }
+    }
     if ((Get-MsiProductVersion $Path) -ne $ApprovedVersion) { Stop-Rmm 34 'version_mismatch' }
+    if ((Get-MsiArchitecture $Path) -ne $Architecture) { Stop-Rmm 36 'msi_architecture_mismatch' }
 }
 
 # ---- actions -----------------------------------------------------------------------------------------------------------

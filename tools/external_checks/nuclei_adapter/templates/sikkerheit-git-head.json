@@ -1,0 +1,35 @@
+{
+  "id": "sikkerheit-git-head",
+  "info": {
+    "name": "Git HEAD metadata exposed",
+    "author": "Sikkerheit",
+    "severity": "medium",
+    "description": "One GET detects an exposed symbolic Git HEAD. No repository/configuration or credentials are downloaded.",
+    "tags": "sikkerheit,exposure,reviewed"
+  },
+  "http": [
+    {
+      "method": "GET",
+      "path": [
+        "{{BaseURL}}/.git/HEAD"
+      ],
+      "redirects": false,
+      "matchers-condition": "and",
+      "matchers": [
+        {
+          "type": "status",
+          "status": [
+            200
+          ]
+        },
+        {
+          "type": "regex",
+          "part": "body",
+          "regex": [
+            "(?m)^ref: refs/heads/[A-Za-z0-9._/-]+\\r?$"
+          ]
+        }
+      ]
+    }
+  ]
+}

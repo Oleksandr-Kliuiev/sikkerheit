@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "sikkerheit-tls-runtime-lock-v1",
+  "architecture": "amd64",
+  "source": "Debian bookworm signed apt metadata in pinned base image",
+  "packages": {
+    "bsdextrautils_2.38.1-5+deb12u3_amd64.deb": "c949c638bc238b51030bd4758ae310feab9a535c06328934e2f643b0e6e5ac82",
+    "procps_2%3a4.0.2-3_amd64.deb": "d9d0e75779cb79af869181f17b93c5c263a2b89cac6a0193c436160a4483ddc1",
+    "libproc2-0_2%3a4.0.2-3_amd64.deb": "e82ba5d01929eafb8b9954606a3c38b0332a987c2b3432388b4ee7365e54deae"
+  },
+  "files": {
+    "hexdump": {
+      "packagePath": "usr/bin/hexdump",
+      "sha256": "1430c2d242a875771370b1b50e63c9af70a5694293e305835bca53a1e71a18b1"
+    },
+    "ps": {
+      "packagePath": "bin/ps",
+      "sha256": "b2a1f7b6ae39ca71cf915d9553877df8f65e1b5ee39c4c269ee3c0d0bb282546"
+    },
+    "kill": {
+      "packagePath": "bin/kill",
+      "sha256": "a8a91d026a8b8e49685ab9e83bdbb37d3b20f3949ed8e6c97e34e66c0dc54b83"
+    },
+    "libproc2.so.0": {
+      "packagePath": "lib/x86_64-linux-gnu/libproc2.so.0",
+      "sha256": "17258909d818db651523169567f141d29361e526b42d062ddcf113121176ce44"
+    }
+  },
+  "managedExecutionApproved": false
+}

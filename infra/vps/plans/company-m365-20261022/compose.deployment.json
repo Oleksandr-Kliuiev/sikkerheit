@@ -1,0 +1,11 @@
+{
+  "services": {
+    "db": {
+      "volumes": [
+        "/opt/sikkerheit/infra/vps/postgres.conf:/etc/postgresql/sikkerheit.conf:ro",
+        "/opt/sikkerheit/infra/vps/pg_hba.conf:/etc/postgresql/sikkerheit-hba.conf:ro",
+        "/opt/sikkerheit/infra/vps/init-db.sql:/docker-entrypoint-initdb.d/01-sikkerheit.sql:ro"
+      ]
+    }
+  }
+}

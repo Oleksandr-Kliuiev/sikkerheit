@@ -4,6 +4,8 @@ from datetime import timedelta
 
 from inventory_snapshots import timestamp, version
 
+NAME_CANDIDATE_LIMIT = 20
+
 
 def reconcile(snapshot, now, minimum_version=None, stale_hours=48, snapshot_max_age_hours=24):
     minimum = version(minimum_version) if minimum_version else None
@@ -19,6 +21,13 @@ def reconcile(snapshot, now, minimum_version=None, stale_hours=48, snapshot_max_
     issues = []
     linked_devices = set()
     checked_agents = set()
+    name_index = {}
+    for org, organization in organizations.items():
+        for device in organization['devices'].values():
+            if device['status'] == 'active' and device['displayName']:
+                name_index.setdefault((org, device['displayName'].casefold()), []).append(device['id'])
+    for candidates in name_index.values():
+        candidates.sort()
 
     def add(kind, org, agent_id=None, device_id=None, label=None, **details):
         issues.append({'kind': kind, 'organizationId': org, 'agentId': agent_id, 'deviceId': device_id,
@@ -32,9 +41,9 @@ def reconcile(snapshot, now, minimum_version=None, stale_hours=48, snapshot_max_
         link = links.get(agent_id)
         organization = organizations.get(org)
         if link is None:
-            candidates = [] if organization is None else [device['id'] for device in organization['devices'].values()
-                if device['status'] == 'active' and agent['name'] and device['displayName'].casefold() == agent['name'].casefold()]
-            add('unlinked_agent', org, agent_id, label=agent['name'], nameCandidates=candidates,
+            candidates = name_index.get((org, agent['name'].casefold()), []) if agent['name'] else []
+            add('unlinked_agent', org, agent_id, label=agent['name'], nameCandidates=candidates[:NAME_CANDIDATE_LIMIT],
+                nameCandidateCount=len(candidates), nameCandidatesTruncated=len(candidates) > NAME_CANDIDATE_LIMIT,
                 candidateIdentityConfirmed=False)
             continue
         linked_devices.add((org, link['deviceId']))

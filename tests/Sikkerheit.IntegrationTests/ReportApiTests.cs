@@ -73,7 +73,7 @@ public sealed class ReportApiTests(PostgresFixture postgres) : IAsyncLifetime
 
     private async Task<StaffClient.Answer> CreateReportAsync(string org, string start, string end) =>
         await _admin.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = start, periodEnd = end, format = "html" });
+            new { periodStart = start, periodEnd = end, format = "html", kind = "weekly" });
 
     [Fact]
     public async Task Weekly_report_is_generated_on_monday_and_delivered_with_the_contract_headers()
@@ -130,23 +130,23 @@ public sealed class ReportApiTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.DoesNotContain("https://", html, StringComparison.Ordinal);
         Assert.Contains("carol@fjord.example", html, StringComparison.Ordinal);
         Assert.Contains("alice@fjord.example", html, StringComparison.Ordinal);
-        Assert.Contains("Sikkerhetsrapport", html, StringComparison.Ordinal);
+        Assert.Contains("Ukerapport", html, StringComparison.Ordinal);
 
         // A repeat request returns the same ready report; a reader may not create reports.
         var repeat = await CreateReportAsync(org, "2026-10-04T22:00:00Z", "2026-10-11T22:00:00Z");
         Assert.Equal((HttpStatusCode.Accepted, reportId, "ready"),
             (repeat.Status, repeat.Body.GetProperty("id").GetString(), repeat.Body.GetProperty("state").GetString()));
         var forbidden = await reader.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = "2026-10-04T22:00:00Z", periodEnd = "2026-10-11T22:00:00Z", format = "html" });
+            new { periodStart = "2026-10-04T22:00:00Z", periodEnd = "2026-10-11T22:00:00Z", format = "html", kind = "weekly" });
         Assert.Equal(ProblemCodes.Forbidden, forbidden.Code);
 
         var snapshot = await SnapshotAsync(org, reportId);
         var coverage = snapshot.GetProperty("coverage");
-        // Ten required pairs: M365-001 of five users, M365-002 of two admins, M365-003/005/006 of the tenant.
-        Assert.Equal(10, coverage.GetProperty("pairs").GetInt32());
+        // Eleven required pairs: M365-001 of five users, M365-002 of two admins, M365-003/004/005/006 of the tenant.
+        Assert.Equal(11, coverage.GetProperty("pairs").GetInt32());
         Assert.Equal(1.0, coverage.GetProperty("coverageAt").GetDouble());
         Assert.Equal(1.0, coverage.GetProperty("coveragePeriod").GetDouble());
-        Assert.Equal(0.9, coverage.GetProperty("compliance").GetDouble(), 6);
+        Assert.Equal(10.0 / 11, coverage.GetProperty("compliance").GetDouble(), 6);
         var events = snapshot.GetProperty("events").EnumerateArray()
             .Select(e => e.GetProperty("eventType").GetString() + "/" + e.GetProperty("subject").GetProperty("name").GetString())
             .ToList();

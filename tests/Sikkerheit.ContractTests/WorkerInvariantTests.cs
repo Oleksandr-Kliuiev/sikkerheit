@@ -45,7 +45,8 @@ public sealed class WorkerInvariantTests(PostgresFixture postgres) : IAsyncLifet
     }
 
     private Scheduler SecondInstance() =>
-        new(_host.Scopes, _host.Clock, NullLogger<Scheduler>.Instance);
+        new(_host.Scopes, _host.Clock, NullLogger<Scheduler>.Instance,
+            _host.Factory.Services.GetRequiredService<Sikkerheit.Host.ExternalChecks.ExternalScheduleDispatcher>());
 
     [Fact]
     [Invariant("INV-065")]
@@ -114,7 +115,7 @@ public sealed class WorkerInvariantTests(PostgresFixture postgres) : IAsyncLifet
         await _host.InsertFindingAsync(org, checkId: "M365-999", openedAt: new DateTimeOffset(2026, 9, 29, 8, 0, 0, TimeSpan.Zero),
             openedEvent: true);
         var created = await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = "2026-09-28T00:00:00+02:00", periodEnd = "2026-10-05T00:00:00+02:00", format = "html" }, "Report");
+            new { periodStart = "2026-09-28T00:00:00+02:00", periodEnd = "2026-10-05T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
         Assert.Equal(HttpStatusCode.Accepted, created.Status);
         await _host.RunJobsAsync();
         var report = (await _host.Admin.GetAsync($"/api/v1/organizations/{org}/reports", "ReportPage")).Body.GetProperty("items")[0];
@@ -202,10 +203,8 @@ public sealed class WorkerInvariantTests(PostgresFixture postgres) : IAsyncLifet
         await _host.MoveToAsync(2026, 10, 8, 7, 45);
         var first = _host.Factory.Services.GetRequiredService<Scheduler>();
         await Task.WhenAll(first.RunOnceAsync(Ct), SecondInstance().RunOnceAsync(Ct));
-        await EnqueueAsync("teams_digest", null, "2026-10-08");
-        Assert.Equal(["2026-10-08"], (await JobsAsync("teams_digest")).Select(j => j.PeriodKey));
-        await _host.RunJobsAsync();
-        Assert.Single(_host.Factory.Teams.Requests);
+        await EnqueueAsync("release_catalog_check", null, "2026-10-08");
+        Assert.Equal(["2026-10-08"], (await JobsAsync("release_catalog_check")).Select(j => j.PeriodKey));
     }
 
     /// <summary>An organization connected to a tenant without Security Defaults: M365-003 opens a critical finding.</summary>
@@ -335,59 +334,6 @@ public sealed class WorkerInvariantTests(PostgresFixture postgres) : IAsyncLifet
     }
 
     [Fact]
-    [Invariant("INV-186")]
-    public async Task Inv186_a_repeated_digest_job_with_the_sent_mark_sends_nothing()
-    {
-        await CriticalOrganizationAsync(_host);
-        await _host.MoveToAsync(2026, 10, 8, 7, 45);
-        await _host.Factory.Services.GetRequiredService<Scheduler>().RunOnceAsync(Ct);
-        await _host.RunJobsAsync();
-        Assert.Single(_host.Factory.Teams.Requests);
-
-        // The job is captured again after the webhook accepted the digest.
-        await RequeueAsync(_host, "teams_digest");
-        await _host.RunJobsAsync();
-        Assert.Single(_host.Factory.Teams.Requests);
-    }
-
-    [Fact]
-    [Invariant("INV-186")]
-    public async Task Inv186_without_an_accepting_webhook_the_period_is_not_marked()
-    {
-        await using var host = await ContractHost.StartAsync(postgres, f => f.Settings["Teams:WebhookUrl"] = "");
-        await host.MoveToAsync(2026, 10, 7, 10);
-        await CriticalOrganizationAsync(host);
-        await host.MoveToAsync(2026, 10, 8, 7, 45);
-        await host.Factory.Services.GetRequiredService<Scheduler>().RunOnceAsync(Ct);
-        await host.RunJobsAsync();
-        Assert.Empty(host.Factory.Teams.Requests);
-        await using var platform = await host.Scopes.PlatformAsync(Ct);
-        await using var marks = new NpgsqlCommand("select count(*) from teams_digest", platform.Connection, platform.Transaction);
-        Assert.Equal(0L, await marks.ExecuteScalarAsync(Ct));
-    }
-
-    [Fact]
-    [Invariant("INV-187")]
-    public async Task Inv187_untrusted_names_reach_teams_only_as_text_runs()
-    {
-        const string name = "Fjord [klikk her](https://evil.example) **AS**";
-        await CriticalOrganizationAsync(_host, name);
-        await _host.MoveToAsync(2026, 10, 8, 7, 45);
-        await _host.Factory.Services.GetRequiredService<Scheduler>().RunOnceAsync(Ct);
-        await _host.RunJobsAsync();
-        var (_, body) = Assert.Single(_host.Factory.Teams.Requests);
-        var card = JsonDocument.Parse(body).RootElement.GetProperty("attachments")[0].GetProperty("content");
-        var blocks = card.GetProperty("body").EnumerateArray().ToList();
-        Assert.All(blocks, b => Assert.Equal("RichTextBlock", b.GetProperty("type").GetString()));
-        Assert.All(blocks, b => Assert.All(b.GetProperty("inlines").EnumerateArray(), i => Assert.Equal("TextRun", i.GetProperty("type").GetString())));
-        Assert.Contains(blocks, b => b.GetProperty("inlines")[0].GetProperty("text").GetString() == name);
-        // The only address in the card is the portal's own; none is built from the data.
-        var urls = card.TryGetProperty("actions", out var actions)
-            ? actions.EnumerateArray().Select(a => a.GetProperty("url").GetString()).ToList() : [];
-        Assert.All(urls, u => Assert.StartsWith("https://portal.test/", u, StringComparison.Ordinal));
-    }
-
-    [Fact]
     [Invariant("INV-192")]
     public async Task Inv192_a_ready_report_is_never_rewritten_and_a_lost_file_is_rebuilt_from_its_snapshot()
     {
@@ -399,7 +345,7 @@ public sealed class WorkerInvariantTests(PostgresFixture postgres) : IAsyncLifet
         await _host.RunJobsAsync();
         await _host.MoveToAsync(2026, 10, 12, 9);
         var created = await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html" }, "Report");
+            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
         var reportId = Guid.Parse(created.Body.GetProperty("id").GetString()!);
         await _host.RunJobsAsync();
         var download = $"/api/v1/organizations/{org}/reports/{reportId}/download";
@@ -436,5 +382,54 @@ public sealed class WorkerInvariantTests(PostgresFixture postgres) : IAsyncLifet
         Assert.Equal(["2026-W44", "2026-W45", "2026-W46", "2026-W47"],
             jobs.Where(j => j.OrganizationId == early).Select(j => j.PeriodKey).Order());
         Assert.Equal(["2026-W47"], jobs.Where(j => j.OrganizationId == late).Select(j => j.PeriodKey));
+    }
+
+    [Fact]
+    [Invariant("INV-347")]
+    public async Task Inv347_monthly_reports_are_made_by_the_scheduler_from_the_first_at_six_without_a_person()
+    {
+        // Created 7 October: September ended before the customer existed, October is its first (part) month.
+        var org = await _host.OrganizationAsync("Måned AS");
+        var scheduler = _host.Factory.Services.GetRequiredService<Scheduler>();
+        async Task<List<string>> MonthsAsync() =>
+            (await JobsAsync("monthly_report")).Where(j => j.OrganizationId == org).Select(j => j.PeriodKey!).Order().ToList();
+
+        await _host.MoveToAsync(2026, 10, 31, 23);
+        await scheduler.RunOnceAsync(Ct);
+        Assert.Empty(await MonthsAsync());
+        await _host.MoveToAsync(2026, 11, 1, 5, 30);
+        await scheduler.RunOnceAsync(Ct);
+        Assert.Empty(await MonthsAsync());
+        await _host.MoveToAsync(2026, 11, 1, 7);
+        await scheduler.RunOnceAsync(Ct);
+        Assert.Equal(["2026-10"], await MonthsAsync());
+        await _host.RunJobsAsync();
+
+        var (start, end) = Host.Reports.ReportPeriod.Month(TimeZoneInfo.FindSystemTimeZoneById(ContractHost.Oslo), 2026, 10);
+        async Task<List<Host.Data.Report>> MonthlyAsync()
+        {
+            await using var db = await _host.Scopes.OrganizationAsync(org, Ct);
+            return await db.Db.Reports.AsNoTracking().Where(r => r.Kind == "monthly").ToListAsync(Ct);
+        }
+        var report = Assert.Single(await MonthlyAsync());
+        Assert.Equal((start, end, "ready", 1), (report.PeriodStart, report.PeriodEnd, report.State, report.Version));
+        Assert.Null(report.CreatedBy);
+
+        // A repeat of the job leaves the ready month as it is: no second version.
+        await using (var platform = await _host.Scopes.PlatformAsync(Ct))
+        {
+            await using var requeue = new NpgsqlCommand("update job set state = 'queued', lease_owner = null, lease_until = null, next_attempt_at = now() - interval '1 minute' "
+                + "where type = 'monthly_report' and organization_id = @org and period_key = '2026-10'", platform.Connection, platform.Transaction);
+            requeue.Parameters.AddWithValue("org", org);
+            Assert.Equal(1, await requeue.ExecuteNonQueryAsync(Ct));
+            await platform.CommitAsync(Ct);
+        }
+        await _host.RunJobsAsync();
+        Assert.Equal(report.Id, Assert.Single(await MonthlyAsync()).Id);
+
+        // A month later the catch-up holds two months at most.
+        await _host.MoveToAsync(2026, 12, 1, 7);
+        await scheduler.RunOnceAsync(Ct);
+        Assert.Equal(["2026-10", "2026-11"], await MonthsAsync());
     }
 }

@@ -15,11 +15,12 @@ public static class AssessmentData
     [
         ("subject", "first_seen_at, id"), ("observation", "observed_at, id"), ("assessment", "evaluated_at, id"),
         ("finding", "opened_at, id"), ("finding_event", "occurred_at, id"), ("risk_decision", "decided_at, id"),
+        ("atera_ticket_delivery", "created_at, id"), ("patch_esu_evidence", "verified_at, id"),
     ];
 
     /// <summary>Removes every row of the scope's organization from the tables of this module, in the order of the foreign keys.</summary>
     public static Task DeleteOrganizationDataAsync(DbScope scope, CancellationToken ct) =>
-        OrganizationRows.DeleteAsync(scope, ["risk_decision", "finding_event", "finding", "assessment", "observation", "subject"], ct);
+        OrganizationRows.DeleteAsync(scope, ["patch_esu_evidence", "risk_decision", "finding_event", "finding", "assessment", "observation", "subject"], ct);
 
     /// <summary>The rows of this module for the organization export.</summary>
     public static Task ExportAsync(DbScope scope, TableRowsWriter write, CancellationToken ct) =>

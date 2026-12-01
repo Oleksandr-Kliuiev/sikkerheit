@@ -90,7 +90,7 @@ public static class PolicyTemplateEndpoints
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ApiProblemException(ProblemCodes.ValidationFailed);
         using var baseline = JsonDocument.Parse(defaults.DefaultConfiguration);
-        _ = PolicyTemplateContent.Merge(schemas, baseline.RootElement, content);
+        _ = PolicyTemplateContent.Merge(schemas, baseline.RootElement, content, name.Trim());
     }
 
     private static IResult Response(HttpContext http, PolicyTemplateDto dto, int status)

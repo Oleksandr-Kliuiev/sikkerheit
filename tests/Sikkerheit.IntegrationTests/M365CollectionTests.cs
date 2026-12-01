@@ -55,6 +55,108 @@ public sealed class M365CollectionTests(PostgresFixture postgres) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task Recalculation_probe_reports_unchanged_and_changed_synthetic_m365_results()
+    {
+        Assert.Throws<InvalidOperationException>(() => PatchM365RecalculationProbe.ValidateEndpoint(
+            "Host=localhost;Database=sikkerheit;Username=sikkerheit_app"));
+        PatchM365RecalculationProbe.ValidateEndpoint("Host=patch-db;Database=patch_rehearsal_test;Username=sikkerheit_app");
+        var tenant = _factory.Graph.AddTenant();
+        tenant.AddUser("alice");
+        var admin = tenant.AddUser("admin");
+        tenant.Assignments.Add((admin.Id, GlobalAdministrator, false));
+        var org = await OrganizationAsync();
+        await ConnectAsync(org, tenant.TenantId);
+        await RunJobsAsync();
+        var scopes = _factory.Services.GetRequiredService<DbScopes>();
+        var orgId = Guid.Parse(org);
+        Guid failingId;
+        await using (var scope = await scopes.OrganizationAsync(orgId, TestContext.Current.CancellationToken))
+        {
+            failingId = await scope.Db.Assessments.Where(a => a.CheckId.StartsWith("M365-") && a.Result == "fail")
+                .Select(a => a.Id).FirstAsync(TestContext.Current.CancellationToken);
+            await scope.Db.Assessments.Where(a => a.CheckId.StartsWith("M365-")).ExecuteUpdateAsync(
+                setters => setters.SetProperty(a => a.RuleVersion, "1.0.3"), TestContext.Current.CancellationToken);
+            await scope.CommitAsync(TestContext.Current.CancellationToken);
+        }
+        var now = _factory.Clock.GetUtcNow().AddMinutes(1);
+        using var unchanged = System.Text.Json.JsonDocument.Parse(await PatchM365RecalculationProbe.RunAsync(_factory.ConnectionString, now));
+        Assert.Equal(1, unchanged.RootElement.GetProperty("activeOrganizations").GetInt32());
+        Assert.True(unchanged.RootElement.GetProperty("assessments").GetProperty("before").GetInt32() > 0);
+        Assert.Equal(0, unchanged.RootElement.GetProperty("assessments").GetProperty("changed").GetInt32());
+        Assert.Equal(0, unchanged.RootElement.GetProperty("findings").GetProperty("changed").GetInt32());
+        Assert.Equal(0, unchanged.RootElement.GetProperty("eventDelta").GetInt32());
+        Assert.DoesNotContain(org, unchanged.RootElement.GetRawText());
+
+        await using (var scope = await scopes.OrganizationAsync(orgId, TestContext.Current.CancellationToken))
+        {
+            // Create a deliberate stale projection to prove that the probe detects a material result change.
+            await scope.Db.Assessments.Where(a => a.Id == failingId).ExecuteUpdateAsync(
+                setters => setters.SetProperty(a => a.EvaluatedAt, now.AddSeconds(1))
+                    .SetProperty(a => a.RuleVersion, "1.0.3").SetProperty(a => a.Result, "pass")
+                    .SetProperty(a => a.Severity, (string?)null), TestContext.Current.CancellationToken);
+            await scope.CommitAsync(TestContext.Current.CancellationToken);
+        }
+        using var changed = System.Text.Json.JsonDocument.Parse(await PatchM365RecalculationProbe.RunAsync(_factory.ConnectionString, now.AddMinutes(1)));
+        Assert.True(changed.RootElement.GetProperty("assessments").GetProperty("changed").GetInt32() >= 1);
+        Assert.True(changed.RootElement.GetProperty("changedFields").GetProperty("Result").GetInt32() >= 1);
+        Assert.True(changed.RootElement.GetProperty("changedChecks").EnumerateObject().Any());
+        using var complete = System.Text.Json.JsonDocument.Parse(await PatchM365RecalculationProbe.RunAsync(_factory.ConnectionString, now.AddMinutes(2), fullJob: true));
+        Assert.True(complete.RootElement.GetProperty("fullJob").GetBoolean());
+        Assert.Equal(1, complete.RootElement.GetProperty("completedJobs").GetInt32());
+        Assert.True(complete.RootElement.GetProperty("assessments").GetProperty("before").GetInt32() > 0);
+    }
+
+    [Fact]
+    public async Task Rule_version_change_recalculates_saved_m365_facts_without_changing_findings()
+    {
+        var tenant = _factory.Graph.AddTenant();
+        tenant.AddUser("alice");
+        var admin = tenant.AddUser("admin");
+        tenant.Assignments.Add((admin.Id, GlobalAdministrator, false));
+        var org = await OrganizationAsync();
+        await ConnectAsync(org, tenant.TenantId);
+        await RunJobsAsync();
+        var scopes = _factory.Services.GetRequiredService<DbScopes>();
+        var orgId = Guid.Parse(org);
+        async Task<(List<Assessment> Assessments, List<Finding> Findings, int Events)> Snapshot()
+        {
+            await using var scope = await scopes.OrganizationAsync(orgId, TestContext.Current.CancellationToken);
+            var assessments = await scope.Db.Assessments.AsNoTracking().Where(a => a.CheckId.StartsWith("M365-") && a.AssessmentScope == "current").ToListAsync(TestContext.Current.CancellationToken);
+            var findings = await scope.Db.Findings.AsNoTracking().Where(f => f.CheckId.StartsWith("M365-")).ToListAsync(TestContext.Current.CancellationToken);
+            var events = await scope.Db.FindingEvents.CountAsync(TestContext.Current.CancellationToken);
+            return (assessments, findings, events);
+        }
+        await using (var scope = await scopes.OrganizationAsync(orgId, TestContext.Current.CancellationToken))
+        {
+            await scope.Db.Assessments.Where(a => a.CheckId.StartsWith("M365-")).ExecuteUpdateAsync(
+                setters => setters.SetProperty(a => a.RuleVersion, "1.0.3"), TestContext.Current.CancellationToken);
+            await scope.CommitAsync(TestContext.Current.CancellationToken);
+        }
+        var before = await Snapshot();
+        Assert.NotEmpty(before.Assessments);
+        Assert.NotEmpty(before.Findings);
+        _factory.Clock.Set(_factory.Clock.GetUtcNow().AddMinutes(1));
+        await using (var platform = await scopes.PlatformAsync(TestContext.Current.CancellationToken))
+        {
+            await JobQueue.EnqueueAsync(platform, "recalculate_policy", orgId, "rule:" + Sikkerheit.Host.Assessment.RuleEngine.RuleVersion, null,
+                _factory.Clock.GetUtcNow(), TestContext.Current.CancellationToken);
+            await platform.CommitAsync(TestContext.Current.CancellationToken);
+        }
+        await RunJobsAsync();
+        var after = await Snapshot();
+        foreach (var old in before.Assessments)
+        {
+            var updated = Assert.Single(after.Assessments, a => a.SubjectId == old.SubjectId && a.CheckId == old.CheckId
+                && a.RuleVersion == Sikkerheit.Host.Assessment.RuleEngine.RuleVersion);
+            Assert.Equal((old.ObservationId, old.AssessmentMode, old.Result, old.Severity, old.ReasonCode),
+                (updated.ObservationId, updated.AssessmentMode, updated.Result, updated.Severity, updated.ReasonCode));
+        }
+        Assert.Equal(before.Findings.Select(f => (f.Id, f.TechnicalState, f.WorkflowState, f.Severity)).OrderBy(f => f.Id),
+            after.Findings.Select(f => (f.Id, f.TechnicalState, f.WorkflowState, f.Severity)).OrderBy(f => f.Id));
+        Assert.Equal(before.Events, after.Events);
+    }
+
+    [Fact]
     public async Task Connection_and_collection_open_the_expected_findings()
     {
         var tenant = _factory.Graph.AddTenant();
@@ -86,7 +188,7 @@ public sealed class M365CollectionTests(PostgresFixture postgres) : IAsyncLifeti
         Assert.Equal("critical", Assert.Single(byCheck["M365-003"]).Severity); // report-only is not enforcement
         Assert.Equal("warning", Assert.Single(byCheck["M365-005"]).Severity); // one global admin, minimum 2
         Assert.Equal("warning", Assert.Single(byCheck["M365-006"]).Severity); // legacy consent policy
-        Assert.False(byCheck.ContainsKey("M365-004")); // informational by default
+        Assert.Equal("warning", Assert.Single(byCheck["M365-004"]).Severity); // assessed by default: no policy blocks legacy authentication
         Assert.All(findings, f => Assert.Equal("new", f.WorkflowState));
 
         var connection = await _admin.GetAsync($"/api/v1/organizations/{org}/m365-connection", "TenantConnection");
@@ -163,12 +265,14 @@ public sealed class M365CollectionTests(PostgresFixture postgres) : IAsyncLifeti
         await ConnectAsync(org, tenant.TenantId);
         var disconnected = await _admin.PostAsync($"/api/v1/organizations/{org}/m365-connection/disconnect", new { }, "TenantConnection");
         Assert.Equal("disconnected", disconnected.Body.GetProperty("status").GetString());
+        var requestsAtDisconnect = _factory.Graph.Requests.ToArray();
         await RunJobsAsync();
         var runs = await _admin.GetAsync($"/api/v1/organizations/{org}/collection-runs", "CollectionRunPage");
         var run = Assert.Single(runs.Body.GetProperty("items").EnumerateArray());
         Assert.Equal("cancelled", run.GetProperty("failureCode").GetString());
         var request = await _admin.PostAsync($"/api/v1/organizations/{org}/collection-runs", new { idempotencyKey = Guid.NewGuid() });
         Assert.Equal(ProblemCodes.ConnectionStateConflict, request.Code);
+        Assert.Equal(requestsAtDisconnect, _factory.Graph.Requests);
         Assert.Contains(Directory.GetFiles(_factory.SecurityLogDirectory),
             f => File.ReadAllText(f).Contains("m365.disconnect", StringComparison.Ordinal));
     }
@@ -231,6 +335,53 @@ public sealed class M365CollectionTests(PostgresFixture postgres) : IAsyncLifeti
         }
         await RunJobsAsync();
         Assert.Equal(["policy_changed", "policy_changed"], await EventsAsync());
+    }
+
+    [Fact]
+    public async Task Preview_matches_admin_applicability_of_recalculation_and_portal_titles_are_neutral()
+    {
+        var tenant = _factory.Graph.AddTenant();
+        tenant.SecurityDefaults = true;
+        var ordinary = tenant.AddUser("ordinary", methods: "microsoftAuthenticator");
+        var admin = tenant.AddUser("admin", methods: "microsoftAuthenticator");
+        tenant.Assignments.Add((admin.Id, GlobalAdministrator, false));
+        var org = await OrganizationAsync();
+        var path = $"/api/v1/organizations/{org}/policy-revisions";
+        var original = (await _admin.GetAsync(path, "PolicyRevisionPage")).Body.GetProperty("items")[0].GetProperty("configuration");
+        var config = System.Text.Json.Nodes.JsonNode.Parse(original.GetRawText())!.AsObject();
+        foreach (var i in Enumerable.Range(1, 6)) config["checks"]![$"M365-{i:000}"]!["assessmentMode"] = "informational";
+        Assert.Equal(HttpStatusCode.Created, (await _admin.PostAsync(path, new { configuration = config }, "PolicyRevision", "\"1\"")).Status);
+        await ConnectAsync(org, tenant.TenantId);
+        await RunJobsAsync();
+        foreach (var i in Enumerable.Range(1, 6)) config["checks"]![$"M365-{i:000}"]!["assessmentMode"] = "assessed";
+        config["checks"]!["M365-002"]!["parameters"]!["phishingResistantRegistrationRequired"] = true;
+        var scopes = _factory.Services.GetRequiredService<DbScopes>();
+        async Task<int> AssessmentCount()
+        {
+            await using var scope = await scopes.OrganizationAsync(Guid.Parse(org), TestContext.Current.CancellationToken);
+            return await scope.Db.Assessments.CountAsync(TestContext.Current.CancellationToken);
+        }
+        var before = await AssessmentCount();
+        var impact = await _admin.PostAsync($"/api/v1/organizations/{org}/policy-impact", new { configuration = config }, "PolicyImpact", "\"2\"");
+        Assert.Equal(HttpStatusCode.OK, impact.Status);
+        Assert.Equal(before, await AssessmentCount());
+        Assert.Equal(0, impact.Body.GetProperty("after").GetProperty("unknown").GetInt32());
+        Assert.DoesNotContain(impact.Body.GetProperty("transitions").EnumerateArray(), t =>
+            t.GetProperty("checkId").GetString() == "M365-002" && t.GetProperty("after").GetString() == "unknown");
+        Assert.Equal(HttpStatusCode.Created, (await _admin.PostAsync(path, new { configuration = config }, "PolicyRevision", "\"2\"")).Status);
+        await RunJobsAsync();
+        await using (var scope = await scopes.OrganizationAsync(Guid.Parse(org), TestContext.Current.CancellationToken))
+        {
+            var user = await scope.Db.Subjects.SingleAsync(s => s.Type == "user" && s.Key == ordinary.Id.ToString(), TestContext.Current.CancellationToken);
+            Assert.False(await scope.Db.Assessments.AnyAsync(a => a.SubjectId == user.Id && a.CheckId == "M365-002", TestContext.Current.CancellationToken));
+            var rows = await scope.Db.Assessments.Where(a => a.EvaluatedPolicyVersion == 3 && a.CheckId.StartsWith("M365-")).ToListAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(7, rows.Count);
+            Assert.DoesNotContain(rows, r => r.Result == "unknown");
+        }
+        var page = await _admin.GetAsync($"/api/v1/organizations/{org}/findings?checkId=M365-002", "FindingPage");
+        var finding = Assert.Single(page.Body.GetProperty("items").EnumerateArray());
+        Assert.Equal("Registrering av MFA-metoder for administratorer", finding.GetProperty("title").GetString());
+        Assert.Contains("FIDO2/passkey", finding.GetProperty("recommendation").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]

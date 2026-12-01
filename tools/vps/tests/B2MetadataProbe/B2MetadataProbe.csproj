@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../../src/Sikkerheit.Host/Operations/S3Signing.cs" Link="S3Signing.cs" />
+  </ItemGroup>
+</Project>

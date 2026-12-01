@@ -554,6 +554,7 @@
           "Microsoft.Extensions.Hosting": "[10.0.13, )",
           "Microsoft.Extensions.Hosting.WindowsServices": "[10.0.13, )",
           "Sikkerheit.Agent.Collectors": "[1.0.0, )",
+          "Sikkerheit.Agent.Status": "[1.0.0, )",
           "System.Security.Cryptography.ProtectedData": "[10.0.13, )"
         }
       },
@@ -563,6 +564,9 @@
           "Sikkerheit.Contracts": "[1.0.0, )",
           "System.Management": "[10.0.13, )"
         }
+      },
+      "sikkerheit.agent.status": {
+        "type": "Project"
       },
       "sikkerheit.contracts": {
         "type": "Project",

@@ -6,6 +6,7 @@ using Sikkerheit.Host.Access;
 using Sikkerheit.Host.Agents;
 using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Data;
+using Sikkerheit.Host.ExternalChecks;
 using Sikkerheit.Host.M365;
 using Sikkerheit.Host.Organizations;
 using Sikkerheit.Host.Reports;
@@ -16,10 +17,10 @@ namespace Sikkerheit.Host.Jobs;
 /// Inserts periodic jobs every 5 minutes with a unique (type, organizationId, periodKey) — 02 «Фоновые задания»:
 /// daily M365 collection at collectionHourLocal with up to 30 minutes of random delay, hourly freshness and review
 /// sweeps, weekly report of the completed week on Monday 06:00 local time with catch-up of 4 weeks, daily retention at
-/// 02:00, hourly deletion of organizations past deletionDueAt and the Teams digest at 07:30 Europe/Oslo. Repeats and
-/// several instances create each period once.
+/// 02:00 and hourly deletion of organizations past deletionDueAt. Repeats and several instances create each period once.
 /// </summary>
-public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Scheduler> logger) : BackgroundService
+public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Scheduler> logger,
+    ExternalScheduleDispatcher externalSchedules, Organizations.StandardPolicy? standard = null) : BackgroundService
 {
     public static readonly TimeSpan Tick = TimeSpan.FromMinutes(5);
 
@@ -40,9 +41,10 @@ public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Sched
     }
 
     public const int ReportCatchUpWeeks = 4;
+    public const int ReportCatchUpMonths = 2;
 
     private sealed record OrganizationPlan(Guid Id, string Timezone, int CollectionHour, bool M365Active, DateTimeOffset CreatedAt,
-        string Status, DateTimeOffset? DeletionDueAt);
+        string Status, DateTimeOffset? DeletionDueAt, bool AteraCustomer = false);
 
     private DateTimeOffset _lastPlatformPurge = DateTimeOffset.MinValue;
 
@@ -59,7 +61,8 @@ public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Sched
             var connections = await TenantConnections.StatesAsync(all, ct);
             plans.AddRange(organizations.Select(o => new OrganizationPlan(o.Id, o.Timezone,
                 CollectionHour(policies.GetValueOrDefault(o.Id)), connections.GetValueOrDefault(o.Id)?.Status == "active",
-                o.CreatedAt, o.Status, o.DeletionDueAt)));
+                o.CreatedAt, o.Status, o.DeletionDueAt,
+                policies.GetValueOrDefault(o.Id) is { } p && AteraCoverageJob.CustomerOf(p.Configuration) is not null)));
         }
         await using var platform = await scopes.PlatformAsync(ct);
         var hour = now.UtcDateTime.ToString("yyyy-MM-dd'T'HH", CultureInfo.InvariantCulture);
@@ -75,10 +78,18 @@ public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Sched
                 {
                     var jitter = TimeSpan.FromSeconds(RandomNumberGenerator.GetInt32(0, 30 * 60));
                     await JobQueue.EnqueueAsync(platform, "m365_collect", plan.Id, null, localDate, now + jitter, ct);
+                    // SPF, DKIM and DMARC of the tenant's verified domains (SYS-009), once a day.
+                    await JobQueue.EnqueueAsync(platform, "mail_domain_check", plan.Id, null, localDate, now + jitter, ct);
                 }
                 await JobQueue.EnqueueAsync(platform, "freshness_sweep", plan.Id, null, hour, now, ct);
+                // SYS-004 from the customer's Atera agents, once an hour while the policy names the Atera customer.
+                if (plan.AteraCustomer) await JobQueue.EnqueueAsync(platform, "atera_coverage", plan.Id, null, hour, now, ct);
                 // A new ruleVersion recalculates the current projections once per organization (cause rule_change).
                 await JobQueue.EnqueueAsync(platform, "recalculate_policy", plan.Id, "rule:" + RuleEngine.RuleVersion, null, now, ct);
+                // A new version of the standard policy brings the organization's policy to it once (INV-353).
+                if (standard is { Enabled: true })
+                    await JobQueue.EnqueueAsync(platform, "recalculate_policy", plan.Id,
+                        "standard:" + Organizations.StandardPolicy.Version.ToString(CultureInfo.InvariantCulture), null, now, ct);
                 await JobQueue.EnqueueAsync(platform, "review_expiry", plan.Id, null, hour, now, ct);
                 await JobQueue.EnqueueAsync(platform, "scan_request_expiry", plan.Id, null, hour, now, ct);
                 await JobQueue.EnqueueAsync(platform, "agent_health_check", plan.Id, null, localDate, now, ct);
@@ -90,6 +101,10 @@ public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Sched
                 foreach (var week in DueReportWeeks(zone, now, plan.CreatedAt))
                 {
                     await JobQueue.EnqueueAsync(platform, "weekly_report", plan.Id, null, week, now, ct);
+                }
+                foreach (var month in DueReportMonths(zone, now, plan.CreatedAt))
+                {
+                    await JobQueue.EnqueueAsync(platform, "monthly_report", plan.Id, null, month, now, ct);
                 }
             }
             if (local.Hour >= 2)
@@ -111,17 +126,19 @@ public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Sched
                     month + "@" + verifiedAt.UtcDateTime.ToString("yyyyMMddHHmm", CultureInfo.InvariantCulture), now, ct);
             }
         }
+        // The Windows release catalog fills itself (owner decision 2026-12-01): a released month not in effect yet is imported
+        // from Microsoft once a day until it is.
+        var today = now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        foreach (var month in await ReleaseCatalogStore.MissingReleasedMonthsAsync(platform, now, ct))
+            await JobQueue.EnqueueAsync(platform, "release_import", null, month + "@" + today, null, now, ct);
         await JobQueue.EnqueueAsync(platform, "release_catalog_check", null, null, now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), now, ct);
-        if (TeamsDigestJob.DuePeriod(now) is { } day)
-        {
-            await JobQueue.EnqueueAsync(platform, "teams_digest", null, null, day, now, ct);
-        }
         if (now - _lastPlatformPurge >= TimeSpan.FromHours(1))
         {
             await PurgePlatformAsync(platform, now, ct);
             _lastPlatformPurge = now;
         }
         await platform.CommitAsync(ct);
+        await externalSchedules.RunOnceAsync(plans.Where(p => p.Status == "active").Select(p => p.Id), ct);
     }
 
     /// <summary>m365.collectionHourLocal of the newest revision; 3 without a revision or a value.</summary>
@@ -140,7 +157,7 @@ public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Sched
 
     /// <summary>
     /// Platform rows past their terms (04 «Сроки хранения»): jobs and tombstones here, sessions and sign-in attempts in
-    /// Access, digest marks in Reports.
+    /// Access.
     /// </summary>
     private static async Task PurgePlatformAsync(DbScope platform, DateTimeOffset now, CancellationToken ct)
     {
@@ -154,7 +171,6 @@ public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Sched
             await command.ExecuteNonQueryAsync(ct);
         }
         await StaffSessions.PurgeExpiredAsync(platform, now, ct);
-        await TeamsDigestJob.PurgeMarksAsync(platform, now, ct);
         await AgentData.PurgePlatformAsync(platform, now, ct);
     }
 
@@ -178,6 +194,24 @@ public sealed class Scheduler(DbScopes scopes, TimeProvider clock, ILogger<Sched
             }
             yield return ReportPeriod.Key(year, week);
             (year, week) = ReportPeriod.Previous(year, week);
+        }
+    }
+
+    /// <summary>
+    /// Completed calendar months whose report is due: the previous month from the 1st at 06:00 local time and the one
+    /// before it (catch-up of 2 months), never a month that ended before the organization was created.
+    /// </summary>
+    public static IEnumerable<string> DueReportMonths(TimeZoneInfo zone, DateTimeOffset now, DateTimeOffset createdAt)
+    {
+        var local = TimeZoneInfo.ConvertTime(now, zone);
+        var first = new DateTime(local.Year, local.Month, 1).AddMonths(local.Day == 1 && local.Hour < 6 ? -2 : -1);
+        for (var i = 0; i < ReportCatchUpMonths; i++, first = first.AddMonths(-1))
+        {
+            if (ReportPeriod.Month(zone, first.Year, first.Month).End <= createdAt)
+            {
+                yield break;
+            }
+            yield return ReportPeriod.MonthKey(first.Year, first.Month);
         }
     }
 }

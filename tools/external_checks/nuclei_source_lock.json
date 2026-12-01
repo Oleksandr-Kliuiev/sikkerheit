@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "qualificationOnly": true,
+  "productionEnabled": false,
+  "baseImage": "docker.io/library/python@sha256:aaf08c5490d52cd92bc27142a5215b1e47355a5eaf9adfad2a0fbc022d0b5490",
+  "engine": {
+    "repository": "projectdiscovery/nuclei",
+    "version": "3.11.1",
+    "commit": "a8c88feb4a1c8e961b7902534ce3af97e9d524a4",
+    "asset": "nuclei_3.11.1_linux_amd64.zip",
+    "url": "https://github.com/projectdiscovery/nuclei/releases/download/v3.11.1/nuclei_3.11.1_linux_amd64.zip",
+    "bytes": 46148343,
+    "sha256": "ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6",
+    "binarySha256": "c49588140f357cbdddd5436dec11201953a4c5390faeec90777f9ee2cfd70251",
+    "license": "MIT",
+    "licenseSha256": "5fa6644d2dd1987a79c06f4af210d2cf8cfc4ee799999029d0f9980c9cf95a2c",
+    "publisherAttested": false,
+    "assurance": "official_release_asset_digest_and_checksums; GitHub SLSA API returned 404",
+    "checksumsSha256": "8c55f4113c54dfa4a202e32eaaa8b78abc741a13ed7941651322748fb233a05e",
+    "sourceArchiveSha256": "233fd559f0f2287310709ed0f19613a9e298dbff03ee7f9e0905a0709e8537e4",
+    "sourceArchiveUrl": "https://codeload.github.com/projectdiscovery/nuclei/tar.gz/a8c88feb4a1c8e961b7902534ce3af97e9d524a4"
+  },
+  "upstreamTemplates": {
+    "repository": "projectdiscovery/nuclei-templates",
+    "release": "10.5.1",
+    "commit": "79fb682760ab3d5b0e22afbb44709353cbebf023",
+    "license": "MIT",
+    "licenseSha256": "5fa6644d2dd1987a79c06f4af210d2cf8cfc4ee799999029d0f9980c9cf95a2c",
+    "files": {
+      "directory-listing.yaml": "0de4cb1dc1d0593140aedce2d5bac5c1dd56718e3992084725c9e86e744b674c",
+      "git-config.yaml": "bd8bdfa0b5ed5bf4d3712edb793adfd0987d9282e51c6f7d673bf14b9e4dd524",
+      "docker-registry.yaml": "1411af9d578d0c9769b9f6bf3b63f496322e343718b83985397751edce7195ef"
+    }
+  },
+  "derivatives": {
+    "unsigned": true,
+    "integrity": "exact_sha256_allowlist_in_readonly_image",
+    "revision": "3d1b328dbb0d49b679970de059ea459541baf07cf7ff116b5b772370a0c9993b",
+    "differences": [
+      "directory-index: remove flow, link discovery, redirects and extractors; one root GET",
+      "git-head: new symbolic HEAD matcher instead of credential-bearing git config/extractors",
+      "docker-catalog: remove redirects, add exact HTTP200 guard, discard repository names"
+    ]
+  }
+}

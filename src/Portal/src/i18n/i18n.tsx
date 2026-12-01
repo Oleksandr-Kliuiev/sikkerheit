@@ -14,6 +14,14 @@ export const dictionaries: Record<Language, Record<string, string>> = { nb, nn, 
 const storageKey = 'sikkerheit.language';
 const locales: Record<Language, string> = { nb: 'nb-NO', nn: 'nn-NO', en: 'en-GB' };
 
+/**
+ * The tag for dates, numbers and lists. Chrome has no Nynorsk data and would answer in the language of the computer, so there
+ * Nynorsk uses Bokmål, the closest it has.
+ */
+export function localeOf(language: Language): string {
+  return language === 'nn' && Intl.DateTimeFormat.supportedLocalesOf([locales.nn]).length === 0 ? locales.nb : locales[language];
+}
+
 function stored(): Language {
   try {
     const value = window.localStorage.getItem(storageKey);
@@ -57,7 +65,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
   const value = useMemo<I18n>(
     () => ({
       language,
-      locale: locales[language],
+      locale: localeOf(language),
       setLanguage,
       t: (key, values) => translate(language, key, values),
     }),

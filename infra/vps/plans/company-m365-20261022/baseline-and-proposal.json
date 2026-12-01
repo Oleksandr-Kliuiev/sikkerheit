@@ -1,0 +1,46 @@
+{
+  "preparedAt": "2026-10-22",
+  "sshAlias": "vardahei-vps",
+  "serverIp": "179.198.210.22",
+  "applied": false,
+  "baselineCapturedAt": "2026-10-22T07:33:00.748943+00:00",
+  "files": [
+    {
+      "target": "/etc/atlas-edge/Caddyfile",
+      "baselineSha256": "bfb3df7e924b22ea884f97660d51348028bc8072789ca529a17a36c412252013",
+      "proposedSha256": "015f466f9808d30e4abec6580610d54178762975229ac8b4422fbba517174207",
+      "patch": "Caddyfile.patch"
+    },
+    {
+      "target": "/opt/atlas/deploy/edge.compose.yaml",
+      "baselineSha256": "3501618e889c223fc9649a818cb7dae4b92dc26fcddb21ac8e12aa4820c0f276",
+      "proposedSha256": "32f627887819e20063a3e97cffa627e85137ceb642302c9d45961835d749b565",
+      "patch": "edge.compose.yaml.patch"
+    }
+  ],
+  "caddy": {
+    "container": "atlas-edge-caddy-1",
+    "id": "08ff3d1c71b90bdbbd111659c14985182e18d3e4555fece49857a4864847e4a8",
+    "imageId": "sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+    "originalNetwork": "atlas_edge",
+    "originalIp": "172.16.2.4",
+    "additionalNetwork": "sikkerheit-test_outbound",
+    "additionalIp": "172.30.42.2",
+    "additionalGatewayPriority": -1,
+    "upstream": "172.30.42.3:8080",
+    "recreatePlanned": false
+  },
+  "deployment": {
+    "project": "sikkerheit-test",
+    "root": "/srv/sikkerheit-test",
+    "checkout": "/opt/sikkerheit",
+    "sourceDirectory": "/opt/sikkerheit/releases/company-m365-20261021-candidate01",
+    "artifactDirectory": "/srv/sikkerheit-test-artifacts/company-m365-20261021-candidate01",
+    "image": "sikkerheit-vps:company-m365-pilot-20261021-candidate01",
+    "imageId": "sha256:d278be1d65b94496ab221d20292369de8f615b17244763c7565f5a5dc099a1ac",
+    "imageArchiveSha256": "774b0c5115014a76610ab0054a878347ee7023df8ee3776e2c6ff7ab782ce97e",
+    "sourceArchiveSha256": "22d68c998c7e7d133ec82af5ae912770e5c8ecccfc5beba0cf3c2181e850b032",
+    "bundleManifestSha256": "d3d17f99e6a55405ec575029a59b4c72496a6b8d61e09313c3c78fe5b6e74af5"
+  },
+  "approvedForApplication": false
+}

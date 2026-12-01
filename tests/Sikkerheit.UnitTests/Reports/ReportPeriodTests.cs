@@ -60,4 +60,19 @@ public sealed class ReportPeriodTests
         // Across the year: ISO 2026 has 53 weeks.
         Assert.Equal("2026-W53", Scheduler.DueReportWeeks(Oslo, Local(2027, 1, 4, 7), longAgo).First());
     }
+
+    [Fact]
+    public void Monthly_reports_are_due_from_the_first_at_six_and_catch_up_two_months()
+    {
+        var longAgo = DateTimeOffset.Parse("2020-01-01T00:00:00Z");
+        Assert.Equal(["2026-11", "2026-10"], Scheduler.DueReportMonths(Oslo, Local(2026, 12, 1, 6), longAgo));
+        // Before 06:00 on the 1st the month that just ended is not due yet.
+        Assert.Equal(["2026-10", "2026-09"], Scheduler.DueReportMonths(Oslo, Local(2026, 12, 1, 5), longAgo));
+        Assert.Equal(["2026-10", "2026-09"], Scheduler.DueReportMonths(Oslo, Local(2026, 11, 25, 12), longAgo));
+        // Never a month that ended before the organization was created; a part month after creation is due.
+        Assert.Equal(["2026-11"], Scheduler.DueReportMonths(Oslo, Local(2026, 12, 1, 7), Local(2026, 11, 5, 10)));
+        Assert.Empty(Scheduler.DueReportMonths(Oslo, Local(2026, 12, 1, 7), Local(2026, 12, 1, 1)));
+        // Across the year.
+        Assert.Equal(["2026-12", "2026-11"], Scheduler.DueReportMonths(Oslo, Local(2027, 1, 1, 6), longAgo));
+    }
 }

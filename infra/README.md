@@ -14,13 +14,13 @@
 | Managed identity `id-sikkerheit-<env>-migrations` | Администратор Entra сервера и владелец схемы. В prod назначена только слоту `staging`; в test шаблон её не назначает никому, `deploy-app.sh` даёт её приложению только на время развёртывания |
 | Managed identity `id-sikkerheit-<env>-restore` | Только чтение: Storage Blob Data Reader на контейнеры `security-log`, `reports`, `exports`. Назначена production-слоту (в test — приложению); её client id — в настройке `Restore__ManagedIdentityClientId`, в prod это настройка слота. Ею команда восстановления читает журнал безопасности, а в учении и файлы; сервис ею не пользуется |
 | Storage (ZRS) | Без ключей доступа, контейнеры `reports`, `exports`, `agent-releases`, `dataprotection`, `security-log` (неизменяемость 30 суток, удаление через 45); файлы, перенесённые восстановлением в `reports/restore-orphans/` и `exports/restore-orphans/`, удаляются через 30 суток |
-| Key Vault Premium | RBAC, purge protection; ключ Data Protection (RSA-HSM 3072), сертификат Graph (RSA-HSM 3072, неэкспортируемый), секреты `cursor-key`, `teams-webhook` |
+| Key Vault Premium | RBAC, purge protection; ключ Data Protection (RSA-HSM 3072), сертификат Graph (RSA-HSM 3072, неэкспортируемый), секрет `cursor-key` |
 | Log Analytics, Application Insights | 90 дней, дневной лимит; оповещения на почту: 5xx, health check, ошибки в журнале |
-| Бюджет | prod — 200 USD в месяц, test — 50 USD (NFR-09), письма на 80% и 100% |
+| Бюджет | Порог оповещений в валюте счёта подписки, письма на 80% и 100%. Цель NFR-09 — 200 USD prod / 50 USD test; автоматической конвертации и остановки расходов нет |
 | Приложения Entra | «Sikkerheit Portal (<env>)» — вход сотрудников, роли Admin/Technician/Reader, без секретов (federated credential от managed identity приложения и, в prod, слота `staging`); «Sikkerheit Graph Reader» — multi-tenant, только чтение, сертификат из Key Vault |
 | Managed identity `id-sikkerheit-<env>-deploy` (если задан `SIKKERHEIT_GITHUB_REPO`) | Вход GitHub Actions по OIDC, без секретов: Website Contributor на группу ресурсов, в test ещё Managed Identity Operator на identity миграций. Доступа к базе, Key Vault и данным хранилища нет |
 
-Ориентир стоимости production — около 110–125 USD в месяц, test — около 45 (`06`, «Модель расходов»).
+Исторический ориентир production — около 110–125 USD в месяц, test — около 45 (`06`, «Модель расходов»); перед созданием нужен актуальный расчёт для выбранной подписки и региона. [Проверка подписки и предложение test на 2026-10-18](../docs/reports/2026-10-18-azure-preflight.md) учитывает выставление счетов в NOK. Расчёт не означает согласие на расходы.
 
 Подготовка пилота и журнал закрытых расхождений — [pilot-readiness.md](../docs/dev/pilot-readiness.md). Реальные SP-01/SP-02 и допуск G1 ещё требуют доступа и приёмки.
 
@@ -33,15 +33,17 @@ az login
 ```
 
 ```bash
-SIKKERHEIT_ALERT_EMAIL=drift@firma.no infra/scripts/setup.sh prod
+SIKKERHEIT_ALERT_EMAIL=drift@firma.no SIKKERHEIT_MONTHLY_BUDGET=<согласованный_целый_порог_в_валюте_счёта> infra/scripts/setup.sh prod
 ```
 
-Окружение test — та же команда с `test`. Скрипт идемпотентен и выполняет:
+Команда создаёт платные ресурсы; выполнять после согласования состава и расходов. Окружение test — та же команда с `test`. `SIKKERHEIT_MONTHLY_BUDGET` задаёт целый положительный порог в валюте подписки (в NOK-подписке `600` означает 600 NOK). Скрипт до любых облачных записей проверяет валюту; без переопределения сохраняет существующий бюджет. Если бюджета ещё нет, значения 200/50 применяются только для USD; для остальных валют требуется явная сумма. Ошибка чтения останавливает установку. Файлы `main.test.bicepparam` и `main.prod.bicepparam` также требуют явного `SIKKERHEIT_MONTHLY_BUDGET`; `setup.sh` передаёт параметры самостоятельно и эти файлы не читает.
+
+Скрипт идемпотентен и выполняет:
 
 1. Группу ресурсов и первый проход Bicep. Сервер базы — тот, что в строке подключения приложения; при первой установке — `psql-sikkerheit-<env>-<5>`. `SIKKERHEIT_DATABASE_SERVER` должен назвать тот же сервер, а нужен, только если приложения или адреса базы в его строке подключения нет. Скрипт останавливается до развёртывания, если сервера нет в группе, имя расходится со строкой подключения или вызов `az` не удался: иначе Bicep вернул бы сервис на другой сервер или создал бы новый пустой.
 2. Регистрацию «Sikkerheit Portal»: redirect URI приложения и слота `staging` (в test слота нет), app roles, собственный API со scope `access_as_user` и токенами v1 (в них есть `amr`), назначение ролей только через Enterprise application, federated credentials managed identity приложения и слота, роль Admin запустившему скрипт.
 3. Регистрацию «Sikkerheit Graph Reader»: multi-tenant, application permissions только на чтение (`Organization.Read.All`, `User.Read.All`, `UserAuthenticationMethod.Read.All`, `RoleManagement.Read.Directory`, `GroupMember.Read.All`, `Policy.Read.All`), redirect URI страницы возврата consent.
-4. Сертификат Graph в Key Vault, его публичную часть — в регистрацию; право sign — только production-слоту; секреты `cursor-key` и `agents-nonce-key` (32 случайных байта, base64); `teams-webhook`, если задан `SIKKERHEIT_TEAMS_WEBHOOK`. Существующие HMAC-ключи не меняются; сбой чтения останавливает setup. Новые значения передаются Azure CLI через временный файл с правами 0600 и удаляются, включая выход по сигналу.
+4. Сертификат Graph в Key Vault, его публичную часть — в регистрацию; право sign — только production-слоту; секреты `cursor-key` и `agents-nonce-key` (32 случайных байта, base64). Существующие HMAC-ключи не меняются; сбой чтения останавливает setup. Новые значения передаются Azure CLI через временный файл с правами 0600 и удаляются, включая выход по сигналу.
 5. Блокировку неизменяемости журнала безопасности, если `SIKKERHEIT_LOCK_SECURITY_LOG=yes` (отменить нельзя; сделать до пилота). Заблокированная политика допускает только продление срока, поэтому следующие проходы Bicep её не передают (параметр `securityLogLocked` скрипт определяет сам).
 6. Второй проход Bicep с идентификаторами приложений; в prod слот `staging` затем останавливается.
 7. Identity развёртывания из GitHub, если задан `SIKKERHEIT_GITHUB_REPO` (раздел «Развёртывание из GitHub»).
@@ -123,7 +125,7 @@ infra/scripts/drill.sh cleanup
 python3 -I tools/iac/check_arm.py
 ```
 
-Скрипт собирает `main.bicep` (`az bicep build`, вход в Azure не нужен) и для `prod` и `test` проверяет итоговый ARM-шаблон: хранилище без ключей и публичного доступа, ровно пять приватных контейнеров, soft delete 7 дней; неизменяемость `security-log` 30 суток без append writes и удаление через 45 суток (INV-083); удаление `restore-orphans/` через 30 суток (INV-081); PostgreSQL без публичного доступа и firewall rules, только вход Entra, PITR 14 суток; identity миграций в prod только у слота `staging`, в test — ни у одного ресурса; `Jobs__Enabled` и `Database__MigrateOnStart` по слотам и как настройки слота (INV-085); в настройках нет секретов, `Cursors__Key` и `Teams__WebhookUrl` — ссылки на Key Vault.
+Скрипт собирает `main.bicep` (`az bicep build`, вход в Azure не нужен) и для `prod` и `test` проверяет итоговый ARM-шаблон: хранилище без ключей и публичного доступа, ровно пять приватных контейнеров, soft delete 7 дней; неизменяемость `security-log` 30 суток без append writes и удаление через 45 суток (INV-083); удаление `restore-orphans/` через 30 суток (INV-081); PostgreSQL без публичного доступа и firewall rules, только вход Entra, PITR 14 суток; identity миграций в prod только у слота `staging`, в test — ни у одного ресурса; `Jobs__Enabled` и `Database__MigrateOnStart` по слотам и как настройки слота (INV-085); в настройках нет секретов, `Cursors__Key` — ссылка на Key Vault.
 
 `deployment_checks.py` дополнительно сверяет обязательные настройки `ProductionConfiguration.RequiredSettings` с обоими слотами, ссылку `Agents__NonceKey`, forwarded headers App Service, закрытый по умолчанию API агента и sticky minimum version. Пять правил `agent-alerts.bicep` включаются с hostname агента; их имена метрик сверяются с кодом. Реальные данные KQL и доставку оповещений подтверждает SP-05.
 
@@ -158,7 +160,6 @@ python3 -I -m unittest discover -s tools/iac/tests
 
 - Роли сотрудников: Entra admin center → Enterprise applications → «Sikkerheit Portal (prod)» → Users and groups.
 - Conditional Access tenant компании требует MFA для «Sikkerheit Portal (prod)»; без MFA вход отклоняется (`signin=failed&reason=mfa_required`).
-- Сводка Teams: поток Workflows «Post to a channel when a webhook request is received», адрес — секрет `teams-webhook` (`az keyvault secret set --vault-name <kv> --name teams-webhook --value <url>`), затем перезапуск приложения.
 - Подтверждение издателя «Sikkerheit Graph Reader» (Microsoft AI Cloud Partner Program) до пилота.
 - Подключение клиента: портал → клиент → «Lag samtykkelenke» → ссылка глобальному администратору клиента → «Kontroller tilkobling».
 

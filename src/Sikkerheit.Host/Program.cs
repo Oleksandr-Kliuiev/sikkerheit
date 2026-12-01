@@ -7,6 +7,7 @@ using Sikkerheit.Host.Access;
 using Sikkerheit.Host.Agents;
 using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Data;
+using Sikkerheit.Host.ExternalChecks;
 using Sikkerheit.Host.Jobs;
 using Sikkerheit.Host.M365;
 using Sikkerheit.Host.Operations;
@@ -15,12 +16,49 @@ using Sikkerheit.Host.Platform;
 using Sikkerheit.Host.Reports;
 
 // Maintenance commands run with the configuration of the service but without its web server and jobs (RB-05).
+if (args is ["vps-init", _])
+{
+    Environment.ExitCode = VpsInitCommand.Run(args);
+    return;
+}
 var maintenance = RestoreReplayCommand.Matches(args);
+var migrateOnly = args is ["migrate"];
 var configurationCheck = args is ["check-configuration"];
-var builder = WebApplication.CreateBuilder(maintenance || configurationCheck ? [] : args);
+var builder = WebApplication.CreateBuilder(maintenance || configurationCheck || migrateOnly ? [] : args);
 var configuration = builder.Configuration;
 var environment = builder.Environment;
-ProductionConfiguration.Validate(configuration, environment);
+if (configuration["Hosting:Profile"] == "Vps" || configuration["SIKKERHEIT_VPS_CONFIG"] is not null)
+{
+    var path = configuration["SIKKERHEIT_VPS_CONFIG"] ?? "/etc/sikkerheit/appsettings.vps.json";
+    configuration.AddJsonFile(path, optional: false, reloadOnChange: false).AddEnvironmentVariables();
+}
+configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Maintenance:Enabled"] = (migrateOnly || maintenance) ? "true" : "false" });
+try
+{
+    PrivateMaterial.LoadConfiguration(configuration);
+    ProductionConfiguration.Validate(configuration, environment);
+}
+catch (Exception error) when (error is InvalidOperationException or System.Security.Cryptography.CryptographicException
+                             or IOException or UnauthorizedAccessException)
+{
+    // A rejected deployment is an ordinary startup failure, not a process crash/core dump containing key material.
+    Console.Error.WriteLine("Configuration rejected: " + error.Message);
+    Environment.ExitCode = 1;
+    return;
+}
+if (VpsHosting.Enabled(configuration))
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+            | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        foreach (var proxy in configuration.GetSection("Hosting:KnownProxies").Get<string[]>() ?? [])
+            options.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
+    });
+}
 if (maintenance)
 {
     // The JSON report goes to stdout; every log line goes to stderr.
@@ -47,7 +85,9 @@ builder.Services.AddSingleton<DbScopes>();
 builder.Services.AddSingleton<SchemaMigrator>();
 builder.Services.AddSingleton<ContractSchemas>();
 builder.Services.AddSingleton<RequestBodies>();
+builder.Services.AddSingleton<Sikkerheit.Host.ExternalChecks.ExternalRequestLimits>();
 builder.Services.AddSingleton<PolicyRules>();
+builder.Services.AddSingleton<StandardPolicy>();
 builder.Services.AddSingleton<StaffSessions>();
 var entra = configuration.GetSection("Auth:Entra").Get<EntraOptions>() ?? new EntraOptions();
 builder.Services.AddSingleton(entra);
@@ -56,14 +96,23 @@ builder.Services.AddSingleton<IStaffIdentityProvider>(sp => entra.Configured
     : new UnconfiguredStaffIdentityProvider());
 ConfigureDataProtection(builder.Services, configuration, environment);
 builder.Services.AddSingleton(_ => new Cursors(ProductionConfiguration.HmacKey(configuration, environment, "Cursors:Key")));
-builder.Services.AddSingleton(SecurityLog(configuration, environment));
+builder.Services.AddHttpClient("S3SecurityLog", client => client.Timeout = TimeSpan.FromSeconds(30))
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) });
+builder.Services.AddSingleton<ISecurityLog>(sp => VpsHosting.Enabled(configuration)
+    ? new S3SecurityLog(configuration.GetSection("SecurityLog:S3").Get<S3LogOptions>()!,
+        sp.GetRequiredService<IHttpClientFactory>().CreateClient("S3SecurityLog"), sp.GetRequiredService<TimeProvider>())
+    : SecurityLog(configuration, environment));
 builder.Services.AddSingleton(FileStore(configuration, environment));
 var m365 = configuration.GetSection("M365").Get<M365Options>() ?? new M365Options();
 builder.Services.AddSingleton(m365);
 builder.Services.AddSingleton(new GraphRetryPolicy());
 builder.Services.AddSingleton<IGraphRateStore, PostgresGraphRateStore>();
 builder.Services.AddSingleton<GraphLimiter>();
-builder.Services.AddSingleton(new CollectorOptions { PerUserMfa = m365.PerUserMfa });
+builder.Services.AddSingleton(new CollectorOptions
+{
+    PerUserMfa = m365.PerUserMfa,
+    WhatIfPrivilegedUsers = Math.Clamp(m365.WhatIfPrivilegedUsers, 0, 100),
+});
 builder.Services.AddHttpClient<GraphClient>().ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
 {
     AllowAutoRedirect = false,
@@ -71,11 +120,45 @@ builder.Services.AddHttpClient<GraphClient>().ConfigurePrimaryHttpMessageHandler
     PooledConnectionLifetime = TimeSpan.FromMinutes(5),
 });
 builder.Services.AddHttpClient<ITenantResolver, OpenIdTenantResolver>();
-builder.Services.AddSingleton<IGraphTokenProvider>(sp => string.IsNullOrEmpty(m365.ClientId) || string.IsNullOrEmpty(m365.KeyVaultUri)
+builder.Services.AddSingleton<IGraphTokenProvider>(sp => VpsHosting.Enabled(configuration)
+    ? VpsHosting.GraphTokens(m365, sp.GetRequiredService<TimeProvider>())
+    : string.IsNullOrEmpty(m365.ClientId) || string.IsNullOrEmpty(m365.KeyVaultUri)
     ? new UnconfiguredGraphTokenProvider()
     : new KeyVaultGraphTokenProvider(m365, sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddTransient<M365Collector>();
+builder.Services.AddSingleton(sp => DefenderTokens.Create(m365, sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddHttpClient<DefenderEndpointClient>(client => client.Timeout = TimeSpan.FromSeconds(30))
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) });
+builder.Services.AddTransient<CloudExtensionCollector>();
+builder.Services.AddTransient<ApplicationGovernanceCollector>();
+var assuranceOptions = AssuranceOptions.Read(configuration.GetSection("Assurance"));
+builder.Services.AddSingleton(assuranceOptions);
+var ateraTickets = configuration.GetSection("AteraTickets").Get<AteraTicketOptions>() ?? new AteraTicketOptions();
+var ateraInventory = configuration.GetSection("AteraInventory").Get<AteraInventoryOptions>() ?? new AteraInventoryOptions();
+ateraInventory.Validate();
+builder.Services.AddSingleton(ateraInventory);
+builder.Services.AddHttpClient<AteraInventoryClient>(client => client.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+if (ateraInventory.Enabled) builder.Services.AddHostedService<AteraInventoryWorker>();
+builder.Services.AddHttpClient(nameof(BrowserVersionCatalog), client => client.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+builder.Services.AddSingleton<BrowserVersionCatalog>();
+if (BrowserVersionRefresh.ShouldRun(configuration, ateraInventory.Enabled)) builder.Services.AddHostedService<BrowserVersionRefresh>();
+builder.Services.AddSingleton(ateraTickets);
+builder.Services.AddHttpClient<AteraTicketClient>(client => client.Timeout = TimeSpan.FromSeconds(30))
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) });
 builder.Services.AddTransient<IJobHandler, M365CollectionJob>();
+var externalManaged=configuration.GetSection("ExternalChecks:Managed").Get<ExternalManagedOptions>() ?? new ExternalManagedOptions();
+builder.Services.AddSingleton(externalManaged);
+builder.Services.AddSingleton(externalManaged.Registry(environment));
+builder.Services.AddSingleton<ExternalScheduleDispatcher>();
+builder.Services.AddSingleton<IExternalDnsSessionFactory,ExternalDnsSessionFactory>();
+builder.Services.AddSingleton<IExternalTransportSessionFactory,ExternalTransportSessionFactory>();
+builder.Services.AddSingleton<IExternalTransportResolver,ExternalTransportResolver>();
+builder.Services.AddSingleton<IExternalTransportBrokerFactory,ExternalTransportBrokerFactory>();
+builder.Services.AddSingleton<IExternalPublicHttps,ExternalPublicHttps>();
+builder.Services.AddSingleton<IExternalDnsNetwork,ExternalDnsNetwork>();
+builder.Services.AddTransient<IJobHandler,ExternalDnsJob>();
 builder.Services.AddTransient<IJobHandler, Sikkerheit.Host.Assessment.FreshnessSweepJob>();
 builder.Services.AddTransient<IJobHandler, Sikkerheit.Host.Assessment.ReviewExpiryJob>();
 builder.Services.AddTransient<IJobHandler, Sikkerheit.Host.Assessment.RecalculatePolicyJob>();
@@ -95,24 +178,33 @@ builder.Services.AddTransient<IJobHandler, PatchLevelSweepJob>();
 builder.Services.AddTransient<IJobHandler, ScanRequestExpiryJob>();
 builder.Services.AddTransient<IJobHandler, AgentHealthJob>();
 builder.Services.AddTransient<IJobHandler, ReleaseImportJob>();
+builder.Services.AddHttpClient(MailDomainResolver.HttpClientName, client =>
+{
+    client.BaseAddress = new Uri("https://" + MailDomainResolver.Host);
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
+builder.Services.AddTransient<IJobHandler, MailDomainCheckJob>();
+builder.Services.AddTransient<IJobHandler, AteraCoverageJob>();
 builder.Services.AddTransient<IJobHandler, ReleaseCatalogCheckJob>();
 builder.Services.AddTransient<ReportService>();
 builder.Services.AddTransient<IJobHandler>(sp => sp.GetRequiredService<ReportService>());
 builder.Services.AddTransient<IJobHandler, WeeklyReportJob>();
+builder.Services.AddTransient<IJobHandler, MonthlyReportJob>();
 builder.Services.AddTransient<IJobHandler, Sikkerheit.Host.Exports.OrganizationExportJob>();
 builder.Services.AddTransient<IJobHandler, OrganizationDeleteJob>();
 builder.Services.AddTransient<IJobHandler, RetentionPurgeJob>();
-builder.Services.AddTransient<IJobHandler, TeamsDigestJob>();
-builder.Services.AddSingleton(configuration.GetSection("Teams").Get<TeamsOptions>() ?? new TeamsOptions());
-builder.Services.AddHttpClient(TeamsDigestJob.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(30));
 var jobOptions = configuration.GetSection("Jobs").Get<JobExecutionOptions>() ?? new JobExecutionOptions();
 jobOptions.Validate();
+externalManaged.ValidateConcurrency(jobOptions);
 builder.Services.AddSingleton(jobOptions);
 builder.Services.AddSingleton<JobRunner>();
 builder.Services.AddSingleton<RestoreReplay>();
 builder.Services.AddSingleton<Scheduler>();
 if (configuration.GetValue("Jobs:Enabled", false))
 {
+    if (ateraTickets.Enabled) builder.Services.AddHostedService<AteraTicketWorker>();
+    if (assuranceOptions.Enabled) builder.Services.AddHostedService<OrganizationAssuranceWorker>();
+    if (VpsHosting.Enabled(configuration)) builder.Services.AddHostedService<LocalFileRetention>();
     // Only the production slot runs jobs (02 «Развёртывание и окружения»). Development may run queued jobs
     // (reports, exports) without the scheduler.
     builder.Services.AddHostedService(sp => sp.GetRequiredService<JobRunner>());
@@ -130,7 +222,7 @@ var app = builder.Build();
 
 if (configurationCheck)
 {
-    Console.WriteLine("Configuration is valid; database, Azure access and tenant consent are not checked.");
+    Console.WriteLine("Configuration is valid; database, storage access and tenant consent are not checked.");
     await app.DisposeAsync();
     return;
 }
@@ -143,7 +235,7 @@ if (maintenance)
     return;
 }
 
-if (configuration.GetValue("Database:MigrateOnStart", false))
+if (migrateOnly || configuration.GetValue("Database:MigrateOnStart", false))
 {
     var owner = configuration.GetConnectionString("SikkerheitOwner")
         ?? throw new InvalidOperationException("ConnectionStrings:SikkerheitOwner is required to migrate");
@@ -152,7 +244,24 @@ if (configuration.GetValue("Database:MigrateOnStart", false))
     await app.Services.GetRequiredService<SchemaMigrator>()
         .MigrateAsync(ownerSource, configuration["Database:AppRole"] ?? "sikkerheit_app", principals, CancellationToken.None);
 }
+if (migrateOnly)
+{
+    await app.DisposeAsync();
+    return;
+}
+if (VpsHosting.Enabled(configuration))
+{
+    try { await VpsReadiness.CheckAsync(app.Services, CancellationToken.None); }
+    catch (Exception error) when (error is not OperationCanceledException)
+    {
+        Console.Error.WriteLine("VPS dependency checks failed: " + error.GetType().Name);
+        Environment.ExitCode = 1;
+        await app.DisposeAsync();
+        return;
+    }
+}
 
+if (VpsHosting.Enabled(configuration)) app.UseForwardedHeaders();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<ProblemMiddleware>();
 app.UseMiddleware<HostRoutingMiddleware>();
@@ -166,6 +275,21 @@ app.UseMiddleware<CsrfMiddleware>();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+if (VpsHosting.Enabled(configuration))
+{
+    app.MapGet("/ready", async (CancellationToken ct) =>
+    {
+        try
+        {
+            await VpsReadiness.CheckAsync(app.Services, ct);
+            return Results.Ok(new { status = "ready" });
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+    });
+}
 AccessEndpoints.Map(app, developmentLogin);
 if (entra.Configured)
 {
@@ -176,13 +300,21 @@ else if (environment.IsProduction())
     throw new InvalidOperationException("Auth:Entra (TenantId, ClientId, RedirectUri) is required in Production");
 }
 OrganizationEndpoints.Map(app);
+AnalysisEndpoints.Map(app);
 PolicyTemplateEndpoints.Map(app);
 PolicyTemplateApplications.Map(app);
 ConnectionEndpoints.Map(app);
 AgentEndpoints.Map(app);
+BackupUploads.Map(app);
+DirectoryUploads.Map(app);
+Revisions.Map(app);
 ReleaseCatalog.Map(app);
+PatchQualificationEndpoints.Map(app);
+Sikkerheit.Host.ExternalChecks.ExternalEndpoints.Map(app);
 Sikkerheit.Host.Assessment.FindingEndpoints.Map(app);
 ReportEndpoints.Map(app);
+ReportTemplates.Map(app);
+PortfolioEndpoints.Map(app);
 Sikkerheit.Host.Exports.OrganizationExports.Map(app);
 app.MapFallback("/api/{**path}", (HttpContext http) => Problems.Result(http, ProblemCodes.NotFound));
 app.MapFallback("/auth/{**path}", (HttpContext http) => Problems.Result(http, ProblemCodes.NotFound));
@@ -208,6 +340,11 @@ static ISecurityLog SecurityLog(IConfiguration configuration, IHostEnvironment e
 // Keys protecting the staff token caches: a private Blob with keys wrapped by Key Vault in Azure (06).
 static void ConfigureDataProtection(IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
 {
+    if (VpsHosting.Enabled(configuration))
+    {
+        VpsHosting.ConfigureDataProtection(services, configuration);
+        return;
+    }
     var dataProtection = services.AddDataProtection().SetApplicationName("Sikkerheit");
     var blob = configuration["DataProtection:BlobUri"];
     var key = configuration["DataProtection:KeyVaultKeyId"];
@@ -225,12 +362,13 @@ static void ConfigureDataProtection(IServiceCollection services, IConfiguration 
 // Reports and exports: private Blob containers by managed identity in Azure, a local directory in development.
 static IFileStore FileStore(IConfiguration configuration, IHostEnvironment environment)
 {
+    if (VpsHosting.Enabled(configuration)) return new LocalFileStore(configuration["Storage:LocalDirectory"]!);
     var account = configuration["Storage:BlobServiceUri"];
     if (!string.IsNullOrEmpty(account))
     {
         return new BlobFileStore(new Uri(account), new DefaultAzureCredential());
     }
-    if (environment.IsProduction())
+    if (environment.IsProduction() && !VpsHosting.Enabled(configuration))
     {
         throw new InvalidOperationException("Storage:BlobServiceUri is required in Production");
     }

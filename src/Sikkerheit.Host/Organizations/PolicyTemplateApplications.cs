@@ -46,7 +46,7 @@ public static class PolicyTemplateApplications
                 var current = (await Policies.CurrentAsync(scope, ct))!;
                 using var document = JsonDocument.Parse(current.Configuration);
                 var before = document.RootElement.Clone();
-                var after = PolicyTemplateContent.Merge(schemas, before, template.Content);
+                var after = PolicyTemplateContent.Merge(schemas, before, template.Content, template.Name);
                 var unchanged = PolicyTemplateContent.Hash(before) == PolicyTemplateContent.Hash(after);
                 var token = unchanged ? null : tokens.Create(TokenOperation, org, Filter(templateId, template.Revision, actor),
                     [current.Version.ToString(CultureInfo.InvariantCulture), PolicyTemplateContent.Hash(after),
@@ -63,7 +63,7 @@ public static class PolicyTemplateApplications
     }
 
     private static async Task<IResult> Apply(Guid organizationId, HttpContext http, RequestBodies bodies, DbScopes scopes,
-        ContractSchemas schemas, Cursors tokens, TimeProvider clock, CancellationToken ct)
+        ContractSchemas schemas, Cursors tokens, TimeProvider clock, StandardPolicy standard, CancellationToken ct)
     {
         var body = (await bodies.ReadAsync<PolicyTemplateApplyRequest>(http, "PolicyTemplateApplyRequest")).Value;
         var actor = Actor.From(http.User);
@@ -86,11 +86,11 @@ public static class PolicyTemplateApplications
         var current = (await Policies.CurrentAsync(scope, ct))!;
         PolicyTemplateStore.RequireVersion($"\"{viewedVersion}\"", current.Version);
         using var document = JsonDocument.Parse(current.Configuration);
-        var after = PolicyTemplateContent.Merge(schemas, document.RootElement, template.Content);
+        var after = PolicyTemplateContent.Merge(schemas, document.RootElement, template.Content, template.Name);
         if (PolicyTemplateContent.Hash(after) != position[1]) throw new ApiProblemException(ProblemCodes.RevisionMismatch);
         var now = clock.GetUtcNow();
         var revision = await PolicyWriting.CreateAsync(scope, organization, http.Request.Headers.IfMatch.ToString(),
-            after, actor, http.TraceIdentifier, now, ct);
+            after, actor, http.TraceIdentifier, now, ct, standard);
         var result = new PolicyTemplateApplication(body.TemplateId, body.TemplateRevision, revision.Version, now, false);
         await scope.Db.SaveChangesAsync(ct);
         await PolicyTemplateReceipts.InsertAsync(scope, tokenHash, actor.EntraUserId, result, ct);

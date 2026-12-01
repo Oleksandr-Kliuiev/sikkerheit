@@ -1,6 +1,10 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { ApiError } from '../api/client';
 import { useI18n } from '../i18n/i18n';
+import { prefersReducedMotion } from '../lib/motion';
+import { PanelBoundary } from './ErrorBoundary';
+import { Icon, severityIcon } from './Icon';
+import { ToastOutlet } from './Toasts';
 
 type Tone = 'neutral' | 'good' | 'warn' | 'bad' | 'info';
 
@@ -9,7 +13,7 @@ export function Button({
   busy = false,
   children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'link'; busy?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'link'; busy?: boolean; ref?: Ref<HTMLButtonElement> }) {
   return (
     <button type="button" {...props} className={`button button-${variant} ${props.className ?? ''}`} disabled={props.disabled || busy}
       aria-busy={busy || undefined}>
@@ -20,6 +24,21 @@ export function Button({
 
 export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
   return <span className={`badge badge-${tone}`}>{children}</span>;
+}
+
+/** Severity is never colour alone: an octagon for critical, a triangle for warning, and the word. */
+export function SeverityBadge({ severity, resolved = false }: { severity: string; resolved?: boolean }) {
+  const { t } = useI18n();
+  if (resolved) {
+    // «Lukket», not «Løst»: a policy change or a retired PC closes a finding too; only a fresh pass is verified.
+    return <span className="badge badge-info badge-icon"><Icon name="check" />{t('technical.resolved')}</span>;
+  }
+  return (
+    <span className={`badge badge-${severityTone(severity)} badge-icon`}>
+      <Icon name={severityIcon(severity)} />
+      {t(`severity.${severity}`)}
+    </span>
+  );
 }
 
 export function Section({ title, actions, children, id }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; id?: string }) {
@@ -89,11 +108,17 @@ export function Notice({ tone = 'info', children }: { tone?: Tone; children: Rea
 
 export function Field({ label, help, children }: { label: ReactNode; help?: ReactNode; children: (id: string) => ReactNode }) {
   const id = useId();
+  const helpId = useId();
+  const control = children(id);
+  // The help belongs to the control for assistive technology too; a control's own error stays first.
+  const described = help && isValidElement<{ 'aria-describedby'?: string }>(control) && typeof control.type === 'string'
+    ? cloneElement(control, { 'aria-describedby': [control.props['aria-describedby'], helpId].filter(Boolean).join(' ') })
+    : control;
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      {children(id)}
-      {help && <p className="help">{help}</p>}
+      {described}
+      {help && <p id={helpId} className="help">{help}</p>}
     </div>
   );
 }
@@ -111,18 +136,62 @@ export function Facts({ items }: { items: [ReactNode, ReactNode][] }) {
   );
 }
 
-/** A modal dialog on the native <dialog> element: focus trap, Escape and backdrop come from the browser. */
-export function Dialog({ open, title, onClose, children, footer, wide = false }: {
+/**
+ * A modal dialog on the native <dialog> element: focus trap, Escape, backdrop and focus return come from the browser.
+ * The drawer variant slides in from the right (a sheet from below on phones) and plays its exit on the content it
+ * still holds before onClose runs; with reduced motion it closes at once.
+ */
+export function Dialog({ open, title, onClose, children, footer, wide = false, variant = 'modal', header }: {
   open: boolean;
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  variant?: 'modal' | 'drawer';
+  /** Content above the title in the header (badges of a finding). */
+  header?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const footerRef = useRef<HTMLElement>(null);
   const { t } = useI18n();
   const titleId = useId();
+  const [closing, setClosing] = useState(false);
+  const requestClose = useCallback(() => {
+    if (variant !== 'drawer' || prefersReducedMotion()) {
+      onClose();
+      return;
+    }
+    setClosing(true);
+    window.setTimeout(() => {
+      setClosing(false);
+      onClose();
+    }, 170);
+  }, [onClose, variant]);
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    // Runs before showModal moves focus. A dialog that unmounts while open skips the browser's focus return,
+    // so focus goes back to the opener here.
+    const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    return () => {
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [open]);
+  const hasFooter = Boolean(footer);
+  useEffect(() => {
+    // Notices in the dialog sit just above its actions; the bar grows with an error or a hint.
+    const dialog = ref.current;
+    const bar = footerRef.current;
+    if (!dialog || !bar || typeof ResizeObserver === 'undefined') {
+      dialog?.style.removeProperty('--footer-height');
+      return;
+    }
+    const observer = new ResizeObserver(() => dialog.style.setProperty('--footer-height', `${bar.offsetHeight}px`));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [open, hasFooter]);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) {
@@ -134,22 +203,30 @@ export function Dialog({ open, title, onClose, children, footer, wide = false }:
       dialog.close?.();
     }
   }, [open]);
+  const className = ['dialog', wide ? 'dialog-wide' : '', variant === 'drawer' ? 'dialog-drawer' : '', closing ? 'dialog-closing' : '']
+    .filter(Boolean).join(' ');
   return (
-    <dialog ref={ref} className={`dialog ${wide ? 'dialog-wide' : ''}`} aria-labelledby={titleId} onClose={onClose}
+    <dialog ref={ref} className={className} aria-labelledby={open ? titleId : undefined} onClose={onClose}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        requestClose();
       }}>
       {open && (
         <>
           <header className="dialog-header">
-            <h2 id={titleId}>{title}</h2>
-            <Button variant="link" onClick={onClose} aria-label={t('common.close')}>
-              ✕
-            </Button>
+            <div className="dialog-heading">
+              {header}
+              <h2 id={titleId}>{title}</h2>
+            </div>
+            <button type="button" className="icon-button dialog-close" onClick={requestClose} aria-label={t('common.close')}>
+              <Icon name="close" />
+            </button>
           </header>
-          <div className="dialog-body">{children}</div>
-          {footer && <footer className="dialog-footer">{footer}</footer>}
+          <PanelBoundary>
+            <div className="dialog-body">{children}</div>
+            {footer && <footer ref={footerRef} className="dialog-footer">{footer}</footer>}
+          </PanelBoundary>
+          <ToastOutlet />
         </>
       )}
     </dialog>

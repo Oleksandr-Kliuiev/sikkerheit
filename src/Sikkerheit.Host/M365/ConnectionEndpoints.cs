@@ -39,10 +39,13 @@ public sealed record CollectionRunCreateBody(Guid IdempotencyKey);
 
 public sealed record CollectionRunDto(
     Guid Id, string Trigger, string State, DateTimeOffset QueuedAt, DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt,
-    string? FailureCode, IReadOnlyList<CapabilityDto> Capabilities)
+    string? FailureCode, IReadOnlyList<CapabilityDto> Capabilities, CollectionRunProgressDto? Progress)
 {
     public static CollectionRunDto From(CollectionRun r) => new(r.Id, r.Trigger, r.State, r.QueuedAt, r.StartedAt,
-        r.CompletedAt, r.FailureCode, JsonSerializer.Deserialize<List<CapabilityDto>>(r.Capabilities, ApiJson.Options) ?? []);
+        r.CompletedAt, r.FailureCode, JsonSerializer.Deserialize<List<CapabilityDto>>(r.Capabilities, ApiJson.Options) ?? [],
+        r.State == "running" && r.Progress is not null
+            ? JsonSerializer.Deserialize<CollectionRunProgressDto>(r.Progress, ApiJson.Options)
+            : null);
 }
 
 /// <summary>Microsoft 365 connection and collection runs (FR-04, FR-05; 05 «Подключение M365 и сбор»).</summary>
@@ -117,7 +120,7 @@ public static class ConnectionEndpoints
     }
 
     private static async Task<IResult> Verify(Guid organizationId, HttpContext http, DbScopes scopes, GraphClient graph,
-        TimeProvider clock, CancellationToken ct)
+        TimeProvider clock, Organizations.StandardPolicy standard, CancellationToken ct)
     {
         var actor = Actor.From(http.User);
         var now = clock.GetUtcNow();
@@ -190,6 +193,8 @@ public static class ConnectionEndpoints
         {
             AuditLog.Staff(scope, actor, "m365.connect", "tenant_connection", organizationId.ToString(), http.TraceIdentifier);
             await QueueRunAsync(scope, "manual", now, ct);
+            // The standard policy expects this tenant in WIN-010 (INV-352): recalculation brings the policy to it.
+            if (standard.Enabled) await Jobs.JobQueue.EnqueueAsync(scope, "recalculate_policy", organizationId, "tenant:" + tenant, null, now, ct);
         }
         try
         {

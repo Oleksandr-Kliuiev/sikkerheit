@@ -8,7 +8,12 @@ namespace Sikkerheit.Host.Assessment;
 public sealed record LifecycleRow(string Product, string Family, string DisplayVersion, int Build, DateTimeOffset ServicingEndsAt);
 
 /// <summary>A verified release of the catalog as the SYS-003 rule reads it.</summary>
-public sealed record CatalogRelease(int BranchBuild, int Ubr, string Kb, string Kind, string? SecurityMonth, bool AutoOffered);
+public sealed record CatalogRelease(int BranchBuild, int Ubr, string Kb, string Kind, string? SecurityMonth, bool AutoOffered,
+    DateTimeOffset? ReleaseAt = null);
+
+/// <summary>Trusted coverage and ESU evidence scoped to the device being evaluated.</summary>
+public sealed record PatchQualification(Guid DeviceId, IReadOnlyCollection<PatchCoverageMonth> Months,
+    IReadOnlyCollection<PatchEsuEvidence> Esu);
 
 /// <summary>The verified part of the release catalog and how far the months have been verified (03 «Правило SYS-003»).</summary>
 public sealed record ReleaseCatalogView(IReadOnlyList<CatalogRelease> Releases, string? VerifiedThroughMonth);
@@ -92,8 +97,8 @@ public static class ServerRules
             ["product"] = product, ["family"] = fam, ["displayVersion"] = version, ["build"] = build, ["architecture"] = architecture,
             ["servicingEndsAt"] = ends is null ? null : Platform.UtcTimeConverter.Format(ends.Value),
         };
-        // Outside the agent matrix (a server edition, ARM64): Microsoft may support it, so the answer is unknown, not fail.
-        if (family is null || architecture != "x64")
+        // Windows 11 runs natively on x64 and ARM64; Windows 10 remains x64 only.
+        if (family is null || !(architecture == "x64" || architecture == "arm64" && build >= 22000))
         {
             return new ServerOutcome(RuleOutcome.Unknown("os_version_unknown", "sys-002.unknown.matrix"), Evidence(family, null));
         }
@@ -180,6 +185,9 @@ public static class ServerRules
             ? exact.SecurityMonth
             : branch.Where(r => r.Kind != "hotpatch" && r.Ubr <= ubr && r.SecurityMonth is not null)
                 .Select(r => r.SecurityMonth).Max(StringComparer.Ordinal);
+        // The catalog is Microsoft's own release data, imported and put into effect by the service every month (owner decision
+        // 2026-12-01): no attestation per branch and month. A Windows 10 PC without ESU gets no monthly update and so falls behind
+        // by itself; ESU needs no separate evidence.
         var months = branch.Where(r => r.Kind == "security_monthly" && r.SecurityMonth is not null
                                        && string.CompareOrdinal(r.SecurityMonth, expected) <= 0).ToList();
         var behind = months.Select(r => r.SecurityMonth!).Distinct(StringComparer.Ordinal)

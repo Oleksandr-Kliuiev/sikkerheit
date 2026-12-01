@@ -10,7 +10,7 @@ param alertEmail string
 param portalClientId string = ''
 @description('Client id of «Sikkerheit Graph Reader» from setup.sh; empty on the first pass.')
 param graphClientId string = ''
-@description('NFR-09: up to 200 USD a month for production and 50 USD for test.')
+@description('Budget alert amount in the subscription billing currency; no USD conversion or spending cap. NFR-09 targets: 200 USD prod / 50 USD test; setup.sh requires an approved local-currency amount for new non-USD environments.')
 param monthlyBudget int = environmentName == 'prod' ? 200 : 50
 param budgetStartDate string = '${utcNow('yyyy-MM')}-01'
 @description('True once setup.sh has locked the security-log immutability policy: a locked policy accepts no PUT, only extend.')

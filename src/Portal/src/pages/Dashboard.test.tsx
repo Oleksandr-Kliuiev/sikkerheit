@@ -1,0 +1,106 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { CurrentStaff } from '../api/types';
+import { I18nProvider } from '../i18n/i18n';
+import { AuthProvider } from '../lib/auth';
+import { DashboardPage } from './Dashboard';
+import { unreadable } from '../lib/readable-text';
+
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+const organization = (id: string, name: string, patch: object) => ({
+  organization: { id, name, timezone: 'Europe/Oslo', reportLanguage: 'nb', status: 'active', deletionDueAt: null, createdAt: hoursAgo(900) },
+  m365Status: 'active', lastCollectedAt: hoursAgo(5), openCritical: 0, openWarning: 0, activeDevices: 12, coverageAt: 1,
+  freshDevices: 12, lastDeviceDataAt: hoursAgo(4), devicePlatforms: ['windows'], ...patch,
+});
+const week = (n: number, opened: number, verified: number, closedOther = 0, complete = true) =>
+  ({ week: `2026-W${String(n).padStart(2, '0')}`, complete, opened, verified, openedOther: 0, closedOther });
+const weeks = [week(36, 4, 2), week(37, 6, 3), week(38, 2, 5), week(39, 7, 1), week(40, 3, 3), week(41, 5, 6), week(42, 1, 4),
+  week(43, 2, 3, 2, false)];
+const critical = {
+  id: 'f-1', organizationId: 'org-a', checkId: 'M365-002', title: 'Two admins without MFA', severity: 'critical',
+  technicalState: 'open', workflowState: 'new', freshness: 'fresh', openedAt: hoursAgo(6), dueAt: null, assigneeId: null,
+  subject: { type: 'user', key: 'u', displayName: 'Anders', deviceId: null },
+};
+
+beforeEach(() => {
+  document.documentElement.dataset.motion = 'reduced';
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.startsWith('/api/v1/organizations?')) {
+      return Response.json({ items: [
+        organization('org-a', 'Fjord AS', { openCritical: 1, openWarning: 2 }),
+        organization('org-b', 'Breheim Bygg', { m365Status: 'disconnected', lastCollectedAt: hoursAgo(80) }),
+        organization('org-c', 'Lysvik Regnskap', {}),
+        // PCs only: Microsoft 365 is not part of the agreement, one of three PCs is silent.
+        organization('org-d', 'Fjell Legekontor', { m365Status: 'not_connected', lastCollectedAt: null, activeDevices: 3, freshDevices: 2 }),
+      ], nextCursor: null });
+    }
+    if (url.includes('severity=critical')) return Response.json({ items: [critical], nextCursor: null });
+    if (url.startsWith('/api/v1/findings/weekly-summary')) return Response.json({ generatedAt: hoursAgo(0), weeks });
+    return Response.json({ items: [], nextCursor: null });
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); delete document.documentElement.dataset.motion; });
+
+function view(role: 'Technician' | 'Reader') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<I18nProvider initial="en"><QueryClientProvider client={client}><MemoryRouter>
+    <AuthProvider staff={{ entraUserId: 'worker', displayName: 'Kari Nordmann', roles: [role], csrfToken: 'synthetic' } as CurrentStaff}>
+      <DashboardPage />
+    </AuthProvider>
+  </MemoryRouter></QueryClientProvider></I18nProvider>);
+}
+
+it('puts the work that needs a person first and never calls missing data «in order»', async () => {
+  view('Technician');
+  expect(await screen.findByRole('link', { name: /^Critical issues: 1\. New in the last day: 1/ })).toBeTruthy();
+  expect(screen.getByRole('link', { name: /^Warnings: 2/ })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: /^Verified fixed: 3\. This week, confirmed by a new collection · other closures: 2/ })).toBeTruthy();
+  // A count of what is counted, not a share: two of the four monitored customers have fresh data.
+  expect(screen.getByRole('link', { name: 'Customers with fresh data: 2 of 4. All their data sources have fresh data' })).toBeTruthy();
+  const intro = screen.getByRole('region', { name: 'About this page' });
+  expect(within(intro).getByText('The overview shows today’s work across all customers.')).toBeTruthy();
+  expect(within(intro).getByRole('button', { name: 'verified fixed' }).getAttribute('popovertarget')).toBeTruthy();
+  const attention = screen.getByRole('region', { name: 'Needs attention' });
+  expect(within(attention).getByText('Two admins without MFA')).toBeTruthy();
+  expect(within(attention).getByText('Microsoft 365 access is broken')).toBeTruthy();
+  expect(within(attention).getByText('1 of 3 PCs without fresh data')).toBeTruthy();
+  expect(screen.getByText(/2 of 4 monitored customers lack fresh data/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Fjell Legekontor: No fresh data' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Fjord AS: Critical' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Breheim Bygg: No fresh data' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Lysvik Regnskap: No open issues' })).toBeTruthy();
+  // The legend names the colours of the squares; a state no square has would only contradict the line about fresh data.
+  expect(document.querySelector('.legend')?.textContent).toBe('Critical 1No fresh data 2No open issues 1');
+  // No dictionary keys, ids, contract codes or empty values in what the reader sees.
+  expect(unreadable(document.body.textContent ?? '')).toEqual([]);
+});
+
+it('shows the verified fixes of the week and no personal queue or deadlines: the work is followed in Atera', async () => {
+  view('Technician');
+  expect(await screen.findByRole('link', { name: /^Verified fixed: 3/ })).toBeTruthy();
+  await within(screen.getByRole('region', { name: 'Needs attention' })).findByText('Two admins without MFA');
+  expect(screen.queryByRole('link', { name: /^My / })).toBeNull();
+  expect(within(screen.getByRole('region', { name: 'Needs attention' })).queryByText(/overdue|past due|deadline/i)).toBeNull();
+  const asked = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+  expect(asked.some((url) => url.includes('assignedTo') || url.includes('overdue'))).toBe(false);
+});
+
+it('draws opened and verified fixed per week and shows the same numbers as a table', async () => {
+  const user = userEvent.setup();
+  view('Technician');
+  const chart = await screen.findByRole('group', { name: /^Opened and verified fixed per week, last 8 weeks\. Week 43: 2 opened, 3 verified fixed/ });
+  expect(within(screen.getByRole('region', { name: 'Opened and verified fixed' })).getByText('Opened')).toBeTruthy();
+  expect(screen.getByText(/week 43 so far/)).toBeTruthy();
+  chart.focus();
+  await user.keyboard('{ArrowLeft}');
+  expect(screen.getByText('Week 42: 1 opened, 4 verified fixed')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Show table' }));
+  const table = screen.getByRole('table', { name: 'Opened and verified fixed' });
+  const rows = within(table).getAllByRole('row').map((row) => row.textContent);
+  expect(rows[1]).toBe('Week 36420');
+  expect(rows.at(-1)).toBe('Week 43 · in progress232');
+  expect(screen.getByRole('button', { name: 'Show chart' }).getAttribute('aria-pressed')).toBe('true');
+});

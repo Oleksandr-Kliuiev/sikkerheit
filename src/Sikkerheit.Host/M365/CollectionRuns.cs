@@ -12,17 +12,17 @@ public sealed record ProjectionRun(Guid Id, DateTimeOffset? CompletedAt, int? Po
 public sealed record CollectionRunCount(string State, string? FailureCode, int Count);
 
 /// <summary>Failed runs of an organization with one failure code.</summary>
-public sealed record FailedRunCount(Guid OrganizationId, string? FailureCode, int Count);
 
 /// <summary>Reads of collection runs for other modules; the collection_run table belongs to this module.</summary>
 public static class CollectionRuns
 {
     /// <summary>The completed and partial runs of the scope's organization.</summary>
-    public static async Task<IReadOnlyList<ProjectionRun>> ProjectionRunsAsync(DbScope scope, CancellationToken ct)
+    public static async Task<IReadOnlyList<ProjectionRun>> ProjectionRunsAsync(DbScope scope, CancellationToken ct, int take = int.MaxValue)
     {
         var org = scope.OrganizationId!.Value;
         return await scope.Db.CollectionRuns.AsNoTracking()
             .Where(r => r.OrganizationId == org && (r.State == "completed" || r.State == "partial"))
+            .OrderByDescending(r => r.CompletedAt).Take(take)
             .Select(r => new ProjectionRun(r.Id, r.CompletedAt, r.PolicyVersion)).ToListAsync(ct);
     }
 
@@ -86,25 +86,5 @@ public static class CollectionRuns
         command.Parameters.AddWithValue("evidence_cut", cuts.Evidence);
         command.Parameters.AddWithValue("observed", observed.ToArray());
         return await command.ExecuteNonQueryAsync(ct);
-    }
-
-    /// <summary>Runs that failed in [since, until) by organization and failure code; only for the read-all scope.</summary>
-    public static async Task<IReadOnlyList<FailedRunCount>> FailedAsync(DbScope all, DateTimeOffset since, DateTimeOffset until,
-        CancellationToken ct)
-    {
-        await using var command = new NpgsqlCommand("""
-            select organization_id, failure_code, count(*)::int from collection_run
-            where completed_at >= @since and completed_at < @until and state = 'failed'
-            group by organization_id, failure_code order by failure_code
-            """, all.Connection, all.Transaction);
-        command.Parameters.AddWithValue("since", since);
-        command.Parameters.AddWithValue("until", until);
-        var counts = new List<FailedRunCount>();
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-        {
-            counts.Add(new FailedRunCount(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetInt32(2)));
-        }
-        return counts;
     }
 }

@@ -26,6 +26,7 @@ public sealed record ApiResult(
 /// <summary>HTTPS client of the agent API (05, "API агента"). The base address is the hostname of the agent only.</summary>
 public sealed class AgentApiClient(HttpClient http, ContractSchemas schemas)
 {
+    public bool? LastRequestSucceeded { get; private set; }
     private static readonly Dictionary<string, string> NoHeaders = [];
     private static readonly MediaTypeHeaderValue Json = new("application/json");
 
@@ -43,6 +44,13 @@ public sealed class AgentApiClient(HttpClient http, ContractSchemas schemas)
     public Task<ApiResult> EnrollAsync(byte[] body, string enrollmentKey, CancellationToken ct) =>
         SendAsync(AgentOperation.Enroll, "/api/v1/agent/enrollments", body,
             new Dictionary<string, string> { ["Authorization"] = "Enrollment " + enrollmentKey }, ct);
+
+    public Task<ApiResult> RequestPendingRegistrationAsync(byte[] body, CancellationToken ct) =>
+        SendAsync(AgentOperation.Enroll, "/api/v1/agent/pending-registrations", body, NoHeaders, ct);
+
+    public Task<ApiResult> ClaimPendingRegistrationAsync(Guid requestId, string signature, CancellationToken ct) =>
+        SendAsync(AgentOperation.Enroll, $"/api/v1/agent/pending-registrations/{requestId:D}/claim",
+            Bytes(new JsonObject { ["signature"] = signature }), NoHeaders, ct);
 
     public Task<ApiResult> CreateSessionAsync(string deviceId, string nonce, string signature, CancellationToken ct) =>
         SendAsync(AgentOperation.CreateSession, "/api/v1/agent/sessions",
@@ -91,6 +99,7 @@ public sealed class AgentApiClient(HttpClient http, ContractSchemas schemas)
                 // An answer that is not JSON has no Problem.
             }
             var status = (int)response.StatusCode;
+            LastRequestSucceeded = status is >= 200 and < 300;
             if (status is >= 200 and < 300)
             {
                 return new ApiResult(operation, status, json, null, null, null, null);
@@ -100,6 +109,7 @@ public sealed class AgentApiClient(HttpClient http, ContractSchemas schemas)
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or IOException
             && !ct.IsCancellationRequested)
         {
+            LastRequestSucceeded = false;
             return new ApiResult(operation, 0, null, null, null, null, exception);
         }
     }

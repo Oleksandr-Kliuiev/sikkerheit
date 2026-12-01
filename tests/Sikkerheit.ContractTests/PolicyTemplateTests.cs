@@ -32,14 +32,14 @@ public sealed class PolicyTemplateTests(PostgresFixture postgres)
         Assert.Equal("\"1\"", created.ETag);
         Assert.Equal(host.Admin.EntraUserId, created.Body.GetProperty("createdBy").GetGuid());
         Assert.Equal(id, (await reader.GetAsync(path, "PolicyTemplate")).Body.GetProperty("id").GetGuid());
-        Assert.Single((await technician.GetAsync("/api/v1/policy-templates", "PolicyTemplatePage")).Body.GetProperty("items").EnumerateArray());
+        Assert.Single(Created(await technician.GetAsync("/api/v1/policy-templates", "PolicyTemplatePage")));
         body["archived"] = true;
         Assert.Equal(ProblemCodes.IfMatchRequired, (await host.Admin.PostAsync(path + "/revisions", body)).Code);
         var archived = await host.Admin.PostAsync(path + "/revisions", body, "PolicyTemplate", "\"1\"");
         Assert.Equal("\"2\"", archived.ETag);
         Assert.Equal(ProblemCodes.RevisionMismatch, (await host.Admin.PostAsync(path + "/revisions", body, ifMatch: "\"1\"")).Code);
-        Assert.Empty((await reader.GetAsync("/api/v1/policy-templates", "PolicyTemplatePage")).Body.GetProperty("items").EnumerateArray());
-        Assert.Single((await reader.GetAsync("/api/v1/policy-templates?includeArchived=true", "PolicyTemplatePage")).Body.GetProperty("items").EnumerateArray());
+        Assert.Empty(Created(await reader.GetAsync("/api/v1/policy-templates", "PolicyTemplatePage")));
+        Assert.Single(Created(await reader.GetAsync("/api/v1/policy-templates?includeArchived=true", "PolicyTemplatePage")));
         var history = await reader.GetAsync(path + "/revisions?limit=1", "PolicyTemplatePage");
         Assert.Equal(2, history.Body.GetProperty("items")[0].GetProperty("revision").GetInt32());
         var cursor = Uri.EscapeDataString(history.Body.GetProperty("nextCursor").GetString()!);
@@ -230,6 +230,7 @@ public sealed class PolicyTemplateTests(PostgresFixture postgres)
     {
         await using var host = await ContractHost.StartAsync(postgres);
         var org = await host.OrganizationAsync();
+        await TestPolicy.WidenFirstPolicyAsync(host.Scopes, org, ContractHost.Ct);
         var body = await TemplateAsync(host, org, "windows");
         body["content"]!["checks"]!["WIN-001"]!["parameters"]!["warnFreePercent"] = 10;
         body["content"]!["checks"]!["WIN-005"]!["parameters"]!["requiredProfiles"] = new JsonArray("public", "private", "domain");
@@ -278,6 +279,49 @@ public sealed class PolicyTemplateTests(PostgresFixture postgres)
     private static async Task<JsonElement> LatestAsync(ContractHost host, Guid org) =>
         (await host.Admin.GetAsync($"/api/v1/organizations/{org}/policy-revisions?limit=1", "PolicyRevisionPage")).Body.GetProperty("items")[0];
 
+    [Fact]
+    [Invariant("INV-187")]
+    public async Task Inv187_a_template_names_itself_as_the_reason_and_kjerne_leaves_exactly_the_core()
+    {
+        await using var host = await ContractHost.StartAsync(postgres);
+        var org = await host.OrganizationAsync();
+        var template = (await host.Admin.PostAsync("/api/v1/policy-templates", await TemplateAsync(host, org, "windows"), "PolicyTemplate")).Body;
+        var preview = (await PreviewAsync(host, template, org)).GetProperty("items")[0];
+        Assert.Equal("ready", preview.GetProperty("status").GetString());
+        var path = $"/api/v1/organizations/{org}/policy-template-applications";
+        Assert.Equal(HttpStatusCode.OK, (await host.Admin.PostAsync(path, ApplyBody(template, preview), "PolicyTemplateApplication", "\"1\"")).Status);
+        var applied = (await LatestAsync(host, org)).GetProperty("configuration").GetProperty("checks");
+        Assert.Equal("Portable MFA", applied.GetProperty("WIN-009").GetProperty("enabledReason").GetString());
+        Assert.False(applied.GetProperty("WIN-002").TryGetProperty("enabledReason", out _));
+        Assert.False(applied.GetProperty("WIN-015").TryGetProperty("enabledReason", out _));
+
+        // The client has tuned a threshold and turned on a server check; Kjerne keeps the first and removes the second.
+        var tuned = await host.PolicyAsync(org);
+        tuned["checks"]!["WIN-004"]!["parameters"]!["warnDays"] = 5;
+        tuned["checks"]!["SYS-007"] = new PolicyRules(new ContractSchemas()).CheckDefaults("SYS-007");
+        Assert.Equal(HttpStatusCode.Created, (await host.PolicyRevisionAsync(org, tuned, 2)).Status);
+        var kjerne = (await host.Admin.GetAsync("/api/v1/policy-templates", "PolicyTemplatePage")).Body.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("content").GetProperty("scope").GetString() == "core");
+        Assert.Equal("Kjerne", kjerne.GetProperty("name").GetString());
+        var core = (await PreviewAsync(host, kjerne, org)).GetProperty("items")[0];
+        Assert.Equal("ready", core.GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await host.Admin.PostAsync(path, ApplyBody(kjerne, core), "PolicyTemplateApplication", "\"3\"")).Status);
+        var final = (await LatestAsync(host, org)).GetProperty("configuration");
+        var checks = final.GetProperty("checks");
+        Assert.Equal(Catalog.CoreActiveIds.Order(StringComparer.Ordinal), final.GetProperty("activeCheckIds").EnumerateArray()
+            .Select(x => x.GetString()!).Order(StringComparer.Ordinal));
+        Assert.All(Catalog.OffByDefaultServerIds, id => Assert.False(checks.TryGetProperty(id, out _), id));
+        Assert.False(checks.GetProperty("WIN-009").TryGetProperty("enabledReason", out _));
+        Assert.Equal(5, checks.GetProperty("WIN-004").GetProperty("parameters").GetProperty("warnDays").GetInt32());
+
+        // Moving over is done once: a client already on the core has nothing to apply.
+        Assert.Equal("unchanged", (await PreviewAsync(host, kjerne, org)).GetProperty("items")[0].GetProperty("status").GetString());
+    }
+
+    /// <summary>The templates staff made; the library also holds the built-in Kjerne.</summary>
+    private static IEnumerable<JsonElement> Created(StaffClient.Answer page) => page.Body.GetProperty("items").EnumerateArray()
+        .Where(item => item.GetProperty("content").GetProperty("scope").GetString() != "core");
+
     private static async Task<JsonObject> TemplateAsync(ContractHost host, Guid org, string scope = "m365")
     {
         var policy = await host.PolicyAsync(org);
@@ -286,7 +330,8 @@ public sealed class PolicyTemplateTests(PostgresFixture postgres)
         var checks = new JsonObject();
         foreach (var property in schema.GetProperty("checks").GetProperty("properties").EnumerateObject())
         {
-            var check = policy["checks"]![property.Name]!;
+            // A server check outside the core is off in a new policy: it has no entry to copy.
+            if (policy["checks"]![property.Name] is not { } check) continue;
             var parameters = new JsonObject();
             foreach (var parameter in property.Value.GetProperty("properties").GetProperty("parameters").GetProperty("properties").EnumerateObject())
                 parameters[parameter.Name] = check["parameters"]![parameter.Name]!.DeepClone();

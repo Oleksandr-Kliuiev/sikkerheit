@@ -8,7 +8,7 @@ public static class KeyProtections
     public const string Software = "software";
 }
 
-/// <summary>The device key P-256. The private key never leaves its provider (04, "Ключ устройства и сессия").</summary>
+/// <summary>The device key P-256. Private material is never transmitted; provider/export protection depends on the platform.</summary>
 public interface IDeviceKey : IDisposable
 {
     /// <summary><c>tpm</c> or <c>software</c>: a claim of the agent without attestation.</summary>
@@ -25,7 +25,7 @@ public interface IDeviceKeyStore
 {
     IDeviceKey? Open();
 
-    /// <summary>Creates a new key; an existing one is replaced.</summary>
+    /// <summary>Creates a new key. Callers open an existing key first; file providers refuse accidental replacement.</summary>
     IDeviceKey Create();
 
     void Delete();
@@ -34,6 +34,8 @@ public interface IDeviceKeyStore
 /// <summary>Protection of the stored registration key: DPAPI LocalMachine on Windows.</summary>
 public interface ISecretProtector
 {
+    /// <summary>Remove provider-held encryption material when a device is revoked. DPAPI has no per-agent secret.</summary>
+    void DeleteSecrets() { }
     byte[] Protect(byte[] secret);
 
     byte[] Unprotect(byte[] protectedSecret);

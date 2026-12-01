@@ -10,12 +10,16 @@ internal static class Wmi
     private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(20);
 
     /// <summary>Runs a query and maps every row; an absent namespace or class gives an empty list.</summary>
-    public static List<T> Select<T>(string scope, string query, Func<ManagementObject, T> map)
+    public static List<T> Select<T>(string scope, string query, Func<ManagementObject, T> map,
+        bool requireProvider = false, bool packetPrivacy = false)
     {
         try
         {
             using var searcher = new ManagementObjectSearcher(
-                new ManagementScope(scope), new ObjectQuery(query), new System.Management.EnumerationOptions { Timeout = QueryTimeout });
+                new ManagementScope(scope, new ConnectionOptions
+                {
+                    Authentication = packetPrivacy ? AuthenticationLevel.PacketPrivacy : AuthenticationLevel.Default,
+                }), new ObjectQuery(query), new System.Management.EnumerationOptions { Timeout = QueryTimeout });
             var rows = new List<T>();
             foreach (ManagementObject row in searcher.Get())
             {
@@ -28,6 +32,8 @@ internal static class Wmi
         }
         catch (ManagementException exception) when (IsAbsent(exception))
         {
+            if (requireProvider)
+                throw new CollectorException(ReasonCodes.Unsupported, "WMI provider is absent: " + scope, exception);
             return [];
         }
         catch (ManagementException exception) when (exception.ErrorCode == ManagementStatus.AccessDenied)

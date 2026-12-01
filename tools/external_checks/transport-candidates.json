@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "sikkerheit-transport-tool-candidates-v1",
+  "status": "qualification_only",
+  "managedExecutionApproved": false,
+  "tools": {
+    "ssh-audit": {
+      "version": "3.9.0",
+      "license": "MIT",
+      "source": "https://github.com/jtesta/ssh-audit/releases/tag/v3.9.0",
+      "artifactUrl": "https://files.pythonhosted.org/packages/24/79/ce022332cf59f0eb2e1b8ff6cdab3f80502449fdf3c053f05191a5a87326/ssh_audit-3.9.0-py3-none-any.whl",
+      "artifactSha256": "3dad48d4678e0de31f6332cc7674f9d7dd1805f86babf3796f41c2fd879cb812",
+      "filename": "ssh_audit-3.9.0-py3-none-any.whl",
+      "requiresPython": "<4,>=3.10",
+      "runtimePythonDependencies": [],
+      "licenseNotice": "notices/ssh-audit-3.9.0-MIT.txt",
+      "licenseNoticeSha256": "cf918955bf809645bb581e264f709d498a84cb55a0100806593cd27dc0d23e66",
+      "fixedOptions": [
+        "--json",
+        "--no-colors",
+        "--skip-rate-test",
+        "--timeout",
+        "3"
+      ],
+      "forbiddenModes": [
+        "dheat",
+        "connection_rate_test",
+        "client_audit",
+        "target_list",
+        "policy_generation",
+        "arbitrary_argv"
+      ],
+      "rawOutputLimitBytes": 1048576,
+      "productionNetworkRunnerQualified": false,
+      "qualification": {
+        "nativeLoopbackCases": 4,
+        "offlineAdapterTests": 11,
+        "actualMinimizedResultsValidatedAgainstOpenApi": 2,
+        "stressAndRateMethodsGuarded": true,
+        "privateFixtureKeysRemoved": true,
+        "managedIntegrationQualified": false,
+        "rootlessNetworkNoneTunnelCases": 7,
+        "nativeTcpUnixCases": 14,
+        "macTcpUnixCases": 14,
+        "hostAddressPolicyOracleCases": 23133,
+        "networkBoundaryQualifiedInLab": true,
+        "transportImageId": "sha256:f730ef9af80a03d48ffdc3a97da034e9135ec3a6da3bd103b1efe04fb415cde8",
+        "productionSeparateHostRunnerCapabilityQualified": false
+      }
+    },
+    "testssl": {
+      "version": "3.2.4",
+      "license": "GPL-2.0-only",
+      "source": "https://github.com/testssl/testssl.sh/releases/tag/v3.2.4",
+      "artifactUrl": "https://codeload.github.com/testssl/testssl.sh/tar.gz/refs/tags/v3.2.4",
+      "artifactSha256": "98528f8a0ac07f1e226efaa8ead438247df8efcb8fee4e056a937ab82a305490",
+      "tagObject": "ae939a9faa19e2e603673eb954ca0b2900b0798a",
+      "commit": "97763a411c525720a5f9bd9d2cded416b10f210a",
+      "entryPointSha256": "9a42b203edaf8cfdd19cdca7c3cf16c78668bdc88cd656cf2cae0ec6e43129e4",
+      "licenseNotice": "notices/testssl-3.2.4-GPL-2.0.txt",
+      "licenseNoticeSha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+      "bundledOpenSslAndClientSimulationQualified": false,
+      "productionNetworkRunnerQualified": false,
+      "runtimeVariant": "3.2.4+sikkerheit.1",
+      "runtimeScriptSha256": "96033ee5ad7e0fa3fdb65962b67dd222c1f8c5dfb58ef92f7d5afc22c58c6f7b",
+      "qualification": {
+        "distinctNativeTlsCases": 8,
+        "nativeExecutions": 9,
+        "macTlsTests": 19,
+        "nativeTlsTests": 19,
+        "macBaselineTests": 3,
+        "nativeBaselineTests": 3,
+        "exactCertificateSecondsFingerprintBound": true,
+        "independentOpenSslProtocolAndCertificateComparison": true,
+        "imageId": "sha256:da2296142761d843b7f4e90414466e4cc8153ea66e0df7811c127f91a275f197",
+        "unsupportedEngineFeatures": [
+          "gost_engine"
+        ],
+        "productionManagedIntegrationQualified": false
+      }
+    }
+  },
+  "remainingGates": [
+    "production separate Host/runner capability handoff and authenticated persistent authority",
+    "transport controller crash corpus after production handoff and during active scanner subprocess",
+    "connection/time/resource/cancel/lease budgets",
+    "authenticated managed session and persistent quota integration",
+    "TLS/SSH control/findings/report integration",
+    "native deployment/rollback/capacity/pilots"
+  ],
+  "controllerQualification": {
+    "durableOwnershipSchema": "sikkerheit-transport-owner-v1",
+    "nativeFaultCases": 6,
+    "macTargetedTests": 64,
+    "nativeTargetedTests": 64,
+    "frozenPythonWorkerWatchdogsSeconds": {
+      "ssh": 35,
+      "tls": 95
+    },
+    "productionManagedIntegrationQualified": false,
+    "activeScannerSubprocessCrashMatrixQualified": false
+  }
+}

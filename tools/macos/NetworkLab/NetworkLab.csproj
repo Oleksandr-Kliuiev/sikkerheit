@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Sikkerheit.MacNetworkLab</AssemblyName>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Agent/Sikkerheit.Agent/Sikkerheit.Agent.csproj" />
+    <!-- The existing schema/signature-aware synthetic server. Requests reach it over real loopback HTTPS. -->
+    <Compile Include="../../../tests/Sikkerheit.Agent.Tests/Support/FakeServer.cs" Link="SyntheticServer.cs" />
+  </ItemGroup>
+</Project>

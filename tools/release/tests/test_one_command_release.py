@@ -1,0 +1,56 @@
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import release
+
+
+class OneCommandReleaseTests(unittest.TestCase):
+    def setUp(self):
+        self.work = Path(tempfile.mkdtemp())
+        (self.work / 'ci-scan/source').mkdir(parents=True)
+        (self.work / 'ci-scan/source/input.json').write_text('{}')
+        self.previous = {'commit': 'a' * 40, 'manifest': 'sha256:' + '1' * 64, 'sourceManifestSha256': '2' * 64}
+
+    def review(self, changed, added=(), notes=()):
+        def git(*args):
+            if args[0] == 'rev-parse':
+                return 'b' * 40
+            if '--diff-filter=A' in args:
+                return '\n'.join(added)
+            return '\n'.join(changed)
+        with mock.patch.object(release, 'git', side_effect=git):
+            return release.source_review(self.work, self.previous, 'sha256:' + '3' * 64, list(notes))
+
+    def test_the_review_comes_from_git_and_matches_the_controller(self):
+        value = self.review(['src/Portal/src/App.tsx', 'docs/x.md'])
+        sys.path.insert(0, str(release.REPO / 'tools/pilot'))
+        import integration_release_guards as g
+        g.source_delta(value, {'previousImageId': self.previous['manifest'], 'candidateImageId': 'sha256:' + '3' * 64})
+        self.assertTrue(value['dependenciesUnchanged'])
+        self.assertEqual(json.loads((self.work / 'source-delta-review.json').read_text())['changedPaths'], ['src/Portal/src/App.tsx', 'docs/x.md'])
+
+    def test_a_changed_dependency_stops_until_it_is_named(self):
+        with self.assertRaisesRegex(SystemExit, 'src/Portal/package.json'):
+            self.review(['src/Portal/package.json'])
+        value = self.review(['src/Portal/package.json'], notes=['src/Portal/package.json: react-router 8.5.1 -> 8.5.2'])
+        self.assertEqual(value['reviewedDependencyChanges'], [{'path': 'src/Portal/package.json', 'change': 'react-router 8.5.1 -> 8.5.2'}])
+        self.assertFalse(value['dependenciesUnchanged'])
+
+    def test_a_new_migration_stops_until_the_pins_are_updated(self):
+        migration = 'src/Sikkerheit.Host/Data/Migrations/0029_new.sql'
+        with self.assertRaisesRegex(SystemExit, 'integration_release_pins'):
+            self.review([migration], added=[migration])
+
+    def test_server_steps_need_the_owners_words_and_a_valid_name(self):
+        for argv, reason in ((['release.py', 'deploy', '20261202'], 'authority'), (['release.py', 'build', 'next'], 'date')):
+            with mock.patch.object(sys, 'argv', argv), self.assertRaisesRegex(SystemExit, reason):
+                release.main()
+
+
+if __name__ == '__main__':
+    unittest.main()

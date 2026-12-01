@@ -1,79 +1,166 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { post } from '../api/client';
 import { useOrganizations } from '../api/hooks';
-import type { Organization } from '../api/types';
-import { Badge, Button, Dialog, Empty, ErrorMessage, Field, Loading } from '../components/ui';
+import type { Organization, OrganizationOverview } from '../api/types';
+import { CustomerCard } from '../components/CustomerCard';
+import { FreshnessLine } from '../components/FreshnessLine';
+import { Rich, Term } from '../components/Hint';
+import { Icon } from '../components/Icon';
+import { PageIntro } from '../components/PageIntro';
+import { Button, Dialog, Empty, ErrorMessage, Field, Loading } from '../components/ui';
 import { useI18n, type Language } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
-import { formatDateTime, formatPercent } from '../lib/format';
+import { heroCustomerId, rememberHeroCustomer } from '../lib/motion';
+import { customerState, isFresh, sourcesOf, summarize, type CustomerState } from '../lib/overview';
+import { useNow } from '../lib/use-now';
 
 export function connectionTone(status: string) {
   return status === 'active' ? 'good' : status === 'consent_pending' ? 'info' : status === 'disconnected' ? 'bad' : 'neutral';
 }
 
+const filters = ['all', 'critical', 'warning', 'gap', 'setup', 'ok'] as const;
+type CustomerFilter = (typeof filters)[number];
+const rank: Record<CustomerState, number> = { critical: 0, warning: 1, gap: 2, setup: 3, ok: 4 };
+
+/** «Mangler ferske data» lists every watched customer with a missing or old source, also one with open findings: the
+ * freshness line counts them all and links here. The other filters follow the state of the card. */
+function matches(item: OrganizationOverview, state: CustomerState, filter: CustomerFilter, now: number): boolean {
+  if (filter === 'all') return true;
+  if (item.organization.status !== 'active') return false;
+  if (filter === 'gap') {
+    const sources = sourcesOf(item);
+    return (sources.m365 || sources.devices) && !isFresh(item, now);
+  }
+  return state === filter;
+}
+
+/**
+ * The customers as cards, the ones that need a person first. The state filter lives in the address (?state=gap from
+ * the freshness line); a card opens into the customer page and becomes its header.
+ */
 export function OrganizationsPage() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { isAdmin } = useAuth();
   const organizations = useOrganizations();
+  const now = useNow();
+  const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
-  const items = organizations.data ?? [];
-  const critical = items.reduce((sum, item) => sum + item.openCritical, 0);
+  const [query, setQuery] = useState('');
+  const [hero, setHero] = useState(heroCustomerId);
+  const asked = params.get('state');
+  const filter: CustomerFilter = filters.find((value) => value === asked) ?? 'all';
+  const includeInactive = params.get('includeInactive') === '1';
+  const summary = useMemo(() => (organizations.data ? summarize(organizations.data, now) : null), [organizations.data, now]);
+  const cards = useMemo(() => (organizations.data ?? []).map((item) => ({ item, state: customerState(item, now) }))
+    .sort((a, b) => Number(b.item.organization.status === 'active') - Number(a.item.organization.status === 'active')
+      || rank[a.state] - rank[b.state] || b.item.openCritical - a.item.openCritical || b.item.openWarning - a.item.openWarning
+      || a.item.organization.name.localeCompare(b.item.organization.name)), [organizations.data, now]);
+  const activeCards = cards.filter(({ item }) => item.organization.status === 'active');
+  const inactiveCount = cards.length - activeCards.length;
+  const visibleCards = includeInactive ? cards : activeCards;
+  const q = query.trim().toLocaleLowerCase();
+  const shown = visibleCards.filter(({ item, state }) => matches(item, state, filter, now)
+    && (!q || item.organization.name.toLocaleLowerCase().includes(q)));
+  const critical = summary?.critical ?? 0;
+
+  function showInactive(value: boolean) {
+    setParams((current) => {
+      const updated = new URLSearchParams(current);
+      if (value) updated.set('includeInactive', '1'); else updated.delete('includeInactive');
+      if (value) updated.delete('state');
+      return updated;
+    }, { replace: true });
+  }
+
+  function choose(next: CustomerFilter) {
+    setParams((current) => {
+      const updated = new URLSearchParams(current);
+      if (next === 'all') updated.delete('state'); else updated.set('state', next);
+      return updated;
+    }, { replace: true });
+  }
+
+  function showAll() {
+    setQuery('');
+    setParams((current) => {
+      const updated = new URLSearchParams(current);
+      updated.delete('state');
+      if (activeCards.length === 0) updated.set('includeInactive', '1');
+      return updated;
+    }, { replace: true });
+  }
+
+  function open(id: string) {
+    // The clicked card must carry the shared name before the View Transition takes its first picture.
+    rememberHeroCustomer(id);
+    flushSync(() => setHero(id));
+  }
 
   return (
     <>
       <div className="page-header">
         <div>
-          <h1>{t('orgs.title')}</h1>
-          {organizations.data && <p className="muted">{t('orgs.summary', { count: items.length, critical })}</p>}
+          <h1 tabIndex={-1}>{t('orgs.title')}</h1>
+          {organizations.data && <p className="page-sub">{t('orgs.summaryLine', { count: visibleCards.length, critical })}</p>}
         </div>
-        {isAdmin && (
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            {t('orgs.create')}
-          </Button>
-        )}
+        <div className="page-actions">
+          <FreshnessLine summary={summary} updatedAt={organizations.dataUpdatedAt} />
+          {isAdmin && <Button variant="primary" onClick={() => setCreating(true)}>{t('orgs.create')}</Button>}
+        </div>
       </div>
+      <PageIntro page="organizations" title={t('intro.organizations.title')} lines={[
+        <Rich key="1" text={t('intro.organizations.1')} parts={{ fresh: <Term word="fersk" inline /> }} />,
+        <Rich key="2" text={t('intro.organizations.2')} parts={{ coverage: <Term word="dekning" inline /> }} />,
+        t('intro.organizations.3'),
+      ]} />
       {organizations.isPending && <Loading />}
       <ErrorMessage error={organizations.error} onRetry={() => void organizations.refetch()} />
-      {organizations.data && items.length === 0 && <Empty>{t('orgs.empty')}</Empty>}
-      {items.length > 0 && (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">{t('orgs.name')}</th>
-                <th scope="col">{t('orgs.m365')}</th>
-                <th scope="col" className="num">{t('orgs.openCritical')}</th>
-                <th scope="col" className="num">{t('orgs.openWarning')}</th>
-                <th scope="col" className="num">{t('orgs.coverage')}</th>
-                <th scope="col">{t('orgs.lastCollected')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map(({ organization, m365Status, openCritical, openWarning, coverageAt, lastCollectedAt }) => (
-                <tr key={organization.id}>
-                  <th scope="row">
-                    <Link to={`/organizations/${organization.id}`}>{organization.name}</Link>
-                    {organization.status !== 'active' && (
-                      <>
-                        {' '}
-                        <Badge tone="warn">{t(`orgStatus.${organization.status}`)}</Badge>
-                      </>
-                    )}
-                  </th>
-                  <td>
-                    <Badge tone={connectionTone(m365Status)}>{t(`connection.status.${m365Status}`)}</Badge>
-                  </td>
-                  <td className="num">{openCritical > 0 ? <Badge tone="bad">{openCritical}</Badge> : 0}</td>
-                  <td className="num">{openWarning}</td>
-                  <td className="num">{formatPercent(coverageAt, locale, t('common.noData'))}</td>
-                  <td>{formatDateTime(lastCollectedAt, locale)}</td>
-                </tr>
+      {organizations.data && cards.length === 0 && <Empty>{t('orgs.empty')}</Empty>}
+      {cards.length > 0 && (
+        <>
+          {inactiveCount > 0 && (
+            <label className="customer-archive-toggle">
+              <input type="checkbox" checked={includeInactive} onChange={(event) => showInactive(event.target.checked)} />
+              <span>{t('orgs.includeInactive', { count: inactiveCount })}</span>
+            </label>
+          )}
+          <div className="list-tools">
+            <div className="filter-scroll">
+              <div className="segmented-control segmented-auto" role="group" aria-label={t('orgs.filter')}>
+                {filters.map((value) => (
+                  <button key={value} type="button" className="segment" aria-pressed={filter === value} onClick={() => choose(value)}>
+                    {value === 'all' ? t('orgs.filterAll') : t(`overview.state.${value}`)}
+                    <span className="count-pill">{value === 'all' ? visibleCards.length : activeCards.filter(({ item, state }) => matches(item, state, value, now)).length}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="search-field">
+              <Icon name="search" />
+              <span className="visually-hidden">{t('orgs.search')}</span>
+              <input type="search" placeholder={t('orgs.search')} value={query} onChange={(event) => setQuery(event.target.value)} />
+            </label>
+          </div>
+          {shown.length > 0 ? (
+            <ul className="customer-grid">
+              {shown.map(({ item, state }) => (
+                <li key={item.organization.id}>
+                  <CustomerCard item={item} state={state} hero={hero === item.organization.id} onOpen={open} />
+                </li>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </ul>
+          ) : (
+            <div className="empty empty-cairn">
+              <Icon name="cairn" />
+              <p>{t(activeCards.length === 0 && !includeInactive && !q ? 'orgs.noActive' : 'orgs.noMatch')}</p>
+              <Button onClick={showAll}>{t('orgs.showAll')}</Button>
+            </div>
+          )}
+          <p className="help">{t('orgs.assessmentHelp')}</p>
+        </>
       )}
       <CreateOrganizationDialog open={creating} onClose={() => setCreating(false)} />
     </>

@@ -1,0 +1,45 @@
+# Бесплатные CI-проверки Sikkerheit
+
+Это инструменты разработки, не зависимости установленного Windows-агента. Trivy0.76.1 (Apache-2.0) проверяет SBOM, Dockerfiles и точный Linux AMD64 Host image; Gitleaks8.30.1 (MIT CLI, без отдельного action) проверяет текущие tracked/nonignored файлы и достижимую Git-историю вместе с detached HEAD. Merge commits обрабатываются с first-parent diff, остальные родительские commits также входят в достижимую историю; merge-only introduction и последующее удаление квалифицированы отдельно. Fixed `--text` не позволяет `.gitattributes -diff` скрыть исторический текстовый секрет. Пароли клиентов не используются. Windows/MSI binary audit, эксплуатация уязвимостей и проверка действительности credentials сюда не входят.
+
+## Закрепление и исполнение
+
+`source-lock.json` содержит exact official release/archive/binary/license digests и SDK base digest. Перед сборкой Trivy проходит `gh attestation verify` с exact issuer, workflow identity/ref, source/signer commit и GitHub-hosted runner. Для Gitleaks publisher attestation не найдена: записана более слабая гарантия official release SHA/checksums. Источники: [Trivy0.76.1](https://github.com/aquasecurity/trivy/releases/tag/v0.76.1), [Gitleaks8.30.1](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1). Известные скомпрометированные Trivy0.69.4–0.69.6 запрещены независимо от lock: [advisory](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23), [incident](https://github.com/aquasecurity/trivy/discussions/10462).
+
+Нужны существующие Python3.13+, Git, совместимый `gh` verifier и Docker с Linux AMD64. На Mac используется Linux-container emulation. Ничего не устанавливается в Python, Windows или службу. Бинарники сканеров на host не запускаются.
+
+Public DB download имеет network и только отдельный cache mount, без кода, policy или credentials. Остальные scanner containers: network=none, read-only root/source/cache, nonroot, caps=none, no-new-privileges, CPU/memory/PID/deadline bounds; Docker socket не монтируется. Raw output остаётся bounded process memory. Нормализатор сохраняет только закрытые поля. Непонятная диагностика, неизвестный формат, неполный inventory, stale/changed DB или ошибка запуска блокируют допуск.
+
+DB schema2 сохраняется immutable с release/retrieval timestamps и SHA; проверяется до/после использования. Источник `ghcr.io/aquasecurity/trivy-db:2`, максимум36часов и не позже NextUpdate. Это публичная загрузка OCI + локальная целостность, не signed publisher attestation базы. Сканы сами её не обновляют.
+
+## Локальное воспроизведение
+
+Все пути назначения должны быть новыми; staging приватный и находится вне source либо в ignored `.dev`. Команды выполняются от обычного пользователя с Docker access; root caller отклоняется.
+
+```bash
+python3 -I tools/security_ci/run.py prepare --output .dev/ci-context
+python3 -I tools/security_ci/run.py build --context .dev/ci-context --output .dev/ci-build
+python3 -I tools/security_ci/run.py database --image-record .dev/ci-build/image.json --cache .dev/ci-db --work .dev/ci-db-job
+python3 -I tools/security_ci/run.py scan --root . --image-record .dev/ci-build/image.json --cache .dev/ci-db --work .dev/ci-scan --output .dev/ci-facts
+python3 -I tools/security_ci/run.py build-candidate --snapshot .dev/ci-scan/source --output .dev/ci-host-build
+python3 -I tools/security_ci/run.py scan-image --candidate-image from-record --candidate-record .dev/ci-host-build/candidate.json --image-record .dev/ci-build/image.json --cache .dev/ci-db --work .dev/ci-host-scan --output .dev/ci-host-facts
+```
+
+Только `prepare` получает временный GH_TOKEN, если он нужен `gh`; env credentials не передаются сканерам. `build-candidate` использует точный ранее проверенный source snapshot и существующий Dockerfile; сборка получает public registries, но не deployment credentials. Ничего не публикуется/не развёртывается.
+
+`scan` возвращает0 только при полном заявленном охвате и отсутствии high/critical нерассмотренных findings;2 — замечания/неполнота,3 — отказ подготовки/целостности. Medium/low остаются видимыми. `scan-image` применяет такую же границу; image archive имеет отдельный SHA. Git shallow/alternates/symlinks/submodules/special files/изменяющиеся входы отклоняются. Reflogs/dangling objects и ignored files не входят в заявленный scope. Охват конфигурации — Dockerfiles; Bicep, Compose и application logic не объявляются проверенными. SBOM включает all service/agent/npm locks и development packages, но не Windows framework/binary inventory.
+
+## Рассмотренные срабатывания и артефакты
+
+`reviewed-nonsecrets.json` содержит17 индивидуально рассмотренных записей (2 ноября добавлены6 записей истории для тех же мест рабочего дерева, попавших в git снимком `07e92fb` 31 октября): публичный [Key Vault Secrets User role ID](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/security#key-vault-secrets-user), display labels, synthetic password fixture, public key thumbprint fixture и два SHA-256 замороженного OpenAPI агента0.3.12. Последние проверены вручную как контрольные суммы артефакта (`artifact_integrity_digest`), а не credentials. Нет rule/path-wide исключений. Location fingerprint, полные file bytes и точный line range должны совпасть; изменение байта отменяет классификацию. Findings остаются в JSON с reasonCode и счётчиком review. Новые/изменённые совпадения блокируют допуск, автоматически в этот список не добавляются.
+
+Публиковать разрешены только перечисленные в `.github/workflows/security-ci.yml` facts, provenance и generated dependency inventory. Source snapshots, Git mirror, raw scanner streams, caches, archives и private build logs в artifacts не входят. Pipeline не читает secrets из ignored `.dev`/`.env`, не связывает findings с клиентскими assessments и не валидирует credentials.
+
+Container ownership записывается до запуска. При сбое cleanup ищет exact owner label, сверяет name/image и удаляет только свой container. Принудительно завершённый controller восстанавливается командой `run.py cleanup --work <execution-directory>`; foreign identity приводит к отказу. Внутренний timeout330s остаётся при смерти controller.
+
+```bash
+python3 -I -m unittest discover -s tools/security_ci/tests
+python3 -I tools/security_ci/qualify.py run --image-record .dev/ci-build/image.json --cache .dev/ci-db --work .dev/ci-faults
+```
+
+Qualification использует только synthetic SBOM: фактический deadline, SIGTERM, SIGKILL, exact cleanup и успешное следующее сканирование. Это не deployment/restore proof и не квалификация клиентского Windows MSI. GitHub workflow подготовлен локально; фактический remote run требует отдельного push, который не выполнялся.

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Sikkerheit.Host.Access;
 using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Data;
@@ -10,10 +11,10 @@ namespace Sikkerheit.Host.Reports;
 public sealed record ReportSubject(string Type, string Key, string? Name);
 
 public sealed record ReportEvent(Guid FindingId, string CheckId, ReportSubject Subject, string EventType, string Cause,
-    string Severity, DateTimeOffset OccurredAt);
+    string Severity, DateTimeOffset OccurredAt, Guid? AssessmentId = null);
 
 public sealed record ReportOpenFinding(Guid FindingId, string CheckId, ReportSubject Subject, string Severity,
-    string WorkflowState, DateTimeOffset OpenedAt, bool NewInPeriod);
+    string WorkflowState, DateTimeOffset OpenedAt, bool NewInPeriod, string? AteraTicket = null);
 
 public sealed record ReportDecision(Guid FindingId, string CheckId, ReportSubject Subject, string Decision, string? Reason,
     DateTimeOffset? ReviewAt, string? DecidedBy, DateTimeOffset DecidedAt, bool InPeriod);
@@ -29,6 +30,14 @@ public sealed record ReportRunCount(string State, string? FailureCode, int Count
 
 public sealed record ReportUnavailable(string CheckId, string? ReasonCode, int Count);
 
+public sealed record ReportFact(string Label, string Value);
+
+/// <summary>Printed on the cover of a corrected report: which version this is and which one it replaces (v9).</summary>
+public sealed record ReportReplaced(int Version, int OldVersion, DateTimeOffset OldMadeAt);
+
+public sealed record ReportInformation(string CheckId, ReportSubject Subject, DateTimeOffset ObservedAt, string Explanation,
+    IReadOnlyList<ReportFact>? Facts = null);
+
 /// <summary>
 /// Immutable basis of a report (external review F08): pairs and results, events, decisions, policy versions and the
 /// connection state at generation. The HTML is rendered from it; a ready report is never rebuilt.
@@ -38,13 +47,29 @@ public sealed record ReportSnapshot(
     string IsoWeek, DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, DateTimeOffset GeneratedAt,
     IReadOnlyList<int> PolicyVersions, ReportConnection Connection, ReportLastRun? LastRun, IReadOnlyList<ReportRunCount> Runs,
     IReadOnlyList<ReportEvent> Events, IReadOnlyList<ReportOpenFinding> OpenAtEnd, IReadOnlyList<ReportDecision> Decisions,
-    IReadOnlyList<ReportUnavailable> Unavailable, CoverageResult Coverage, bool DetailsExpired)
+    IReadOnlyList<ReportUnavailable> Unavailable, CoverageResult Coverage, bool DetailsExpired,
+    IReadOnlyList<ReportInformation>? InformationalChecks = null, bool? M365AssessmentDisabled = null,
+    string Kind = "weekly", MonthlyReportData? Monthly = null, IReadOnlyList<ReportExternalEvidence>? ExternalEvidence = null,
+    IReadOnlyList<ReportSoftwareRisk>? SoftwareRisks = null, ReportMonitoring? Monitoring = null, ReportBackups? Backups = null,
+    ReportComposition? Composition = null, string? CommentBy = null, WeeklyReportData? Weekly = null, ReportReplaced? Replaces = null)
 {
-    public const int CurrentVersion = 1;
+    /// <summary>v7: the sources the client has at period end (Monitoring) and the integration-aware layout. v8: the backup
+    /// jobs the client asked us to watch (Backups), shown per job in the technical part and on the monthly client pages.
+    /// v9: the reports are made of blocks (Composition, 05 «Состав отчёта»): the weekly report says only what changed, the monthly
+    /// report answers first, facts per PC stay on the customer page, one name per check (ReportNames) and no percentages. v12: the block
+    /// «Hva vi sjekker» lists every check switched on with its state (ReportChecklist, INV-349). v13: there an informational check without
+    /// data says so, and an informational check of the core stays in its area (INV-350). v14: under the standard policy the list holds
+    /// the assessed checks only (INV-352).</summary>
+    public const int CurrentVersion = 14;
+
+    public string PeriodKey => IsoWeek;
 
     public IEnumerable<string> CheckIds =>
         Events.Select(e => e.CheckId).Concat(OpenAtEnd.Select(o => o.CheckId)).Concat(Decisions.Select(d => d.CheckId))
-            .Concat(Unavailable.Select(u => u.CheckId)).Distinct(StringComparer.Ordinal);
+            .Concat(Unavailable.Select(u => u.CheckId)).Concat(InformationalChecks?.Select(i => i.CheckId) ?? [])
+            .Concat(ExternalEvidence?.Select(i => i.CheckId) ?? [])
+            .Concat(SoftwareRisks is { Count: > 0 } ? ["WIN-016"] : [])
+            .Distinct(StringComparer.Ordinal);
 }
 
 /// <summary>Reads everything a weekly report needs for [periodStart, periodEnd) in the organization scope.</summary>
@@ -72,10 +97,42 @@ public static class ReportBuilder
             .Select(g => new ReportUnavailable(g.Key.CheckId, g.Key.ReasonCode, g.Count()))
             .OrderBy(u => u.CheckId, StringComparer.Ordinal).ThenBy(u => u.ReasonCode, StringComparer.Ordinal).ToList();
         return new ReportSnapshot(ReportSnapshot.CurrentVersion, report.Id, org, organization.Name, report.Timezone,
-            report.Language, ReportPeriod.Key(year, week), start, end, now,
+            report.Language, ReportService.PeriodKey(report), start, end, now,
             await PolicyVersionsAsync(scope, org, start, end, ct), connection, await LastRunAsync(scope, org, end, ct),
             await RunsAsync(scope, org, start, end, ct), events, open, decisions, unavailable, coverage,
-            now - end > EvidenceRetention);
+            now - (report.Kind == "monthly" ? start : end) > EvidenceRetention,
+            await InformationalReportData.ReadAsync(scope, org, coverage, report.Language, ct),
+            await InformationalReportData.AssessmentDisabledAsync(scope, org, end, ct), report.Kind,
+            ExternalEvidence: await ExternalReportData.ReadAsync(scope, org, start, end, coverage, events, open, report.Language, ct),
+            SoftwareRisks: await SoftwareRiskReportData.ReadAsync(scope, org, coverage, report.Language, ct),
+            Monitoring: await ReportMonitoringData.ReadAsync(scope, org, end, coverage, ct),
+            Backups: await ReportBackupData.ReadAsync(scope, org, end, coverage, ct));
+    }
+
+    /// <summary>
+    /// The full snapshot of a report or a draft: the facts of the period, the part of its kind and the composition as it will be printed,
+    /// with the blocks the locks return.
+    /// </summary>
+    public static async Task<ReportSnapshot> CompleteAsync(DbScope scope, Organization organization, Report report, DateTimeOffset now,
+        ReportContact? contact, ReportComposition? requested, CancellationToken ct)
+    {
+        var snapshot = await BuildAsync(scope, organization, report, now, ct);
+        snapshot = report.Kind == "monthly"
+            ? snapshot with { Monthly = await MonthlyReport.BuildAsync(scope, organization, snapshot, contact, ct) }
+            : snapshot with { Weekly = await MonthlyReport.WeeklyAsync(scope, organization, snapshot, contact, ct) };
+        var composition = ReportBlocks.Effective(report.Kind, requested, new ReportFacts(snapshot).AskItems);
+        var commentBy = composition.Comment is null || report.CreatedBy is not { } author ? null
+            : (await StaffDirectory.NamesAsync(scope, [author], ct)).GetValueOrDefault(author);
+        return snapshot with { Composition = composition, CommentBy = commentBy, Replaces = await ReplacedAsync(scope, report, ct) };
+    }
+
+    /// <summary>What the cover says about the version this report corrects; null for a first version.</summary>
+    private static async Task<ReportReplaced?> ReplacedAsync(DbScope scope, Report report, CancellationToken ct)
+    {
+        if (report.ReplacesReportId is not { } replaced) return null;
+        var old = await scope.Db.Reports.AsNoTracking().Where(r => r.OrganizationId == report.OrganizationId && r.Id == replaced)
+            .Select(r => new { r.Version, r.CreatedAt }).SingleOrDefaultAsync(ct);
+        return old is null ? null : new ReportReplaced(report.Version, old.Version, old.CreatedAt);
     }
 
     private static ReportSubject Subject(FindingSubject subject) => new(subject.Type, subject.Key, subject.Name);
@@ -125,16 +182,19 @@ public static class ReportBuilder
     private static async Task<IReadOnlyList<ReportEvent>> EventsAsync(DbScope scope, Guid org, DateTimeOffset start,
         DateTimeOffset end, CancellationToken ct) =>
         (await FindingHistory.StateEventsAsync(scope, org, start, end, ct))
-        .Select(e => new ReportEvent(e.FindingId, e.CheckId, Subject(e.Subject), e.EventType, e.Cause, e.Severity, e.OccurredAt))
+        .Select(e => new ReportEvent(e.FindingId, e.CheckId, Subject(e.Subject), e.EventType, e.Cause, e.Severity, e.OccurredAt, e.AssessmentId))
         .ToList();
 
     /// <summary>Findings open at periodEnd, reconstructed from events: state, workflow and severity before the end.</summary>
     private static async Task<IReadOnlyList<ReportOpenFinding>> OpenAtEndAsync(DbScope scope, Guid org, DateTimeOffset start,
-        DateTimeOffset end, CancellationToken ct) =>
-        (await FindingHistory.OpenAtAsync(scope, org, end, ct))
-        .Select(o => new ReportOpenFinding(o.FindingId, o.CheckId, Subject(o.Subject), o.Severity, o.WorkflowState, o.OpenedAt,
-            o.OpenedAt >= start))
-        .ToList();
+        DateTimeOffset end, CancellationToken ct)
+    {
+        var tickets = await FindingHistory.AteraTicketsAsync(scope, org, ct);
+        return (await FindingHistory.OpenAtAsync(scope, org, end, ct))
+            .Select(o => new ReportOpenFinding(o.FindingId, o.CheckId, Subject(o.Subject), o.Severity, o.WorkflowState, o.OpenedAt,
+                o.OpenedAt >= start, tickets.GetValueOrDefault(o.FindingId)))
+            .ToList();
+    }
 
     /// <summary>Risk decisions in force at periodEnd for findings open at the end (accepted and suppressed apart).</summary>
     private static async Task<IReadOnlyList<ReportDecision>> DecisionsAsync(DbScope scope, Guid org, DateTimeOffset start,

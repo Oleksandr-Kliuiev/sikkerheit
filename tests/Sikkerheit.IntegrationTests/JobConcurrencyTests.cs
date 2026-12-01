@@ -126,11 +126,11 @@ public sealed class JobConcurrencyTests(PostgresFixture postgres) : IAsyncLifeti
     {
         await EnqueueAsync("m365_collect", Guid.NewGuid());
         var options = new JobExecutionOptions { CollectionConcurrency = 1 };
-        var first = await JobClaims.CaptureAsync(_scopes, _clock, "first", options, true, Ct);
+        var first = await JobClaims.CaptureAsync(_scopes, _clock, "first", options, "collection", Ct);
         Assert.NotNull(first);
-        Assert.Null(await JobClaims.CaptureAsync(_scopes, _clock, "second", options, true, Ct));
+        Assert.Null(await JobClaims.CaptureAsync(_scopes, _clock, "second", options, "collection", Ct));
         _clock.Set(_clock.GetUtcNow().AddMinutes(6));
-        var next = await JobClaims.CaptureAsync(_scopes, _clock, "second", options, true, Ct);
+        var next = await JobClaims.CaptureAsync(_scopes, _clock, "second", options, "collection", Ct);
         Assert.NotNull(next);
         Assert.Equal(first.JobId, next.JobId);
         Assert.Equal(first.Token + 1, next.Token);
@@ -177,7 +177,7 @@ public sealed class JobConcurrencyTests(PostgresFixture postgres) : IAsyncLifeti
         var before = await JobMonitor.ReadAsync(_scopes, _clock.GetUtcNow(), Ct);
         Assert.Equal(1, before.Single(lane => lane.Lane == "collection").Ready);
         Assert.Equal(0, before.Single(lane => lane.Lane == "maintenance").Ready);
-        Assert.NotNull(await JobClaims.CaptureAsync(_scopes, _clock, "first", new(), true, Ct));
+        Assert.NotNull(await JobClaims.CaptureAsync(_scopes, _clock, "first", new(), "collection", Ct));
         Assert.All(await JobMonitor.ReadAsync(_scopes, _clock.GetUtcNow(), Ct), lane => Assert.Equal(0, lane.Ready));
         _clock.Set(_clock.GetUtcNow().AddMinutes(6));
         var expired = (await JobMonitor.ReadAsync(_scopes, _clock.GetUtcNow(), Ct)).Single(lane => lane.Lane == "collection");

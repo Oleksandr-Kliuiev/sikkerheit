@@ -21,6 +21,18 @@ public sealed class ScanBatchBuilder(ContractSchemas schemas, ILogger<ScanBatchB
 {
     public const string SchemaVersion = "2.0";
 
+    /// <summary>Read-only validation of the exact queued bytes after a server schema rejection.</summary>
+    public bool MatchesOwnSchema(byte[] bytes)
+    {
+        if (bytes.Length is 0 or > 262144) return false;
+        try
+        {
+            using var document = JsonDocument.Parse(bytes);
+            return schemas.ValidateStandalone("scan-batch.schema.json", document.RootElement).Count == 0;
+        }
+        catch (JsonException) { return false; }
+    }
+
     public BuiltBatch? Build(
         AgentConfiguration configuration, IReadOnlyList<CollectedItem> items, VolumeRef? osVolume, string machineFingerprint,
         string agentVersion, long sequence, DateTimeOffset startedAt, DateTimeOffset completedAt, string? scanRequestId)
@@ -96,7 +108,7 @@ public sealed class ScanBatchBuilder(ContractSchemas schemas, ILogger<ScanBatchB
             return string.Join("; ", violations.Select(v => $"{v.InstanceLocation} {v.Message}").Take(3));
         }
         // Cross-field rule outside the JSON Schema: freeBytes must not exceed totalBytes (05, "Порядок приёма пакета").
-        if (observation["checkId"]!.GetValue<string>() == "WIN-001"
+        if (observation["checkId"]!.GetValue<string>() is "WIN-001" or "MAC-001"
             && observation["evidence"] is JsonObject evidence
             && evidence["freeBytes"]!.GetValue<long>() > evidence["totalBytes"]!.GetValue<long>())
         {

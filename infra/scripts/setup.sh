@@ -5,13 +5,15 @@
 #
 #   SIKKERHEIT_ALERT_EMAIL=drift@firma.no infra/scripts/setup.sh prod
 #
-# Optional: SIKKERHEIT_LOCATION (norwayeast), SIKKERHEIT_TEAMS_WEBHOOK (Workflows webhook URL),
+# Optional: SIKKERHEIT_LOCATION (norwayeast),
 #           SIKKERHEIT_LOCK_SECURITY_LOG=yes (locks the 30-day immutability policy; cannot be undone),
 #           SIKKERHEIT_GITHUB_REPO=owner/repo (identity for .github/workflows/deploy.yml, OIDC without secrets),
 #           SIKKERHEIT_DATABASE_SERVER=<server> (the restored server after RB-05; by default the server that the
 #           connection string of the app names, on the first install psql-sikkerheit-<env>-<5>).
 #           SIKKERHEIT_AGENT_HOST (DNS name already bound with TLS), SIKKERHEIT_MINIMUM_AGENT_VERSION (x.y.z).
 #           SIKKERHEIT_COLLECTION_CONCURRENCY / SIKKERHEIT_MAINTENANCE_CONCURRENCY (1..8; live settings are preserved).
+#           SIKKERHEIT_MONTHLY_BUDGET (positive integer in the subscription billing currency, not necessarily USD).
+#           Existing budget is preserved unless overridden; a new non-USD environment requires an explicit amount.
 #           Both default to the live app settings; on the first install P2 is closed (disabled.invalid).
 set -euo pipefail
 setup_secret_file=""
@@ -48,6 +50,46 @@ say() { printf '\n== %s\n' "$*"; }
 tenant="$(az account show --query tenantId -o tsv)"
 me="$(az ad signed-in-user show --query id -o tsv)"
 say "Subscription $(az account show --query name -o tsv), tenant $tenant, environment $env in $location"
+
+# Cost budgets use the billing currency; 50 in a NOK subscription is not 50 USD. Resolve before any cloud mutation.
+resolve_monthly_budget() {
+  local currency subscription amount errors
+  subscription="$(az account show --query id -o tsv)" || return 1
+  [[ -n "$subscription" ]] || { echo "Cannot determine subscription; stopping" >&2; return 1; }
+  currency="$(az rest --method GET --url "https://management.azure.com/subscriptions/$subscription/providers/Microsoft.Billing/billingProperty/default?api-version=2024-04-01" \
+    --query properties.billingCurrency -o tsv)" || return 1
+  [[ "$currency" =~ ^[A-Z]{3}$ ]] || { echo "Cannot determine subscription billing currency; stopping" >&2; return 1; }
+  amount="${SIKKERHEIT_MONTHLY_BUDGET:-}"
+  if [[ -z "$amount" ]]; then
+    errors="$(mktemp)"
+    if ! amount="$(az rest --method GET --url "https://management.azure.com/subscriptions/$subscription/resourceGroups/$group/providers/Microsoft.Consumption/budgets/budget-sikkerheit-$env?api-version=2023-11-01" \
+      --query properties.amount -o tsv 2>"$errors")"; then
+      if grep -q -E 'ResourceNotFound|ResourceGroupNotFound|BudgetNotFound' "$errors"; then
+        amount=""
+      else
+        cat "$errors" >&2; rm -f "$errors"
+        echo "Cannot read existing budget; stopping before resource creation" >&2; return 1
+      fi
+    elif [[ -z "$amount" ]]; then
+      rm -f "$errors"; echo "Existing budget has no amount; stopping" >&2; return 1
+    fi
+    rm -f "$errors"
+    # ARM may serialize an integer budget as 750.0; retain its exact whole-unit value for Bicep's int parameter.
+    if [[ "$amount" =~ ^[1-9][0-9]{0,8}\.0+$ ]]; then amount="${amount%%.*}"; fi
+    if [[ -z "$amount" ]]; then
+      [[ "$currency" == USD ]] || {
+        echo "Set SIKKERHEIT_MONTHLY_BUDGET to an approved amount in $currency (no automatic USD conversion)" >&2; return 1;
+      }
+      if [[ "$env" == prod ]]; then amount=200; else amount=50; fi
+    fi
+  fi
+  [[ "$amount" =~ ^[1-9][0-9]{0,8}$ ]] || {
+    echo "SIKKERHEIT_MONTHLY_BUDGET must be a positive integer (up to 9 digits) in $currency" >&2; return 2;
+  }
+  echo "Budget alert: $amount $currency/month; this does not cap or stop Azure spending" >&2
+  echo "$amount"
+}
+monthly_budget="$(resolve_monthly_budget)"
 
 # A locked immutability policy accepts no PUT, only extend: once locked, the template leaves it out. A failed az call
 # stops the run (set -e does not hold in «$(...)»): guessing «locked» or «not locked» would make Bicep send a PUT that
@@ -122,6 +164,7 @@ deploy() {
   az deployment group create --resource-group "$group" --name "sikkerheit-$(date +%Y%m%d%H%M%S)" \
     --template-file "$root/infra/bicep/main.bicep" \
     --parameters environmentName="$env" location="$location" alertEmail="$SIKKERHEIT_ALERT_EMAIL" \
+                 monthlyBudget="$monthly_budget" \
                  portalClientId="${1:-}" graphClientId="${2:-}" securityLogLocked="$locked" databaseServerName="$database_server" databaseStorageGb="$database_storage" \
                  agentHostname="$agent_hostname" minimumAgentVersion="$minimum_agent_version" \
                  collectionConcurrency="$collection_concurrency" maintenanceConcurrency="$maintenance_concurrency" \
@@ -267,9 +310,6 @@ ensure_random_secret() {
 }
 ensure_random_secret cursor-key
 ensure_random_secret agents-nonce-key
-if [[ -n "${SIKKERHEIT_TEAMS_WEBHOOK:-}" ]]; then
-  az keyvault secret set --vault-name "$vault" --name teams-webhook --value "$SIKKERHEIT_TEAMS_WEBHOOK" -o none
-fi
 
 say "5/7 Security log immutability"
 policy_state="$(az storage container immutability-policy show --account-name "$storage" --resource-group "$group" \

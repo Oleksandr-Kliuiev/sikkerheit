@@ -31,7 +31,8 @@ public sealed record AgentServices(
     ConfigurationParser Configurations,
     ISystemProbe Probe,
     TimeProvider Time,
-    string AgentVersion);
+    string AgentVersion,
+    string Platform = "windows");
 
 /// <summary>
 /// The agent as a sequence of steps: each step does the work that is due in the current state of the automaton (05). The step does not
@@ -93,7 +94,8 @@ public sealed partial class AgentEngine
         if (json is not null)
         {
             using var document = JsonDocument.Parse(json);
-            if (_s.Configurations.TryParse(document.RootElement, out var stored, out _))
+            var implemented = Sikkerheit.Contracts.AgentPlatforms.Checks(_s.Platform).ToHashSet(StringComparer.Ordinal);
+            if (_s.Configurations.TryParse(document.RootElement, out var stored, out _) && stored!.ActiveCheckIds.All(implemented.Contains))
             {
                 _configuration = stored;
             }
@@ -103,6 +105,7 @@ public sealed partial class AgentEngine
         {
             Apply(AgentStateMachine.On(_position, AgentEvent.AgentUpgraded));
         }
+        if (_position.State == AgentState.Revoked) CleanUpRevoked();
         _jitterMinutes = NextJitter();
         EnsureInstallationId();
     }
@@ -114,6 +117,7 @@ public sealed partial class AgentEngine
     {
         var now = Now;
         _s.State.SetTime(StateKeys.LastAliveAt, now);
+        if (_configuration is { } limits) Buffer.Trim(limits.MaxBufferBytes, limits.MaxBufferDays, now);
         PollKeyFile(now);
         if (_position.State == AgentState.Revoked)
         {
@@ -246,6 +250,7 @@ public sealed partial class AgentEngine
     {
         // device_revoked: the key, the session and the buffer are deleted, there are no further requests (04).
         _s.Keys.Delete();
+        _s.Protector.DeleteSecrets();
         _s.Buffer.Clear();
         _token = null;
         _s.State.Set(StateKeys.DeviceId, null);
@@ -313,7 +318,7 @@ public sealed partial class AgentEngine
             _log.LogWarning("The key file has an invalid format and was deleted");
             return;
         }
-        _log.LogInformation("A registration key was saved under DPAPI and the file was deleted");
+        _log.LogInformation("A registration key was protected and the incoming file was deleted");
         _enrollNow = true;
         _s.State.Set(StateKeys.LastEnrollAttemptAt, null);
         Apply(AgentStateMachine.On(_position, AgentEvent.EnrollmentKeyFileFound));
@@ -345,6 +350,8 @@ public sealed partial class AgentEngine
             return true;
         }
         var last = _s.State.GetTime(StateKeys.LastEnrollAttemptAt);
+        if (_s.Platform == "windows" && _s.State.Get(StateKeys.PendingApprovalId) is not null)
+            return last is null || now - last >= TimeSpan.FromMinutes(1);
         return last is null || now - last >= AgentLimits.DailyAttempt;
     }
 
@@ -354,10 +361,19 @@ public sealed partial class AgentEngine
         var key = LoadEnrollmentKey();
         if (key is null)
         {
-            _enrollNow = false;
-            _s.State.SetTime(StateKeys.LastEnrollAttemptAt, Now);
-            Apply(AgentStateMachine.On(_position, AgentEvent.EnrollmentKeyMissing));
+            if (_s.Platform == "windows") await RequestOrClaimPendingAsync(ct).ConfigureAwait(false);
+            else
+            {
+                _enrollNow = false;
+                _s.State.SetTime(StateKeys.LastEnrollAttemptAt, Now);
+                Apply(AgentStateMachine.On(_position, AgentEvent.EnrollmentKeyMissing));
+            }
             return;
+        }
+        if (_s.State.Get(StateKeys.PendingApprovalId) is not null)
+        {
+            _s.State.Set(StateKeys.PendingApprovalId, null);
+            _s.State.Set(StateKeys.PendingEnrollment, null);
         }
         var body = await PrepareEnrollmentAsync(ct).ConfigureAwait(false);
         if (body is null)
@@ -369,6 +385,7 @@ public sealed partial class AgentEngine
         {
             _s.State.Set(StateKeys.DeviceId, json.GetProperty("deviceId").GetString());
             _s.State.Set(StateKeys.PendingEnrollment, null);
+            _s.State.Set(StateKeys.PendingApprovalId, null);
             _s.State.Set(StateKeys.LastEnrollAttemptAt, null);
             _enrollNow = false;
             _challengeFailures = 0;
@@ -448,7 +465,7 @@ public sealed partial class AgentEngine
         var nonce = nonceBody.GetProperty("nonce").GetString()!;
         var requestId = Guid.NewGuid().ToString("D");
         var installationId = InstallationId().ToString("D");
-        var signature = deviceKey.Sign(SignedStrings.Enroll(nonce, requestId, installationId, fingerprint, deviceKey.KeyProtection, deviceKey.PublicKey));
+        var signature = deviceKey.Sign(SignedStrings.Enroll(nonce, requestId, installationId, fingerprint, deviceKey.KeyProtection, deviceKey.PublicKey, _s.Platform));
         var request = new JsonObject
         {
             ["registrationRequestId"] = requestId,
@@ -460,6 +477,7 @@ public sealed partial class AgentEngine
             ["nonce"] = nonce,
             ["signature"] = Base64Url.Encode(signature),
         };
+        if (_s.Platform != "windows") request["platform"] = _s.Platform;
         var bytes = Encoding.UTF8.GetBytes(request.ToJsonString());
         _s.State.Set(StateKeys.PendingEnrollment, Convert.ToBase64String(bytes));
         _s.State.SetTime(StateKeys.PendingEnrollmentAt, Now);

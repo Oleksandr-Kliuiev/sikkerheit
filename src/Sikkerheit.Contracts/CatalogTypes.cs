@@ -3,6 +3,15 @@ namespace Sikkerheit.Contracts;
 /// <summary>Check of the catalog (03): id, name, phase, default mode, data source and subject type.</summary>
 public sealed record CheckDefinition(string CheckId, string Name, string Phase, string DefaultMode, string Source, string SubjectType);
 
+/// <summary>A built-in report template from code: stable id, report kind, blocks and their chosen options (05 «Состав отчёта»).</summary>
+public sealed record ReportBuiltInTemplate(string Slug, string Id, string Kind, IReadOnlyList<string> Blocks, IReadOnlyList<ReportBlockOptionChoice> Options);
+
+/// <summary>One option of one block chosen by a built-in template.</summary>
+public sealed record ReportBlockOptionChoice(string Block, string Option, string Value);
+
+/// <summary>A control of the core: one question to a client, answered by one check per platform (03 «Ядро»).</summary>
+public sealed record CoreControl(string Slug, string Area, IReadOnlyList<string> CheckIds);
+
 /// <summary>Allowed causes of a finding event and whether assessmentId is required, nullable or null.</summary>
 public sealed record EventRule(IReadOnlyList<string> Causes, string Assessment);
 

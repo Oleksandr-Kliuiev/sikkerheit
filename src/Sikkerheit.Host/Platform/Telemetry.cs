@@ -8,7 +8,7 @@ namespace Sikkerheit.Host.Platform;
 
 /// <summary>
 /// Application Insights through OpenTelemetry (02 «Наблюдаемость»), without request bodies, tokens or query strings:
-/// the Teams webhook carries its signature in the query, the consent return page carries tenant parameters (04).
+/// the consent return page carries tenant parameters (04).
 /// </summary>
 public static class Telemetry
 {

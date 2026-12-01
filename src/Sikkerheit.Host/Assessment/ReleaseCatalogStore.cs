@@ -14,7 +14,7 @@ public static class ReleaseCatalogStore
     public static async Task<ReleaseCatalogView> ViewAsync(DbScope scope, CancellationToken ct)
     {
         var releases = await scope.Db.WindowsReleases.AsNoTracking().Where(r => r.State == "verified" && r.Product == "client")
-            .Select(r => new CatalogRelease(r.BranchBuild, r.Ubr, r.Kb, r.Kind, r.SecurityMonth, r.AutoOffered)).ToListAsync(ct);
+            .Select(r => new CatalogRelease(r.BranchBuild, r.Ubr, r.Kb, r.Kind, r.SecurityMonth, r.AutoOffered, r.ReleaseAt)).ToListAsync(ct);
         var months = await scope.Db.WindowsReleaseMonths.AsNoTracking().OrderBy(m => m.SecurityMonth)
             .Select(m => new { m.SecurityMonth, m.State }).ToListAsync(ct);
         return new ReleaseCatalogView(releases, VerifiedThrough(months.Select(m => (m.SecurityMonth, m.State == "verified")).ToList()));
@@ -55,5 +55,14 @@ public static class ReleaseCatalogStore
         .Select(m => (m.SecurityMonth, m.VerifiedAt)).ToList();
 
     /// <summary>The month label of a date in a form the catalog uses.</summary>
+    /// <summary>Months released by now (ReleaseCatalogCheckJob.ReleasedMonths) that are not in effect in the catalog.</summary>
+    public static async Task<IReadOnlyList<string>> MissingReleasedMonthsAsync(DbScope scope, DateTimeOffset now, CancellationToken ct)
+    {
+        var released = ReleaseCatalogCheckJob.ReleasedMonths(now).ToList();
+        var verified = await scope.Db.WindowsReleaseMonths.AsNoTracking()
+            .Where(m => released.Contains(m.SecurityMonth) && m.State == "verified").Select(m => m.SecurityMonth).ToListAsync(ct);
+        return released.Except(verified, StringComparer.Ordinal).ToList();
+    }
+
     public static string MonthOf(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM", CultureInfo.InvariantCulture);
 }

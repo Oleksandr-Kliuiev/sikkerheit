@@ -8,6 +8,8 @@ using Sikkerheit.Contracts;
 using Sikkerheit.ContractTests.Invariants;
 using Sikkerheit.ContractTests.Support;
 using Sikkerheit.Host.Access;
+using Sikkerheit.Host.Data;
+using Sikkerheit.Host.Organizations;
 using Sikkerheit.IntegrationTests.Infrastructure;
 
 namespace Sikkerheit.ContractTests;
@@ -240,6 +242,55 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
 
     [Fact]
     [Invariant("INV-057")]
+    public async Task Inv057_win010_assessed_without_a_tenant_is_accepted_only_with_an_active_connection()
+    {
+        var org = await _host.OrganizationAsync();
+        static void Assess(JsonObject c) => c["checks"]!["WIN-010"]!["assessmentMode"] = "assessed";
+        Problem(await PolicyAsync(org, Assess), (HttpStatusCode)422, ProblemCodes.PolicyInputsMissing);
+        await using (var scope = await _host.Scopes.OrganizationAsync(org, ContractHost.Ct))
+        {
+            var connection = await scope.Db.TenantConnections.SingleOrDefaultAsync(c => c.OrganizationId == org, ContractHost.Ct);
+            if (connection is null) scope.Db.TenantConnections.Add(connection = new TenantConnection { OrganizationId = org });
+            connection.Status = "active"; connection.EntraTenantId = Guid.NewGuid(); connection.ConnectedAt = DateTimeOffset.UtcNow;
+            await scope.CommitAsync(ContractHost.Ct);
+        }
+        Assert.Equal(HttpStatusCode.Created, (await PolicyAsync(org, Assess)).Status);
+    }
+
+    [Fact]
+    [Invariant("INV-186")]
+    public async Task Inv186_a_check_outside_the_core_is_enabled_only_with_a_reason()
+    {
+        var org = await _host.OrganizationAsync();
+        var policy = await _host.PolicyAsync(org);
+        Task<StaffClient.Answer> SaveAsync(int version) => _host.Admin.SendAsync(HttpMethod.Post, $"/api/v1/organizations/{org}/policy-revisions",
+            new JsonObject { ["configuration"] = policy.DeepClone() }.ToJsonString(), null, ifMatch: $"\"{version}\"");
+
+        policy["activeCheckIds"]!.AsArray().Add("WIN-009");
+        Problem(await SaveAsync(1), (HttpStatusCode)422, ProblemCodes.ValidationFailed);
+        policy["checks"]!["WIN-009"]!["enabledReason"] = "   ";
+        Problem(await SaveAsync(1), (HttpStatusCode)422, ProblemCodes.ValidationFailed);
+        policy["checks"]!["WIN-009"]!["enabledReason"] = "Revisjon hos kunden";
+        Assert.Equal(HttpStatusCode.Created, (await SaveAsync(1)).Status);
+
+        // Already active in the previous revision: no reason needed any more.
+        policy["checks"]!["WIN-009"]!.AsObject().Remove("enabledReason");
+        Assert.Equal(HttpStatusCode.Created, (await SaveAsync(2)).Status);
+
+        // A server check outside the core is on when it has an entry.
+        policy["checks"]!["SYS-009"] = new PolicyRules(new ContractSchemas()).CheckDefaults("SYS-009");
+        Problem(await SaveAsync(3), (HttpStatusCode)422, ProblemCodes.ValidationFailed);
+        policy["checks"]!["SYS-009"]!["enabledReason"] = "Kilde for e-post er på plass";
+        Assert.Equal(HttpStatusCode.Created, (await SaveAsync(3)).Status);
+
+        // The data checks the core needs are not a decision: no reason for WIN-015 when a template or an admin turns it back on.
+        Assert.False(PolicyRules.NeedsReason("WIN-015"));
+        Assert.False(PolicyRules.NeedsReason("MAC-008"));
+        Assert.False(PolicyRules.NeedsReason("WIN-002"));
+    }
+
+    [Fact]
+    [Invariant("INV-057")]
     public async Task Inv057_assessed_without_inputs_and_missing_required_checks_are_refused()
     {
         var org = await _host.OrganizationAsync();
@@ -460,7 +511,7 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
     {
         await _host.MoveToAsync(2026, 10, 14, 9);
         var created = await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports",
-            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html" }, "Report");
+            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
         Assert.Equal(HttpStatusCode.Accepted, created.Status);
         if (runJobs)
         {
@@ -495,7 +546,7 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
                      ("2026-10-05T00:00:00+02:00", "2026-10-19T00:00:00+02:00"), // two weeks
                  })
         {
-            Problem(await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports", new { periodStart = start, periodEnd = end, format = "html" }),
+            Problem(await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports", new { periodStart = start, periodEnd = end, format = "html", kind = "weekly" }),
                 (HttpStatusCode)422, ProblemCodes.ValidationFailed);
         }
     }
@@ -513,6 +564,27 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
         var audits = await _host.AuditAsync(org, "report.download");
         Assert.Equal(2, audits.Count);
         Assert.Equal([_host.Admin.EntraUserId, reader.EntraUserId], audits.Select(a => a.ActorId!.Value));
+    }
+
+    [Fact]
+    public async Task Report_csv_is_a_private_audited_table_and_an_unknown_format_is_refused()
+    {
+        var org = await _host.OrganizationAsync();
+        var report = await ReportAsync(org, runJobs: true);
+        var path = $"/api/v1/organizations/{org}/reports/{report}/download";
+        var csv = await _host.Admin.DownloadAsync(path + "?format=csv");
+        Assert.Equal(HttpStatusCode.OK, csv.Status);
+        Assert.Equal("text/csv; charset=utf-8", csv.Headers["Content-Type"]);
+        Assert.Matches(@"^attachment; filename=""(weekly|monthly)-([a-z0-9-]+-)?[0-9]{4}-(W[0-9]{2}|[0-9]{2})-v1\.csv""$", csv.Headers["Content-Disposition"]);
+        Assert.Equal("nosniff", csv.Headers["X-Content-Type-Options"]);
+        Assert.Equal("private, no-store", csv.Headers["Cache-Control"]);
+        Assert.Equal([0xEF, 0xBB, 0xBF], csv.Body[..3]);
+        Assert.StartsWith("\uFEFFUke;Kunde;Kontroll-ID;", csv.Text, StringComparison.Ordinal);
+        var html = await _host.Admin.DownloadAsync(path + "?format=html");
+        Assert.StartsWith("text/html", html.Headers["Content-Type"], StringComparison.Ordinal);
+        var refused = await _host.Admin.DownloadAsync(path + "?format=pdf");
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, ProblemCodes.ValidationFailed), (refused.Status, refused.Code));
+        Assert.Equal(2, (await _host.AuditAsync(org, "report.download")).Count);
     }
 
     [Fact]
@@ -602,12 +674,12 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
                      ("2026-10-19T00:00:00+02:00", "2026-10-26T00:00:00+02:00"),
                  })
         {
-            Problem(await _host.Admin.PostAsync(reports, new { periodStart = start, periodEnd = end, format = "html" }), (HttpStatusCode)422,
+            Problem(await _host.Admin.PostAsync(reports, new { periodStart = start, periodEnd = end, format = "html", kind = "weekly" }), (HttpStatusCode)422,
                 ProblemCodes.ValidationFailed);
         }
         Assert.Empty((await _host.Admin.GetAsync(reports, "ReportPage")).Body.GetProperty("items").EnumerateArray());
         var completed = await _host.Admin.PostAsync(reports,
-            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html" }, "Report");
+            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
         Assert.Equal(HttpStatusCode.Accepted, completed.Status);
     }
 
@@ -641,7 +713,7 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
 
         // A ready report is returned as it is: no new generation, no new row.
         var repeat = await _host.Admin.PostAsync(page,
-            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html" }, "Report");
+            new { periodStart = "2026-10-05T00:00:00+02:00", periodEnd = "2026-10-12T00:00:00+02:00", format = "html", kind = "weekly" }, "Report");
         Assert.Equal(ready.GetRawText(), repeat.Body.GetRawText());
         await using var platform = await _host.Scopes.PlatformAsync(Ct);
         var job = await platform.Db.Jobs.AsNoTracking().SingleAsync(j => j.Type == "report_generate" && j.InputId == id, Ct);

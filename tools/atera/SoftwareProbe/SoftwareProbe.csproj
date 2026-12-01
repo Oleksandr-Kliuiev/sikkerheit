@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Sikkerheit.SoftwareProbe</AssemblyName>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../src/Sikkerheit.Host/Assessment/SoftwareProductMatching.cs" Link="SoftwareProductMatching.cs" />
+    <EmbeddedResource Include="../../../src/Sikkerheit.Host/Assessment/SoftwareProductMatching.cs" LogicalName="SoftwareMatcherSource" />
+  </ItemGroup>
+</Project>

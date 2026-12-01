@@ -25,6 +25,25 @@ jobs:
         run: python -I tools/contracts/gen_policy_defaults.py --check
       - name: No invisible or bidirectional characters in sources
         run: python -I tools/lint/check_source_text.py
+      - name: macOS package safeguards
+        run: python -I -m unittest discover -s tools/macos -p "test_*.py"
+      - name: Linux laboratory and reboot refusal tests
+        run: python -I -m unittest discover -s tools/linux -p "test_*.py"
+      - name: Independent native-reference regressions
+        run: python -I -m unittest discover -s tools/platform-lab/tests
+      - name: Offline release tooling tests
+        run: python -I -m unittest discover -s tools/release/tests
+      - name: VPS backup and recovery refusal tests
+        run: python -I -m unittest discover -s tools/vps/tests
+      - name: Maester import minimization tests
+        run: python -I -m unittest discover -s tools/maester_import/tests -p "test_*.py"
+      - name: Dependency inventory from lock files (no registry requests)
+        run: python -I tools/release/sbom.py --include-development --output TestResults/dependencies.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-inventory
+          path: TestResults/dependencies.cdx.json
+          if-no-files-found: error
 
   service:
     runs-on: ubuntu-latest
@@ -33,6 +52,14 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/Portal/package-lock.json
+      - name: Build the portal before the service and its hosting tests
+        working-directory: src/Portal
+        run: npm ci --ignore-scripts && npm run build
       - name: Restore with lock files
         run: dotnet restore Sikkerheit.slnx --locked-mode
       - name: Build
@@ -41,12 +68,59 @@ jobs:
         run: python3 -I tools/iac/check_startup.py --assembly src/Sikkerheit.Host/bin/Release/net10.0/Sikkerheit.Host.dll --negative-tests
       - name: Unit tests
         run: dotnet test --project tests/Sikkerheit.UnitTests --no-build -c Release
+      - name: Compile the local HTTPS/SigV4 VPS probe
+        run: |
+          dotnet restore tools/vps/tests/JournalProbe --locked-mode
+          dotnet build tools/vps/tests/JournalProbe -c Release --no-restore
+      - name: Compile the offline VPS key probe
+        run: |
+          dotnet restore tools/vps/tests/KeyProbe --locked-mode
+          dotnet build tools/vps/tests/KeyProbe -c Release --no-restore
+      - name: Compile the explicit Entra certificate probe
+        run: |
+          dotnet restore tools/vps/tests/EntraProbe --locked-mode
+          dotnet build tools/vps/tests/EntraProbe -c Release --no-restore
+      - name: Compile AWS journal qualification probe (offline plan only)
+        run: |
+          dotnet restore tools/vps/tests/AwsJournalProbe --locked-mode
+          dotnet build tools/vps/tests/AwsJournalProbe -c Release --no-restore
+          dotnet tools/vps/tests/AwsJournalProbe/bin/Release/net10.0/AwsJournalProbe.dll --plan
       - name: Agent tests (WP-09; the Windows layer is skipped here)
         run: dotnet test --project tests/Sikkerheit.Agent.Tests --no-build -c Release
+      - name: Windows update diagnostic isolation (synthetic workers only, no WUA search)
+        run: |
+          dotnet restore tools/windows-update/UpdateProbe/UpdateProbe.csproj --configfile tools/windows-update/UpdateProbe/NuGet.offline.config
+          dotnet build tools/windows-update/UpdateProbe/UpdateProbe.csproj --no-restore -c Release
+          dotnet tools/windows-update/UpdateProbe/bin/Release/net10.0/Sikkerheit.UpdateProbe.dll --self-test
+      - name: Native Linux software keys and Debian package assembly (no service installation)
+        run: |
+          dotnet publish tools/linux/NativeProbe -c Release -r linux-x64 --self-contained true -p:Version=0.3.3 -o TestResults/linux-probe
+          TestResults/linux-probe/Sikkerheit.LinuxNativeProbe key-tests "$RUNNER_TEMP/sikkerheit-linux-keys-$GITHUB_RUN_ID"
+          dotnet publish src/Agent/Sikkerheit.Agent -c Release -r linux-x64 --self-contained true -p:Version=0.3.3 -o TestResults/linux-agent
+          python3 -I tools/linux/build_deb.py --publish TestResults/linux-agent --output TestResults/linux-deb --version 0.3.3 --architecture amd64 --origin https://example.invalid/
+          python3 -I tools/linux/check_layout.py --work "$RUNNER_TEMP/sikkerheit-layout-$GITHUB_RUN_ID"
+      - name: Compile native pilot tools (no OS collection or lifecycle actions)
+        run: |
+          dotnet build tools/platform-lab/NativeProbe/NativeProbe.csproj -c Release
+          dotnet build tools/platform-lab/PilotSampler/PilotSampler.csproj -c Release
+          dotnet tools/platform-lab/PilotSampler/bin/Release/net10.0/Sikkerheit.PilotSampler.dll --help
+          dotnet build tools/platform-lab/FaultProbe/FaultProbe.csproj -c Release
+      - name: Isolated SQLite faults and abrupt writer exits (not an installed service)
+        run: dotnet tools/platform-lab/FaultProbe/bin/Release/net10.0/Sikkerheit.FaultProbe.dll run TestResults/storage-faults
       - name: Integration tests (PostgreSQL in a container)
         run: dotnet test --project tests/Sikkerheit.IntegrationTests --no-build -c Release
       - name: Shared queue profile (synthetic handlers, no Azure or Graph)
         run: python3 -I tools/load/run_queue_profile.py --no-build --report TestResults/queue-profile.json
+      - name: Local HTTPS proxy, 400-agent backlog and HTML reports
+        run: python3 -I tools/load/run_https_profile.py --no-build --configuration Release --output TestResults/https-fleet
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: expanded-laboratory-evidence
+          path: |
+            TestResults/https-fleet
+            TestResults/storage-faults/result.json
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -55,6 +129,16 @@ jobs:
           if-no-files-found: ignore
       - name: Contract tests, a negative test for every record of the invariant registry (WP-01)
         run: dotnet test --project tests/Sikkerheit.ContractTests --no-build -c Release
+      - name: Publish the tested service and portal
+        run: dotnet publish src/Sikkerheit.Host --no-build --no-restore -c Release -p:UseAppHost=false -o TestResults/service-publish
+      - name: Package service, portal, dependency inventory and per-file hashes
+        run: python3 -I tools/release/package_service.py --publish TestResults/service-publish --output TestResults/sikkerheit-service.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: service-candidate
+          path: TestResults/sikkerheit-service.zip
+          if-no-files-found: error
+          retention-days: 14
 
   agent-windows:
     # Smoke tests of the Windows layer of the agent (DPAPI, CNG, readers of facts). Not SP-04: no TPM, domain or third-party antivirus.
@@ -72,6 +156,18 @@ jobs:
         run: dotnet build tests/Sikkerheit.Agent.Tests --no-restore -c Release
       - name: Agent tests including WindowsSmokeTests
         run: dotnet test --project tests/Sikkerheit.Agent.Tests --no-build -c Release
+      - name: Build Norwegian Windows tray
+        run: |
+          dotnet restore src/Agent/Sikkerheit.Agent.Tray --locked-mode
+          dotnet build src/Agent/Sikkerheit.Agent.Tray --no-restore -c Release
+      - name: Native Norwegian tray layout qualification
+        run: dotnet run --project src/Agent/Sikkerheit.Agent.Tray --no-build -c Release -- --verify-ui TestResults/tray-ui
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: norwegian-tray-ui
+          path: TestResults/tray-ui
+          if-no-files-found: ignore
 
   rmm:
     # WP-11: the script of the RMM (INV-201) in PowerShell 7 and the static check of the MSI description. pwsh is on the runner.
@@ -81,11 +177,30 @@ jobs:
       - name: Syntax of the PowerShell files
         shell: pwsh
         run: ./tools/rmm/Test-Syntax.ps1
+      - name: Syntax of native laboratory PowerShell helpers
+        shell: pwsh
+        run: |
+          foreach ($file in Get-ChildItem tools/platform-lab -Filter '*.ps1') {
+            $tokens = $null; $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
+            if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
+          }
       - name: Tests of the RMM script (negative cases of INV-201)
         shell: pwsh
         run: ./tools/rmm/tests/Run-RmmTests.ps1
-      - name: Package.wxs agrees with the agent and the RMM script
+      - name: Native payload architecture checks
+        shell: pwsh
+        run: ./tools/rmm/tests/Run-PayloadTests.ps1
+      - name: Optional Norwegian tray authoring
+        shell: pwsh
+        run: ./tools/rmm/tests/Test-TrayAuthoring.ps1
+      - name: Internal release provenance and optional Authenticode
+        shell: pwsh
+        run: ./tools/rmm/tests/Run-ReleaseTests.ps1
+      - name: Native MSI authoring and historical WiX migration guards
         run: python3 -I tools/rmm/check_installer.py
+      - name: Seven-day evidence verifier negative tests
+        run: python3 -m unittest discover -s tools/windows-lab/tests -v
       - name: The static check of the MSI fails on every broken rule
         run: python3 -I -m unittest discover -s tools/rmm/tests -p 'test_*.py'
 
@@ -102,6 +217,28 @@ jobs:
       - name: Tests of the RMM script in Windows PowerShell 5.1
         shell: powershell
         run: ./tools/rmm/tests/Run-RmmTests.ps1
+      - name: Native payload checks in Windows PowerShell 5.1
+        shell: powershell
+        run: ./tools/rmm/tests/Run-PayloadTests.ps1
+      - name: Internal release checks in Windows PowerShell 5.1
+        shell: powershell
+        run: ./tools/rmm/tests/Run-ReleaseTests.ps1
+
+  agent-publish:
+    # Cross-publishing validates both native apphosts and SQLite; it does not execute Windows APIs.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Publish and verify native payload
+        shell: pwsh
+        run: ./src/Agent/Installer/build.ps1 -Version 0.3.3 -Manufacturer 'Sikkerheit Lab' -ServerUrl https://agent.invalid -Architecture '${{ matrix.architecture }}' -PublishOnly
 
   infra:
     runs-on: ubuntu-latest
@@ -149,5 +286,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build shared software matcher without package sources
+        run: |
+          dotnet restore tools/atera/SoftwareProbe/SoftwareProbe.csproj --configfile tools/atera/SoftwareProbe/NuGet.offline.config
+          dotnet build tools/atera/SoftwareProbe/SoftwareProbe.csproj --no-restore
       - name: Offline inventory reconciliation (synthetic Atera and Sikkerheit snapshots)
         run: python3 -I -m unittest discover -s tools/atera/tests
+      - name: Acronis read-only adapter (mock HTTP with DNS and sockets denied)
+        run: python3 -I -m unittest discover -s tools/acronis/tests -v
+      - name: Backup and mail evidence tools (synthetic event logs and Exchange cmdlets, no network)
+        run: |
+          python3 -I -m unittest discover -s tools/assurance/tests -p 'test_*.py' -v
+          pwsh -NoProfile -File tools/assurance/tests/Test-ExchangeCollector.ps1
+      - name: Local password audit (synthetic exports, native Linux ACL and user terminal)
+        run: python3 -I -m unittest discover -s tools/password_audit/tests -v
+      - name: Windows hardening reference adapters (synthetic data, no external commands)
+        run: python3 -I -m unittest discover -s tools/windows_hardening/tests -v
