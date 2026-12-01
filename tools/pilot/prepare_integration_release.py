@@ -12,11 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from integration_release_artifacts import file_sha, image_graph
 from integration_release_guards import ENV_DELTA, IDENTIFIER, inventory, need, source_delta
 
-# Pinned per release (INTEGRATION_RELEASE.md). 2026-12-01c: portal cleanup (exceptions-only policy, no templates or rare tabs).
-# The earlier images db46fe89, 902bd067, 2971ec1d, b7b5d469, 1e58e90b and 2064a992 are in docs/reports/2026-11-30-report-checklist-release.md.
-MANIFEST = 'sha256:f32a525e3dac728e42715f8356728b96fe48788c1476009aff7e93cd4b647215'
-CONFIG = 'sha256:f947e9949fb36e3d0b4e9081acd75f5871170f3e6845c49a05c6a3e73f67814c'
-IMAGE_ARCHIVE_SHA = '13ed9d55609b175b2db2eb362e2f17959746329da9eb27de2b50299a31603c94'
+# The image of a release is no longer pinned here by hand (owner decision 2026-12-01): tools/release/release.py writes
+# release.json from the build it just scanned, and this script checks the image archive and the publish map against it.
 MODULES = ('integration_release_capture.py', 'integration_release_io.py', 'integration_release_guards.py',
            'integration_release_pins.json', 'integration_release_artifacts.py', 'integration_release_runtime.py',
            'integration_release_remote.py', 'report_delivery_release_remote.py')
@@ -24,6 +21,9 @@ MODULES = ('integration_release_capture.py', 'integration_release_io.py', 'integ
 
 def prepare(args):
     need(not args.output.exists(), 'fresh_local_output_required')
+    release = json.loads(args.release.read_bytes())
+    MANIFEST, CONFIG, IMAGE_ARCHIVE_SHA = release['manifest'], release['config'], release['imageArchiveSha256']
+    need(all(isinstance(v, str) and len(v) in (64, 71) for v in (MANIFEST, CONFIG, IMAGE_ARCHIVE_SHA)), 'release_identity_required')
     need(IDENTIFIER.fullmatch(args.app_role) and IDENTIFIER.fullmatch(args.owner_role)
          and IDENTIFIER.fullmatch(args.database_owner), 'plain_role_names_required')
     review = json.loads(args.source_delta.read_bytes())
@@ -35,7 +35,7 @@ def prepare(args):
         path = args.source / 'src/Sikkerheit.Host/Data/Migrations' / row['name']
         need(not path.is_symlink() and file_sha(path) == row['sha256'], 'frozen_migration_source_mismatch')
     publish = json.loads(args.publish.read_bytes())
-    need(publish['image'] == MANIFEST and len(publish['files']) == 137, 'exact_qualified_publish_map_required')
+    need(publish['image'] == MANIFEST and len(publish['files']) == release['publishFiles'], 'exact_qualified_publish_map_required')
     args.output.mkdir(mode=0o700, parents=True)
     for name in MODULES:
         shutil.copyfile(Path(__file__).with_name(name), args.output / name)
@@ -72,7 +72,7 @@ def prepare(args):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
-    for name in ('source', 'image', 'publish', 'source-delta', 'output'): p.add_argument('--' + name, required=True, type=Path)
+    for name in ('source', 'image', 'publish', 'source-delta', 'output', 'release'): p.add_argument('--' + name, required=True, type=Path)
     for name in ('app-role', 'owner-role', 'database-owner', 'hostname', 'remote-work', 'db-container-id', 'baseline-sha256', 'compose-sha256', 'expires-at-utc'):
         p.add_argument('--' + name, required=True)
     print(json.dumps(prepare(p.parse_args())))

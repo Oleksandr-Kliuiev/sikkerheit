@@ -87,6 +87,15 @@ class Gates(unittest.TestCase):
             with self.assertRaises(g.GateError):g.emergency_allowed(state,self.pins,NEW)
 
 
+    def test_other_projects_and_client_policies_do_not_stop_a_release_but_our_containers_do(self):
+        ours = {'/sikkerheit-test-db-1': {'id': 'a', 'start': 't'}}
+        base = {'mounts': [], 'networks': [], 'protectedHashes': {}, 'operator': {}, 'env': sorted(k + '=' + v for k, v in g.ENV_DELTA.items())}
+        before = {**base, 'neighbors': {**ours, '/other-app-1': {'id': 'x', 'start': 't1'}}, 'companyPolicy': {'allPolicyDigest': '1'}}
+        after = {**base, 'neighbors': {**ours, '/other-app-1': {'id': 'x', 'start': 't2'}}, 'companyPolicy': {'allPolicyDigest': '2'}}
+        g.preservation(before, after)
+        with self.assertRaisesRegex(g.GateError, 'protected_state_drift_neighbors'):
+            g.preservation(before, {**after, 'neighbors': {'/sikkerheit-test-db-1': {'id': 'b', 'start': 't'}}})
+
     def test_preservation_accepts_only_the_candidate_base_runtime_versions(self):
         state = {'mounts': [], 'neighbors': {}, 'networks': [], 'protectedHashes': {}, 'companyPolicy': {}, 'operator': {}}
         before = {**state, 'env': ['DOTNET_VERSION=10.0.13', 'ASPNET_VERSION=10.0.13', 'Kept=1']}

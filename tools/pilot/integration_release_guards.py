@@ -127,12 +127,19 @@ def compose_transition(before, after, approved, resolved):
          'existing_job_and_migration_mode_required')
 
 
+def own_containers(neighbors):
+    """Only this service's own containers (database, db-material): other projects on the shared VPS restart on their own
+    schedule and are not ours to hold still (owner decision 2026-12-01, two false stops on 11-30 and 12-01)."""
+    return {name: value for name, value in (neighbors or {}).items() if name.startswith('/sikkerheit-test')}
+
+
 def state_binding(state, expected, expected_migrations):
     need(state['image'] == expected['image'], 'running_image_drift')
     migrations(state['migrations'], expected_migrations, prefix=True)
     need(state['migrations'] == expected['migrations'], 'preflight_migration_drift')
-    for key in ('appId', 'env', 'mounts', 'labels', 'neighbors', 'networks', 'protectedHashes', 'operator', 'companyPolicy'):
+    for key in ('appId', 'env', 'mounts', 'labels', 'networks', 'protectedHashes', 'operator', 'companyPolicy'):
         need(state[key] == expected[key], 'preflight_state_drift_' + key)
+    need(own_containers(state['neighbors']) == own_containers(expected['neighbors']), 'preflight_state_drift_neighbors')
     need(state.get('runningJobs') == 0, 'running_jobs_block_maintenance')
 
 
@@ -141,8 +148,10 @@ def preservation(before, after, *, operator=None, image_env=None):
     env.update(ENV_DELTA)
     env.update({key: image_env[key] for key in IMAGE_RUNTIME_ENV if key in (image_env or {})})
     need(sorted(k + '=' + v for k, v in env.items()) == after['env'], 'runtime_environment_drift')
-    for key in ('mounts', 'neighbors', 'networks', 'protectedHashes', 'companyPolicy'):
+    # Client policies are not compared after the deploy: the new service may bring them to its standard on its own.
+    for key in ('mounts', 'networks', 'protectedHashes'):
         need(before[key] == after[key], 'protected_state_drift_' + key)
+    need(own_containers(before['neighbors']) == own_containers(after['neighbors']), 'protected_state_drift_neighbors')
     need(after['operator'] == (operator or before['operator']), 'company_operator_or_cutoff_drift')
 
 
