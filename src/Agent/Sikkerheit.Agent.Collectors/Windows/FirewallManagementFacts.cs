@@ -9,15 +9,21 @@ namespace Sikkerheit.Agent.Collectors.Windows;
 [SupportedOSPlatform("windows")]
 internal static class FirewallManagementFacts
 {
-    // Windows inbox PowerShell/NetSecurity only. Fixed reads, no shell interpolation or policy writes.
+    // Windows inbox PowerShell/NetSecurity only. Fixed reads, no shell interpolation or policy writes. The port and address
+    // filters of the active store are read once each and joined by InstanceID: a query per rule took over 20 seconds on
+    // PCs with a few hundred rules (collector_timeout on 5 of 16 customer PCs, 2026-12-01). A rule without exactly one
+    // filter of each kind stays incomplete, as before.
     private const string Script = """
         $ErrorActionPreference='Stop'
         $rules=@(Get-NetFirewallRule -PolicyStore ActiveStore -Enabled True -Direction Inbound -Action Allow | Select-Object -First 2001)
         $complete=$rules.Count -le 2000
+        $portsById=@{}; $addressesById=@{}
+        foreach($f in @(Get-NetFirewallPortFilter -PolicyStore ActiveStore -All)){ $portsById[$f.InstanceID]=@($portsById[$f.InstanceID])+@($f) }
+        foreach($f in @(Get-NetFirewallAddressFilter -PolicyStore ActiveStore -All)){ $addressesById[$f.InstanceID]=@($addressesById[$f.InstanceID])+@($f) }
         $rows=@(foreach($r in ($rules | Select-Object -First 2000)) {
             try {
-                $p=@($r | Get-NetFirewallPortFilter)
-                $a=@($r | Get-NetFirewallAddressFilter)
+                $p=@($portsById[$r.InstanceID] | Where-Object { $null -ne $_ })
+                $a=@($addressesById[$r.InstanceID] | Where-Object { $null -ne $_ })
                 if($p.Count -ne 1 -or $a.Count -ne 1){throw 'filter cardinality'}
                 $ports=@($p[0].LocalPort); $addresses=@($a[0].RemoteAddress)
                 [ordered]@{profiles=[int]$r.Profile;protocol=[string]$p[0].Protocol
@@ -39,7 +45,7 @@ internal static class FirewallManagementFacts
         foreach (var arg in new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand",
                      Convert.ToBase64String(Encoding.Unicode.GetBytes(Script)) }) start.ArgumentList.Add(arg);
         using var process = new Process { StartInfo = start };
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(25));
         try
         {
             process.Start();
