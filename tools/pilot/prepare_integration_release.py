@@ -12,11 +12,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from integration_release_artifacts import file_sha, image_graph
 from integration_release_guards import ENV_DELTA, IDENTIFIER, inventory, need, source_delta
 
-# Pinned per release (INTEGRATION_RELEASE.md). 2026-12-01: standard report (no report templates in the portal), react-router 8.5.1.
-# The 2026-11-30 images 2971ec1d, b7b5d469, 1e58e90b and 2064a992 are in docs/reports/2026-11-30-report-checklist-release.md.
-MANIFEST = 'sha256:902bd067a6425e162d503b97681b7f698f3bfe8c6fc787f3702a34b6a6cffdb0'
-CONFIG = 'sha256:8e9e45dcc82181f90501525fe06cfa11dc4736dab732255c52bb1a86189291aa'
-IMAGE_ARCHIVE_SHA = '445c99923fef99cc26912d2cd38434622c94448c154ced40d8152a751f4daa1b'
+# Pinned per release (INTEGRATION_RELEASE.md). 2026-12-01b: automatic sources for SYS-003, SYS-009, SYS-004 and WIN-016.
+# The earlier images 902bd067, 2971ec1d, b7b5d469, 1e58e90b and 2064a992 are in docs/reports/2026-11-30-report-checklist-release.md.
+MANIFEST = 'sha256:db46fe895362c419b4f45c727afd2fda8e0d6e284945d2af9ff5bacd4dfda5d0'
+CONFIG = 'sha256:6a5fb79386b603808f05ceba5d10f3369eb809572685f082ff18a4a6e6e2088b'
+IMAGE_ARCHIVE_SHA = '60df207fb50bf87a106ae99ab7ff8ae3b72fc62a060ecd641cc94dbc24df2de2'
 MODULES = ('integration_release_capture.py', 'integration_release_io.py', 'integration_release_guards.py',
            'integration_release_pins.json', 'integration_release_artifacts.py', 'integration_release_runtime.py',
            'integration_release_remote.py', 'report_delivery_release_remote.py')
@@ -35,7 +35,7 @@ def prepare(args):
         path = args.source / 'src/Sikkerheit.Host/Data/Migrations' / row['name']
         need(not path.is_symlink() and file_sha(path) == row['sha256'], 'frozen_migration_source_mismatch')
     publish = json.loads(args.publish.read_bytes())
-    need(publish['image'] == MANIFEST and len(publish['files']) == 158, 'exact_qualified_publish_map_required')
+    need(publish['image'] == MANIFEST and len(publish['files']) == 155, 'exact_qualified_publish_map_required')
     args.output.mkdir(mode=0o700, parents=True)
     for name in MODULES:
         shutil.copyfile(Path(__file__).with_name(name), args.output / name)

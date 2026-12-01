@@ -52,7 +52,7 @@ function service({ passes, device = false, patch = {} }: { passes: boolean; devi
   return state;
 }
 
-function open(role: 'Technician' | 'Reader' = 'Technician') {
+function open(role: 'Admin' | 'Technician' | 'Reader' = 'Technician') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onClose = vi.fn();
   render(<I18nProvider initial="en"><QueryClientProvider client={client}><MemoryRouter><ToastProvider>
@@ -129,6 +129,18 @@ it('has no assignee, deadline, start or take controls: the work is done in Atera
   expect(document.querySelector('select')).toBeNull();
 });
 
+it('offers one risk decision, with a review date half a year ahead', async () => {
+  service({ passes: false });
+  open('Admin');
+  await screen.findByRole('heading', { name: 'Two admins without MFA' });
+  expect(await screen.findByRole('button', { name: 'Accept risk' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Suppress issue' })).toBeNull();
+  const review = screen.getByLabelText('Review by') as HTMLInputElement;
+  const days = (Date.parse(review.value) - Date.now()) / 86_400_000;
+  expect(days).toBeGreaterThan(170);
+  expect(days).toBeLessThan(190);
+});
+
 it('makes creating the ticket the main step, and asking for a new collection the main step after that', async () => {
   const state = service({ passes: false });
   const user = userEvent.setup();
@@ -145,7 +157,6 @@ it('makes creating the ticket the main step, and asking for a new collection the
   expect(text).toContain('What to do: Register an MFA method.');
   expect(unreadable(document.body.textContent ?? '')).toEqual([]);
   await user.type(screen.getByRole('textbox', { name: 'Link or ticket number from Atera' }), '48213');
-  await user.click(screen.getByRole('checkbox', { name: /belongs to Fjord AS/ }));
   await user.click(screen.getByRole('button', { name: 'Link the ticket' }));
   expect(await screen.findByRole('link', { name: 'Open Atera ticket #48213 in Atera (new tab)' })).toBeTruthy();
   expect(state.posts[0]).toEqual({ url: '/api/v1/organizations/org-a/findings/f-1/atera-link',

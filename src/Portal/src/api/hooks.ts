@@ -16,7 +16,6 @@ import type {
   OrganizationWeekReports,
   Page,
   PolicyRevision,
-  PolicyTemplate,
   Report,
   ReportBlockCatalog,
   StaffUser,
@@ -243,11 +242,3 @@ export function useWindowsReleases(filters: ReleaseFilters) {
   return usePaged<WindowsRelease>(['windows-releases', filters], `/api/v1/windows-releases${query({ ...filters })}`);
 }
 
-export function usePolicyTemplates(includeArchived = false) {
-  return usePaged<PolicyTemplate>(['policy-templates', includeArchived],
-    '/api/v1/policy-templates' + query({ includeArchived: includeArchived ? 'true' : undefined }));
-}
-export function usePolicyTemplateHistory(id: string) {
-  return usePaged<PolicyTemplate>(['policy-template-history', id],
-    `/api/v1/policy-templates/${encodeURIComponent(id)}/revisions`, !!id);
-}

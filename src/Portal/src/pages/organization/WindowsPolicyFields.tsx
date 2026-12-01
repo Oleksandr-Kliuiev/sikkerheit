@@ -7,33 +7,17 @@ import { isCore } from '../../lib/core-policy';
 type CheckId = keyof PolicyConfiguration['checks'];
 type Group = 'agent' | CheckId;
 type Spec = { group: Group; name: string; kind: 'number' | 'boolean' | 'list' | 'rids' | 'uuid'; min?: number; max?: number };
+// Only a client's exceptions (owner decision 2026-12-01): thresholds, the agent's schedule and required settings are the standard
+// for every client and are not edited here.
 const specs: Spec[] = [
-  // The standard policy collects at least every 4 hours: a client may only collect more often.
-  { group: 'agent', name: 'scanIntervalHours', kind: 'number', min: 1, max: 4 },
-  { group: 'agent', name: 'checkInIntervalHours', kind: 'number', min: 1, max: 24 },
-  { group: 'agent', name: 'scanJitterMinutes', kind: 'number', min: 0, max: 60 },
-  { group: 'agent', name: 'maxBufferDays', kind: 'number', min: 1, max: 30 },
-  { group: 'agent', name: 'maxBatchAgeDays', kind: 'number', min: 2, max: 32 },
-  { group: 'WIN-001', name: 'warnFreePercent', kind: 'number', min: 0, max: 100 },
-  { group: 'WIN-001', name: 'criticalFreePercent', kind: 'number', min: 0, max: 100 },
-  { group: 'WIN-001', name: 'warnFreeBytes', kind: 'number', min: 0 },
-  { group: 'WIN-001', name: 'criticalFreeBytes', kind: 'number', min: 0 },
-  { group: 'WIN-002', name: 'encryptionRequired', kind: 'boolean' },
   { group: 'WIN-003', name: 'approvedProviders', kind: 'list', max: 50 },
   { group: 'WIN-003', name: 'defenderApproved', kind: 'boolean' },
-  { group: 'WIN-004', name: 'warnDays', kind: 'number', min: 1 },
-  { group: 'WIN-004', name: 'criticalDays', kind: 'number', min: 1 },
   { group: 'WIN-005', name: 'approvedFirewallProviders', kind: 'list', max: 20 },
-  { group: 'WIN-006', name: 'maxSearchAgeDays', kind: 'number', min: 1, max: 60 },
-  { group: 'WIN-007', name: 'warnDays', kind: 'number', min: 1, max: 60 },
   { group: 'WIN-008', name: 'allowBuiltinAdministrator', kind: 'boolean' },
   { group: 'WIN-008', name: 'allowedDomainRids', kind: 'rids', max: 20 },
   { group: 'WIN-008', name: 'allowedSids', kind: 'list', max: 100 },
   { group: 'WIN-008', name: 'maxOtherLocalAccounts', kind: 'number', min: 0, max: 10 },
-  { group: 'WIN-009', name: 'secureBootRequired', kind: 'boolean' },
   { group: 'WIN-010', name: 'expectedTenantId', kind: 'uuid' },
-  { group: 'SYS-003', name: 'graceDays', kind: 'number', min: 0, max: 60 },
-  { group: 'SYS-003', name: 'criticalBehindMonths', kind: 'number', min: 2, max: 12 },
 ];
 
 function ListParameter({ id, value, spec, onChange }: { id: string; value: unknown[]; spec: Spec; onChange: (value: unknown[]) => void }) {
@@ -52,16 +36,16 @@ function ListParameter({ id, value, spec, onChange }: { id: string; value: unkno
     }} />;
 }
 
-/** All Windows thresholds and agent scheduling; the API still enforces cross-field constraints. */
+/** The Windows exceptions of a client; the API still enforces cross-field constraints. */
 export function WindowsPolicyFields({ configuration, disabled, update, part }: {
   configuration: PolicyConfiguration;
   disabled: boolean;
   update: (change: (draft: PolicyConfiguration) => void) => void;
-  /** The settings of the core (with the agent's schedule) or those of the other checks. */
+  /** The exceptions of the core or those of the other checks. */
   part: 'core' | 'more';
 }) {
   const { t } = useI18n();
-  const groups = [...new Set(specs.map((spec) => spec.group))].filter((group) => (group === 'agent' || isCore(group)) === (part === 'core'));
+  const groups = [...new Set(specs.map((spec) => spec.group))].filter((group) => isCore(group as CheckId) === (part === 'core'));
   return <>
     {groups.map((group) => <fieldset key={group} className="form-grid" disabled={disabled}>
       <legend>{group === 'agent' ? t('policy.agent') : `${t(`check.${group}`)} (${group})`}</legend>
@@ -85,17 +69,6 @@ export function WindowsPolicyFields({ configuration, disabled, update, part }: {
                   onChange={(event) => change(Number(event.target.value))} />}
         </Field>;
       })}
-      {group === 'WIN-005' && <div className="checks">
-        <p>{t('policy.param.requiredProfiles')}</p>
-        {(['domain', 'private', 'public'] as const).map((profile) => <label key={profile} className="check">
-          <input type="checkbox" checked={configuration.checks['WIN-005'].parameters.requiredProfiles.includes(profile)}
-            onChange={(event) => update((draft) => {
-              const profiles = draft.checks['WIN-005'].parameters.requiredProfiles;
-              draft.checks['WIN-005'].parameters.requiredProfiles = event.target.checked
-                ? [...profiles, profile] : profiles.filter((value) => value !== profile);
-            })} />{t(`policy.profile.${profile}`)}
-        </label>)}
-      </div>}
     </fieldset>)}
   </>;
 }

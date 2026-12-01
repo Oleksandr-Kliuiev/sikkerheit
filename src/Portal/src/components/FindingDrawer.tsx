@@ -7,7 +7,7 @@ import type { CollectionRun, Finding, ScanRequest } from '../api/types';
 import { useI18n } from '../i18n/i18n';
 import { needsTicket } from '../lib/atera-ticket';
 import { useAuth } from '../lib/auth';
-import { formatDateTime, fromLocalInput } from '../lib/format';
+import { formatDateTime, fromLocalInput, toLocalInput } from '../lib/format';
 import { historyText } from '../lib/history';
 import { runFinished, verificationOutcome, verificationRoute, type VerificationOutcome } from '../lib/verification';
 import { Icon } from './Icon';
@@ -313,7 +313,8 @@ function DecisionPanel({ organizationId, finding, etag }: { organizationId: stri
   const { isAdmin, canWork } = useAuth();
   const refresh = useFindingRefresh(organizationId, finding.id);
   const [reason, setReason] = useState('');
-  const [reviewAt, setReviewAt] = useState('');
+  // One decision, accepted risk, reviewed in half a year unless the admin picks another date (owner decision 2026-12-01).
+  const [reviewAt, setReviewAt] = useState(() => toLocalInput(new Date(Date.now() + 182 * 86_400_000).toISOString()));
   const decide = useMutation({
     mutationFn: (body: Record<string, unknown>) => post<Finding>(`${org(organizationId)}/findings/${finding.id}/risk-decisions`, body, etag),
     onSuccess: async () => {
@@ -354,12 +355,12 @@ function DecisionPanel({ organizationId, finding, etag }: { organizationId: stri
             </>
           )}
           <div className="button-row">
-            {finding.technicalState === 'open' && (['risk_accepted', 'suppressed'] as const).map((decision) => (
-              <Button key={decision} busy={decide.isPending} disabled={!reason.trim() || !reviewAt}
-                onClick={() => decide.mutate({ decision, reason: reason.trim(), reviewAt: fromLocalInput(reviewAt) })}>
-                {t(decision === 'risk_accepted' ? 'finding.accept' : 'finding.suppress')}
+            {finding.technicalState === 'open' && (
+              <Button busy={decide.isPending} disabled={!reason.trim() || !reviewAt}
+                onClick={() => decide.mutate({ decision: 'risk_accepted', reason: reason.trim(), reviewAt: fromLocalInput(reviewAt) })}>
+                {t('finding.accept')}
               </Button>
-            ))}
+            )}
             {decided && (
               <Button variant="danger" busy={decide.isPending} onClick={() => decide.mutate({ decision: 'withdrawn' })}>
                 {t('finding.withdraw')}

@@ -54,9 +54,9 @@ export function Layout() {
     const title = parts[0] === 'organizations' && parts[1]
       ? `${customer ?? t('nav.organizations')} — ${t(tab) === tab ? t('nav.organizations') : t(tab)}`
       : t(parts[0] === 'findings' ? 'nav.findings' : parts[0] === 'staff' ? 'nav.staff' : parts[0] === 'overview' ? 'nav.overview'
-        : parts[0] === 'reports' ? 'nav.reports' : parts[0] === 'help' ? 'help.title' : parts[0] === 'since' ? 'since.title'
+        : parts[0] === 'reports' ? 'nav.reports' : parts[0] === 'help' ? 'help.title'
         : parts[0] === 'controls' ? 'controls.title'
-        : parts[0] === 'policy-templates' ? 'library.title' : parts[0] === 'windows-releases' ? 'nav.releases' : 'nav.organizations');
+        : parts[0] === 'windows-releases' ? 'nav.releases' : 'nav.organizations');
     document.title = `${title} — ${t('app.name')}`;
   }, [pathname, t, organizations.data]);
   // ⌘K / Ctrl+K opens «Søk eller gå til» anywhere in the portal; the same keys close it again.
@@ -81,17 +81,14 @@ export function Layout() {
     { to: '/reports', label: t('nav.reports'), icon: 'report' },
   ];
   const admin: Item[] = [
-    { to: '/policy-templates', label: t('library.nav'), icon: 'templates' },
     { to: '/windows-releases', label: t('nav.releases'), icon: 'releases' },
     { to: '/staff', label: t('nav.staff'), icon: 'staff' },
   ];
   // The rail lists help with the daily pages; on phones the four tabs stay, and help is in the menu.
   const help: Item = { to: '/help', label: t('nav.help'), icon: 'help' };
-  // What changed since the last weekly report; on phones it is in the menu, the tab bar keeps four tabs.
-  const since: Item = { to: '/since', label: t('nav.since'), icon: 'history' };
   // The 18 controls explained; in the rail after the customers, on phones in the menu.
   const controls: Item = { to: '/controls', label: t('nav.controls'), icon: 'shield' };
-  const railPages = [main[0]!, since, main[1]!, main[2]!, controls, main[3]!, help];
+  const railPages = [main[0]!, main[1]!, main[2]!, controls, main[3]!, help];
 
   return (
     <div className="shell">
@@ -145,7 +142,7 @@ export function Layout() {
           <span>{t('nav.menu')}</span>
         </button>
       </nav>
-      <AccountMenu admin={admin} help={help} since={since} controls={controls} />
+      <AccountMenu admin={admin} help={help} controls={controls} />
       <CommandPalette open={palette} pages={[...railPages, ...admin]} onClose={() => setPalette(false)} />
     </div>
   );
@@ -182,7 +179,7 @@ function AccountButton({ className, compact = false }: { className: string; comp
   );
 }
 
-function AccountMenu({ admin, help, since, controls }: { admin: Item[]; help: Item; since: Item; controls: Item }) {
+function AccountMenu({ admin, help, controls }: { admin: Item[]; help: Item; controls: Item }) {
   const { t } = useI18n();
   const { staff } = useAuth();
   const { theme, motion, setTheme, setMotion } = usePreferences();
@@ -209,7 +206,7 @@ function AccountMenu({ admin, help, since, controls }: { admin: Item[]; help: It
         </span>
       </div>
       <div className="menu-section">
-        {[since, controls, help].map((item) => (
+        {[controls, help].map((item) => (
           <NavLink key={item.to} to={item.to} viewTransition className="menu-item" onClick={closeMenu}>
             <Icon name={item.icon} />{item.label}
           </NavLink>

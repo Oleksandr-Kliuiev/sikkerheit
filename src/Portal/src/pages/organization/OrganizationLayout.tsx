@@ -36,7 +36,7 @@ export function OrganizationLayout() {
   const narrow = useNarrow();
   const daily = ['overview', 'findings', 'devices', 'reports', 'policy'];
   const primary = narrow ? daily.slice(0, 3) : daily;
-  const secondary = [...(narrow ? daily.slice(3) : []), 'revisions', 'backups', ...(canWork ? ['directory'] : []), 'assessments', 'quality', 'external-checks', 'password-audit',
+  const secondary = [...(narrow ? daily.slice(3) : []), 'revisions', 'backups', ...(canWork ? ['directory'] : []), 'assessments', 'external-checks',
     ...(isAdmin ? ['settings'] : [])];
   const path = (tab: string) => (tab === 'overview' ? `/organizations/${id}` : `/organizations/${id}/${tab}`);
   const current = secondary.find((tab) => pathname === path(tab) || pathname.startsWith(`${path(tab)}/`));

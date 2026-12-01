@@ -25,17 +25,17 @@ it('shows the 18 controls in four areas and what their answers mean', () => {
   expect(unreadable(document.body.textContent ?? '')).toEqual([]);
 });
 
-it('lists what is off by default and when to turn it on', () => {
+it('lists the additional checks, on for every customer, and when they give an answer', () => {
   view();
-  const extra = within(screen.getByRole('region', { name: 'Tilleggskontroller: av som standard' }));
+  const extra = within(screen.getByRole('region', { name: 'Tilleggskontroller' }));
   expect(extra.getByRole('rowheader', { name: 'Active Directory' }).closest('tr')!.textContent).toContain('Bare hos kunder med egen domenekontroller.');
   expect(extra.getAllByRole('row')).toHaveLength(12);
   expect(extra.getByRole('rowheader', { name: 'Uønsket programvare' }).closest('tr')!.textContent).toContain('Uønsket programvare (SYS-010)');
 });
 
-it('names every check that is off by default, so a colleague can find it', () => {
+it('names every additional check, so a colleague can find it', () => {
   view();
-  const table = screen.getByRole('region', { name: 'Tilleggskontroller: av som standard' }).textContent ?? '';
+  const table = screen.getByRole('region', { name: 'Tilleggskontroller' }).textContent ?? '';
   expect(offByDefaultChecks).toHaveLength(60);
   expect(offByDefaultChecks.filter((id) => !table.includes(`(${id})`))).toEqual([]);
 });

@@ -169,7 +169,6 @@ describe('«Create ticket in Atera»', () => {
     stub();
     dialog({}, { name: undefined });
     await waitFor(() => expect(textbox().value.split('\n')[0]).toBe('Fjord AS: Inactive user account (temp1)'));
-    expect(screen.getByRole('checkbox', { name: /belongs to Fjord AS/ })).toBeTruthy();
   });
 
   it('still gives a text when the explanation cannot be read', async () => {
@@ -207,7 +206,7 @@ describe('«Create ticket in Atera»', () => {
     expect([textbox().selectionStart, textbox().selectionEnd]).toEqual([0, textbox().value.length]);
   });
 
-  it('saves a pasted number as the Atera page, with the confirmation and the revision', async () => {
+  it('saves a pasted number as the Atera page, with the confirmation and the revision, without a separate checkbox', async () => {
     const fetch = stub();
     const onClose = vi.fn();
     const user = userEvent.setup();
@@ -215,8 +214,7 @@ describe('«Create ticket in Atera»', () => {
     const save = screen.getByRole('button', { name: 'Link the ticket' });
     expect(save).toHaveProperty('disabled', true);
     await user.type(linkField(), '48213');
-    expect(save).toHaveProperty('disabled', true);
-    await user.click(screen.getByRole('checkbox', { name: 'I checked that this ticket belongs to Fjord AS and this issue.' }));
+    expect(save).toHaveProperty('disabled', false);
     await user.click(save);
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     const [[path, init]] = posts(fetch) as [[string, RequestInit]];
@@ -230,7 +228,6 @@ describe('«Create ticket in Atera»', () => {
     const user = userEvent.setup();
     dialog();
     await user.type(linkField(), `${url}?tab=notes`);
-    await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Link the ticket' }));
     await waitFor(() => expect(posts(fetch)).toHaveLength(1));
     expect(JSON.parse(String(posts(fetch)[0]![1].body))).toEqual({ url, customerAndFindingConfirmed: true });
@@ -242,7 +239,6 @@ describe('«Create ticket in Atera»', () => {
     const user = userEvent.setup();
     dialog({}, { onClose });
     await user.type(linkField(), 'https://evil.test/ticket/48213');
-    await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Link the ticket' }));
     expect(screen.getByText(/Paste the link to the ticket from Atera/)).toBeTruthy();
     expect(linkField().getAttribute('aria-invalid')).toBe('true');
@@ -262,7 +258,6 @@ describe('«Create ticket in Atera»', () => {
     const user = userEvent.setup();
     dialog({}, { onClose });
     await user.type(linkField(), '48213');
-    await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Link the ticket' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toBe('Someone else changed this. Reload.');
@@ -284,7 +279,7 @@ describe('changing a linked ticket', () => {
       onClose={() => { setOpen(false); onClose(); }} /> : null;
   }
 
-  it('offers the link, not the steps, and asks for the confirmation again', async () => {
+  it('offers the link, not the steps, and saving it is the confirmation', async () => {
     const fetch = stub();
     const onClose = vi.fn();
     const user = userEvent.setup();
@@ -294,10 +289,8 @@ describe('changing a linked ticket', () => {
     expect(screen.queryByRole('list')).toBeNull();
     expect(linkField().value).toBe(url);
     expect(document.activeElement).toBe(linkField());
-    expect(screen.getByRole('button', { name: 'Save the link' })).toHaveProperty('disabled', true);
     await user.clear(linkField());
     await user.type(linkField(), '60000');
-    await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Save the link' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(JSON.parse(String(posts(fetch)[0]![1].body))).toEqual({ url: 'https://app.atera.com/new/ticket/60000', customerAndFindingConfirmed: true });

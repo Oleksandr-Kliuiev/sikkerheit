@@ -1,13 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useEffect, useId, useState } from 'react';
+import { useLocation } from 'react-router';
 import { post } from '../../api/client';
 import { org, usePolicyRevisions } from '../../api/hooks';
 import type { PolicyConfiguration, PolicyRevision } from '../../api/types';
 import { Button, Dialog, ErrorMessage, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
-import { coreAreas, coreControls, corePrerequisites, isCore, needsReason, type CheckId } from '../../lib/core-policy';
+import { isCore, needsReason, type CheckId } from '../../lib/core-policy';
 import { formatDateTime } from '../../lib/format';
 import { policyChanges } from '../../lib/policy-changes';
 import { useLeaveGuard } from '../../lib/use-leave-guard';
@@ -23,14 +23,11 @@ type Checks = PolicyConfiguration['checks'];
 
 const defaults = generatedDefaults as PolicyConfiguration;
 const allChecks = Object.keys(defaults.checks) as CheckId[];
-// macOS, Linux and the external checks have their own settings blocks; the rest are rows of the table.
-const separate = ['MAC-', 'LIN-', 'DNS-', 'TLS-', 'SSH-', 'WEB-'];
-const moreRows = allChecks.filter((id) => needsReason(id) && !separate.some((prefix) => id.startsWith(prefix)));
+// macOS, Linux and the external checks have their own settings blocks.
 const macMore = allChecks.filter((id) => id.startsWith('MAC-') && needsReason(id));
 const linuxMore = allChecks.filter((id) => id.startsWith('LIN-') && needsReason(id));
 const externalChecks = allChecks.filter((id) => ['DNS-', 'TLS-', 'SSH-', 'WEB-'].some((prefix) => id.startsWith(prefix)));
 const macCore = allChecks.filter((id) => id.startsWith('MAC-') && isCore(id));
-const coreOf = (area: string) => coreControls.filter((control) => control.area === area).flatMap((control) => control.checks);
 
 export function PolicyTab() {
   const { t } = useI18n();
@@ -97,47 +94,12 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
 
   const disabled = !isAdmin;
   // The draft as it would be saved: the two lists are text while they are edited.
-  const draft = useMemo(() => {
-    const next = structuredClone(config);
-    next.m365.excludedUserIds = lines(excluded);
-    next.checks['M365-006'].parameters.allowedPermissionGrantPolicies = lines(allowedConsent);
-    return next;
-  }, [config, excluded, allowedConsent]);
-  const unsaved = useMemo(() => isAdmin && !save.isPending && !save.isSuccess && policyChanges(revision.configuration, draft).length > 0,
-    [isAdmin, save.isPending, save.isSuccess, revision.configuration, draft]);
+  // The React compiler memoizes both.
+  const draft = structuredClone(config);
+  draft.m365.excludedUserIds = lines(excluded);
+  draft.checks['M365-006'].parameters.allowedPermissionGrantPolicies = lines(allowedConsent);
+  const unsaved = isAdmin && !save.isPending && !save.isSuccess && policyChanges(revision.configuration, draft).length > 0;
   const guard = useLeaveGuard(unsaved);
-
-  /** The checks of a group with the one setting they all share: how old data may be before it counts as unknown. */
-  function table(ids: CheckId[]) {
-    return <div className="table-wrap policy-checks">
-      <table className="table compact">
-        <thead>
-          <tr>
-            <th scope="col">{t('findings.check')}</th>
-            <th scope="col">{t('policy.freshness')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ids.map((checkId) => {
-            const check = config.checks[checkId];
-            const shown = check ?? defaults.checks[checkId];
-            const named = `${t(`check.${checkId}`)} (${checkId})`;
-            return <tr key={checkId}>
-              <th scope="row">
-                {t(`check.${checkId}`)} <span className="id">{checkId}</span>
-                {checkId === 'M365-007' && <p className="help">{t('policy.inactiveAccountsDeferred')}</p>}
-              </th>
-              <td data-label={t('policy.freshness')}>
-                <input type="number" min={1} max={720} aria-label={`${t('policy.freshness')}: ${named}`}
-                  disabled={!check} value={shown.freshnessWindowHours}
-                  onChange={(event) => setCheck(checkId, (entry) => { entry.freshnessWindowHours = Number(event.target.value); })} />
-              </td>
-            </tr>;
-          })}
-        </tbody>
-      </table>
-    </div>;
-  }
 
   return (
     <Section title={t('policy.version', { version: revision.version })} id="policy-title"
@@ -156,24 +118,6 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
       }}>
       <fieldset className="form-grid" disabled={disabled}>
         <legend>{t('policy.m365')}</legend>
-        <Field label={t('policy.collectionHour')}>
-          {(fieldId) => (
-            <input id={fieldId} type="number" min={0} max={23} value={config.m365.collectionHourLocal}
-              onChange={(event) => update((draft) => { draft.m365.collectionHourLocal = Number(event.target.value); })} />
-          )}
-        </Field>
-        <Field label={t('policy.minAdmins')}>
-          {(fieldId) => (
-            <input id={fieldId} type="number" min={0} max={10} value={config.checks['M365-005'].parameters.minGlobalAdmins}
-              onChange={(event) => setCheck('M365-005', (check) => { check.parameters.minGlobalAdmins = Number(event.target.value); })} />
-          )}
-        </Field>
-        <Field label={t('policy.maxAdmins')}>
-          {(fieldId) => (
-            <input id={fieldId} type="number" min={1} max={20} value={config.checks['M365-005'].parameters.maxGlobalAdmins}
-              onChange={(event) => setCheck('M365-005', (check) => { check.parameters.maxGlobalAdmins = Number(event.target.value); })} />
-          )}
-        </Field>
         <Field label={t('policy.excludedUsers')} help={t('policy.excludedUsersHelp')}>
           {(fieldId) => <textarea id={fieldId} rows={3} value={excluded} onChange={(event) => setExcluded(event.target.value)} />}
         </Field>
@@ -204,15 +148,6 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
           </label>
         </div>
       </fieldset>
-      <fieldset className="policy-core" disabled={disabled}>
-        <legend>{t('policy.core.legend')}</legend>
-        <p className="help">{t('policy.core.help')} <Link className="inline-link" to="/controls">{t('policy.core.link')}</Link></p>
-        {coreAreas.map((area) => <section key={area} className="policy-area">
-          <h4>{t(`controls.area.${area}.name`)}</h4>
-          {table(coreOf(area))}
-        </section>)}
-        <p className="help">{t('policy.core.data', { list: corePrerequisites.map((checkId) => `${t(`check.${checkId}`)} (${checkId})`).join(', ') })} {t('policy.windowsNote')}</p>
-      </fieldset>
       <WindowsPolicyFields configuration={config} disabled={disabled} update={update} part="core" />
       <fieldset disabled={disabled}><legend>macOS</legend>
         <TemplateFields configuration={config} scope="macos" only={macCore} onChange={setConfig} settingsOnly />
@@ -223,10 +158,6 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
         <summary>{t('policy.more.title')}</summary>
         <div className="stack">
           <p className="help">{t('policy.more.help')}</p>
-          <fieldset className="form-grid" disabled={disabled}>
-            <legend>{t('policy.checks')}</legend>
-            {table(moreRows)}
-          </fieldset>
           <fieldset disabled={disabled}><legend>macOS</legend>
             <TemplateFields configuration={config} scope="macos" only={macMore} onChange={setConfig} settingsOnly />
           </fieldset>

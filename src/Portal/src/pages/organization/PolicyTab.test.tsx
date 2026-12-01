@@ -57,32 +57,25 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const named = (label: string, id: string) => new RegExp(`^${label}: .*\\(${id}\\)$`);
 
-it('saves Windows thresholds, agent settings and provider lists as a new revision while preserving the rest', async () => {
+it('saves a client\'s exceptions as a new revision while preserving the rest', async () => {
   const { saved, configuration } = view('Admin');
-  const interval = await screen.findByLabelText('Scan interval (hours)');
-  await userEvent.clear(interval);
-  await userEvent.type(interval, '2');
-  await userEvent.type(screen.getByLabelText('Approved antivirus providers'), 'Example AV');
-  await userEvent.click(screen.getByLabelText('Require Secure Boot'));
-  expect(screen.queryByLabelText(named('Active', 'WIN-011'))).toBeNull();
+  await userEvent.type(await screen.findByLabelText('Approved antivirus providers'), 'Example AV');
   await userEvent.click(screen.getByRole('button', { name: 'Save a new policy version' }));
   expect(saved).toHaveLength(0);
   expect(await screen.findByRole('heading', { name: 'Review policy changes' })).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Apply policy changes' }));
   await waitFor(() => expect(saved).toHaveLength(1));
   expect(saved[0]!.etag).toBe('"1"');
-  expect(saved[0]!.configuration.agent.scanIntervalHours).toBe(2);
   expect(saved[0]!.configuration.checks['WIN-003'].parameters.approvedProviders).toEqual(['Example AV']);
-  expect(saved[0]!.configuration.checks['WIN-009'].parameters.secureBootRequired).toBe(false);
+  expect(saved[0]!.configuration.agent).toEqual(configuration.agent);
   expect(saved[0]!.configuration.m365).toEqual(configuration.m365);
-  expect(saved[0]!.configuration.checks['M365-003']).toEqual(configuration.checks['M365-003']);
   expect(saved[0]!.configuration.activeCheckIds).toContain('WIN-011');
 });
 
-it('keeps a reader from editing Windows policies', async () => {
+it('keeps a reader from editing policies', async () => {
   const { saved } = view('Reader');
-  const interval = await screen.findByLabelText('Scan interval (hours)');
-  expect(interval.matches(':disabled')).toBe(true);
+  const providers = await screen.findByLabelText('Approved antivirus providers');
+  expect(providers.matches(':disabled')).toBe(true);
   expect(screen.queryByRole('button', { name: 'Save a new policy version' })).toBeNull();
   expect(saved).toHaveLength(0);
 });
@@ -99,7 +92,7 @@ it('does not submit a malformed domain RID list', async () => {
 
 it('allows cancelling a preview and prevents saving an unchanged revision', async () => {
   const { saved } = view('Admin');
-  await screen.findByLabelText('Scan interval (hours)');
+  await screen.findByLabelText('Approved antivirus providers');
   await userEvent.click(screen.getByRole('button', { name: 'Save a new policy version' }));
   expect(await screen.findByText('There are no policy changes to save.')).toBeTruthy();
   expect((screen.getByRole('button', { name: 'Apply policy changes' }) as HTMLButtonElement).disabled).toBe(true);
@@ -107,35 +100,30 @@ it('allows cancelling a preview and prevents saving an unchanged revision', asyn
   expect(saved).toHaveLength(0);
 });
 
-it('shows every check as on for every client, with settings only: no switches, modes or reasons', async () => {
+it('shows exceptions only: no switches, modes, reasons, thresholds, freshness or agent schedule', async () => {
   view('Admin');
-  await screen.findByLabelText('Scan interval (hours)');
+  await screen.findByLabelText('Approved antivirus providers');
   expect(screen.getByText(/Every check is on and assessed the same way for every customer/)).toBeTruthy();
-  expect(screen.getByRole('group', { name: 'The core: 18 checks' })).toBeTruthy();
-  for (const area of ['Accounts and sign-in', 'PCs', 'Backups', 'Visibility']) expect(screen.getByRole('heading', { name: area })).toBeTruthy();
   for (const id of ['WIN-002', 'WIN-009', 'SYS-002', 'M365-001']) {
     expect(screen.queryByLabelText(named('Active', id))).toBeNull();
     expect(screen.queryByLabelText(named('Mode', id))).toBeNull();
+    expect(screen.queryByLabelText(named('Freshness window \\(hours\\)', id))).toBeNull();
   }
-  expect(screen.getByLabelText(named('Freshness window \\(hours\\)', 'WIN-009'))).toBeTruthy();
+  for (const label of ['Scan interval (hours)', 'Require Secure Boot', 'Collection time (local hour)']) expect(screen.queryByLabelText(label)).toBeNull();
   expect(screen.queryByText('Off by default')).toBeNull();
   expect(screen.queryByText(/Apply template|Policy templates/)).toBeNull();
 });
 
 it('says that a change is not saved until a new policy version is saved, and takes it back when the change is undone', async () => {
   const { saved } = view('Admin');
-  await screen.findByLabelText('Scan interval (hours)');
+  const providers = await screen.findByLabelText('Approved antivirus providers');
   const bar = screen.getByRole('button', { name: 'Save a new policy version' }).closest('.policy-savebar')!;
   expect(bar.className).not.toContain('policy-savebar-unsaved');
-  const freshness = screen.getByLabelText(named('Freshness window \\(hours\\)', 'WIN-009')) as HTMLInputElement;
-  const before = freshness.value;
-  await userEvent.clear(freshness);
-  await userEvent.type(freshness, '96');
+  await userEvent.type(providers, 'Example AV');
   expect(bar.className).toContain('policy-savebar-unsaved');
   expect(bar.textContent).toContain('Not saved. The changes apply only when you save a new policy version.');
   expect(saved).toHaveLength(0);
-  await userEvent.clear(freshness);
-  await userEvent.type(freshness, before);
+  await userEvent.clear(providers);
   expect(bar.className).not.toContain('policy-savebar-unsaved');
 });
 

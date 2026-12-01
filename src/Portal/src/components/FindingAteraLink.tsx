@@ -131,7 +131,6 @@ export function AteraTicketDialog({ finding, etag, subject, organizationName, on
   }
 
   const [link, setLink] = useState(finding.ateraTicket?.url ?? '');
-  const [confirmed, setConfirmed] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   // Runs after Dialog's own effect: showModal() starts on the close button, and the first step here is the text, or the link when it changes.
@@ -143,7 +142,7 @@ export function AteraTicketDialog({ finding, etag, subject, organizationName, on
   const textId = useId();
   const change = useMutation({
     mutationFn: (url: string | null) => post(`${org(finding.organizationId)}/findings/${finding.id}/atera-link`,
-      { url, customerAndFindingConfirmed: url !== null && confirmed }, etag),
+      { url, customerAndFindingConfirmed: url !== null }, etag),
     onSuccess: async (_, url) => {
       await client.invalidateQueries({ queryKey: ['finding', finding.organizationId, finding.id] });
       await client.invalidateQueries({ queryKey: ['findings'] });
@@ -168,14 +167,15 @@ export function AteraTicketDialog({ finding, etag, subject, organizationName, on
       return;
     }
     setInvalid(false);
-    if (confirmed && etag) change.mutate(parsed.url);
+    // Saving the link is the confirmation that it belongs to this customer and issue (owner decision 2026-12-01).
+    if (etag) change.mutate(parsed.url);
   }
 
   return (
     <Dialog open title={t(creating ? 'ateraLink.create' : 'ateraLink.changeTitle')} onClose={onClose} footer={<>
       {!creating && <Button className="atera-remove" disabled={!etag || busy} onClick={() => change.mutate(null)}>{t('ateraLink.remove')}</Button>}
       <Button disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>
-      <Button variant="primary" type="submit" form={formId} busy={busy} disabled={!confirmed || !link.trim() || !etag}>
+      <Button variant="primary" type="submit" form={formId} busy={busy} disabled={!link.trim() || !etag}>
         {t(creating ? 'ateraLink.save' : 'ateraLink.saveChange')}
       </Button>
     </>}>
@@ -214,10 +214,6 @@ export function AteraTicketDialog({ finding, etag, subject, organizationName, on
           )}
         </Field>
         {invalid && <p className="atera-link-error" id={errorId} role="alert">{t('ateraLink.invalid')}</p>}
-        <label className="atera-link-confirm">
-          <input type="checkbox" checked={confirmed} disabled={busy} onChange={(event) => setConfirmed(event.target.checked)} />
-          <span>{t('ateraLink.confirm', { customer: customer ?? t('verify.theCustomer') })}</span>
-        </label>
         <p className="help">{t('ateraLink.note')}</p>
         <ErrorMessage error={change.error} />
       </form>
