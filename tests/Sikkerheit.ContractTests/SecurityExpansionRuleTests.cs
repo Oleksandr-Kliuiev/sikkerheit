@@ -30,6 +30,16 @@ public sealed class SecurityExpansionRuleTests
         Assert.Equal("fail", Run("WIN-017", evidence.Replace("\"puaProtection\":true", "\"puaProtection\":false")).Result);
     }
 
+    [Fact]
+    public void Defender_with_hidden_exclusions_is_judged_by_the_visible_settings()
+    {
+        // Owner decision 2026-12-01: Windows hides the lists (HideExclusionsFromLocalUsers); the rest still decides.
+        const string hidden = """{"tamperProtected":true,"cloudProtection":true,"blockAtFirstSeen":true,"puaProtection":true,"exclusionCount":null,"asrRules":[]}""";
+        Assert.Equal("pass", Run("WIN-017", hidden).Result);
+        Assert.Equal("fail", Run("WIN-017", hidden.Replace("\"cloudProtection\":true", "\"cloudProtection\":false")).Result);
+        Assert.Equal("fail", Run("WIN-017", hidden.Replace("\"exclusionCount\":null", "\"exclusionCount\":99")).Result);
+    }
+
     [Fact, Invariant("INV-216")]
     public void Laps_requires_matching_backup_destination_and_fresh_event()
     {

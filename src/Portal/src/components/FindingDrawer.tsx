@@ -2,10 +2,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router';
 import { idempotencyKey, post } from '../api/client';
-import { org, useFinding, useFindingEvents, useRuns, useStaff } from '../api/hooks';
+import { org, useFinding, useFindingEvents, usePolicyRevisions, useRuns, useStaff } from '../api/hooks';
 import type { CollectionRun, Finding, ScanRequest } from '../api/types';
 import { useI18n } from '../i18n/i18n';
 import { needsTicket } from '../lib/atera-ticket';
+import { frequencyOf, sourceOf } from '../lib/check-sources';
 import { useAuth } from '../lib/auth';
 import { formatDateTime, fromLocalInput, toLocalInput } from '../lib/format';
 import { historyText } from '../lib/history';
@@ -62,6 +63,8 @@ export function FindingDrawer({ organizationId, findingId, organizationName, onC
   const staff = useStaff();
   const staffNames = new Map((staff.data ?? []).flatMap((member) => (member.displayName ? [[member.entraUserId, member.displayName] as const] : [])));
   const finding = detail.data?.finding;
+  const policy = usePolicyRevisions(organizationId).data?.items?.[0]?.configuration;
+  const often = frequencyOf(finding?.checkId ?? '', policy);
   const outcome: VerificationOutcome = finding ? verificationOutcome(finding, events.data ?? []) : { kind: 'open' };
   const translated = detail.data?.contentLanguage === null || detail.data?.contentLanguage === language;
 
@@ -124,6 +127,8 @@ export function FindingDrawer({ organizationId, findingId, organizationName, onC
               [t('findings.subject'), subjectText(finding, t)],
               [t('findings.opened'), formatDateTime(finding.openedAt, locale)],
               [t('findings.observed'), formatDateTime(finding.latestObservedAt, locale)],
+              [t('finding.howKnown'), t(`how.source.${sourceOf(finding.checkId)}.name`)],
+              [t('finding.howOften'), t(often.key, often.values)],
             ]} />
             <section className="drawer-section">
               <h3>{t('finding.recommendation')}</h3>

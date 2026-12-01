@@ -12,12 +12,17 @@ function view(entry = '/help') {
   render(<I18nProvider initial="nb"><MemoryRouter initialEntries={[entry]}><HelpPage /></MemoryRouter></I18nProvider>);
 }
 
-it('explains the service in steps, answers common questions and lists every word in alphabetical order', () => {
+it('says what is checked, from where, how often and what the answers mean, then the questions and every word in order', () => {
   view();
-  expect(screen.getByRole('heading', { level: 1, name: 'Hjelp og ordliste' })).toBeTruthy();
-  const steps = within(screen.getByRole('region', { name: 'Slik fungerer Sikkerheit' })).getAllByRole('listitem');
-  expect(steps).toHaveLength(6);
-  expect(steps[0]!.textContent).toContain('Samle inn.');
+  expect(screen.getByRole('heading', { level: 1, name: 'Slik fungerer Sikkerheit' })).toBeTruthy();
+  // The four areas of the standard, each with its checks by name.
+  const areas = within(screen.getByRole('region', { name: '1. Hva vi sjekker' })).getAllByRole('article');
+  expect(areas).toHaveLength(4);
+  expect(areas.every((area) => within(area).getAllByRole('listitem').length > 0)).toBe(true);
+  expect(within(screen.getByRole('region', { name: '2. Hvordan vi vet det' })).getAllByRole('article')).toHaveLength(4);
+  const often = within(screen.getByRole('region', { name: '3. Hvor ofte' })).getAllByRole('definition');
+  expect(often[0]!.textContent).toContain('Minst hver 4. time');
+  expect(within(screen.getByRole('region', { name: '4. Hva svarene betyr' })).getByText('Ukjent')).toBeTruthy();
   const questions = within(screen.getByRole('region', { name: 'Vanlige spørsmål' })).getAllByRole('group');
   expect(questions).toHaveLength(8);
   const words = within(screen.getByRole('region', { name: 'Ordliste' })).getAllByRole('term').map((term) => term.textContent ?? '');

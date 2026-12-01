@@ -160,6 +160,18 @@ export function useCurrentAssessment(finding: Pick<Finding, 'organizationId' | '
   });
 }
 
+/** The current customer-wide result of one check (SYS-004, SYS-005, SYS-009): its evidence says what the source delivered. */
+export function useOrganizationCheck(organizationId: string, checkId: Assessment['checkId'], enabled = true) {
+  return useQuery({
+    queryKey: ['assessment-organization', organizationId, checkId],
+    enabled,
+    queryFn: async () => {
+      const page = await get<Page<Assessment>>(`${org(organizationId)}/assessments${query({ scope: 'current', checkId, subjectType: 'organization', limit: 1 })}`);
+      return page.items[0] ?? null;
+    },
+  });
+}
+
 export function useReports(organizationId: string) {
   return useQuery({
     queryKey: ['reports', organizationId],

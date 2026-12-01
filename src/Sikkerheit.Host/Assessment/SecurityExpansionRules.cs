@@ -48,7 +48,9 @@ internal static class SecurityExpansionRules
             ("requireCloudProtection", "cloudProtection"), ("requireBlockAtFirstSeen", "blockAtFirstSeen"),
             ("requirePuaProtection", "puaProtection") })
             if (Required(p, setting)) facts.Add(Bool(e, field));
-        facts.Add(Int(e, "exclusionCount") is { } count ? count <= p.GetProperty("maxExclusions").GetInt32() : null);
+        // Owner decision 2026-12-01: a list Windows hides (HideExclusionsFromLocalUsers) is judged by what is visible. A hidden
+        // count is not read as zero and not counted; it no longer turns the whole Defender answer into «Ukjent».
+        if (Int(e, "exclusionCount") is { } count) facts.Add(count <= p.GetProperty("maxExclusions").GetInt32());
         var rules = e.GetProperty("asrRules").EnumerateArray().ToArray();
         foreach (var id in Strings(p, "requiredAsrRuleIds"))
         {

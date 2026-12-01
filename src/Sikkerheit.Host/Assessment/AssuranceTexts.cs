@@ -37,6 +37,7 @@ internal static class AssuranceTexts
         ["directory.admins_ok"] = ("Aktive domeneadministratorer: {count}.", "Aktive domeneadministratorar: {count}.", "Active domain administrators: {count}."),
         ["assurance.fail"] = ("Avvik fra policyen: {count}.", "Avvik frå policyen: {count}.", "Policy deviations: {count}."),
         ["assurance.unknown"] = ("Datagrunnlaget, omfanget eller koblingene er ufullstendige eller gamle.", "Datagrunnlaget, omfanget eller koplingane er ufullstendige eller gamle.", "Source data, expected scope or bindings are incomplete or stale."),
+        ["assurance.not_applicable.no_pcs"] = ("Kunden har ingen PC-er i bruk i Atera og ingen PC-er med Sikkerheit-programmet.", "Kunden har ingen PC-ar i bruk i Atera og ingen PC-ar med Sikkerheit-programmet.", "The customer has no workstations in use in Atera and no PCs with the Sikkerheit agent."),
         ["assurance.not_applicable"] = ("Ingen lokalt administrerte applikasjoner i den komplette listen.", "Ingen lokalt administrerte applikasjonar i den komplette lista.", "The complete inventory contains no locally managed applications."),
     };
 }

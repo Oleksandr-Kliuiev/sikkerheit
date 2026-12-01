@@ -58,8 +58,11 @@ internal static class AssuranceRules
         if (e.TryGetProperty("excludedDevices", out var exclusions)
             && exclusions.EnumerateArray().Any(row => row.GetProperty("expiresAt").GetDateTimeOffset() <= now)) return Unknown();
         var rows = Rows(e, "devices");
-        if (rows.Length == 0 || Duplicated(rows.Select(r => r.GetProperty("ateraAgentId").GetString()))) return Unknown();
         var missing = e.GetProperty("unmatchedAgentCount").GetInt32();
+        // Owner decision 2026-12-01: a complete, fresh Atera list without workstations and no PC with the agent means the
+        // customer has no PCs to cover («Gjelder ikke»). PCs with the agent but none in Atera stay «Ukjent».
+        if (rows.Length == 0) return missing == 0 ? RuleOutcome.NotApplicable("assurance.not_applicable.no_pcs") : Unknown();
+        if (Duplicated(rows.Select(r => r.GetProperty("ateraAgentId").GetString()))) return Unknown();
         var unknown = false;
         foreach (var row in rows) foreach (var source in required.Where(s => s != "atera"))
         {

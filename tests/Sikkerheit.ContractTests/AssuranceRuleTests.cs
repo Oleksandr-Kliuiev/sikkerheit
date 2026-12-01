@@ -45,6 +45,20 @@ public sealed class AssuranceRuleTests
             ["defender"] = source.DeepClone(), ["ambiguousBindings"] = 1, ["unmatchedAgentCount"] = 0, ["devices"] = new JsonArray() };
         Assert.Equal("unknown", Run("SYS-004", e).Result);
     }
+
+    [Theory]
+    [InlineData(0, "not_applicable")]
+    [InlineData(2, "unknown")]
+    public void A_customer_without_workstations_in_atera_has_nothing_to_cover(int pcsWithAgent, string expected)
+    {
+        // Owner decision 2026-12-01: an empty, complete and fresh Atera list is «Gjelder ikke» unless PCs with the agent exist.
+        var source = new JsonObject { ["observedAt"] = "2026-10-20T11:00:00Z", ["complete"] = true };
+        var e = new JsonObject { ["atera"] = source.DeepClone(), ["agent"] = source.DeepClone(), ["intune"] = source.DeepClone(),
+            ["defender"] = source.DeepClone(), ["ambiguousBindings"] = 0, ["unmatchedAgentCount"] = pcsWithAgent, ["devices"] = new JsonArray() };
+        Assert.Equal(expected, Run("SYS-004", e).Result);
+        e["atera"]!["complete"] = false;
+        Assert.Equal("unknown", Run("SYS-004", e).Result);
+    }
     [Fact, Invariant("INV-229")]
     public void Backup_unknown_retention_does_not_pass()
     {

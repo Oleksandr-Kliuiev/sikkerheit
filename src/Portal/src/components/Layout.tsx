@@ -54,7 +54,7 @@ export function Layout() {
     const title = parts[0] === 'organizations' && parts[1]
       ? `${customer ?? t('nav.organizations')} — ${t(tab) === tab ? t('nav.organizations') : t(tab)}`
       : t(parts[0] === 'findings' ? 'nav.findings' : parts[0] === 'staff' ? 'nav.staff' : parts[0] === 'overview' ? 'nav.overview'
-        : parts[0] === 'reports' ? 'nav.reports' : parts[0] === 'help' ? 'help.title'
+        : parts[0] === 'reports' ? 'nav.reports' : parts[0] === 'help' ? 'how.title'
         : parts[0] === 'controls' ? 'controls.title'
         : parts[0] === 'windows-releases' ? 'nav.releases' : 'nav.organizations');
     document.title = `${title} — ${t('app.name')}`;

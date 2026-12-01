@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { idempotencyKey, post } from '../../api/client';
-import { org, useConnection, useDevices, useOpenFindings, useOrganizations, usePolicyRevisions, useReports, useRuns } from '../../api/hooks';
+import { org, useConnection, useDevices, useOpenFindings, useOrganizationCheck, useOrganizations, usePolicyRevisions, useReports, useRuns } from '../../api/hooks';
 import type { CollectionRun, ConsentStart, Finding, OrganizationOverview, Page, TenantConnection } from '../../api/types';
 import { FindingDrawer, subjectText } from '../../components/FindingDrawer';
 import { Term } from '../../components/Hint';
@@ -33,6 +33,7 @@ export function OverviewTab() {
   return (
     <div className="stack">
       {item && <SummaryCard item={item} />}
+      {item && <SourcesCard item={item} />}
       <div className="grid-2">
         {pcsFirst ? <><DevicesSummaryCard item={item} />{connection}</> : <>{connection}<DevicesSummaryCard item={item} /></>}
       </div>
@@ -111,6 +112,80 @@ function SummaryCard({ item }: { item: OrganizationOverview }) {
         </>
       )}
       {selected && <FindingDrawer organizationId={id} findingId={selected.id} onClose={() => setSelected(null)} />}
+    </Section>
+  );
+}
+
+type SourceRow = { key: string; name: string; text: ReactNode; detail?: ReactNode; badge: { tone: 'good' | 'warn' | 'neutral'; mark: string; label: string } };
+type CoverageEvidence = { devices?: { agent: string | null }[]; unmatchedAgentCount?: number };
+type DomainEvidence = { domains?: { name: string; spf: string; dkim: string; dmarc: string }[] };
+type BackupEvidence = { observedAt?: string };
+
+/**
+ * «Dette følger vi med på» (owner request 2026-12-01): where the answers of this customer come from and when we last
+ * got data, in words a manager reads without the glossary. A source that is not connected says what that means.
+ */
+function SourcesCard({ item }: { item: OrganizationOverview }) {
+  const { t, locale } = useI18n();
+  const id = useOrganizationId();
+  const policy = usePolicyRevisions(id).data?.items[0]?.configuration;
+  const m365 = item.m365Status === 'active';
+  const coverage = useOrganizationCheck(id, 'SYS-004').data;
+  const mail = useOrganizationCheck(id, 'SYS-009', m365).data;
+  const backup = useOrganizationCheck(id, 'SYS-005').data;
+  const ateraNumber = (policy?.checks['SYS-004']?.parameters as { ateraCustomerId?: string | null } | undefined)?.ateraCustomerId ?? null;
+  const connected = { tone: 'good', mark: '\u2713', label: t('sources.badge.connected') } as const;
+  const notConnected = { tone: 'neutral', mark: '?', label: t('sources.badge.notConnected') } as const;
+
+  const devices = (coverage?.evidence as CoverageEvidence | null | undefined)?.devices ?? [];
+  const covered = devices.filter((device) => device.agent === 'present' || device.agent === 'stale').length;
+  const outside = (coverage?.evidence as CoverageEvidence | null | undefined)?.unmatchedAgentCount ?? 0;
+  const pcText = ateraNumber && devices.length > 0 ? t('sources.pcs.atera', { covered, total: devices.length })
+    : item.activeDevices > 0 ? t('sources.pcs.noAtera', { count: item.activeDevices }) : t('sources.pcs.none');
+  const pcDetail = [item.activeDevices > 0 && t('sources.pcs.fresh', { fresh: item.freshDevices, total: item.activeDevices,
+    time: formatDateTime(item.lastDeviceDataAt, locale) }), outside > 0 && t('sources.pcs.outside', { count: outside })].filter(Boolean).join(' ');
+  const missing = devices.length - covered;
+
+  const domains = (mail?.evidence as DomainEvidence | null | undefined)?.domains ?? [];
+  const domainsOk = domains.length > 0 && domains.every((domain) => domain.spf === 'pass' && domain.dkim === 'pass' && domain.dmarc === 'pass');
+  const domainNames = domains.map((domain) => domain.name).join(', ');
+  const backupAt = (backup?.evidence as BackupEvidence | null | undefined)?.observedAt ?? null;
+
+  const rows: SourceRow[] = [
+    { key: 'pcs', name: t('how.often.pcs'), text: pcText, detail: pcDetail || undefined,
+      badge: item.activeDevices === 0 && devices.length === 0 ? notConnected
+        : missing > 0 ? { tone: 'warn', mark: '\u25b2', label: t('sources.badge.missing', { count: missing }) } : connected },
+    { key: 'm365', name: 'Microsoft 365', text: t(m365 ? 'sources.m365.connected' : 'sources.m365.none'),
+      detail: m365 ? t('sources.m365.last', { time: formatDateTime(item.lastCollectedAt, locale) }) : undefined,
+      badge: m365 ? connected : notConnected },
+    { key: 'domains', name: t('how.often.domains'),
+      text: !m365 ? t('sources.domains.waiting') : domains.length === 0 ? t('sources.domains.none')
+        : t(domainsOk ? 'sources.domains.ok' : 'sources.domains.problem', { domains: domainNames }),
+      detail: m365 ? t('sources.domains.note') : undefined,
+      badge: !m365 || domains.length === 0 ? notConnected
+        : domainsOk ? { tone: 'good', mark: '\u2713', label: t('sources.badge.ok') } : { tone: 'warn', mark: '\u25b2', label: t('sources.badge.fix') } },
+    { key: 'backup', name: t('how.source.backup.name'),
+      text: backupAt ? t('sources.backup.connected', { time: formatDateTime(backupAt, locale) }) : t('sources.backup.none'),
+      badge: backupAt ? connected : notConnected },
+    { key: 'atera', name: 'Atera', text: ateraNumber ? t('sources.atera.number', { number: ateraNumber }) : t('sources.atera.none'),
+      detail: ateraNumber ? t('sources.atera.skip') : undefined, badge: ateraNumber ? connected : notConnected },
+  ];
+  return (
+    <Section title={t('sources.title')} id="sources-title"
+      actions={<Link className="inline-link" to="/help">{t('sources.link')}</Link>}>
+      <p className="help">{t('sources.lead')}</p>
+      <ul className="sources-list">
+        {rows.map((row) => (
+          <li key={row.key} className="sources-row">
+            <strong>{row.name}</strong>
+            <div>
+              <p>{row.text}</p>
+              {row.detail && <p className="muted">{row.detail}</p>}
+            </div>
+            <Badge tone={row.badge.tone}><span aria-hidden="true">{row.badge.mark} </span>{row.badge.label}</Badge>
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }

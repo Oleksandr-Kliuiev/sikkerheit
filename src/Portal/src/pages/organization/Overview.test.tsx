@@ -24,7 +24,7 @@ const overview: OrganizationOverview = {
   lastDeviceDataAt: null, devicePlatforms: [],
 };
 
-function setup(initial: CollectionRun[] = [], finishOnFirstRead = false) {
+function setup(initial: CollectionRun[] = [], finishOnFirstRead = false, answers: Record<string, unknown> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(['organizations'], [overview]);
   client.setQueryData(['connection', 'other'], connection);
@@ -43,8 +43,10 @@ function setup(initial: CollectionRun[] = [], finishOnFirstRead = false) {
       return Response.json({ items: runs, nextCursor: null });
     }
     if (url.includes('/m365-connection')) { reads++; return Response.json(currentConnection); }
+    const answer = Object.entries(answers).find(([part]) => url.includes(part));
+    if (answer) return Response.json(answer[1]);
     // The other cards of the overview: no PCs, no open findings, no reports yet.
-    if (['/devices', '/policy-revisions', '/findings', '/reports'].some((part) => url.includes(part))) return Response.json({ items: [], nextCursor: null });
+    if (['/devices', '/policy-revisions', '/findings', '/reports', '/assessments'].some((part) => url.includes(part))) return Response.json({ items: [], nextCursor: null });
     if (url.startsWith('/api/v1/organizations?')) return Response.json({ items: [overview], nextCursor: null });
     throw new Error('Unexpected test request');
   }));
@@ -100,4 +102,21 @@ it('refreshes a newly observed terminal collection even if its running state was
   test.finish('completed');
   await test.client.refetchQueries({ queryKey: ['runs', 'org-1'] });
   await waitFor(() => expect(test.client.getQueryData<TenantConnection>(['connection', 'org-1'])?.lastCollectedAt).toBe(newAt));
+});
+
+it('says in words where the answers of the customer come from', async () => {
+  const assessment = (checkId: string, evidence: unknown) => ({ items: [{ checkId, evidence }], nextCursor: null });
+  setup([], false, {
+    'checkId=SYS-004': assessment('SYS-004', { unmatchedAgentCount: 1, devices: [{ agent: 'present' }, { agent: 'stale' }, { agent: 'unmapped' }] }),
+    'checkId=SYS-009': assessment('SYS-009', { domains: [{ name: 'example.test', spf: 'pass', dkim: 'pass', dmarc: 'fail' }] }),
+    'checkId=SYS-005': { items: [], nextCursor: null },
+    '/policy-revisions': { items: [{ configuration: { checks: { 'SYS-004': { parameters: { ateraCustomerId: '50' } } } } }], nextCursor: null },
+  });
+  const card = (await screen.findByRole('heading', { name: 'What we keep an eye on' })).closest('section')!;
+  await waitFor(() => expect(card.textContent).toContain('2 of 3'));
+  expect(card.textContent).toContain('1 missing');
+  expect(card.textContent).toContain('example.test');
+  expect(card.textContent).toContain('Should be fixed');
+  expect(card.textContent).toContain('50');
+  expect(unreadable(card.textContent ?? '')).toEqual([]);
 });

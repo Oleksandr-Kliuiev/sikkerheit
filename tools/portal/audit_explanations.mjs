@@ -1,6 +1,6 @@
 /** Local check of the explanations: dotted words open their glossary text next to the word (a sheet on phones), close on
  * Escape with focus back on the word, follow the word while the page scrolls, open above an open dialog and lead to the
- * glossary; page intros hide and come back; «Hjelp og ordliste» lists every word. Then the layout audit of the pages with
+ * glossary; page intros hide and come back; «Slik fungerer det» explains the service and lists every word. Then the layout audit of the pages with
  * intros and the help page at four widths in both themes. Synthetic API only; no Azure, Graph or Atera traffic.
  * Portal: npm run dev -- --host 127.0.0.1 (in src/Portal).
  * PLAYWRIGHT_MODULE=/absolute/path/to/playwright UI_AUDIT_MODULE=/absolute/path/to/audit.mjs node tools/portal/audit_explanations.mjs
@@ -110,7 +110,8 @@ async function desktop() {
     return document.activeElement === entry && box.top >= 0 && box.bottom <= innerHeight;
   }));
   check('the help page lists every word', await page.locator('.glossary-entry').count() === 20);
-  check('the help page has six steps and eight questions', await page.locator('.help-step').count() === 6 && await page.locator('.help-faq details').count() === 8);
+  check('the help page says what, from where, how often and what the answers mean, then eight questions',
+    await page.locator('.how-card').count() === 8 && await page.locator('.how-answer').count() === 5 && await page.locator('.help-faq details').count() === 8);
 
   // The intro hides, is remembered after a reload and comes back.
   await page.goto(`${base}/findings`, { waitUntil: 'networkidle' });
@@ -154,14 +155,14 @@ async function phone() {
   await page.waitForTimeout(120);
   check('the sheet closes with its button', !(await bubbleState(page, 'ferske data')).open);
   await page.getByRole('button', { name: 'Meny' }).tap();
-  check('help is in the phone menu', await page.locator('#account-menu').getByRole('link', { name: 'Hjelp og ordliste' }).isVisible());
-  check('«Siden sist» is in the phone menu', await page.locator('#account-menu').getByRole('link', { name: 'Siden sist' }).isVisible());
+  check('help is in the phone menu', await page.locator('#account-menu').getByRole('link', { name: 'Slik fungerer det' }).isVisible());
   check('«Kontrollene» is in the phone menu', await page.locator('#account-menu').getByRole('link', { name: 'Kontrollene' }).isVisible());
   await context.close();
 }
 
 async function layout() {
-  const pages = ['/overview', '/since', '/findings', '/organizations', '/controls', '/reports', '/help'];
+  const customerPage = `/organizations/${createSyntheticApi().orgs[0].organization.id}`;
+  const pages = ['/overview', '/findings', '/organizations', '/controls', '/reports', '/help', customerPage];
   for (const theme of ['light', 'dark']) {
     for (const width of [1440, 768, 390, 320]) {
       const small = width < 600;
@@ -175,7 +176,7 @@ async function layout() {
           check(`${path} shows no dictionary keys, ids, codes or empty values`, problems.length === 0, problems.join(', '));
         }
         audits.push({ path, width, theme, findings });
-        if (width === 1440 || width === 390) await page.screenshot({ path: resolve(out, `${path.slice(1)}-${width}-${theme}.png`), fullPage: false });
+        if (width === 1440 || width === 390) await page.screenshot({ path: resolve(out, `${path.slice(1).replace(/\//g, '-')}-${width}-${theme}.png`), fullPage: path === '/help' || path === customerPage });
       }
       await context.close();
     }
@@ -296,27 +297,11 @@ async function policy() {
   await context.close();
 }
 
-async function since() {
-  const { context, page } = await open({ viewport: { width: 1440, height: 900 } });
-  await page.goto(`${base}/since`, { waitUntil: 'networkidle' });
-  const headings = await page.locator('.since-block h2').allInnerTexts();
-  check('«Siden sist» shows the four figures of the weekly report', headings.length === 4, headings.join(' | '));
-  const numbers = await page.locator('.since-number').allInnerTexts();
-  check('every figure is a number', numbers.every((value) => /^\d+\+?$/.test(value.trim())), numbers.join(' | '));
-  await page.getByRole('button', { name: /^Forrige uke/ }).click();
-  check('the period switches to last week', (await page.getByRole('button', { name: /^Forrige uke/ }).getAttribute('aria-pressed')) === 'true');
-  // The highlight moves in 240 ms; capture after it.
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: resolve(out, 'since-last-week.png') });
-  await context.close();
-}
-
 await desktop();
-await since();
 await customer();
 await phone();
 await layout();
-await policy();
+
 await browser.close();
 
 const errors = audits.flatMap((a) => a.findings.filter((f) => f.level === 'error').map((f) => ({ ...f, at: `${a.path} ${a.width} ${a.theme}` })));

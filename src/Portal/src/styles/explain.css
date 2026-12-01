@@ -163,44 +163,6 @@
   height: 16px;
 }
 
-.help-steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.help-step {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-2);
-  font-size: 14px;
-  line-height: 1.55;
-}
-
-.help-step strong {
-  color: var(--ink);
-}
-
-.help-step-n {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 13px;
-  font-weight: 800;
-}
-
 .help-faq {
   display: grid;
   gap: 8px;
@@ -437,4 +399,162 @@
 .control-facts dd {
   margin: 0;
   line-height: 1.5;
+}
+
+/* «Slik fungerer Sikkerheit» (owner request 2026-12-01) */
+.how-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.how-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.how-nav a:hover {
+  border-color: var(--accent);
+}
+
+.how-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.how-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.how-card h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.how-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.how-card ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.how-note {
+  padding: 8px 10px;
+  border: 1px solid var(--warn-mark);
+  border-radius: 8px;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.how-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+}
+
+.how-answer {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.how-answer-good { background: var(--good-soft); border-color: var(--good-mark); color: var(--good); }
+.how-answer-warn { background: var(--warn-soft); border-color: var(--warn-mark); color: var(--warn); }
+.how-answer-bad { background: var(--bad-soft); border-color: var(--bad-mark); color: var(--bad); }
+.how-answer-unknown { background: var(--unknown-soft); border-color: var(--unknown-mark); color: var(--unknown); }
+.how-answer-neutral { background: var(--surface); color: var(--ink); }
+
+.how-often {
+  display: grid;
+  margin: 0;
+}
+
+.how-often > div {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.how-often dt {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.how-often dd {
+  margin: 0;
+}
+
+@media (max-width: 520px) {
+  .how-often > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* «Dette følger vi med på» on the customer page */
+.sources-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sources-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.sources-row > strong {
+  color: var(--ink);
+}
+
+.sources-row p {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .sources-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sources-row > div {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
