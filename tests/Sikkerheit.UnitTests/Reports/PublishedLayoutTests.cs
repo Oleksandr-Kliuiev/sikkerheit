@@ -36,7 +36,8 @@ public sealed class PublishedLayoutTests
     {
         { "nb", "3c07c322fe672768e93ddf9c7b61f4405cb080436a80f440dd9baad080124c99" },
         { "nn", "3d117885310ec6d5234222ed65bfb381675213655dcc3be800e94bbc8ecaf2db" },
-        { "en", "a724500d846707ea40abc3fd418f368a8a87cbf2222f8781735143d8acbb8187" },
+        // en as the service renders it (Linux, ICU 74: «Sept»); the digest was first taken on macOS, which writes «Sep». See ReportCulture.
+        { "en", "609215c48ca201cb5e94c2e26457825cc7267fc4f0b679384b6eb5ea6249f757" },
     };
 
     [Theory]

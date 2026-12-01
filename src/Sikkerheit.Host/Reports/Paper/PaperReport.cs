@@ -47,7 +47,7 @@ internal sealed partial class PaperReport
         _s = snapshot;
         _draft = draft;
         _lang = snapshot.Language;
-        _culture = CultureInfo.GetCultureInfo(snapshot.Language switch { "nb" => "nb-NO", "nn" => "nn-NO", _ => "en-GB" });
+        _culture = ReportCulture.For(snapshot.Language);
         _zone = TimeZoneInfo.FindSystemTimeZoneById(snapshot.Timezone);
         _f = new ReportFacts(snapshot);
         _composition = ReportBlocks.Effective(snapshot.Kind, snapshot.Composition, _f.AskItems);
