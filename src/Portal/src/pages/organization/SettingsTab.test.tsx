@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { CurrentStaff, Organization, ReportTemplate } from '../../api/types';
+import type { CurrentStaff, Organization } from '../../api/types';
 import { I18nProvider } from '../../i18n/i18n';
 import { AuthProvider } from '../../lib/auth';
 import { unreadable } from '../../lib/readable-text';
@@ -63,23 +63,7 @@ it('writes the activity log in words: who, what, on what and how it went', async
   expect(within(table).getAllByTitle(/^Full ID: /).length).toBeGreaterThan(0);
 });
 
-const weeklyBuiltIn = { id: 'ffffffff-0000-4000-8000-000000000201', kind: 'weekly', name: 'Ukerapport', description: '', composition: { blocks: [] }, builtIn: true, archived: false, revision: 1 } as unknown as ReportTemplate;
-const weeklyMine = { ...weeklyBuiltIn, id: '99999999-9999-4999-8999-999999999999', name: 'Kort uke', builtIn: false };
-const weeklyOld = { ...weeklyBuiltIn, id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'Gammel uke', builtIn: false, archived: true };
-
-function settingsView(role: 'Admin' | 'Technician', weeklyTemplateId: string | null) {
-  const puts: { url: string; body: unknown }[] = [];
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') {
-      const body = JSON.parse(String(init.body)) as { weeklyTemplateId: string | null };
-      puts.push({ url, body });
-      weeklyTemplateId = body.weeklyTemplateId;
-      return Response.json(body);
-    }
-    if (url.endsWith('/report-settings')) return Response.json({ weeklyTemplateId });
-    if (url.startsWith('/api/v1/report-templates')) return Response.json({ items: [weeklyBuiltIn, weeklyMine, weeklyOld], nextCursor: null });
-    return Response.json({ items: [], nextCursor: null });
-  }));
+function settingsView(role: 'Admin' | 'Technician') {
   const staff = { entraUserId: known, displayName: 'Kari', roles: [role], csrfToken: 'x' } as CurrentStaff;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<I18nProvider initial="nb"><QueryClientProvider client={client}><AuthProvider staff={staff}>
@@ -91,36 +75,16 @@ function settingsView(role: 'Admin' | 'Technician', weeklyTemplateId: string | n
       </Routes>
     </MemoryRouter>
   </AuthProvider></QueryClientProvider></I18nProvider>);
-  return puts;
 }
 
-it('lets an administrator choose the template of the automatic weekly report', async () => {
-  const puts = settingsView('Admin', null);
-  const field = await screen.findByLabelText('Mal for ukerapporten') as HTMLSelectElement;
-  expect(field.selectedOptions[0]!.textContent).toBe('Ukerapport');
-  expect([...field.options].map((option) => option.textContent)).toEqual(['Ukerapport', 'Kort uke']);
-  const section = field.closest('section')!;
-  const save = within(section).getByRole('button', { name: 'Lagre' }) as HTMLButtonElement;
-  expect(save.disabled).toBe(true);
-  await userEvent.selectOptions(field, 'Kort uke');
-  await userEvent.click(save);
-  await within(section).findByText('Endringene er lagret.');
-  expect(puts).toEqual([{ url: `/api/v1/organizations/${organization.id}/report-settings`, body: { weeklyTemplateId: weeklyMine.id } }]);
-  await userEvent.selectOptions(field, 'Ukerapport');
-  await userEvent.click(save);
-  // The built-in template is sent as null: the customer has no template of its own.
-  await waitFor(() => expect(puts[1]?.body).toEqual({ weeklyTemplateId: null }));
-});
-
-it('says when the chosen weekly template has been archived', async () => {
-  settingsView('Admin', weeklyOld.id);
-  const field = await screen.findByLabelText('Mal for ukerapporten') as HTMLSelectElement;
-  expect(field.selectedOptions[0]!.textContent).toBe('Gammel uke (arkivert)');
-  expect(within(field.closest('section')!).getByText('Malen er arkivert. Ukerapporten bruker standardmalen til du velger en annen.')).toBeTruthy();
-});
-
-it('does not show the setting to anyone but an administrator', () => {
-  settingsView('Technician', null);
+it('has no template for the weekly report: every customer gets the standard report', async () => {
+  settingsView('Admin');
+  await screen.findByRole('heading', { name: 'Aktivitetslogg' });
   expect(screen.queryByLabelText('Mal for ukerapporten')).toBeNull();
+  expect(screen.queryByText(/Mal for ukerapporten/)).toBeNull();
+});
+
+it('is closed to anyone but an administrator', () => {
+  settingsView('Technician');
   expect(screen.getByText('Du har ikke tilgang til denne handlingen.')).toBeTruthy();
 });

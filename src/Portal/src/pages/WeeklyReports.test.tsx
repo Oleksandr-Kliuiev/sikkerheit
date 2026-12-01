@@ -110,15 +110,15 @@ it('gives readers the reports but no button that makes one', async () => {
   expect(within(preview).queryByRole('button')).toBeNull();
 });
 
-it('leads to the builder: a new version of a ready report, or a chosen content for a missing one', async () => {
+it('leads to the builder: a new version of a ready report, or the draft of a missing one', async () => {
   const user = userEvent.setup();
   view();
   const ready = await screen.findByRole('region', { name: 'Fjord Regnskap AS' });
   expect(within(ready).getByRole('link', { name: 'Create new version' }).getAttribute('href')).toBe('/organizations/org-f/reports/new?kind=weekly&period=2026-W42&replaces=r-f');
-  expect(within(ready).queryByRole('link', { name: 'Choose content' })).toBeNull();
+  expect(within(ready).queryByRole('link', { name: 'View draft' })).toBeNull();
   await user.click(screen.getByRole('button', { name: /Vestland Bygg AS/ }));
   const missing = screen.getByRole('region', { name: 'Vestland Bygg AS' });
-  expect(within(missing).getByRole('link', { name: 'Choose content' }).getAttribute('href')).toBe('/organizations/org-v/reports/new?kind=weekly&period=2026-W42');
+  expect(within(missing).getByRole('link', { name: 'View draft' }).getAttribute('href')).toBe('/organizations/org-v/reports/new?kind=weekly&period=2026-W42');
   expect(within(missing).queryByRole('link', { name: 'Create new version' })).toBeNull();
 });
 
@@ -130,7 +130,7 @@ it('says a customer added after the week was not a customer yet, with nothing to
   view();
   const preview = await screen.findByRole('region', { name: 'Lysvik Regnskap AS' });
   expect(within(preview).getByText('The customer was added after this week, so there is no report.')).toBeTruthy();
-  expect(within(preview).queryByRole('link', { name: 'Choose content' })).toBeNull();
+  expect(within(preview).queryByRole('link', { name: 'View draft' })).toBeNull();
   expect(within(preview).queryByRole('button')).toBeNull();
   expect(screen.getByText('Not a customer yet: 1')).toBeTruthy();
   expect(screen.queryByText(/Missing/)).toBeNull();

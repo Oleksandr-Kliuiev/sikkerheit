@@ -12,15 +12,19 @@ public static class PolicyWriting
 {
     /// <summary>Caller locks the active organization row. Every writer uses its version counter, audit and queue.</summary>
     public static async Task<PolicyRevision> CreateAsync(DbScope scope, Organization organization, string ifMatch,
-        JsonElement configuration, Actor actor, string correlationId, DateTimeOffset now, CancellationToken ct)
+        JsonElement configuration, Actor actor, string correlationId, DateTimeOffset now, CancellationToken ct, StandardPolicy? standard = null)
     {
-        PolicyRules.Validate(configuration);
+        var tenant = await Assessment.WindowsEvaluator.ConnectedTenantAsync(scope, organization.Id, ct);
+        // Under the standard every saved policy is the standard form: the editor only changes settings and exceptions (INV-352).
+        if (standard is { Enabled: true }) configuration = standard.Apply(configuration, tenant);
+        PolicyRules.Validate(configuration, tenant is not null);
         var current = await scope.Db.PolicyRevisions.Where(p => p.OrganizationId == organization.Id).MaxAsync(p => p.Version, ct);
         PolicyTemplateStore.RequireVersion(ifMatch, current);
         var previous = await scope.Db.PolicyRevisions.AsNoTracking()
             .SingleAsync(p => p.OrganizationId == organization.Id && p.Version == current, ct);
-        using (var before = JsonDocument.Parse(previous.Configuration))
+        if (standard is not { Enabled: true })
         {
+            using var before = JsonDocument.Parse(previous.Configuration);
             PolicyRules.RequireEnabledReasons(before.RootElement, configuration);
         }
         var revision = new PolicyRevision

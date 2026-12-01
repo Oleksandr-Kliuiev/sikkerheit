@@ -557,7 +557,8 @@
       "parameters": {
         "maxSnapshotAgeHours": 24,
         "requireIntune": false,
-        "requireDefender": false
+        "requireDefender": false,
+        "ateraCustomerId": null
       },
       "notApplicableEditionIds": []
     },

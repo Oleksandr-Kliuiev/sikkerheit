@@ -208,30 +208,6 @@ public static class ReportTemplates
         JsonSerializer.Deserialize<ReportTemplateComposition>(reader.GetString(4), ApiJson.Options)!, false, reader.GetBoolean(5), reader.GetInt32(6),
         reader.GetFieldValue<DateTimeOffset>(7), reader.GetGuid(8));
 
-    /// <summary>
-    /// The composition of the scheduled weekly report: the customer's template while it exists, is weekly and not archived and still
-    /// fits the catalog; otherwise null, which is the built-in composition.
-    /// </summary>
-    public static async Task<ReportComposition?> WeeklyCompositionAsync(DbScope scope, Organization organization, CancellationToken ct)
-    {
-        if (organization.WeeklyReportTemplateId is not { } id) return null;
-        await using var command = new NpgsqlCommand($"select {Columns} from report_template where id = @id", scope.Connection, scope.Transaction);
-        command.Parameters.AddWithValue("id", id);
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        if (!await reader.ReadAsync(ct)) return null;
-        var template = Read(reader);
-        if (template.Archived || template.Kind != "weekly") return null;
-        try
-        {
-            ReportBlocks.ValidateBlocks("weekly", template.Composition.Blocks);
-        }
-        catch (ApiProblemException)
-        {
-            return null;
-        }
-        return new ReportComposition(template.Composition.Blocks);
-    }
-
     private static async Task<IResult> GetSettings(Guid organizationId, DbScopes scopes, CancellationToken ct)
     {
         await using var scope = await scopes.OrganizationAsync(organizationId, ct);

@@ -56,8 +56,11 @@ public sealed record ReportSnapshot(
     /// <summary>v7: the sources the client has at period end (Monitoring) and the integration-aware layout. v8: the backup
     /// jobs the client asked us to watch (Backups), shown per job in the technical part and on the monthly client pages.
     /// v9: the reports are made of blocks (Composition, 05 «Состав отчёта»): the weekly report says only what changed, the monthly
-    /// report answers first, facts per PC stay on the customer page, one name per check (ReportNames) and no percentages.</summary>
-    public const int CurrentVersion = 10;
+    /// report answers first, facts per PC stay on the customer page, one name per check (ReportNames) and no percentages. v12: the block
+    /// «Hva vi sjekker» lists every check switched on with its state (ReportChecklist, INV-349). v13: there an informational check without
+    /// data says so, and an informational check of the core stays in its area (INV-350). v14: under the standard policy the list holds
+    /// the assessed checks only (INV-352).</summary>
+    public const int CurrentVersion = 14;
 
     public string PeriodKey => IsoWeek;
 

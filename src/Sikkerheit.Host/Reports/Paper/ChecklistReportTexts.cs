@@ -1,0 +1,57 @@
+namespace Sikkerheit.Host.Reports;
+
+/// <summary>Labels of «Hva vi sjekker», new in snapshot v12 (INV-349): every check switched on and its state at the end of the period.</summary>
+internal static class ChecklistReportTexts
+{
+    internal static readonly Dictionary<string, (string Nb, string Nn, string En)> Labels = new(StringComparer.Ordinal)
+    {
+        ["block.checks.name"] = ("Hva vi sjekker", "Kva vi sjekkar", "What we check"),
+        ["block.checks.desc"] = ("Alle kontroller som er slått på, og status ved slutten av perioden.",
+            "Alle kontrollar som er slått på, og status ved slutten av perioden.",
+            "Every check that is switched on, and its state at the end of the period."),
+        ["paper.checks.sub"] = ("Alle kontroller som er slått på hos {org}, med status per {date}. I orden betyr at kontrollen ikke fant avvik, ikke at alt er sikkert.",
+            "Alle kontrollar som er slått på hos {org}, med status per {date}. I orden tyder at kontrollen ikkje fann avvik, ikkje at alt er trygt.",
+            "Every check switched on for {org}, with its state as of {date}. In order means the check found no deviation, not that everything is secure."),
+        ["paper.checks.none"] = ("Ingen kontroller hadde noe å sjekke ved slutten av perioden.", "Ingen kontrollar hadde noko å sjekke ved slutten av perioden.",
+            "No check had anything to check at the end of the period."),
+        ["paper.checks.group.accounts"] = ("Kontoer og pålogging", "Kontoar og innlogging", "Accounts and sign-in"),
+        ["paper.checks.group.pcs"] = ("PC-er", "PC-ar", "PCs"),
+        ["paper.checks.group.data"] = ("Sikkerhetskopi", "Tryggingskopi", "Backups"),
+        ["paper.checks.group.visibility"] = ("Synlighet", "Synlegheit", "Visibility"),
+        ["paper.checks.group.other"] = ("Andre kontroller som er slått på", "Andre kontrollar som er slått på", "Other checks switched on"),
+        ["paper.checks.group.info"] = ("Registreres uten vurdering", "Registrerast utan vurdering", "Recorded without assessment"),
+        ["paper.checks.col.check"] = ("Kontroll", "Kontroll", "Check"),
+        ["paper.checks.col.found"] = ("Hva vi fant", "Kva vi fann", "What we found"),
+        ["paper.checks.state.info"] = ("Registreres", "Registrerast", "Recorded"),
+        ["paper.checks.state.na"] = ("Gjelder ikke", "Gjeld ikkje", "Not applicable"),
+        ["paper.checks.ok"] = ("{what} i orden", "{what} i orden", "{what} in order"),
+        ["paper.checks.ok.whole"] = ("Kontrollen fant ikke avvik", "Kontrollen fann ikkje avvik", "The check found no deviation"),
+        ["paper.checks.fail"] = ("Avvik på {n} av {what}", "Avvik på {n} av {what}", "Deviation on {n} of {what}"),
+        ["paper.checks.fail.all"] = ("Avvik på {what}", "Avvik på {what}", "Deviation on {what}"),
+        ["paper.checks.fail.whole"] = ("Kontrollen fant avvik", "Kontrollen fann avvik", "The check found a deviation"),
+        ["paper.checks.unknown"] = ("{n} av {what} uten ferskt svar", "{n} av {what} utan ferskt svar", "{n} of {what} without a fresh answer"),
+        ["paper.checks.unknown.all"] = ("Ikke ferskt svar fra {what}", "Ikkje ferskt svar frå {what}", "No fresh answer from {what}"),
+        ["paper.checks.unknown.whole"] = ("Ikke noe ferskt svar", "Ikkje noko ferskt svar", "No fresh answer"),
+        ["paper.checks.info"] = ("Data fra {what}", "Data frå {what}", "Data from {what}"),
+        ["paper.checks.info.whole"] = ("Data samles inn", "Data vert samla inn", "Data is collected"),
+        ["paper.checks.na"] = ("Gjelder ikke for {what}", "Gjeld ikkje for {what}", "Does not apply to {what}"),
+        ["paper.checks.na.whole"] = ("Gjelder ikke her", "Gjeld ikkje her", "Does not apply here"),
+        // New in v13 (INV-350): informational checks with and without data.
+        ["paper.checks.legend"] = ("Vurderes ikke: kontrollen samler inn data, men policyen sier at den bare skal registrere, så den gir ingen avvik. Ingen data: kontrollen er slått på, men vi har ikke fått data.",
+            "Vurderast ikkje: kontrollen samlar inn data, men policyen seier at han berre skal registrere, så han gir ingen avvik. Ingen data: kontrollen er slått på, men vi har ikkje fått data.",
+            "Not assessed: the check collects data, but the policy says it only records, so it reports no deviations. No data: the check is switched on, but we have not received data."),
+        ["paper.checks.group.nodata"] = ("Slått på, men uten data", "Slått på, men utan data", "Switched on, but no data"),
+        ["paper.checks.state.notAssessed"] = ("Vurderes ikke", "Vurderast ikkje", "Not assessed"),
+        ["paper.checks.state.nodata"] = ("Ingen data", "Ingen data", "No data"),
+        ["paper.checks.info.whole@13"] = ("Data hentet, uten vurdering", "Data henta, utan vurdering", "Data collected, not assessed"),
+        ["paper.checks.info.some"] = ("Data fra {n} av {what}", "Data frå {n} av {what}", "Data from {n} of {what}"),
+        ["paper.checks.info.without"] = ("{n} uten data: {reason}", "{n} utan data: {reason}", "{n} without data: {reason}"),
+        ["paper.checks.nodata"] = ("{reason} ({what})", "{reason} ({what})", "{reason} ({what})"),
+        ["paper.checks.reason.notDelivered"] = ("Ingen data er levert ennå", "Ingen data er levert enno", "No data has been delivered yet"),
+        ["paper.checks.reason.other"] = ("Ingen data", "Ingen data", "No data"),
+        ["paper.n.domain.one"] = ("1 domene", "1 domene", "1 domain"),
+        ["paper.n.domain.other"] = ("{n} domener", "{n} domene", "{n} domains"),
+        ["paper.n.service.one"] = ("1 tjeneste", "1 teneste", "1 service"),
+        ["paper.n.service.other"] = ("{n} tjenester", "{n} tenester", "{n} services"),
+    };
+}

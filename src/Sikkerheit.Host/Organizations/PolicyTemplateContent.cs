@@ -32,7 +32,7 @@ public static class PolicyTemplateContent
         {
             throw new ApiProblemException(ProblemCodes.SchemaViolation, "template result violates policy schema");
         }
-        PolicyRules.Validate(configuration);
+        PolicyRules.Validate(configuration, tenantKnown: true);
         return configuration;
     }
 

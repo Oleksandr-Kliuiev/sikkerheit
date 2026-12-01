@@ -242,7 +242,7 @@ P1 = [
      'subject_retired/source_change; при usersComplete=false пользователи не выводятся.', CURRENT, 'evaluator',
      'Пользователь удалён в tenant.', event('subject_retired', 'source_change'), 'AT-06'),
     ('assessed без входных настроек, activeCheckIds без WIN-011 и WIN-004 без WIN-003 отклоняются.', POLICY,
-     'portal_api', 'WIN-010 assessed при expectedTenantId = null.', http(422, 'policy_inputs_missing'), 'AT-06'),
+     'portal_api', 'WIN-010 assessed при expectedTenantId = null без активного подключения Microsoft 365.', http(422, 'policy_inputs_missing'), 'AT-06'),
     ('maxBatchAgeDays меньше maxBufferDays + 1, minGlobalAdmins больше maxGlobalAdmins и порог warning строже '
      'порога critical (WIN-001, WIN-004) отклоняются.', POLICY, 'portal_api', 'warnDays=10 при criticalDays=7.',
      http(422, 'validation_failed'), 'AT-06'),
@@ -529,8 +529,9 @@ P2 = [
     ('SYS-003: отставание на один месяц безопасности с истёкшим graceDays — fail warning, на criticalBehindMonths и '
      'больше — fail critical; внеочередные выпуски месяца отставание не увеличивают.', PATCH, 'evaluator',
      'UBR двухмесячной давности.', result(A, 'fail'), 'AT-14'),
-    ('Записи каталога в состоянии draft в оценку SYS-003 не попадают: месяц вводит в действие только '
-     'verifyWindowsReleaseMonth.', PATCH, 'evaluator', 'Импорт CVRF за месяц без сверки при наступившем сроке.',
+    ('Записи каталога в состоянии draft в оценку SYS-003 не попадают: месяц вводит в действие автоматический импорт '
+     'сервиса (release_import из планировщика) или verifyWindowsReleaseMonth.', PATCH, 'evaluator',
+     'Ручной импорт CVRF за месяц без сверки при наступившем сроке.',
      result(A, 'unknown', 'release_catalog_stale'), 'AT-14'),
     ('Ввод месяца каталога в действие не меняет ruleVersion SYS-003 и ставит пересчёт; отставшие устройства '
      'получают opened с source_change.', PATCH, 'worker', 'Сверка ноябрьского месяца при graceDays, уже истёкшем.',
@@ -695,5 +696,5 @@ for module in ('invariants_mfa_expansion', 'invariants_pilot_expansion', 'invari
                'invariants_report_delivery', 'invariants_monthly_report', 'invariants_atera_inventory',
                'invariants_external_checks', 'invariants_windows_hardening', 'invariants_service', 'invariants_backup_upload',
                'invariants_revision', 'invariants_unwanted_software', 'invariants_directory', 'invariants_portal_fields',
-               'invariants_report_composition'):
+               'invariants_report_composition', 'invariants_monthly_schedule'):
     BLOCKS.extend(import_module(module).BLOCKS)

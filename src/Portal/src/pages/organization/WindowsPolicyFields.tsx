@@ -8,7 +8,8 @@ type CheckId = keyof PolicyConfiguration['checks'];
 type Group = 'agent' | CheckId;
 type Spec = { group: Group; name: string; kind: 'number' | 'boolean' | 'list' | 'rids' | 'uuid'; min?: number; max?: number };
 const specs: Spec[] = [
-  { group: 'agent', name: 'scanIntervalHours', kind: 'number', min: 1, max: 168 },
+  // The standard policy collects at least every 4 hours: a client may only collect more often.
+  { group: 'agent', name: 'scanIntervalHours', kind: 'number', min: 1, max: 4 },
   { group: 'agent', name: 'checkInIntervalHours', kind: 'number', min: 1, max: 24 },
   { group: 'agent', name: 'scanJitterMinutes', kind: 'number', min: 0, max: 60 },
   { group: 'agent', name: 'maxBufferDays', kind: 'number', min: 1, max: 30 },

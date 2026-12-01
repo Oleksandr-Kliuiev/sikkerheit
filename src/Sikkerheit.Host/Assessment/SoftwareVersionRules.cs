@@ -10,7 +10,9 @@ internal static class SoftwareVersionRules
     {
         if (inventory is not { CollectionStatus: "collected" })
             return RuleOutcome.Unknown("applicability_input_missing", "win.applicability_input_missing");
+        // A policy without its own catalog uses the one the service keeps for every customer (SoftwareCatalogSource).
         var catalog = p.GetProperty("catalog");
+        if (catalog.ValueKind != JsonValueKind.Object && SoftwareCatalogSource.Current is { } shared) catalog = shared;
         if (catalog.ValueKind != JsonValueKind.Object) return Unknown();
         var published = catalog.GetProperty("publishedAt").GetDateTimeOffset();
         if (published > observed || observed - published > TimeSpan.FromDays(p.GetProperty("maxCatalogAgeDays").GetInt32()))
@@ -23,7 +25,9 @@ internal static class SoftwareVersionRules
         var cves = new HashSet<string>(StringComparer.Ordinal);
         foreach (var match in SoftwareProductMatching.Analyze(evidence.GetProperty("products"), catalog.GetProperty("products")))
         {
-            if (match.CatalogIndex is not { } catalogIndex) { incomplete = true; continue; }
+            // Only known programs are checked (owner decision 2026-12-01): one outside the catalog is not a gap; two catalog
+            // entries for one program are.
+            if (match.CatalogIndex is not { } catalogIndex) { if (match.MatchCount > 1) incomplete = true; continue; }
             var product = products[match.ProductIndex];
             var mapping = mappings[catalogIndex];
             var version = product.GetProperty("version").GetString()!;

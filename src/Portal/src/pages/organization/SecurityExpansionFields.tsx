@@ -18,7 +18,7 @@ type Catalog = NonNullable<PolicyConfiguration['checks']['WIN-016']>['parameters
 export function SecurityExpansionFields({ configuration, disabled, update, part, onToggle }: {
   configuration: PolicyConfiguration; disabled: boolean;
   update: (change: (draft: PolicyConfiguration) => void) => void;
-  part: 'core' | 'more'; onToggle: (id: CheckId, on: boolean) => void;
+  part: 'core' | 'more'; onToggle?: (id: CheckId, on: boolean) => void;
 }) {
   const { t, locale } = useI18n();
   const [importError, setImportError] = useState(false);
@@ -27,8 +27,9 @@ export function SecurityExpansionFields({ configuration, disabled, update, part,
   if (part === 'more') return <fieldset disabled={disabled} className="security-settings">
     <legend>{t('security.settings')}</legend>
     {/* SYS-010 is on while the policy has an entry for it: its rules are edited only then. */}
+    {/* Every client runs these (standard policy): only their settings are edited here. */}
     <TemplateFields configuration={configuration} scope="windows" only={windows.filter((id) => id !== 'SYS-010' || configuration.checks['SYS-010'])}
-      onChange={replace} onToggle={onToggle} />
+      onChange={replace} onToggle={onToggle} settingsOnly={!onToggle} />
     <p className="help">{t('security.cloudHelp')}</p>
     <TemplateFields configuration={configuration} scope="m365" only={cloud} onChange={replace} onToggle={onToggle} />
     <Field label={t('security.expectedDevices')} help={t('security.expectedDevicesHelp')}>

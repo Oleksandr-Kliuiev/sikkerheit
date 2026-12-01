@@ -180,6 +180,31 @@ public sealed class AgentLifecycleTests(PostgresFixture postgres) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task The_scheduler_imports_a_released_month_by_itself_and_puts_it_into_effect_without_a_person()
+    {
+        // The day after Patch Tuesday of October 2026 (the 13th): only October's document exists at Microsoft yet.
+        await _host.MoveToAsync(new DateTimeOffset(2026, 10, 14, 9, 0, 0, TimeSpan.Zero));
+        _host.Factory.Msrc.Documents["2026-Oct"] = Cvrf("2026-10", ("10.0.26200.9711", "KB5062002"));
+        var scheduler = _host.Factory.Services.GetRequiredService<Scheduler>();
+        await scheduler.RunOnceAsync(Ct);
+        await _host.RunJobsAsync();
+        var october = await _host.Admin.GetAsync("/api/v1/windows-releases?securityMonth=2026-10", "WindowsReleasePage");
+        var release = Assert.Single(october.Body.GetProperty("items").EnumerateArray());
+        Assert.Equal(("5062002", "verified"), (release.GetProperty("kb").GetString(), release.GetProperty("state").GetString()));
+        await using (var platform = await _host.Scopes.PlatformAsync(Ct))
+        {
+            var month = await platform.Db.WindowsReleaseMonths.AsNoTracking().SingleAsync(m => m.SecurityMonth == "2026-10", Ct);
+            Assert.Equal(("verified", (Guid?)null), (month.State, month.VerifiedBy));
+        }
+        // A month put into effect is not fetched again; a month Microsoft has not published yet is tried again the next day.
+        var requests = _host.Factory.Msrc.Requests.Count;
+        await _host.MoveToAsync(new DateTimeOffset(2026, 10, 15, 9, 0, 0, TimeSpan.Zero));
+        await scheduler.RunOnceAsync(Ct);
+        await _host.RunJobsAsync();
+        Assert.DoesNotContain(_host.Factory.Msrc.Requests.Skip(requests), uri => uri.AbsolutePath.EndsWith("2026-Oct", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_month_without_entries_is_verified_only_with_the_no_new_releases_flag()
     {
         var refused = await _host.VerifyMonthAsync("2026-11");

@@ -32,14 +32,23 @@ public sealed class ReportFacts
 
     public ReportFacts(ReportSnapshot s)
     {
-        New = s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Opened).ToList();
-        Closed = s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.ClosedOther).ToList();
+        var opened = s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Opened).ToList();
+        var closed = s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.ClosedOther).ToList();
+        // From v11 a reinstalled agent is not news: the old PC's issues close as retired and the same issues open again on the new
+        // registration with the same name. The retirement is not shown and each issue counts once, from when it was first seen.
+        var reinstalled = s.SnapshotVersion >= PaperReport.AutomaticVersion
+            ? closed.Where(e => e.EventType == "subject_retired" && opened.Any(o => Same(o, e) && o.FindingId != e.FindingId))
+                .Select(Key).ToHashSet()
+            : [];
+        _firstSeen = opened.Where(e => reinstalled.Contains(Key(e))).GroupBy(Key).ToDictionary(g => g.Key, g => g.Min(e => e.OccurredAt));
+        New = opened.Where(e => !reinstalled.Contains(Key(e)) || e.OccurredAt == _firstSeen[Key(e)]).ToList();
+        Closed = closed.Where(e => !(e.EventType == "subject_retired" && reinstalled.Contains(Key(e)))).ToList();
         Improved = s.Monthly?.Fixes ?? s.Weekly?.Fixes
             ?? s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Verified).Select(e => new MonthlyFix(e, "unattributed")).ToList();
         StillOpen = s.OpenAtEnd.Where(o => !o.NewInPeriod && o.WorkflowState is not ("risk_accepted" or "suppressed")).ToList();
         var everyIssue = s.SnapshotVersion >= PaperReport.EveryOpenIssueVersion;
         OpenedByChange = everyIssue
-            ? s.OpenAtEnd.Where(o => o.NewInPeriod && o.WorkflowState is not ("risk_accepted" or "suppressed") && New.All(e => e.FindingId != o.FindingId)).ToList()
+            ? s.OpenAtEnd.Where(o => o.NewInPeriod && o.WorkflowState is not ("risk_accepted" or "suppressed") && opened.All(e => e.FindingId != o.FindingId)).ToList()
             : [];
         BackupsNotInOrder = everyIssue ? (s.Backups?.Jobs ?? []).Where(j => j.State == "fail").ToList() : [];
         Decisions = s.Decisions;
@@ -48,6 +57,16 @@ public sealed class ReportFacts
         Unknown = BuildUnknown(s);
         UnknownPoints = Math.Max(s.Coverage.Pairs - s.Coverage.FreshPass - s.Coverage.FreshFail, Unknown.Count);
     }
+
+    private readonly Dictionary<(string, string), DateTimeOffset> _firstSeen;
+
+    private static (string, string) Key(ReportEvent e) => (e.CheckId, e.Subject.Name ?? e.Subject.Key);
+
+    private static bool Same(ReportEvent a, ReportEvent b) => Key(a) == Key(b);
+
+    /// <summary>When an open issue was first seen: before a reinstall of its agent when the same issue was on the old registration (v11).</summary>
+    public DateTimeOffset FirstSeen(ReportOpenFinding o) =>
+        _firstSeen.TryGetValue((o.CheckId, o.Subject.Name ?? o.Subject.Key), out var first) && first < o.OpenedAt ? first : o.OpenedAt;
 
     /// <summary>What «Trenger svar fra dere» has to ask this month; the block cannot be removed while this is above zero.</summary>
     public int AskItems => (AskWindows.Count > 0 ? 1 : 0) + (AskSilent.Count > 0 ? 1 : 0);

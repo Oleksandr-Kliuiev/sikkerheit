@@ -347,8 +347,9 @@ public sealed class ReportCompositionWorkerInvariantTests(PostgresFixture postgr
     }
 
     [Fact]
-    public async Task The_scheduled_weekly_report_uses_the_template_of_the_customer_and_the_built_in_once_it_is_archived()
+    public async Task The_scheduled_weekly_report_has_the_standard_composition_whatever_template_was_chosen_earlier()
     {
+        // Owner decision 2026-12-01: one standard report for every customer; a template chosen before it no longer applies.
         var org = await Host.OrganizationAsync();
         var created = await Host.Admin.PostAsync("/api/v1/report-templates", new { kind = "weekly", name = "Bare det viktigste", description = "", composition = Blocks("wsummary", "wunknown", "limits") }, "ReportTemplate");
         var template = created.Body.GetProperty("id").GetGuid();
@@ -365,13 +366,8 @@ public sealed class ReportCompositionWorkerInvariantTests(PostgresFixture postgr
             return JsonSerializer.Deserialize<ReportSnapshot>(row.Snapshot!, ApiJson.Options)!;
         }
 
-        var customer = await ScheduledAsync(19, 42);
-        Assert.Equal(["wsummary", "wunknown", "limits"], customer.Composition!.Blocks.Select(b => b.Id));
-        var archived = await Host.Admin.SendAsync(HttpMethod.Put, "/api/v1/report-templates/" + template,
-            JsonSerializer.Serialize(new { name = "Bare det viktigste", description = "", composition = Blocks("wsummary", "wunknown", "limits"), archived = true }), "ReportTemplate", ifMatch: "\"1\"");
-        Assert.Equal(HttpStatusCode.OK, archived.Status);
-        var builtIn = await ScheduledAsync(26, 43);
-        Assert.Equal(Catalog.ReportDefaultBlocks["weekly"], builtIn.Composition!.Blocks.Select(b => b.Id));
+        var scheduled = await ScheduledAsync(19, 42);
+        Assert.Equal(Catalog.ReportDefaultBlocks["weekly"], scheduled.Composition!.Blocks.Select(b => b.Id));
     }
 
     private async Task RerunWeeklyJobAsync(Guid org)
@@ -413,6 +409,111 @@ public sealed class ReportCompositionWorkerInvariantTests(PostgresFixture postgr
         var delivered = snapshot with { SnapshotVersion = 9 };
         Assert.Empty(new ReportFacts(delivered).OpenedByChange);
         Assert.DoesNotContain("Natt-jobb", ReportHtml.Render(delivered), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Invariant("INV-349")]
+    public void The_checklist_names_every_check_switched_on_and_never_calls_an_unanswered_one_in_order()
+    {
+        var fresh = WeekEnd.AddHours(-2);
+        CoveragePair Pair(string type, string key, string name, string check, string category, string? result, bool isFresh, string? severity = null, bool active = true) =>
+            new(type, key, name, check, category, result, severity, null, isFresh ? fresh : null, isFresh, isFresh, active);
+        var rows = new List<CoveragePair>
+        {
+            Pair("volume", "a/c", "PC-A — C:", "WIN-002", "required", "pass", true),
+            Pair("volume", "b/c", "PC-B — C:", "WIN-002", "required", null, false),
+            Pair("device", "a", "PC-A", "WIN-008", "required", "pass", true),
+            Pair("device", "b", "PC-B", "WIN-008", "required", "fail", true, "warning"),
+            Pair("device", "c", "PC-C", "WIN-008", "required", "fail", true, "warning", active: false),
+            Pair("device", "a", "PC-A", "WIN-011", "informational", null, false),
+        };
+        var snapshot = Snapshot("weekly", [], []) with { SnapshotVersion = ReportChecklist.DataVersion,
+            Coverage = new CoverageResult(WeekEnd, 1, 4, 2, 1, 0, 0, 1, 1, 0, 0, 0.75, 0.66, 0, 4, 3, 0.75, rows) };
+        var lines = ReportChecklist.Build(snapshot).ToDictionary(l => l.CheckId);
+        Assert.Equal(["WIN-002", "WIN-008", "WIN-011"], lines.Keys.Order());
+        // One PC without a fresh answer: unknown, not in order.
+        Assert.Equal("unknown", lines["WIN-002"].State);
+        Assert.Equal((2, 1), (lines["WIN-002"].Total, lines["WIN-002"].Unknown));
+        // A deviation is named; a PC no longer active at the end of the period is not counted.
+        Assert.Equal("warning", lines["WIN-008"].State);
+        Assert.Equal(["PC-B"], lines["WIN-008"].Failing);
+        Assert.Equal(2, lines["WIN-008"].Total);
+        Assert.Equal(("info", "info"), (lines["WIN-011"].State, lines["WIN-011"].Group));
+        var html = ReportHtml.Render(snapshot);
+        Assert.Contains("data-block=\"checks\"", html, StringComparison.Ordinal);
+        Assert.Contains("Avvik på 1 av 2 PC-er: PC-B", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("PC-C", html, StringComparison.Ordinal);
+        // A report delivered before v12 neither prints the block nor names it as left out.
+        var delivered = ReportHtml.Render(snapshot with { SnapshotVersion = 11 });
+        Assert.DoesNotContain("data-block=\"checks\"", delivered, StringComparison.Ordinal);
+        Assert.DoesNotContain("Hva vi sjekker", delivered, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Invariant("INV-350")]
+    public void From_v13_an_informational_check_without_data_says_so_and_a_core_one_stays_in_its_area()
+    {
+        var at = WeekEnd.AddHours(-2);
+        CoveragePair Info(string type, string key, string name, string check, string? reason) =>
+            new(type, key, name, check, "informational", null, null, reason, at, false, false, true);
+        var rows = new List<CoveragePair>
+        {
+            Info("organization", "org", "Kontrakt AS", "SYS-005", "partial_data"),
+            Info("device", "a", "PC-A", "WIN-003", null),
+            Info("device", "b", "PC-B", "WIN-003", null),
+            Info("device", "a", "PC-A", "WIN-024", null),
+            Info("device", "b", "PC-B", "WIN-024", "collector_timeout"),
+            Info("device", "a", "PC-A", "WIN-011", null),
+            Info("organization", "org", "Kontrakt AS", "SYS-007", "partial_data"),
+        };
+        var snapshot = Snapshot("weekly", [], []) with { SnapshotVersion = ReportChecklist.DataVersion,
+            Coverage = new CoverageResult(WeekEnd, 1, 0, 0, 0, 0, 0, 0, 7, 0, 0, null, null, null, 0, 0, null, rows) };
+        var lines = ReportChecklist.Build(snapshot).ToDictionary(l => l.CheckId);
+        // A backup check without a single upload is no data, in its core area; a mail check without facts is no data outside the core.
+        Assert.Equal(("nodata", "data"), (lines["SYS-005"].State, lines["SYS-005"].Group));
+        Assert.Equal(("nodata", "nodata"), (lines["SYS-007"].State, lines["SYS-007"].Group));
+        // A core check that only records stays among the PCs; data for the core stays with the recorded facts.
+        Assert.Equal(("info", "pcs", 0), (lines["WIN-003"].State, lines["WIN-003"].Group, lines["WIN-003"].Unknown));
+        Assert.Equal(("info", "info"), (lines["WIN-011"].State, lines["WIN-011"].Group));
+        Assert.Equal((1, "collector_timeout"), (lines["WIN-024"].Unknown, lines["WIN-024"].Reason));
+        var html = ReportHtml.Render(snapshot);
+        Assert.Contains("Ingen data er levert ennå", html, StringComparison.Ordinal);
+        Assert.Contains("Data fra 1 av 2 PC-er · 1 uten data: Tidsavbrudd", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Data samles inn", html, StringComparison.Ordinal);
+        // A report delivered as v12 keeps its wording.
+        var delivered = ReportHtml.Render(snapshot with { SnapshotVersion = 12 });
+        Assert.Contains("Data samles inn", delivered, StringComparison.Ordinal);
+        Assert.DoesNotContain("Ingen data er levert", delivered, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Invariant("INV-348")]
+    public void From_v11_a_report_names_no_technician_or_ticket_and_a_reinstalled_agent_is_not_news()
+    {
+        var pc = new ReportSubject("device", "old", "PC-1");
+        var again = pc with { Key = "new" };
+        var (oldId, newId, fixedId) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var events = new List<ReportEvent>
+        {
+            new(oldId, "WIN-009", pc, "opened", "source_change", "critical", WeekStart.AddDays(1)),
+            new(newId, "WIN-009", again, "opened", "source_change", "critical", WeekStart.AddDays(3)),
+            new(oldId, "WIN-009", pc, "subject_retired", "subject_retired", "critical", WeekStart.AddDays(3)),
+            new(fixedId, "WIN-002", pc, "resolved", "source_change", "critical", WeekStart.AddDays(4)),
+        };
+        var open = new List<ReportOpenFinding> { new(newId, "WIN-009", again, "critical", "new", WeekStart.AddDays(3), true, "4711") };
+        var snapshot = Snapshot("weekly", events, open) with { Weekly = new([new(events[3], "technician", "Ola")], null) };
+        var text = System.Text.RegularExpressions.Regex.Replace(ReportHtml.Render(snapshot with { SnapshotVersion = 11 }), "<[^>]+>", " ");
+        Assert.DoesNotMatch("(?i)teknik|atera", text);
+        Assert.DoesNotContain("(Ola)", text, StringComparison.Ordinal);
+        var facts = new ReportFacts(snapshot with { SnapshotVersion = 11 });
+        Assert.Equal([oldId], facts.New.Select(e => e.FindingId));
+        Assert.Empty(facts.Closed);
+        Assert.Equal(WeekStart.AddDays(1), facts.FirstSeen(open[0]));
+        // A report delivered as v10 keeps its words and its counts.
+        var delivered = snapshot with { SnapshotVersion = 10 };
+        Assert.Matches("(?i)teknik", System.Text.RegularExpressions.Regex.Replace(ReportHtml.Render(delivered), "<[^>]+>", " "));
+        Assert.Equal(2, new ReportFacts(delivered).New.Count);
+        Assert.Single(new ReportFacts(delivered).Closed);
     }
 
     [Fact]

@@ -47,7 +47,9 @@ def parameters(obj, string, integer, boolean, array):
     ids = lambda: array(string(120, pattern=r'^[A-Za-z0-9_.:-]+$'), 2000, unique=True, default=[])
     age = lambda: integer(1, maximum=720, default=24)
     return {
-        'SYS-004': obj({'maxSnapshotAgeHours': age(), 'requireIntune': b(False), 'requireDefender': b(False)}),
+        # The customer's number in Atera (owner decision 2026-12-01): the service reads its PCs from the Atera API itself.
+        'SYS-004': obj({'maxSnapshotAgeHours': age(), 'requireIntune': b(False), 'requireDefender': b(False),
+            'ateraCustomerId': {'type': ['string', 'null'], 'maxLength': 20, 'pattern': r'^[1-9][0-9]{0,19}$', 'default': None}}),
         'SYS-005': obj({'maxSnapshotAgeHours': age(), 'expectedWorkloadIds': ids(),
             'maxBackupAgeHours': integer(1, maximum=8760, default=48),
             'minimumRetentionDays': integer(1, maximum=36500, default=30), 'requireImmutable': b(False),

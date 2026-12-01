@@ -70,6 +70,30 @@ public sealed class SecurityExpansionRuleTests
         Assert.Equal("fail", Run("WIN-020", account.Replace("\"disabled\":true", "\"disabled\":false")).Result);
     }
 
+    [Theory]
+    [InlineData("120.0.6099.110", "pass")]
+    [InlineData("119.0.6045.200", "fail")]
+    public void The_catalog_the_service_keeps_checks_known_programs_for_the_latest_version_only(string chrome, string expected)
+    {
+        // Owner decision 2026-12-01: one catalog for every customer from the vendors' own version data; other programs are not gaps.
+        var snapshot = new BrowserVersionSnapshot(Now.AddHours(-2), [
+            new("Google Chrome", "Google LLC", "x86", "120.0.6099.110", "test"), new("Google Chrome", "Google LLC", "x64", "120.0.6099.110", "test"),
+            new("Google Chrome", "Google LLC", "arm64", "120.0.6099.110", "test")]);
+        var policy = JsonNode.Parse(Defaults)!;
+        policy["checks"]!["WIN-016"]!["assessmentMode"] = "assessed";
+        policy["checks"]!["WIN-016"]!["parameters"]!["catalog"] = JsonNode.Parse(SoftwareCatalogSource.Build(snapshot).GetRawText());
+        var inventory = Input("WIN-015", JsonNode.Parse($$"""
+            {"products":[{"name":"Google Chrome","publisher":"Google LLC","version":"{{chrome}}","architecture":"x64","scope":"machine"},
+             {"name":"7-Zip 24.08 (x64)","publisher":"Igor Pavlov","version":"24.08","architecture":"x64","scope":"machine"}],
+             "complete":true,"scope":"machine_and_loaded_users"}
+            """)!);
+        var context = new WindowsContext(false, new Dictionary<string, RuleInput> { ["WIN-015"] = inventory }, null) { EvaluatedAt = Now };
+        var outcome = WindowsRules.Evaluate(Input("WIN-016", JsonNode.Parse("""{"inventoryCheckId":"WIN-015"}""")!), "WIN-016",
+            JsonSerializer.SerializeToElement(policy), context);
+        Assert.Equal(expected, outcome.Result);
+        if (expected == "fail") Assert.Equal("warning", outcome.Severity);
+    }
+
     private static RuleOutcome Software(string version, string latest, bool complete = true, bool mapped = true, string? advisory = null)
     {
         var policy = JsonNode.Parse(Defaults)!;
@@ -92,7 +116,8 @@ public sealed class SecurityExpansionRuleTests
     [Fact, Invariant("INV-214")]
     public void Software_requires_exact_mapping_fresh_complete_data_and_known_versions()
     {
-        Assert.Equal("unknown", Software("1.2", "1.2", mapped: false).Result);
+        // Only known programs are checked (owner decision 2026-12-01): a program outside the catalog is not a gap.
+        Assert.Equal("pass", Software("1.2", "1.2", mapped: false).Result);
         Assert.Equal("unknown", Software("1.2", "1.2", complete: false).Result);
         Assert.Equal("unknown", Software("1.2-beta", "1.2").Result);
         Assert.Equal("pass", Software("1.2.0", "1.2").Result);

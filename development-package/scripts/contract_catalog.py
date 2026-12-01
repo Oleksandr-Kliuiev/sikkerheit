@@ -294,9 +294,9 @@ REPORT_GRID['external_service'] = SERVICE_IDS
 
 # Report composition: blocks of each report kind in catalog order. The half-year revision keeps its fixed layout (05 «Состав отчёта»).
 REPORT_BLOCKS = {
-    'weekly': ['guide', 'wsummary', 'wnew', 'wfixed', 'wopen', 'wunknown', 'wdecisions', 'limits'],
+    'weekly': ['guide', 'wsummary', 'wnew', 'wfixed', 'wopen', 'wunknown', 'wdecisions', 'checks', 'limits'],
     'monthly': ['guide', 'glance', 'asks', 'comment', 'trend', 'done', 'open', 'held', 'coverage', 'daily', 'evidence',
-                'limits', 'appendix'],
+                'checks', 'limits', 'appendix'],
 }
 REPORT_BLOCK_IDS = sorted({block for blocks in REPORT_BLOCKS.values() for block in blocks})
 # Blocks that are always part of the report of their kind; «asks» is locked only while it has items.
@@ -306,9 +306,10 @@ REPORT_ASKS_BLOCK = 'asks'
 REPORT_TAIL_BLOCKS = ['limits', 'appendix']
 REPORT_BLOCK_OPTIONS = {'trend': {'weeks': ['12', '8']}, 'done': {'groups': ['all', 'tech']},
                         'open': {'which': ['all', 'critical']}, 'appendix': {'size': ['full', 'short']}}
+# Snapshot v12: «checks», every check switched on with its state at the end of the period, is in both reports by default.
 REPORT_DEFAULT_BLOCKS = {
-    'weekly': ['guide', 'wsummary', 'wnew', 'wfixed', 'wopen', 'wunknown', 'wdecisions', 'limits'],
-    'monthly': ['guide', 'glance', 'asks', 'comment', 'done', 'open', 'held', 'evidence', 'limits', 'appendix'],
+    'weekly': ['guide', 'wsummary', 'wnew', 'wfixed', 'wopen', 'wunknown', 'wdecisions', 'checks', 'limits'],
+    'monthly': ['guide', 'glance', 'asks', 'comment', 'done', 'open', 'held', 'evidence', 'checks', 'limits', 'appendix'],
 }
 # Built-in templates live in code: slug, stable id, kind, blocks and options.
 REPORT_BUILT_IN_TEMPLATES = [
@@ -317,5 +318,5 @@ REPORT_BUILT_IN_TEMPLATES = [
     ('short', 'ffffffff-0000-4000-8000-000000000203', 'monthly',
      ['glance', 'asks', 'comment', 'done', 'open', 'limits'], {'done': {'groups': 'tech'}}),
     ('insurance', 'ffffffff-0000-4000-8000-000000000204', 'monthly',
-     ['glance', 'held', 'daily', 'coverage', 'evidence', 'limits'], {}),
+     ['glance', 'held', 'daily', 'coverage', 'evidence', 'checks', 'limits'], {}),
 ]

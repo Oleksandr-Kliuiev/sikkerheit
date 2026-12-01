@@ -75,8 +75,10 @@ public static class OrganizationAssuranceInputs
     }
 
     /// <param name="declaredWorkloads">SYS-005 declaredWorkloads of the current policy: retention for uploaded workloads.</param>
+    /// <param name="atera">The Atera API: with the customer number in the policy (SYS-004 ateraCustomerId) the PCs are read from it.</param>
     public static async Task<Dictionary<string, JsonObject?>> LoadAsync(DbScope scope, AssuranceCustomerOptions options,
-        ContractSchemas schemas, DateTimeOffset now, CancellationToken ct, JsonElement? declaredWorkloads = null)
+        ContractSchemas schemas, DateTimeOffset now, CancellationToken ct, JsonElement? declaredWorkloads = null,
+        AteraInventoryClient? atera = null, string? ateraCustomerId = null)
     {
         var result = OrganizationAssurance.CheckIds.ToDictionary(id => id, _ => (JsonObject?)null);
         foreach (var (path, part) in new[] { (options.BackupSnapshotFile ?? options.SnapshotFile, "backup"),
@@ -109,7 +111,42 @@ public static class OrganizationAssuranceInputs
         }
         if (options.AteraInventoryFile is { } inventory)
             result["SYS-004"] = await CoverageAsync(scope, await ReadAsync(inventory, ct), options, now, ct);
+        else if (atera is not null && ateraCustomerId is not null && long.TryParse(ateraCustomerId, out var customerNumber) && customerNumber > 0)
+            result["SYS-004"] = await CoverageFromAteraAsync(scope, atera, customerNumber, options, now, ct);
         return result;
+    }
+
+    /// <summary>
+    /// SYS-004 from the Atera API (owner decision 2026-12-01): the customer's Atera agents, each bound to the active PC with the
+    /// same computer name. A name that two PCs or two agents share is left unbound (it shows as a gap, never as a guess).
+    /// </summary>
+    private static async Task<JsonObject> CoverageFromAteraAsync(DbScope scope, AteraInventoryClient atera, long customerId,
+        AssuranceCustomerOptions options, DateTimeOffset now, CancellationToken ct)
+    {
+        var (agents, complete) = await atera.ListCustomerAgentsAsync(customerId, ct);
+        var customer = customerId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var devices = await Devices.ActiveAsync(scope, scope.OrganizationId!.Value, ct);
+        static string Key(string name) => name.Trim().ToUpperInvariant();
+        var deviceNames = devices.GroupBy(d => Key(d.DisplayName)).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.Single().Id);
+        var agentNames = agents.GroupBy(a => Key(a.MachineName)).Where(g => g.Count() == 1).Select(g => g.Key).ToHashSet();
+        var bindings = agents.Where(a => agentNames.Contains(Key(a.MachineName)) && deviceNames.ContainsKey(Key(a.MachineName)))
+            .Select(a => new AssuranceDeviceBinding(a.AgentId.ToString(System.Globalization.CultureInfo.InvariantCulture), deviceNames[Key(a.MachineName)]))
+            .ToList();
+        var inventory = JsonSerializer.SerializeToElement(new JsonObject
+        {
+            ["schemaVersion"] = "atera-readonly-inventory-v1", ["capturedAt"] = UtcTimeConverter.Format(now), ["complete"] = complete,
+            ["customers"] = new JsonArray(new JsonObject { ["customerId"] = customer }),
+            ["agents"] = new JsonArray(agents.Select(a => (JsonNode)new JsonObject
+            {
+                ["agentId"] = a.AgentId.ToString(System.Globalization.CultureInfo.InvariantCulture), ["customerId"] = customer,
+            }).ToArray()),
+        });
+        var bound = new AssuranceCustomerOptions
+        {
+            AteraCustomerId = customer, AgentMaxAgeHours = options.AgentMaxAgeHours, Bindings = bindings,
+            ExcludedAteraAgentIds = options.ExcludedAteraAgentIds, ExcludedDeviceIds = options.ExcludedDeviceIds,
+        };
+        return await CoverageAsync(scope, inventory, bound, now, ct);
     }
 
     private static async Task<JsonObject> CoverageAsync(DbScope scope, JsonElement inventory, AssuranceCustomerOptions options,
@@ -198,5 +235,54 @@ public static class OrganizationAssuranceInputs
             equals new { s.OrganizationId, s.Id } where o.OrganizationId == scope.OrganizationId && o.CheckId == checkId
                 && o.Source == "graph" && s.Type == "tenant" && s.Key == tenant.ToString()
             orderby o.ObservedAt descending, o.Id descending select o).FirstOrDefaultAsync(ct);
+    }
+}
+
+/// <summary>
+/// atera_coverage (hourly, organizations whose policy names their Atera customer; owner decision 2026-12-01): SYS-004 from the
+/// customer's Atera agents and the PCs with the same computer name. No binding list or inventory file on the server is needed.
+/// </summary>
+public sealed class AteraCoverageJob(DbScopes scopes, AteraInventoryClient atera, AssuranceOptions options, ContractSchemas schemas,
+    TimeProvider clock, ILogger<AteraCoverageJob> logger, Organizations.StandardPolicy? standardPolicy = null) : Jobs.IJobHandler
+{
+    public string Type => "atera_coverage";
+
+    /// <summary>SYS-004 ateraCustomerId of a policy, or null.</summary>
+    public static string? CustomerOf(string configuration)
+    {
+        using var document = JsonDocument.Parse(configuration);
+        return document.RootElement.GetProperty("checks").TryGetProperty("SYS-004", out var check)
+            && check.TryGetProperty("parameters", out var parameters) && parameters.TryGetProperty("ateraCustomerId", out var id)
+            && id.ValueKind == JsonValueKind.String ? id.GetString() : null;
+    }
+
+    public async Task ExecuteAsync(Jobs.JobLease lease, CancellationToken ct)
+    {
+        var org = lease.OrganizationId!.Value;
+        await using var scope = await scopes.OrganizationAsync(org, ct);
+        if (!await lease.HoldAsync(scope, ct)) throw new Jobs.JobLeaseLostException();
+        var policy = await Organizations.Policies.CurrentAsync(scope, ct);
+        if (await Organizations.OrganizationLifecycle.FindAsync(scope, forUpdate: true, ct) is { Status: "active" } && policy is not null
+            && CustomerOf(policy.Configuration) is { } customer)
+        {
+            JsonObject? coverage = null;
+            try
+            {
+                var facts = await OrganizationAssuranceInputs.LoadAsync(scope, options.Customers.GetValueOrDefault(org) is { } c
+                    ? new AssuranceCustomerOptions { AgentMaxAgeHours = c.AgentMaxAgeHours, ExcludedAteraAgentIds = c.ExcludedAteraAgentIds,
+                        ExcludedDeviceIds = c.ExcludedDeviceIds } : new AssuranceCustomerOptions(),
+                    schemas, clock.GetUtcNow(), ct, atera: atera, ateraCustomerId: customer);
+                coverage = facts["SYS-004"];
+            }
+            catch (Exception error) when (error is AteraInventoryException or HttpRequestException or JsonException or FormatException
+                or InvalidOperationException or KeyNotFoundException or IOException)
+            {
+                logger.LogWarning("Atera coverage unavailable ({Type})", error is AteraInventoryException a ? a.Code : error.GetType().Name);
+            }
+            await OrganizationAssurance.WriteAsync(scope, policy, new Dictionary<string, JsonObject?> { ["SYS-004"] = coverage }, schemas,
+                clock.GetUtcNow(), "source_change", ct, standardPolicy?.Enabled == true, only: ["SYS-004"]);
+        }
+        await lease.CompleteAsync(scope, ct);
+        await scope.CommitAsync(ct);
     }
 }

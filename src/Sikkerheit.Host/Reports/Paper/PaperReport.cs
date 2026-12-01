@@ -22,6 +22,13 @@ internal sealed partial class PaperReport
     /// backup job that is not in order. Reports delivered as v9 keep their bytes.</summary>
     public const int EveryOpenIssueVersion = 10;
 
+    /// <summary>From this snapshot on the reports are made without a person: no technician, no Atera ticket, a fix is a fix confirmed by a
+    /// new collection, a month that started being watched in its middle says so, and an agent's reinstall is not new issues (INV-348).
+    /// Reports delivered as v9 and v10 keep their bytes.</summary>
+    public const int AutomaticVersion = 11;
+
+    private bool Automatic => _s.SnapshotVersion >= AutomaticVersion;
+
     private static readonly HtmlEncoder Encoder = HtmlEncoder.Create(UnicodeRanges.All);
     private static readonly string Css = Resource("PaperReport.css");
 
@@ -67,7 +74,8 @@ internal sealed partial class PaperReport
         return reader.ReadToEnd().ReplaceLineEndings("\n");
     }
 
-    private string T(string key) => ReportTexts.Get(key, _lang);
+    /// <summary>A label in the report's language; from v11 a «key@11» wording replaces the old one where it named the technician or Atera.</summary>
+    private string T(string key) => ReportTexts.Get(Automatic && ReportTexts.Has(key + "@11") ? key + "@11" : key, _lang);
 
     private string T(string key, params (string Name, object Value)[] values) => values.Aggregate(T(key), (text, value) =>
         text.Replace("{" + value.Name + "}", Convert.ToString(value.Value, CultureInfo.InvariantCulture), StringComparison.Ordinal));
@@ -137,6 +145,10 @@ internal sealed partial class PaperReport
 
     private string DataStamp => DateTimeLong(_s.GeneratedAt);
 
+    /// <summary>The footer: a month is told as its state at the month's end, made later; a week as the data it was made from.</summary>
+    private string DataLine() => Automatic && !Weekly
+        ? T("paper.dataAt.month", ("date", DateLong(_s.PeriodEnd.AddTicks(-1))), ("at", DataStamp)) : T("paper.dataAt", ("at", DataStamp));
+
     private string Build()
     {
         // The name a browser proposes for the PDF: a correction must not look like the report it replaces.
@@ -150,7 +162,7 @@ internal sealed partial class PaperReport
         Cover();
         foreach (var block in _composition.Blocks) Block(block);
         _html.Append("<footer class=\"paper-foot\"><span>").Append(E(_s.OrganizationName + " · " + PeriodLabel)).Append("</span><span>")
-            .Append(E(T("paper.dataAt", ("at", DataStamp)))).Append("</span></footer>\n</article>\n</main>\n</body>\n</html>\n");
+            .Append(E(DataLine())).Append("</span></footer>\n</article>\n</main>\n</body>\n</html>\n");
         return _html.ToString();
     }
 
@@ -180,6 +192,7 @@ internal sealed partial class PaperReport
             case "coverage": CoverageBlock(); break;
             case "daily": DailyBlock(); break;
             case "evidence": EvidenceBlock(); break;
+            case "checks": ChecksBlock(); break;
             case ReportBlocks.Appendix: AppendixBlock(); break;
             case ReportBlocks.Limits: LimitsBlock(); break;
         }
@@ -331,7 +344,7 @@ internal sealed partial class PaperReport
         _html.Append("</dl></aside>\n");
     }
 
-    private IReadOnlyList<string> Omitted() => Catalog.ReportBlocks[_s.Kind].Where(id => !On(id)).Select(id => T($"block.{id}.name")).ToList();
+    private IReadOnlyList<string> Omitted() => Catalog.ReportBlocks[_s.Kind].Where(id => !On(id) && (HasChecklist || id != "checks")).Select(id => T($"block.{id}.name")).ToList();
 
     private void LimitsBlock() => Section(ReportBlocks.Limits, T("block.limits.name"), null, () =>
     {
@@ -347,7 +360,8 @@ internal sealed partial class PaperReport
         _html.Append("</div>");
         if (_s.Coverage.Rows.Any(r => r is { ActiveAtEnd: true, SubjectType: "domain" })) Note(T("paper.limits.domain"));
         if (_s.Coverage.Rows.Any(r => r is { ActiveAtEnd: true, SubjectType: "service" })) Note(T("paper.limits.service"));
-        Note(T("paper.unknownNote") + " " + T("paper.dataAt.sentence", ("at", DataStamp)));
+        Note(T("paper.unknownNote") + " " + (Automatic && !Weekly
+            ? T("paper.dataAt.monthSentence", ("month", MonthName), ("at", DataStamp)) : T("paper.dataAt.sentence", ("at", DataStamp))));
         if (_s.DetailsExpired) Note(T("retentionNote"));
     });
 

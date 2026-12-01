@@ -156,7 +156,7 @@ public static class ServerRules
     }
 
     /// <summary>SYS-003 on the inventory at the time of the server (03 «Правило SYS-003 и каталог выпусков»).</summary>
-    public static ServerOutcome PatchLevel(JsonElement inventory, ReleaseCatalogView catalog, JsonElement parameters, DateTimeOffset now, PatchQualification? qualification = null)
+    public static ServerOutcome PatchLevel(JsonElement inventory, ReleaseCatalogView catalog, JsonElement parameters, DateTimeOffset now)
     {
         var build = inventory.GetProperty("build").GetInt32();
         var ubr = inventory.GetProperty("ubr").GetInt32();
@@ -185,21 +185,9 @@ public static class ServerRules
             ? exact.SecurityMonth
             : branch.Where(r => r.Kind != "hotpatch" && r.Ubr <= ubr && r.SecurityMonth is not null)
                 .Select(r => r.SecurityMonth).Max(StringComparer.Ordinal);
-        // Existing catalogs have no branch-month attestations or device-scoped ESU evidence. Never infer
-        // either from the presence of releases or from the global verified-through marker.
-        var coverage = PatchCoverageStatus.Incomplete;
-        if (level is not null && qualification is not null && branch.All(r => r.Kind != "security_monthly" || r.ReleaseAt is not null))
-        {
-            var releases = branch.Where(r => r.Kind == "security_monthly" && r.SecurityMonth is not null && r.ReleaseAt is not null)
-                .Select(r => new PatchCoverageRelease(r.BranchBuild, r.SecurityMonth!, r.Kb, r.ReleaseAt!.Value)).ToArray();
-            coverage = PatchCoverage.Check(build, level, expected, qualification.DeviceId, now,
-                qualification.Months, releases, qualification.Esu);
-        }
-        if (coverage != PatchCoverageStatus.Complete)
-        {
-            var explanation = coverage == PatchCoverageStatus.EsuUnconfirmed ? "sys-003.unknown.esu" : "sys-003.unknown.coverage";
-            return new ServerOutcome(RuleOutcome.Unknown("partial_data", explanation), Evidence(level, null, null));
-        }
+        // The catalog is Microsoft's own release data, imported and put into effect by the service every month (owner decision
+        // 2026-12-01): no attestation per branch and month. A Windows 10 PC without ESU gets no monthly update and so falls behind
+        // by itself; ESU needs no separate evidence.
         var months = branch.Where(r => r.Kind == "security_monthly" && r.SecurityMonth is not null
                                        && string.CompareOrdinal(r.SecurityMonth, expected) <= 0).ToList();
         var behind = months.Select(r => r.SecurityMonth!).Distinct(StringComparer.Ordinal)

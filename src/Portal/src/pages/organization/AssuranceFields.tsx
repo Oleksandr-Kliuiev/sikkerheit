@@ -23,11 +23,21 @@ export function AssuranceFields({ configuration, disabled, update, part }: {
   // A server check outside the core is on while the policy has an entry for it; its settings are shown only then.
   const shown = checks.filter((id) => part === 'core' ? isCore(id) : !isCore(id) && configuration.checks[id as CheckId]);
   const lists = privateLists.filter(([id]) => part === 'core' ? isCore(id) : !isCore(id) && (!id.startsWith('SYS-') || configuration.checks[id]));
-  if (shown.length === 0 && lists.length === 0) return null;
+  if (shown.length === 0 && lists.length === 0 && part !== 'core') return null;
+  const ateraCustomer = (configuration.checks['SYS-004']?.parameters as { ateraCustomerId?: string | null } | undefined)?.ateraCustomerId;
   return <fieldset disabled={disabled} className="security-settings">
     <legend>{t('assurance.settings')}</legend><p className="help">{t('assurance.help')}</p>
     <TemplateFields configuration={configuration} scope="all" only={shown} settingsOnly={part === 'core'}
       onChange={next => update(draft => Object.assign(draft, next))} />
+    {part === 'core' && <Field label={t('assurance.ateraCustomer')} help={t('assurance.ateraCustomerHelp')}>
+      {fieldId => <input id={fieldId} inputMode="numeric" maxLength={20} value={ateraCustomer ?? ''}
+        aria-invalid={ateraCustomer && !/^[1-9][0-9]{0,19}$/.test(ateraCustomer) ? true : undefined}
+        onChange={event => update(draft => {
+          if (!draft.checks['SYS-004']) Object.assign(draft.checks, { 'SYS-004': structuredClone(defaults.checks['SYS-004']) });
+          const value = event.target.value.trim();
+          Object.assign(draft.checks['SYS-004']!.parameters, { ateraCustomerId: value === '' ? null : value });
+        })} />}
+    </Field>}
     {lists.map(([id, name]) => {
       const values = (configuration.checks[id]?.parameters as Record<string, unknown> | undefined)?.[name] as string[] | undefined;
       return <Field key={`${id}.${name}`} label={`${t(`check.${id}`)} — ${t(`policy.param.${name}`)}`}>

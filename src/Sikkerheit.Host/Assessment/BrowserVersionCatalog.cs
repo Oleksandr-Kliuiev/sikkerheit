@@ -58,6 +58,7 @@ public sealed class BrowserVersionCatalog(IHttpClientFactory clients, TimeProvid
             using var edge = await Read(EdgeUrl);
             targets.AddRange(ParseEdge(edge.RootElement));
             Volatile.Write(ref _snapshot, new(clock.GetUtcNow(), targets));
+            SoftwareCatalogSource.Publish(_snapshot!);
         }
         finally { _refresh.Release(); }
     }
@@ -97,11 +98,43 @@ public sealed class BrowserVersionCatalog(IHttpClientFactory clients, TimeProvid
     }
 }
 
+/// <summary>
+/// The WIN-016 catalog the service keeps for every customer (owner decision 2026-12-01): the latest versions of the programs whose
+/// vendors publish them (Chrome and Edge), refreshed every 6 hours. A policy without its own catalog uses it. It only says whether a
+/// known program is the latest version; it lists no CVEs.
+/// </summary>
+public static class SoftwareCatalogSource
+{
+    private static JsonElement? _current;
+
+    public static JsonElement? Current => _current;
+
+    public static JsonElement Build(BrowserVersionSnapshot snapshot)
+    {
+        var products = BrowserVersionCatalog.Mappings(snapshot).EnumerateArray().Select(m => new Dictionary<string, object?>
+        {
+            ["name"] = m.GetProperty("name").GetString(), ["publisher"] = m.GetProperty("publisher").GetString(),
+            ["architecture"] = m.GetProperty("architecture").GetString(), ["latestVersion"] = m.GetProperty("latestVersion").GetString(),
+            ["cpe"] = null, ["advisoriesComplete"] = true, ["advisories"] = Array.Empty<object>(),
+        }).ToList();
+        return JsonSerializer.SerializeToElement(new Dictionary<string, object?>
+        {
+            ["revision"] = "vendors-" + snapshot.FetchedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH", System.Globalization.CultureInfo.InvariantCulture),
+            ["publishedAt"] = snapshot.FetchedAt, ["products"] = products, ["kev"] = null,
+        }, Sikkerheit.Host.Platform.ApiJson.Options);
+    }
+
+    public static void Publish(BrowserVersionSnapshot snapshot) => _current = Build(snapshot);
+
+    /// <summary>For tests: the catalog the service would have, or none.</summary>
+    public static void Set(JsonElement? catalog) => _current = catalog;
+}
+
 public sealed class BrowserVersionRefresh(BrowserVersionCatalog catalog, AteraInventoryOptions scope,
     TimeProvider clock, ILogger<BrowserVersionRefresh> logger) : BackgroundService
 {
-    public static bool ShouldRun(IConfiguration configuration, bool inventoryEnabled) => inventoryEnabled
-        && configuration.GetValue("Jobs:Enabled", false)
+    // The catalog serves WIN-016 for every customer, with or without Atera (owner decision 2026-12-01).
+    public static bool ShouldRun(IConfiguration configuration, bool inventoryEnabled) => configuration.GetValue("Jobs:Enabled", false)
         && configuration.GetValue("BrowserVersion:Enabled", true);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

@@ -167,7 +167,10 @@ internal static class AssuranceRules
 
     private static RuleOutcome Domains(JsonElement e, JsonElement p)
     {
-        var expected = Set(p, "expectedDomains"); var rows = Rows(e, "domains");
+        var rows = Rows(e, "domains");
+        // Without a list in the policy every verified domain of the tenant is expected (owner decision 2026-12-01).
+        var expected = Set(p, "expectedDomains");
+        if (expected.Count == 0) expected = rows.Select(r => r.GetProperty("name").GetString()!).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (expected.Count == 0 || Duplicated(rows.Select(r => r.GetProperty("name").GetString()))) return Unknown();
         var failed = false; var unknown = false; var count = 0;
         foreach (var domain in expected)

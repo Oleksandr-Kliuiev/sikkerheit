@@ -104,6 +104,30 @@ public sealed class AteraInventoryTests
         });
     }
 
+    [Fact]
+    public async Task The_agents_of_a_customer_are_read_page_by_page_and_a_foreign_row_stops_the_read()
+    {
+        var handler = new Handler(request =>
+        {
+            var page = request.RequestUri!.Query.Contains("page=2", StringComparison.Ordinal) ? 2 : 1;
+            return new
+            {
+                items = new[] { new { AgentID = 897 + page, CustomerID = 20, MachineName = $"PC-{page}", LastSeen = "2026-10-27T11:00:00Z" } },
+                page, totalPages = 2,
+            };
+        });
+        await WithClient(handler, async client =>
+        {
+            var (agents, complete) = await client.ListCustomerAgentsAsync(20, TestContext.Current.CancellationToken);
+            Assert.True(complete);
+            Assert.Equal([(898L, "PC-1"), (899L, "PC-2")], agents.Select(a => (a.AgentId, a.MachineName)));
+            Assert.All(handler.Requests, r => Assert.StartsWith("https://api.atera.com/api/v3/agents/customer/20?page=", r.Uri, StringComparison.Ordinal));
+        });
+        var foreign = new Handler(_ => new { items = new[] { new { AgentID = 1, CustomerID = 99, MachineName = "OTHER" } }, page = 1, totalPages = 1 });
+        await WithClient(foreign, client => Assert.ThrowsAsync<AteraInventoryException>(() =>
+            client.ListCustomerAgentsAsync(20, TestContext.Current.CancellationToken)));
+    }
+
     private static async Task WithClient(Handler handler, Func<AteraInventoryClient, Task> test)
     {
         var path = Path.GetTempFileName();

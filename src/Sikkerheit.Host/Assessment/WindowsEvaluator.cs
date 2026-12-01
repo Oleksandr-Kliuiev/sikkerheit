@@ -100,7 +100,8 @@ public static class WindowsEvaluator
 
         var inputs = observations.Where(o => o.Item.SubjectType == "device")
             .ToDictionary(o => o.Item.CheckId, o => ToInput(o.Row, o.Subject));
-        var context = new WindowsContext(batch.ClockInconsistent, inputs, episode.Since) { EvaluatedAt = now };
+        var context = new WindowsContext(batch.ClockInconsistent, inputs, episode.Since)
+            { EvaluatedAt = now, ConnectedTenantId = await ConnectedTenantAsync(scope, org, ct) };
         foreach (var (item, subject, row) in observations)
         {
             // An observation of a check that the policy of the batch does not make active is not assessed.
@@ -203,7 +204,8 @@ public static class WindowsEvaluator
         var bySubject = subjects.ToDictionary(s => s.Id);
         var inputs = rows.Where(r => bySubject.TryGetValue(r.SubjectId, out var s) && s.Type == "device")
             .ToDictionary(r => r.CheckId, r => ToInput(r, bySubject[r.SubjectId]));
-        var context = new WindowsContext(false, inputs, device.RebootEpisodeSince) { EvaluatedAt = now };
+        var context = new WindowsContext(false, inputs, device.RebootEpisodeSince)
+            { EvaluatedAt = now, ConnectedTenantId = await ConnectedTenantAsync(scope, org, ct) };
         var assessor = new Assessor(scope, policy, configuration, "current", "policy_change", now, findings);
         var seen = new HashSet<(Guid, string)>();
         foreach (var row in rows)
@@ -266,6 +268,10 @@ public static class WindowsEvaluator
             : WindowsRules.Evaluate(input, checkId, configuration, context);
 
     private sealed record LastAssessment(int PolicyVersion, string RuleVersion, Guid? ObservationId);
+
+    /// <summary>The Entra tenant of the organization's active Microsoft 365 connection, or null.</summary>
+    public static async Task<Guid?> ConnectedTenantAsync(DbScope scope, Guid organizationId, CancellationToken ct) =>
+        await M365.TenantConnections.FindAsync(scope, organizationId, ct) is { Status: "active", EntraTenantId: { } tenant } ? tenant : null;
 
     private static async Task<Dictionary<(Guid, string), LastAssessment>> LastAssessmentsAsync(DbScope scope, IReadOnlyList<Guid> subjects,
         CancellationToken ct)

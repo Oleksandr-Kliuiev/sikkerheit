@@ -662,8 +662,8 @@ public sealed class PaperReportTests
             ReportBlocks.ValidateBlocks(template.Kind, blocks);
             Assert.False(string.IsNullOrEmpty(ReportTexts.Get($"template.{template.Slug}.name", "nb")));
         }
-        Assert.Equal(["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "limits"], ReportBlocks.Default("weekly").Blocks.Select(b => b.Id));
-        Assert.Equal(["guide", "glance", "asks", "comment", "done", "open", "held", "evidence", "limits", "appendix"], ReportBlocks.Default("monthly").Blocks.Select(b => b.Id));
+        Assert.Equal(["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "checks", "limits"], ReportBlocks.Default("weekly").Blocks.Select(b => b.Id));
+        Assert.Equal(["guide", "glance", "asks", "comment", "done", "open", "held", "evidence", "checks", "limits", "appendix"], ReportBlocks.Default("monthly").Blocks.Select(b => b.Id));
     }
 
     [Theory]

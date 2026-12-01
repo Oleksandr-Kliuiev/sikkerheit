@@ -14,7 +14,7 @@ public sealed class MonthlyInfraInvariantTests(PostgresFixture postgres) : Month
 {
     [Fact]
     [Invariant("INV-272")]
-    public async Task Restore_records_a_monthly_orphan_without_creating_a_weekly_job_for_it()
+    public async Task Restore_marks_a_monthly_orphan_done_without_creating_a_weekly_job_for_it()
     {
         var org = await Host.OrganizationAsync();
         var key = ReportService.FileKey(org, "2026-09", Guid.NewGuid());
@@ -25,7 +25,8 @@ public sealed class MonthlyInfraInvariantTests(PostgresFixture postgres) : Month
             Encoding.UTF8.GetBytes("<html>monthly orphan</html>"), ReportService.ContentType, Ct);
         var replay = await Host.Factory.Services.GetRequiredService<RestoreReplay>().RunAsync(
             new(Host.Clock.GetUtcNow().AddMinutes(-1), Drill: true), Ct);
-        Assert.Contains(replay.MonthlyReportsMarked, m => m.OrganizationId == org && m.Period == "2026-09");
+        // The quarantined month reached the client: its monthly_report is marked done so the scheduler does not make it again.
+        Assert.Contains(replay.MonthlyReportsMarked, m => m.OrganizationId == org && m.Period == "2026-09" && m.Marked);
         Assert.DoesNotContain(replay.WeeklyReportsMarked, m => m.Period == "2026-09");
     }
 }

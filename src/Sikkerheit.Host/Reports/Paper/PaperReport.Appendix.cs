@@ -42,18 +42,33 @@ internal sealed partial class PaperReport
             Note(T("paper.ap.noFindings"));
             return;
         }
-        Table(T("paper.ap.findings"), T("paper.ap.findings.sub"), [T("col.check"), T("paper.ap.col.problem"), T("col.severity"), T("paper.ap.col.found"), T("paper.ap.col.ticket")], () =>
+        // From v11 the appendix has no Atera column: the report is made without a person and names no ticket.
+        string[] headers = Automatic ? [T("col.check"), T("paper.ap.col.problem"), T("col.severity"), T("paper.ap.col.found")]
+            : [T("col.check"), T("paper.ap.col.problem"), T("col.severity"), T("paper.ap.col.found"), T("paper.ap.col.ticket")];
+        Table(T("paper.ap.findings"), T("paper.ap.findings.sub"), headers, () =>
         {
             foreach (var o in rows)
+            {
                 _html.Append("<tr><td>").Append(E(CheckName(o.CheckId))).Append("<span class=\"sub id\">").Append(E(o.CheckId)).Append("</span></td><td>").Append(E(Title(o.CheckId)))
                     .Append("<span class=\"sub\">").Append(E(SubjectName(o.Subject))).Append("</span></td><td>").Append(SeverityTag(o.Severity)).Append("</td><td class=\"num\">")
-                    .Append(E(DayMonth(o.OpenedAt))).Append("</td><td class=\"num\">").Append(E(o.AteraTicket is { Length: > 0 } t ? "#" + t : o.AteraTicket is null ? "–" : T("paper.ap.ticketLinked"))).Append("</td></tr>");
+                    .Append(E(DayMonth(Automatic ? _f.FirstSeen(o) : o.OpenedAt)));
+                if (!Automatic)
+                    _html.Append("</td><td class=\"num\">").Append(E(o.AteraTicket is { Length: > 0 } t ? "#" + t : o.AteraTicket is null ? "–" : T("paper.ap.ticketLinked")));
+                _html.Append("</td></tr>");
+            }
         });
     }
 
     private void Changes()
     {
-        var events = _s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) is not null).ToList();
+        // From v11 an agent's reinstall is left out here too: its retirement and the issues opened again on the new registration.
+        var events = _s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) switch
+        {
+            null => false,
+            ReportEventClass.Opened => !Automatic || _f.New.Contains(e),
+            ReportEventClass.ClosedOther => !Automatic || _f.Closed.Contains(e),
+            _ => true,
+        }).ToList();
         if (events.Count == 0) return;
         Table(T("paper.ap.changes"), T("paper.ap.changes.sub"), [T("paper.ap.col.date"), T("col.check"), T("paper.ap.col.what"), T("col.subject"), T("paper.ap.col.note")], () =>
         {
@@ -63,7 +78,7 @@ internal sealed partial class PaperReport
                 var fix = M.Fixes.FirstOrDefault(f => f.Event.FindingId == e.FindingId && f.Event.OccurredAt == e.OccurredAt);
                 var (what, note) = kind switch
                 {
-                    ReportEventClass.Verified => ($"<span class=\"state st-ok\">{E(T("block.wfixed.name"))}</span>", T(fix?.Attribution switch { "technician" => "paper.ap.note.tech", "automatic" => "paper.ap.note.self", _ => "paper.ap.note.unattributed" })),
+                    ReportEventClass.Verified => ($"<span class=\"state st-ok\">{E(T("block.wfixed.name"))}</span>", T((fix is null ? null : Attribution(fix)) switch { "technician" => "paper.ap.note.tech", "automatic" => "paper.ap.note.self", _ => "paper.ap.note.unattributed" })),
                     ReportEventClass.Opened => (E(T("paper.ap.what.new")), T("paper.ap.note.found")),
                     ReportEventClass.OpenedOther => (E(T("paper.ap.what.rule")), ""),
                     _ => (E(T("paper.closed.title")), ClosedReason(e)),

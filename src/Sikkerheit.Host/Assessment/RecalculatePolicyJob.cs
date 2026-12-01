@@ -12,7 +12,7 @@ namespace Sikkerheit.Host.Assessment;
 /// the organization are evaluated again, 200 subjects per transaction. Every transaction holds the lease and the
 /// tenant_connection row — the serialization point with the final transaction of a collection run.
 /// </summary>
-public sealed class RecalculatePolicyJob(DbScopes scopes, TimeProvider clock, IConfiguration configuration) : IJobHandler
+public sealed class RecalculatePolicyJob(DbScopes scopes, TimeProvider clock, IConfiguration configuration, StandardPolicy? standard = null) : IJobHandler
 {
     /// <summary>Subjects per transaction (05: 200); a test lowers it to see the lease checked between batches.</summary>
     private readonly int _batchSize = Math.Clamp(configuration.GetValue("Jobs:RecalculateBatchSize", 200), 1, 200);
@@ -22,6 +22,13 @@ public sealed class RecalculatePolicyJob(DbScopes scopes, TimeProvider clock, IC
     public async Task ExecuteAsync(JobLease lease, CancellationToken ct)
     {
         var org = lease.OrganizationId ?? throw new InvalidOperationException("recalculate_policy needs an organization");
+        // The standard first (INV-352): a policy that differs gets a new revision, and the rest of this job evaluates that one.
+        await using (var first = await scopes.OrganizationAsync(org, ct))
+        {
+            if (!await lease.HoldAsync(first, ct)) throw new JobLeaseLostException();
+            if (standard is not null) await standard.StandardizeAsync(first, org, clock.GetUtcNow(), ct);
+            await first.CommitAsync(ct);
+        }
         var after = Guid.Empty;
         while (true)
         {
@@ -60,7 +67,8 @@ public sealed class RecalculatePolicyJob(DbScopes scopes, TimeProvider clock, IC
         }
         if (await OrganizationLifecycle.FindAsync(done, forUpdate: true, ct) is { Status: "active" })
             await OrganizationAssurance.RecalculateAsync(done, await Policies.CurrentAsync(done, ct)
-                ?? throw new InvalidOperationException("Organization has no policy"), new Sikkerheit.Contracts.ContractSchemas(), clock.GetUtcNow(), ct);
+                ?? throw new InvalidOperationException("Organization has no policy"), new Sikkerheit.Contracts.ContractSchemas(), clock.GetUtcNow(), ct,
+                standard?.Enabled == true);
         await lease.CompleteAsync(done, ct);
         await done.CommitAsync(ct);
     }

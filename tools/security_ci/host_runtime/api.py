@@ -63,11 +63,9 @@ class Api:
         path = '/api/v1/organizations/' + orgs[0]
         policies = self.request('GET', path + '/policy-revisions')['items']
         configuration = policies[0]['configuration']
-        # A new organization starts with the core checks; WIN-025 is outside the core and is switched on with a reason.
-        require('WIN-025' not in configuration['activeCheckIds'], 'credential_check_outside_core_expected')
-        configuration['activeCheckIds'].append('WIN-025')
-        configuration['checks']['WIN-025']['enabledReason'] = 'Synthetic image runtime check'
-        configuration['checks']['WIN-025']['assessmentMode'] = 'assessed'
+        # The standard policy (2026-11-30): a new organization collects and assesses every check, WIN-025 included, with no reason.
+        require('WIN-025' in configuration['activeCheckIds'] and configuration['checks']['WIN-025']['assessmentMode'] == 'assessed'
+                and 'enabledReason' not in configuration['checks']['WIN-025'], 'standard_policy_expected')
         configuration['checks']['WIN-025']['parameters']['requireLsaProtection'] = True
         changed = self.request('POST', path + '/policy-revisions', {'configuration': configuration},
             status=201, headers={'If-Match': '"1"'})

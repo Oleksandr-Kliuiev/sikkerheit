@@ -95,6 +95,7 @@ public sealed class AssuranceTemplateTests
             ["WIN-008"] = ["allowedDomainRids", "allowedSids"], ["WIN-016"] = ["catalog"], ["M365-009"] = ["expectedEntraDeviceIds"],
             ["M365-011"] = ["allowedApplicationIds"], ["SYS-005"] = ["expectedWorkloadIds", "declaredWorkloads"], ["SYS-006"] = ["expectedWorkloadIds"],
             ["SYS-007"] = ["expectedMailboxIds", "allowedForwardingMailboxIds"], ["SYS-008"] = ["expectedMailboxIds", "allowedSmtpMailboxIds"], ["SYS-009"] = ["expectedDomains"],
+            ["SYS-004"] = ["ateraCustomerId"],
         };
         foreach (var member in schema.GetProperty("properties").GetProperty("checks").GetProperty("properties").EnumerateObject())
         {

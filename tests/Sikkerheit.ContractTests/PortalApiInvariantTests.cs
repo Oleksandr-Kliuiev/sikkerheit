@@ -8,6 +8,7 @@ using Sikkerheit.Contracts;
 using Sikkerheit.ContractTests.Invariants;
 using Sikkerheit.ContractTests.Support;
 using Sikkerheit.Host.Access;
+using Sikkerheit.Host.Data;
 using Sikkerheit.Host.Organizations;
 using Sikkerheit.IntegrationTests.Infrastructure;
 
@@ -237,6 +238,23 @@ public sealed class PortalApiInvariantTests(PostgresFixture postgres) : IAsyncLi
         var configuration = await _host.PolicyAsync(org);
         change(configuration);
         return await _host.PolicyRevisionAsync(org, configuration, ifMatch: 1);
+    }
+
+    [Fact]
+    [Invariant("INV-057")]
+    public async Task Inv057_win010_assessed_without_a_tenant_is_accepted_only_with_an_active_connection()
+    {
+        var org = await _host.OrganizationAsync();
+        static void Assess(JsonObject c) => c["checks"]!["WIN-010"]!["assessmentMode"] = "assessed";
+        Problem(await PolicyAsync(org, Assess), (HttpStatusCode)422, ProblemCodes.PolicyInputsMissing);
+        await using (var scope = await _host.Scopes.OrganizationAsync(org, ContractHost.Ct))
+        {
+            var connection = await scope.Db.TenantConnections.SingleOrDefaultAsync(c => c.OrganizationId == org, ContractHost.Ct);
+            if (connection is null) scope.Db.TenantConnections.Add(connection = new TenantConnection { OrganizationId = org });
+            connection.Status = "active"; connection.EntraTenantId = Guid.NewGuid(); connection.ConnectedAt = DateTimeOffset.UtcNow;
+            await scope.CommitAsync(ContractHost.Ct);
+        }
+        Assert.Equal(HttpStatusCode.Created, (await PolicyAsync(org, Assess)).Status);
     }
 
     [Fact]

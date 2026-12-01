@@ -341,9 +341,10 @@ public sealed class RestoreReplay(DbScopes scopes, ISecurityLog securityLog, IFi
             {
                 if (ReportPeriod.TryParseMonthKey(period, out _, out _))
                 {
-                    // Monthly reports are manual in the pilot: record the quarantined month, never create a weekly job.
+                    // A quarantined month already reached the client: its monthly_report is marked done, never a weekly job.
                     if (report.MonthlyReportsMarked.All(m => m.OrganizationId != organizationId || m.Period != period))
-                        report.MonthlyReportsMarked.Add(new(organizationId, period, false));
+                        report.MonthlyReportsMarked.Add(new(organizationId, period,
+                            await JobQueue.MarkDoneAsync(platform, "monthly_report", organizationId, period, run.Now, ct)));
                     continue;
                 }
                 var marked = await JobQueue.MarkDoneAsync(platform, "weekly_report", organizationId, period, run.Now, ct);

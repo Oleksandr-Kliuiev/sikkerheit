@@ -27,12 +27,16 @@ public static class AnalysisEndpoints
     }
 
     private static async Task<IResult> Impact(Guid organizationId, HttpContext http, RequestBodies bodies,
-        DbScopes scopes, TimeProvider clock, CancellationToken ct)
+        DbScopes scopes, TimeProvider clock, Organizations.StandardPolicy standard, CancellationToken ct)
     {
         var request = (await bodies.ReadAsync<PolicyRevisionCreateBody>(http, "PolicyRevisionCreate")).Value;
-        PolicyRules.Validate(request.Configuration);
+        if (!standard.Enabled) PolicyRules.Validate(request.Configuration, tenantKnown: true);
         await using var scope = await scopes.OrganizationReadSnapshotAsync(organizationId, ct);
         OrganizationEndpoints.RequireActive(await OrganizationEndpoints.RequireOrganizationAsync(scope, false, ct));
+        var tenant = await WindowsEvaluator.ConnectedTenantAsync(scope, organizationId, ct);
+        // The preview shows what would be saved: under the standard, the standard form (INV-352).
+        request = request with { Configuration = standard.Apply(request.Configuration, tenant) };
+        PolicyRules.Validate(request.Configuration, tenant is not null);
         var policy = await Policies.CurrentAsync(scope, ct) ?? throw new InvalidOperationException("Missing policy");
         PolicyTemplateStore.RequireVersion(http.Request.Headers.IfMatch.ToString(), policy.Version);
         var now = clock.GetUtcNow();
@@ -46,9 +50,7 @@ public static class AnalysisEndpoints
         foreach (var device in facts.Devices.Where(d => d.Platform == "windows"))
             if (await ServerChecks.InventoryAsync(scope, device.Id, wider, now, ct) is { } row) inventory[device.Id] = row;
         facts = facts with { ServerInventory = inventory };
-        var qualifications = await PatchQualificationStore.ReadManyAsync(scope,
-            facts.Devices.Where(d => d.Platform == "windows").Select(d => d.Id).ToArray(), ct);
         // All reads share the same repeatable-read transaction and policy revision.
-        return Results.Json(PolicyImpact.Calculate(facts, before.RootElement, request.Configuration, policy.Version, catalog, now, qualifications), ApiJson.Options);
+        return Results.Json(PolicyImpact.Calculate(facts, before.RootElement, request.Configuration, policy.Version, catalog, now), ApiJson.Options);
     }
 }

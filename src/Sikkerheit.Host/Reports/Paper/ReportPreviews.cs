@@ -111,7 +111,7 @@ public static class ReportPreviews
     {
         "wnew" => f.New.Count, "wfixed" => f.Improved.Count, "wopen" => f.StillOpen.Count, "wunknown" => f.UnknownPoints,
         "wdecisions" => f.Decisions.Count, "glance" => s.OpenAtEnd.Count(o => o.Severity == "critical"), "asks" => f.AskItems,
-        "done" => f.Improved.Count, "open" => s.OpenAtEnd.Count,
+        "done" => f.Improved.Count, "open" => s.OpenAtEnd.Count, "checks" => ReportChecklist.Build(s).Count,
         "coverage" => (s.Connection.Status != "not_connected" ? 1 : 0) + (s.Monitoring is { Devices.Count: > 0 } ? 1 : 0) + (s.Backups is { Jobs.Count: > 0 } ? 1 : 0),
         _ => null,
     };

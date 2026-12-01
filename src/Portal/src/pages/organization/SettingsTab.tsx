@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useOutletContext } from 'react-router';
-import { idempotencyKey, patch, post, put } from '../../api/client';
-import { org, useAudit, useExport, useReportSettings, useReportTemplates, useStaff } from '../../api/hooks';
-import type { Organization, OrganizationExport, OrganizationReportSettings } from '../../api/types';
+import { idempotencyKey, patch, post } from '../../api/client';
+import { org, useAudit, useExport, useStaff } from '../../api/hooks';
+import type { Organization, OrganizationExport } from '../../api/types';
 import { Badge, Button, ErrorMessage, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n, type Language } from '../../i18n/i18n';
 import { auditActionText, auditTargetText, shortId } from '../../lib/audit';
@@ -24,7 +24,6 @@ export function SettingsTab() {
         <LifecycleCard />
       </div>
       <div className="grid-2">
-        <WeeklyTemplateCard />
         <ExportCard />
       </div>
       <AuditCard />
@@ -83,56 +82,6 @@ function DetailsCard() {
           {t('common.save')}
         </Button>
       </fieldset>
-    </Section>
-  );
-}
-
-/** Which template the automatic weekly report of this customer uses. An archived choice is shown, and says the default is used instead. */
-function WeeklyTemplateCard() {
-  const { t } = useI18n();
-  const organization = useOutletContext<Organization>();
-  const client = useQueryClient();
-  const settings = useReportSettings(organization.id);
-  const templates = useReportTemplates('weekly', true);
-  const builtIn = templates.data?.find((template) => template.builtIn);
-  const stored = settings.data ? settings.data.weeklyTemplateId ?? builtIn?.id ?? '' : '';
-  const [picked, setPicked] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const value = picked ?? stored;
-  const current = templates.data?.find((template) => template.id === stored);
-  const options = (templates.data ?? []).filter((template) => !template.archived || template.id === stored);
-  const save = useMutation({
-    mutationFn: () => put<OrganizationReportSettings>(`${org(organization.id)}/report-settings`, { weeklyTemplateId: value === builtIn?.id ? null : value }),
-    onSuccess: async () => {
-      setSaved(true);
-      await client.invalidateQueries({ queryKey: ['report-settings', organization.id] });
-      setPicked(null);
-    },
-  });
-  return (
-    <Section title={t('settings.weeklyTemplate')} id="weekly-template-title">
-      <ErrorMessage error={settings.error ?? templates.error ?? save.error} />
-      {saved && <Notice tone="good">{t('settings.saved')}</Notice>}
-      {current?.archived && <Notice tone="warn">{t('settings.weeklyTemplateArchived')}</Notice>}
-      {(settings.isPending || templates.isPending) && <Loading />}
-      {settings.data && templates.data && (
-        <fieldset disabled={organization.status !== 'active'}>
-          <Field label={t('settings.weeklyTemplateField')} help={t('settings.weeklyTemplateHelp')}>
-            {(id) => (
-              <select id={id} value={value} onChange={(event) => { setPicked(event.target.value); setSaved(false); }}>
-                {options.map((template) => (
-                  <option key={template.id} value={template.id}>
-                    {template.archived ? t('settings.weeklyTemplateArchivedOption', { name: template.name }) : template.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Button variant="primary" busy={save.isPending} disabled={value === stored || !value} onClick={() => save.mutate()}>
-            {t('common.save')}
-          </Button>
-        </fieldset>
-      )}
     </Section>
   );
 }

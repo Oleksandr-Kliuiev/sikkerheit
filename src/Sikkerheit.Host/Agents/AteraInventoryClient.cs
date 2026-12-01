@@ -55,6 +55,36 @@ public sealed class AteraInventoryClient(HttpClient http, AteraInventoryOptions 
         }
     }
 
+    /// <summary>
+    /// The agents of one Atera customer (SYS-004, owner decision 2026-12-01): pages of 50 by a typed customer number, never the
+    /// API's own next links. Every row must belong to that customer. Returns the agent number, computer name and last contact.
+    /// </summary>
+    public async Task<(IReadOnlyList<(long AgentId, string MachineName, DateTimeOffset? LastSeen)> Agents, bool Complete)> ListCustomerAgentsAsync(
+        long customerId, CancellationToken ct)
+    {
+        var agents = new List<(long, string, DateTimeOffset?)>();
+        for (var page = 1; page <= 40; page++)
+        {
+            using var body = await GetAsync($"/api/v3/agents/customer/{customerId}?page={page}&itemsInPage=50", ct);
+            var root = body.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
+                throw new AteraInventoryException("invalid_agent_list");
+            foreach (var row in items.EnumerateArray())
+            {
+                if (!row.TryGetProperty("AgentID", out var id) || !id.TryGetInt64(out var agentId) || agentId <= 0
+                    || !row.TryGetProperty("CustomerID", out var customer) || !customer.TryGetInt64(out var owner) || owner != customerId)
+                    throw new AteraInventoryException("identity_mismatch");
+                var name = Text(row, "MachineName") ?? Text(row, "AgentName");
+                if (string.IsNullOrWhiteSpace(name)) continue;
+                agents.Add((agentId, name.Trim(), Timestamp(row, "LastSeen")));
+            }
+            var pages = root.TryGetProperty("totalPages", out var total) && total.TryGetInt32(out var count) ? count : 1;
+            if (page >= pages) return (agents, true);
+            if (agents.Count > MaximumItems) break;
+        }
+        return (agents, false);
+    }
+
     private (DateTimeOffset?, JsonElement?) PatchRows(JsonElement body, Guid expected, string field)
     {
         if (body.ValueKind != JsonValueKind.Object || !Guid.TryParse(Text(body, "deviceGuid"), out var actual) || actual != expected)

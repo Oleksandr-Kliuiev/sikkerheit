@@ -8,7 +8,8 @@ namespace Sikkerheit.UnitTests.Reports;
 /// </summary>
 internal static class PaperReportFixture
 {
-    public const int Current = ReportSnapshot.CurrentVersion;
+    /// <summary>The scenarios pin the wording of v10 (technician, Atera ticket); v11 is tested apart in AutomaticReportTests.</summary>
+    public const int Current = 10;
     public static readonly DateTimeOffset WeekEnd = DateTimeOffset.Parse("2026-11-01T23:00:00Z");
     public static readonly DateTimeOffset WeekStart = WeekEnd.AddDays(-7);
 

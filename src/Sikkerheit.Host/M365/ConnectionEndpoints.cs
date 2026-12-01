@@ -120,7 +120,7 @@ public static class ConnectionEndpoints
     }
 
     private static async Task<IResult> Verify(Guid organizationId, HttpContext http, DbScopes scopes, GraphClient graph,
-        TimeProvider clock, CancellationToken ct)
+        TimeProvider clock, Organizations.StandardPolicy standard, CancellationToken ct)
     {
         var actor = Actor.From(http.User);
         var now = clock.GetUtcNow();
@@ -193,6 +193,8 @@ public static class ConnectionEndpoints
         {
             AuditLog.Staff(scope, actor, "m365.connect", "tenant_connection", organizationId.ToString(), http.TraceIdentifier);
             await QueueRunAsync(scope, "manual", now, ct);
+            // The standard policy expects this tenant in WIN-010 (INV-352): recalculation brings the policy to it.
+            if (standard.Enabled) await Jobs.JobQueue.EnqueueAsync(scope, "recalculate_policy", organizationId, "tenant:" + tenant, null, now, ct);
         }
         try
         {

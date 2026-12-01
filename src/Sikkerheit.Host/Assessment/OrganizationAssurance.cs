@@ -11,13 +11,27 @@ public static class OrganizationAssurance
 {
     public static readonly string[] CheckIds = [.. Enumerable.Range(4, 6).Select(n => $"SYS-{n:000}"), "SYS-011", "SYS-012"];
 
+    /// <param name="standard">Under the standard policy (INV-352) a check whose source never delivered a fact for this organization is
+    /// not assessed: it waits for its source instead of being unknown every week.</param>
+    /// <param name="only">The checks this source writes; null is all of them. SYS-009 has its own source (MailDomainCheckJob).</param>
     public static async Task WriteAsync(DbScope scope, PolicyRevision policy, IReadOnlyDictionary<string, JsonObject?> facts,
-        ContractSchemas schemas, DateTimeOffset now, string cause, CancellationToken ct)
+        ContractSchemas schemas, DateTimeOffset now, string cause, CancellationToken ct, bool standard = false,
+        IReadOnlyCollection<string>? only = null)
     {
+        var written = only is null ? CheckIds : CheckIds.Where(only.Contains).ToArray();
         using var document = JsonDocument.Parse(policy.Configuration);
         var configuration = document.RootElement;
         if (!CheckIds.Any(id => configuration.GetProperty("checks").TryGetProperty(id, out _))) return;
         var org = scope.OrganizationId!.Value;
+        if (standard)
+        {
+            var delivered = await scope.Db.Observations.AsNoTracking().Where(o => o.OrganizationId == org && o.Source == "server"
+                && CheckIds.Contains(o.CheckId) && o.CollectionStatus == "collected").Select(o => o.CheckId).Distinct().ToListAsync(ct);
+            var node = JsonNode.Parse(configuration.GetRawText())!;
+            foreach (var id in written.Where(id => node["checks"]![id] is JsonObject && facts.GetValueOrDefault(id) is null && !delivered.Contains(id)))
+                node["checks"]![id]!["assessmentMode"] = "informational";
+            configuration = JsonSerializer.SerializeToElement(node);
+        }
         var subject = await scope.Db.Subjects.SingleOrDefaultAsync(s => s.OrganizationId == org && s.Type == "organization", ct);
         if (subject is null)
         {
@@ -29,7 +43,7 @@ public static class OrganizationAssurance
         subject.DisplayName = (await OrganizationLifecycle.FindAsync(scope, forUpdate: false, ct))?.Name;
         var findings = await scope.Db.Findings.Where(f => f.OrganizationId == org && f.SubjectId == subject.Id).ToListAsync(ct);
         var assessor = new Assessor(scope, policy, configuration, "current", cause, now, findings);
-        foreach (var id in CheckIds.Where(id => configuration.GetProperty("checks").TryGetProperty(id, out _)))
+        foreach (var id in written.Where(id => configuration.GetProperty("checks").TryGetProperty(id, out _)))
         {
             var evidence = facts.GetValueOrDefault(id);
             var valid = evidence is not null && schemas.ValidateComponent(id.Replace("-", "", StringComparison.Ordinal) + "Evidence",
@@ -50,7 +64,8 @@ public static class OrganizationAssurance
         await scope.Db.SaveChangesAsync(ct);
     }
 
-    public static async Task RecalculateAsync(DbScope scope, PolicyRevision policy, ContractSchemas schemas, DateTimeOffset now, CancellationToken ct)
+    public static async Task RecalculateAsync(DbScope scope, PolicyRevision policy, ContractSchemas schemas, DateTimeOffset now, CancellationToken ct,
+        bool standard = false)
     {
         var org = scope.OrganizationId!.Value;
         // A check is on while the policy has an entry for it: the open finding of one that lost its entry leaves the queue.
@@ -70,12 +85,12 @@ public static class OrganizationAssurance
                 .OrderByDescending(o => o.ReceivedAt).ThenByDescending(o => o.Id).FirstOrDefaultAsync(ct);
             facts[id] = observation?.CollectionStatus == "collected" ? JsonNode.Parse(observation.Evidence!)!.AsObject() : null;
         }
-        await WriteAsync(scope, policy, facts, schemas, now, "policy_change", ct);
+        await WriteAsync(scope, policy, facts, schemas, now, "policy_change", ct, standard);
     }
 }
 
 public sealed partial class OrganizationAssuranceWorker(DbScopes scopes, AssuranceOptions options, ContractSchemas schemas,
-    TimeProvider clock, ILogger<OrganizationAssuranceWorker> logger) : BackgroundService
+    TimeProvider clock, ILogger<OrganizationAssuranceWorker> logger, StandardPolicy? standardPolicy = null) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -110,7 +125,12 @@ public sealed partial class OrganizationAssuranceWorker(DbScopes scopes, Assuran
                 logger.LogWarning("Organization assurance input unavailable ({Type})", error.GetType().Name);
                 facts = [];
             }
-            await OrganizationAssurance.WriteAsync(scope, policy, facts, schemas, clock.GetUtcNow(), "source_change", ct);
+            // SYS-009 comes from the tenant's domains and public DNS (MailDomainCheckJob), and SYS-004 from the Atera API
+            // (AteraCoverageJob) once the policy names the Atera customer: not from these inputs.
+            var ownSources = AteraCoverageJob.CustomerOf(policy.Configuration) is not null && customer.AteraInventoryFile is null
+                ? new[] { "SYS-009", "SYS-004" } : ["SYS-009"];
+            await OrganizationAssurance.WriteAsync(scope, policy, facts, schemas, clock.GetUtcNow(), "source_change", ct, standardPolicy?.Enabled == true,
+                only: OrganizationAssurance.CheckIds.Except(ownSources).ToArray());
             await scope.CommitAsync(ct);
         }
     }

@@ -31,6 +31,8 @@ public sealed class PolicyRules
     /// <summary>The default settings of one check, for a policy that has no entry for it yet.</summary>
     public JsonNode CheckDefaults(string checkId) => JsonNode.Parse(_checkDefaults[checkId])!;
 
+    public bool HasDefaults(string checkId) => _checkDefaults.ContainsKey(checkId);
+
     /// <summary>Checks outside the core and its data are enabled per client, each with a reason.</summary>
     public static bool NeedsReason(string checkId) => !Catalog.CoreCheckIds.Contains(checkId) && !Catalog.DataPrerequisiteIds.Contains(checkId);
 
@@ -49,7 +51,9 @@ public sealed class PolicyRules
     private static bool HasReason(JsonElement check) => check.TryGetProperty("enabledReason", out var reason)
         && !string.IsNullOrWhiteSpace(reason.GetString());
 
-    public static void Validate(JsonElement configuration)
+    /// <param name="tenantKnown">WIN-010 assessed may leave expectedTenantId empty when the organization's active Microsoft 365
+    /// connection names the tenant; callers without an organization pass true, and the writer checks it against the connection.</param>
+    public static void Validate(JsonElement configuration, bool tenantKnown = false)
     {
         var active = configuration.GetProperty("activeCheckIds").EnumerateArray().Select(e => e.GetString()!).ToHashSet();
         var checks = configuration.GetProperty("checks");
@@ -84,7 +88,7 @@ public sealed class PolicyRules
                 missing.Add("WIN-003 assessed needs approvedProviders or defenderApproved");
             }
         }
-        if (Mode(checks, "WIN-010") == "assessed"
+        if (!tenantKnown && Mode(checks, "WIN-010") == "assessed"
             && checks.GetProperty("WIN-010").GetProperty("parameters").GetProperty("expectedTenantId").ValueKind == JsonValueKind.Null)
         {
             missing.Add("WIN-010 assessed needs expectedTenantId");

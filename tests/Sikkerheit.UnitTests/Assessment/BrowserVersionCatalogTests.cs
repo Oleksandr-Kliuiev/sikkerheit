@@ -12,7 +12,8 @@ public sealed class BrowserVersionCatalogTests
     [InlineData(true, true, null, true)]
     [InlineData(true, true, "true", true)]
     [InlineData(true, true, "false", false)]
-    [InlineData(false, true, "true", false)]
+    // The catalog serves WIN-016 for every customer, with or without Atera (2026-12-01).
+    [InlineData(false, true, "true", true)]
     [InlineData(true, false, "true", false)]
     public void Vendor_refresh_can_be_disabled_without_disabling_other_jobs(bool inventory, bool jobs, string? setting, bool expected)
     {

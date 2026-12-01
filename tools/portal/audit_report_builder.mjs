@@ -1,5 +1,5 @@
-/** Local walk through the report builder and the pages around it: new monthly report, draft in a frame, blocks, template switch with undo, comment, save as
- * template, create, new version, the weekly template of a customer and the template admin page. Then the layout audit of those pages at four widths in both themes.
+/** Local walk through the report page and the pages around it: new monthly report (the standard report, no templates), draft in a frame, comment, create,
+ * new version and the weekly page. Then the layout audit of those pages at four widths in both themes.
  * Synthetic API only; no Azure, Graph or Atera traffic.
  * Portal: npm run dev -- --host 127.0.0.1 --port <port> (in src/Portal).
  * PLAYWRIGHT_MODULE=/absolute/path/to/playwright UI_AUDIT_MODULE=/absolute/path/to/audit.mjs UI_AUDIT_BASE=http://127.0.0.1:<port> node tools/portal/audit_report_builder.mjs
@@ -82,74 +82,19 @@ async function walk() {
   check('the builder shows the draft in a frame with a title', Boolean(await page.locator('iframe.builder-frame').getAttribute('title')));
   check('the draft comes from the service and says so', (await draftText(page)).includes('Utkast') && await page.getByText('Utkast fra levende data').first().isVisible());
   check('the bar says the draft is locked when created and that nothing is sent', await page.getByText('Rapporten låses når du lager den. Ingenting blir sendt.').isVisible());
-  check('questions that wait for an answer are locked', await page.getByRole('checkbox', { name: 'Trenger svar fra dere' }).isDisabled()
-    && await page.getByText('Kan ikke tas ut så lenge det venter spørsmål').isVisible());
-  check('counts stand next to the blocks', await page.locator('.builder-block').filter({ hasText: 'Dette ble gjort' }).locator('.builder-count').innerText() !== '');
+  check('there is no template, no block list and no «Lagre som mal»', await page.getByRole('combobox', { name: 'Mal', exact: true }).count() === 0
+    && await page.getByRole('checkbox').count() === 0 && await page.getByRole('button', { name: 'Lagre som mal …' }).count() === 0);
+  check('the page says the report is the same for every customer', await page.getByText('Rapporten har samme innhold for alle kunder.', { exact: false }).isVisible());
 
-  // A change refreshes the draft: the old page stays until the new one is there.
-  await page.getByRole('checkbox', { name: 'Utvikling over tid' }).check();
-  await page.waitForFunction(() => document.querySelector('iframe.builder-frame-next') !== null || document.querySelector('.builder-updating')?.textContent);
-  await draftReady(page);
-  await page.waitForFunction(() => /Utvikling over tid/.test(document.querySelector('iframe.builder-frame')?.contentDocument?.body.innerText ?? ''));
-  check('turning a block on brings it into the draft', (await draftText(page)).includes('Utvikling over tid'));
-  check('what is left out is listed above the draft', !(await page.locator('.builder-omitted').innerText()).includes('Utvikling over tid'));
-
-  // An option and an order change go into the draft.
-  await page.getByRole('button', { name: '8 uker' }).click();
-  await page.waitForFunction(() => /\(8\)/.test(document.querySelector('iframe.builder-frame')?.contentDocument?.body.innerText ?? ''));
-  check('an option reaches the draft', (await draftText(page)).includes('(8)'));
-  await page.getByRole('button', { name: 'Flytt Dette ble gjort ned' }).click();
-  check('the arrow keeps focus after the block has moved', await page.evaluate(() => document.activeElement?.getAttribute('aria-label')) === 'Flytt Dette ble gjort ned');
-
-  // The reader keeps his place in the draft while it refreshes.
+  // The comment refreshes the draft: the old page stays until the new one is there, and the reader keeps the place.
   await page.locator('iframe.builder-frame').evaluate((frame) => frame.contentWindow.scrollTo(0, 500));
-  await page.getByRole('checkbox', { name: 'Slik leser du rapporten' }).uncheck();
-  await page.waitForFunction(() => !/Slik leser du rapporten/.test(document.querySelector('iframe.builder-frame:not(.builder-frame-next)')?.contentDocument?.body.innerText ?? 'Slik leser du rapporten'));
-  check('a refreshed draft keeps the place the reader had in it', await page.locator('iframe.builder-frame').evaluate((frame) => frame.contentWindow.scrollY) > 300);
-  await page.getByRole('checkbox', { name: 'Slik leser du rapporten' }).check();
-  await page.waitForFunction(() => /Slik leser du rapporten/.test(document.querySelector('iframe.builder-frame:not(.builder-frame-next)')?.contentDocument?.body.innerText ?? ''));
-  await draftReady(page);
-
-  // Template switch with undo; the comment stays.
   await page.getByLabel('Tekst til kunden').fill('Vi fikk rettet det viktigste denne måneden.');
-  await page.getByRole('combobox', { name: 'Mal', exact: true }).selectOption({ label: 'Kort ledelsesrapport' });
-  await page.getByText(/Malen «Kort ledelsesrapport» er valgt/).waitFor();
-  check('switching template keeps the comment', await page.getByLabel('Tekst til kunden').inputValue() === 'Vi fikk rettet det viktigste denne måneden.');
-  check('the template replaced the choices', !(await page.getByRole('checkbox', { name: 'Teknisk vedlegg' }).isChecked()));
-  await page.screenshot({ path: resolve(out, 'walk-template-switched.png') });
-  // The notice with «Angre» stands above the bar: its buttons can still be pressed.
-  await page.waitForTimeout(400);
-  check('the notice does not cover the buttons of the bar', await page.evaluate(() => [...document.querySelectorAll('.builder-bar button')].every((button) => {
-    const box = button.getBoundingClientRect();
-    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-    return button === hit || button.contains(hit);
-  })));
-  await page.getByRole('button', { name: 'Angre' }).click();
-  check('«Angre» brings the choices back', await page.getByRole('checkbox', { name: 'Teknisk vedlegg' }).isChecked()
-    && await page.getByRole('combobox', { name: 'Mal', exact: true }).evaluate((select) => select.selectedOptions[0].textContent) === 'Månedsrapport');
-  await page.waitForFunction(() => /Vi fikk rettet/.test(document.querySelector('iframe.builder-frame')?.contentDocument?.body.innerText ?? ''));
+  await page.waitForFunction(() => /Vi fikk rettet/.test(document.querySelector('iframe.builder-frame:not(.builder-frame-next)')?.contentDocument?.body.innerText ?? ''));
   await draftReady(page);
   check('the comment is in the draft', (await draftText(page)).includes('Vi fikk rettet det viktigste'));
-
-  // Keyboard: a block by the space bar; the frame can be reached.
-  await page.getByRole('checkbox', { name: 'Daglig status' }).focus();
-  await page.keyboard.press('Space');
-  check('a block can be switched from the keyboard', await page.getByRole('checkbox', { name: 'Daglig status' }).isChecked());
-  check('the block list is keyboard operable, the draft can be focused', await page.locator('iframe.builder-frame').evaluate((frame) => frame.tabIndex !== -1));
-  await page.getByRole('checkbox', { name: 'Daglig status' }).uncheck();
-  await page.waitForFunction(() => !document.querySelector('iframe.builder-frame-next'));
-  await draftReady(page);
-
-  // Save as template.
-  await page.getByRole('button', { name: 'Lagre som mal …' }).click();
-  const save = page.getByRole('dialog', { name: 'Lagre som mal' });
-  audits.push({ path: 'builder (save as template)', width: 1440, theme: 'light', findings: await auditPage(page) });
-  await page.screenshot({ path: resolve(out, 'walk-save-template.png') });
-  check('the save dialog proposes a copy name', await save.getByLabel('Navn på malen').inputValue() === 'Månedsrapport – kopi');
-  await save.getByLabel('Navn på malen').fill('Min kundemal');
-  await save.getByRole('button', { name: 'Lagre malen' }).click();
-  await page.getByText(/Malen «Min kundemal» er lagret/).waitFor();
-  check('the saved template is selected', await page.getByRole('combobox', { name: 'Mal', exact: true }).evaluate((select) => select.selectedOptions[0].textContent) === 'Min kundemal');
+  check('a refreshed draft keeps the place the reader had in it', await page.locator('iframe.builder-frame').evaluate((frame) => frame.contentWindow.scrollY) > 300);
+  check('the draft can be focused from the keyboard', await page.locator('iframe.builder-frame').evaluate((frame) => frame.tabIndex !== -1));
+  await page.screenshot({ path: resolve(out, 'walk-builder.png') });
 
   // Create.
   await page.getByRole('button', { name: 'Lag rapport' }).click();
@@ -179,53 +124,22 @@ async function walk() {
   await page.waitForFunction(() => document.querySelector('tbody tr')?.innerText.includes('Versjon 2'), undefined, { timeout: 10_000 });
   check('the new version is listed first', (await page.locator('tbody tr').first().innerText()).includes('Versjon 2'));
 
-  // The weekly page has its way into the builder.
+  // The weekly page has its way into the report page.
   await page.goto(`${base}/reports`, { waitUntil: 'networkidle' });
   const firstReady = page.locator('.rep-rows button.rep-row').filter({ hasText: 'Klar' }).first();
   await firstReady.click();
   check('a ready weekly report offers a new version', await page.getByRole('link', { name: 'Lag ny versjon' }).first().isVisible());
   await page.locator('.rep-rows button.rep-row').filter({ hasText: 'Mangler' }).first().click();
-  check('a missing weekly report can start from the builder', await page.getByRole('link', { name: 'Velg innhold' }).first().isVisible());
-  await page.getByRole('link', { name: 'Velg innhold' }).first().click();
+  check('a missing weekly report can be seen as a draft first', await page.getByRole('link', { name: 'Se utkast' }).first().isVisible());
+  await page.getByRole('link', { name: 'Se utkast' }).first().click();
   await page.getByRole('heading', { level: 1, name: 'Ny ukerapport' }).waitFor();
   await draftReady(page);
-  check('the weekly builder names the block with the glossary word', await page.getByRole('checkbox', { name: 'Verifisert løst' }).isVisible() && await page.getByText('ny innsamling').first().isVisible());
+  check('the weekly report page has no comment and no blocks', await page.getByLabel('Tekst til kunden').count() === 0 && await page.getByRole('checkbox').count() === 0);
 
-  // The weekly template of a customer.
+  // The customer settings and the admin menu have no report templates any more.
   await page.goto(`${base}/organizations/${org}/settings`, { waitUntil: 'networkidle' });
-  await page.getByLabel('Mal for ukerapporten').selectOption({ label: 'Kort uke for små kunder' });
-  await page.locator('section', { has: page.getByLabel('Mal for ukerapporten') }).getByRole('button', { name: 'Lagre' }).click();
-  await page.locator('section', { has: page.getByLabel('Mal for ukerapporten') }).getByText('Endringene er lagret.').waitFor();
-  check('the customer\'s weekly template can be chosen', true);
-
-  // Template admin.
-  await page.keyboard.press('Control+k');
-  await page.locator('dialog.palette[open]').waitFor();
-  await page.locator('dialog.palette[open] input').fill('Rapportmaler');
-  check('the command palette finds the report templates', await page.getByRole('option', { name: /Rapportmaler/ }).count() === 1);
-  await page.keyboard.press('Enter');
-  await page.getByRole('heading', { level: 1, name: 'Rapportmaler' }).waitFor();
-  check('the admin menu links to the report templates', await page.locator('.rail-link', { hasText: 'Rapportmaler' }).count() === 1);
-  await page.screenshot({ path: resolve(out, 'walk-templates.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Endre navn: Til styret' }).click();
-  await page.getByRole('dialog', { name: 'Endre navn på malen' }).getByLabel('Navn på malen').fill('Til styremøtet');
-  await page.getByRole('dialog', { name: 'Endre navn på malen' }).getByRole('button', { name: 'Lagre' }).click();
-  await page.getByRole('heading', { level: 3, name: 'Til styremøtet' }).waitFor();
-  check('a template can be renamed', true);
-  await page.getByRole('button', { name: 'Arkiver: Til styremøtet' }).click();
-  const archive = page.getByRole('dialog', { name: 'Arkivere «Til styremøtet»?' });
-  await archive.waitFor();
-  await page.screenshot({ path: resolve(out, 'walk-archive.png') });
-  await archive.getByRole('button', { name: 'Arkiver' }).click();
-  await page.getByRole('heading', { level: 3, name: 'Til styremøtet' }).waitFor({ state: 'detached' });
-  check('after archiving focus is on the page heading', await page.evaluate(() => document.activeElement?.tagName) === 'H1');
-  await page.getByLabel('Vis arkiverte maler').check();
-  await page.getByRole('heading', { level: 3, name: 'Til styremøtet' }).waitFor();
-  await page.getByRole('button', { name: 'Hent tilbake: Til styremøtet' }).click();
-  await page.getByRole('button', { name: 'Endre navn: Til styremøtet' }).waitFor();
-  check('an archived template can be restored', true);
-  const words = await page.evaluate(() => document.body.innerText);
-  check('the template page shows no raw ids or keys', unreadable(words).length === 0, unreadable(words).join(', '));
+  check('no weekly template in the customer settings', await page.getByLabel('Mal for ukerapporten').count() === 0);
+  check('no report templates in the admin menu', await page.locator('.rail-link', { hasText: 'Rapportmaler' }).count() === 0);
   await context.close();
 }
 
@@ -265,17 +179,16 @@ async function phone() {
   const bar = await page.locator('.builder-bar').boundingBox();
   const tabs = await page.locator('.tabbar').boundingBox();
   check('the action bar stands above the tab bar', bar.y + bar.height <= tabs.y + 1, JSON.stringify({ bar, tabs }));
-  check('no «Lagre som mal» for a technician', await page.getByRole('button', { name: 'Lagre som mal …' }).count() === 0);
   await page.getByRole('button', { name: 'Forhåndsvisning' }).tap();
   await draftReady(page);
   check('the preview pane shows the draft', await page.locator('iframe.builder-frame').isVisible() && !(await page.locator('.builder-config').isVisible()));
   await page.screenshot({ path: resolve(out, 'phone-preview.png') });
   await page.getByRole('button', { name: 'Innhold' }).tap();
-  await page.getByRole('checkbox', { name: 'Utvikling over tid' }).check();
+  await page.getByLabel('Tekst til kunden').fill('Kommentar fra telefonen');
   await page.waitForTimeout(900);
   await page.getByRole('button', { name: 'Forhåndsvisning' }).tap();
-  await page.waitForFunction(() => /Utvikling over tid/.test(document.querySelector('iframe.builder-frame')?.contentDocument?.body.innerText ?? ''));
-  check('a change made in the content pane is in the draft when the preview opens', true);
+  await page.waitForFunction(() => /Kommentar fra telefonen/.test(document.querySelector('iframe.builder-frame')?.contentDocument?.body.innerText ?? ''));
+  check('a comment written in the content pane is in the draft when the preview opens', true);
   await context.close();
 }
 
@@ -285,7 +198,6 @@ async function layout() {
     ['weekly-builder', `/organizations/${org}/reports/new?kind=weekly`],
     ['reports-tab', `/organizations/${org}/reports`],
     ['settings', `/organizations/${org}/settings`],
-    ['report-templates', '/report-templates'],
     ['weekly-page', '/reports'],
   ];
   for (const theme of ['light', 'dark']) {
@@ -328,7 +240,7 @@ async function languages() {
     for (const width of [1440, 320]) {
       const small = width < 600;
       const { context, page, org } = await open({ viewport: { width, height: small ? 844 : 900 }, ...(small ? { isMobile: true, hasTouch: true } : {}) }, 'Admin', false, language);
-      for (const [name, path] of [['builder', `/organizations/${org}/reports/new?kind=monthly`], ['reports-tab', `/organizations/${org}/reports`], ['report-templates', '/report-templates']]) {
+      for (const [name, path] of [['builder', `/organizations/${org}/reports/new?kind=monthly`], ['reports-tab', `/organizations/${org}/reports`]]) {
         await page.goto(`${base}${path}`, { waitUntil: 'networkidle' });
         await page.waitForTimeout(500);
         await page.screenshot({ path: resolve(out, `${name}-${language}-${width}.png`), fullPage: small || name !== 'builder' });

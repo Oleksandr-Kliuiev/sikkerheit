@@ -18,6 +18,9 @@ public sealed record SavedFacts(IReadOnlyList<Subject> Subjects, IReadOnlyList<D
     IReadOnlyDictionary<(Guid, string), string>? SourceBindings = null)
 {
     public IReadOnlyDictionary<string, string>? ServiceKinds { get; init; }
+
+    /// <summary>The Entra tenant of the active Microsoft 365 connection, expected by WIN-010 when the policy names none.</summary>
+    public Guid? ConnectedTenantId { get; init; }
     public const int MaxSubjects = 5000;
     public const int MaxPairs = 100000;
     private readonly Dictionary<Guid, Device> _devices = Devices.ToDictionary(d => d.Id);
@@ -76,7 +79,8 @@ public sealed record SavedFacts(IReadOnlyList<Subject> Subjects, IReadOnlyList<D
         return new(subjects, devices, observations.Where(o => ids.Contains(o.SubjectId))
             .ToDictionary(o => (o.SubjectId, o.CheckId)), outcomes.Where(o => ids.Contains(o.SubjectId)).ToList(), null,
             bindings.ToDictionary(row => (row.SubjectId, row.CheckId), row => row.SourceBinding ?? ""))
-        { ServiceKinds = await ExternalServiceInputs.KindsAsync(scope, ct, subjects.Where(s => s.Type == "service").Select(s => s.Key).ToArray()) };
+        { ServiceKinds = await ExternalServiceInputs.KindsAsync(scope, ct, subjects.Where(s => s.Type == "service").Select(s => s.Key).ToArray()),
+          ConnectedTenantId = await WindowsEvaluator.ConnectedTenantAsync(scope, org, ct) };
     }
 
     private static void TooLarge() => throw new ApiProblemException(ProblemCodes.SchemaViolation, "Preview exceeds bounded organization size");

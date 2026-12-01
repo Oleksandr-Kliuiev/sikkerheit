@@ -5,7 +5,11 @@ namespace Sikkerheit.Host.Reports;
 /// <summary>The weekly report: what changed in the week, with the next step of each problem, the named unknowns and what the numbers rest on.</summary>
 internal sealed partial class PaperReport
 {
-    private int ImprovedByTechnician => _f.Improved.Count(f => f.Attribution == "technician");
+    /// <summary>The «fixed» part of the improvements: from v11 every fix except what resolved itself, before only the technician's.</summary>
+    private int ImprovedByTechnician => _f.Improved.Count(f => Automatic ? f.Attribution != "automatic" : f.Attribution == "technician");
+
+    /// <summary>How a fix came about as the report tells it; from v11 the report names no technician.</summary>
+    private string Attribution(MonthlyFix fix) => Automatic && fix.Attribution == "technician" ? "unattributed" : fix.Attribution;
 
     /// <summary>Nothing new, improved or closed in the week.</summary>
     private bool NothingChanged => _f.New.Count == 0 && _f.OpenedByChange.Count == 0 && _f.Improved.Count == 0 && _f.Closed.Count == 0;
@@ -60,7 +64,7 @@ internal sealed partial class PaperReport
     private string NextStep(string checkId) =>
         T(checkId == "SYS-002" ? "paper.w.needsAnswer" : "paper.w.nextStep", ("text", Recommendation(checkId)));
 
-    private string Ticket(string? ateraTicket) => ateraTicket switch
+    private string Ticket(string? ateraTicket) => Automatic ? "" : ateraTicket switch
     {
         null => "",
         "" => T("paper.w.ticketLinked"),
@@ -109,9 +113,9 @@ internal sealed partial class PaperReport
         {
             Section("wfixed", T("block.wfixed.name"), T("paper.w.fixed.sub"), () => Ticks(() =>
             {
-                foreach (var fix in _f.Improved.OrderBy(f => f.Attribution == "technician" ? 0 : 1).ThenBy(f => f.Event.OccurredAt))
+                foreach (var fix in _f.Improved.OrderBy(f => Attribution(f) == "technician" ? 0 : 1).ThenBy(f => f.Event.OccurredAt))
                 {
-                    var how = fix.Attribution switch
+                    var how = Attribution(fix) switch
                     {
                         "technician" => T("paper.w.fixed.tech") + (fix.By is { Length: > 0 } by ? " (" + by + ")" : ""),
                         "automatic" => T("paper.w.fixed.self"),

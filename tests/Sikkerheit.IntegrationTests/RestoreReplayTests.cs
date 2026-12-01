@@ -219,10 +219,14 @@ public sealed class RestoreReplayTests(PostgresFixture postgres)
         await RunJobsAsync(restored);
         Assert.Equal("disabled", (await OrganizationAsync("B")).GetProperty("status").GetString());
         Assert.Equal("deletion_scheduled", (await OrganizationAsync("G")).GetProperty("status").GetString());
-        var weeks = (await admin.GetAsync($"/api/v1/organizations/{orgs["F"]}/reports?limit=100", "ReportPage"))
-            .Body.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("periodStart").GetDateTimeOffset()).Order().ToList();
+        var reports = (await admin.GetAsync($"/api/v1/organizations/{orgs["F"]}/reports?limit=100", "ReportPage"))
+            .Body.GetProperty("items").EnumerateArray().ToList();
+        List<DateTimeOffset> Starts(string kind) => reports.Where(r => r.GetProperty("kind").GetString() == kind)
+            .Select(r => r.GetProperty("periodStart").GetDateTimeOffset()).Order().ToList();
         Assert.Equal([new DateTimeOffset(2026, 10, 18, 22, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 10, 25, 23, 0, 0, TimeSpan.Zero),
-            new DateTimeOffset(2026, 11, 1, 23, 0, 0, TimeSpan.Zero)], weeks);
+            new DateTimeOffset(2026, 11, 1, 23, 0, 0, TimeSpan.Zero)], Starts("weekly"));
+        // The completed October is made by the monthly_report job as well (INV-347).
+        Assert.Equal([new DateTimeOffset(2026, 9, 30, 22, 0, 0, TimeSpan.Zero)], Starts("monthly"));
     }
 
     [Fact]

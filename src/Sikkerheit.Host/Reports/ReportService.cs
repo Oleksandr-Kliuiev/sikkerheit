@@ -247,9 +247,42 @@ public sealed class WeeklyReportJob(DbScopes scopes, TimeProvider clock) : IJobH
             var (start, end) = ReportPeriod.Week(zone, year, week);
             if (end <= now && end > organization.CreatedAt)
             {
-                // The customer's template, the built-in one when it is not available; a repeat of the job never adds a version.
-                var composition = await ReportTemplates.WeeklyCompositionAsync(scope, organization, ct);
-                await ReportRequests.QueueAsync(scope, organization, start, end, null, now, ct, composition: composition);
+                // The standard composition for every customer (owner decision 2026-12-01): a template chosen earlier no longer applies.
+                // A repeat of the job never adds a version.
+                await ReportRequests.QueueAsync(scope, organization, start, end, null, now, ct);
+            }
+        }
+        await lease.CompleteAsync(scope, ct);
+        await scope.CommitAsync(ct);
+    }
+}
+
+/// <summary>
+/// monthly_report: the report of a completed calendar month for an active organization, the 1st at 06:00 local time (02).
+/// Made automatically with the built-in composition, no person in the loop; an existing report for the month and language
+/// is left as it is, so a month a person already made is not made again.
+/// </summary>
+public sealed class MonthlyReportJob(DbScopes scopes, TimeProvider clock) : IJobHandler
+{
+    public string Type => "monthly_report";
+
+    public async Task ExecuteAsync(JobLease lease, CancellationToken ct)
+    {
+        var organizationId = lease.OrganizationId ?? throw new InvalidOperationException("monthly_report needs an organization");
+        await using var scope = await scopes.OrganizationAsync(organizationId, ct);
+        if (!await lease.HoldAsync(scope, ct))
+        {
+            throw new JobLeaseLostException();
+        }
+        var organization = await OrganizationLifecycle.FindAsync(scope, forUpdate: true, ct);
+        var now = clock.GetUtcNow();
+        if (organization is { Status: "active" } && ReportPeriod.TryParseMonthKey(lease.PeriodKey, out var year, out var month))
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(organization.Timezone);
+            var (start, end) = ReportPeriod.Month(zone, year, month);
+            if (end <= now && end > organization.CreatedAt)
+            {
+                await ReportRequests.QueueAsync(scope, organization, start, end, null, now, ct, kind: "monthly");
             }
         }
         await lease.CompleteAsync(scope, ct);

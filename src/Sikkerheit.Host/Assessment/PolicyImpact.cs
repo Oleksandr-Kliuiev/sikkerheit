@@ -13,7 +13,7 @@ public sealed record PolicyImpactDto(int PolicyVersion, string RuleVersion, Date
 public static class PolicyImpact
 {
     public static PolicyImpactDto Calculate(SavedFacts facts, JsonElement before, JsonElement after,
-        int version, ReleaseCatalogView catalog, DateTimeOffset now, IReadOnlyDictionary<Guid, PatchQualification>? qualifications = null)
+        int version, ReleaseCatalogView catalog, DateTimeOffset now)
     {
         var countsBefore = new List<string>(); var countsAfter = new List<string>();
         var transitions = new Dictionary<(string Id, string Before, string After), int>();
@@ -29,7 +29,7 @@ public static class PolicyImpact
             var contexts = subject.DeviceId is { } deviceId ? deviceInputs.GetValueOrDefault(deviceId) ?? new Dictionary<string, RuleInput>()
                 : new Dictionary<string, RuleInput>();
             var device = subject.DeviceId is { } did ? devices.GetValueOrDefault(did) : null;
-            var context = new WindowsContext(false, contexts, device?.RebootEpisodeSince) { EvaluatedAt = now };
+            var context = new WindowsContext(false, contexts, device?.RebootEpisodeSince) { EvaluatedAt = now, ConnectedTenantId = facts.ConnectedTenantId };
             var inventory = subject.DeviceId is { } inventoryDevice && facts.ServerInventory?.GetValueOrDefault(inventoryDevice) is { } inventoryRow
                 ? WindowsEvaluator.ToInput(inventoryRow, subject) : context.Input("WIN-011");
             foreach (var definition in Catalog.Checks.Where(c => facts.Applies(subject, c)))
@@ -38,9 +38,8 @@ public static class PolicyImpact
                 var oldActive = Active(before, id); var newActive = Active(after, id);
                 if (!oldActive && !newActive) continue;
                 var input = facts.Input(subject, id, now);
-                var qualification = subject.DeviceId is { } qid && qualifications is not null ? qualifications.GetValueOrDefault(qid) : null;
-                var oldState = oldActive ? State(Evaluate(input, id, before, context, catalog, inventory, now, qualification)) : "inactive";
-                var newState = newActive ? State(Evaluate(input, id, after, context, catalog, inventory, now, qualification)) : "inactive";
+                var oldState = oldActive ? State(Evaluate(input, id, before, context, catalog, inventory, now)) : "inactive";
+                var newState = newActive ? State(Evaluate(input, id, after, context, catalog, inventory, now)) : "inactive";
                 countsBefore.Add(oldState); countsAfter.Add(newState);
                 if (newActive && facts.Stale(subject, id, after, now)) stale++;
                 var key = (id, oldState, newState);
@@ -60,7 +59,7 @@ public static class PolicyImpact
             .EnumerateArray().Any(x => x.GetString() == id));
 
     private static RuleOutcome Evaluate(RuleInput? input, string id, JsonElement config, WindowsContext context,
-        ReleaseCatalogView catalog, RuleInput? inventoryInput, DateTimeOffset now, PatchQualification? qualification)
+        ReleaseCatalogView catalog, RuleInput? inventoryInput, DateTimeOffset now)
     {
         if (id.StartsWith("WIN-", StringComparison.Ordinal)) return WindowsRules.Evaluate(input, id, config, context);
         if (id.StartsWith("MAC-", StringComparison.Ordinal)) return MacRules.Evaluate(input, id, config, false);
@@ -74,7 +73,7 @@ public static class PolicyImpact
                 config.GetProperty("checks").GetProperty("WIN-011").GetProperty("freshnessWindowHours").GetInt32()))
             outcome = RuleOutcome.Unknown("os_inventory_missing", "sys.os_inventory_missing");
         else outcome = id == "SYS-002" ? ServerRules.OsSupport(evidence, now).Outcome
-            : ServerRules.PatchLevel(evidence, catalog, check.GetProperty("parameters"), now, qualification).Outcome;
+            : ServerRules.PatchLevel(evidence, catalog, check.GetProperty("parameters"), now).Outcome;
         return check.GetProperty("assessmentMode").GetString() == "informational"
             ? outcome with { Result = null, Severity = null } : outcome;
     }

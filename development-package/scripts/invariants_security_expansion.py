@@ -9,8 +9,9 @@ def unknown(reason):
 
 
 P2 = [
-    ('WIN-016 не даёт pass при несопоставленном продукте или неполном каталоге CVE.', WINDOWS, 'evaluator',
-     'Продукт отсутствует в точном name/publisher mapping.', unknown('partial_data'), 'AT-14'),
+    ('WIN-016 не даёт pass при неоднозначном сопоставлении или неполном каталоге CVE; продукт вне каталога не проверяется '
+     'и пробелом не считается.', WINDOWS, 'evaluator',
+     'Сопоставленный продукт с advisoriesComplete=false.', unknown('partial_data'), 'AT-14'),
     ('Неизвестные обязательные настройки Defender не становятся включённой защитой.', WINDOWS, 'evaluator',
      'WIN-017 tamperProtected=null.', unknown('unmapped_state'), 'AT-14'),
     ('LAPS без подтверждённого успешного backup не доказывает ротацию.', WINDOWS, 'evaluator',

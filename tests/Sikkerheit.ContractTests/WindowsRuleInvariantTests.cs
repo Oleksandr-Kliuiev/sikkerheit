@@ -132,6 +132,19 @@ public sealed class WindowsRuleInvariantTests
         Outcome(Run(Input("WIN-010", evidence), "WIN-010", policy), result, reason);
     }
 
+    [Theory]
+    [Invariant("INV-351")]
+    [InlineData("\"22222222-2222-4222-8222-222222222222\"", "22222222-2222-4222-8222-222222222222", "pass", null)]
+    [InlineData("\"99999999-2222-4222-8222-222222222222\"", "22222222-2222-4222-8222-222222222222", "fail", null)]
+    [InlineData("\"22222222-2222-4222-8222-222222222222\"", null, "unknown", "applicability_input_missing")]
+    public void Inv351_without_an_expected_tenant_the_connected_tenant_is_expected(string tenant, string? connected, string result, string? reason)
+    {
+        var policy = Assessed("WIN-010", _ => { });
+        var evidence = $$"""{"joinType":"entra_joined","tenantId":{{tenant}},"entraDeviceId":null}""";
+        var context = Context(inputs: Professional) with { ConnectedTenantId = connected is null ? null : Guid.Parse(connected) };
+        Outcome(Run(Input("WIN-010", evidence), "WIN-010", policy, context), result, reason);
+    }
+
     [Fact]
     [Invariant("INV-146")]
     public void Inv146_disabled_windows_profiles_with_an_active_approved_third_party_firewall_pass()
@@ -361,30 +374,9 @@ public sealed class WindowsRuleInvariantTests
     private static JsonElement Parameters_(int grace = 14, int critical = 2) =>
         JsonDocument.Parse($$"""{"graceDays":{{grace}},"criticalBehindMonths":{{critical}}}""").RootElement;
 
-    private static ServerOutcome Patch(JsonElement inventory, ReleaseCatalogView catalog, string date, int grace = 14)
-    {
-        // Synthetic attestations exercise the original rule cases; live catalogs do not receive these fixtures.
-        var now = At(date);
-        var build = inventory.GetProperty("build").GetInt32();
-        var ubr = inventory.GetProperty("ubr").GetInt32();
-        var releases = catalog.Releases.Select(r => r.SecurityMonth is null ? r : r with
-        {
-            ReleaseAt = DateTimeOffset.Parse(r.SecurityMonth + "-01T00:00:00Z", CultureInfo.InvariantCulture),
-        }).ToArray();
-        var branch = releases.Where(r => r.BranchBuild == build).ToArray();
-        var exact = branch.FirstOrDefault(r => r.Ubr == ubr);
-        var level = exact?.SecurityMonth ?? branch.Where(r => r.Kind != "hotpatch" && r.Ubr <= ubr && r.SecurityMonth is not null)
-            .Select(r => r.SecurityMonth).Max(StringComparer.Ordinal);
-        var expected = ServerRules.ExpectedMonth(now, grace);
-        var actor = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        var device = Guid.Parse("22222222-2222-2222-2222-222222222222");
-        var months = level is not null && string.CompareOrdinal(level, expected) <= 0
-            ? ServerRules.MonthsBetween(level, expected).Select(month => new PatchCoverageMonth(build, month,
-                branch.FirstOrDefault(r => r.Kind == "security_monthly" && r.SecurityMonth == month)?.Kb,
-                false, actor, now, "test-fixture")).ToArray() : [];
-        return ServerRules.PatchLevel(inventory, new ReleaseCatalogView(releases, catalog.VerifiedThroughMonth),
-            Parameters_(grace), now, new PatchQualification(device, months, []));
-    }
+    private static ServerOutcome Patch(JsonElement inventory, ReleaseCatalogView catalog, string date, int grace = 14) =>
+        // The catalog is Microsoft's release data put into effect by the service: no attestation per branch and month.
+        ServerRules.PatchLevel(inventory, catalog, Parameters_(grace), At(date));
 
     [Fact]
     [Invariant("INV-166")]
@@ -437,8 +429,9 @@ public sealed class WindowsRuleInvariantTests
         // Out-of-band and preview releases of September are one month with the monthly release, not extra months.
         var oob = Patch(Inventory("Professional", 26200, ubr: 9650), catalog, "2026-10-27");
         Assert.Equal(1, oob.Evidence!["monthsBehind"]!.GetValue<int>());
-        // An unknown baseline cannot be qualified from a truncated catalog.
-        Support(Patch(Inventory("Professional", 26200, ubr: 5), catalog, "2026-10-27"), "unknown", "partial_data");
+        // A PC older than every release of the catalog is at least criticalBehindMonths behind.
+        var older = Patch(Inventory("Professional", 26200, ubr: 5), catalog, "2026-10-27");
+        Assert.Equal(("fail", "critical"), (older.Outcome.Result, older.Outcome.Severity));
         Support(Patch(Inventory("Professional", 26200, ubr: 9711), catalog, "2026-10-27"), "pass");
     }
 

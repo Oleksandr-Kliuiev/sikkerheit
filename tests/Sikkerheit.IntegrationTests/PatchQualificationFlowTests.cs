@@ -12,7 +12,7 @@ public sealed class PatchQualificationFlowTests(PostgresFixture postgres)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Attestations_esu_and_revocation_recalculate_without_cross_customer_access()
+    public async Task Sys003_is_assessed_from_the_verified_catalog_alone()
     {
         await using var host = await AgentHost.StartAsync(postgres);
         await host.MoveToAsync(new DateTimeOffset(2026, 10, 28, 12, 0, 0, TimeSpan.Zero));
@@ -35,83 +35,9 @@ public sealed class PatchQualificationFlowTests(PostgresFixture postgres)
                 new AgentHost.ReleaseEntry(19045, item.Ubr, item.Kb, "security_monthly", item.Month, item.Date))).Status);
             Assert.Equal(HttpStatusCode.OK, (await host.VerifyMonthAsync(item.Month)).Status);
         }
-        await host.SweepAsync("before-proof");
-        Assert.Equal("partial_data", (await host.AssessmentsAsync("SYS-003", "current"))[0].ReasonCode);
-        var branchPath = "/api/v1/windows-releases/attestations";
-        var branchReader = await StaffClient.SignInAsync(host.Factory, "Reader");
-        Assert.Equal(HttpStatusCode.Forbidden, (await branchReader.GetAsync(branchPath)).Status);
-        Assert.NotEqual(HttpStatusCode.OK, (await host.Admin.PostAsync(branchPath, new { branchBuild = 19045,
-            securityMonth = "2026-09", monthlyKb = "5999999", requiresEsu = false, source = "synthetic test", reviewed = true })).Status);
-        Assert.NotEqual(HttpStatusCode.OK, (await host.Admin.PostAsync(branchPath, new { branchBuild = 19045,
-            securityMonth = "2026-09", monthlyKb = "5122878", requiresEsu = false, source = "synthetic test", reviewed = false })).Status);
-        var sept = await host.Admin.PostAsync(branchPath, new { branchBuild = 19045, securityMonth = "2026-09", monthlyKb = "5122878", requiresEsu = false, source = "synthetic test", reviewed = true }, "PatchProofReceipt");
-        var oct = await host.Admin.PostAsync(branchPath, new { branchBuild = 19045, securityMonth = "2026-10", monthlyKb = "5126657", requiresEsu = true, source = "synthetic test", reviewed = true }, "PatchProofReceipt");
-        Assert.Equal(HttpStatusCode.OK, sept.Status); Assert.Equal(HttpStatusCode.OK, oct.Status);
-        Assert.NotEqual(HttpStatusCode.OK, (await host.Admin.PostAsync(branchPath, new { branchBuild = 19045, securityMonth = "2026-10", monthlyKb = "5126657", requiresEsu = true, source = "synthetic test", reviewed = true })).Status);
-        var branches = await host.Admin.GetAsync(branchPath, "PatchBranchAttestationPage");
-        Assert.Equal(2, branches.Body.GetProperty("items").GetArrayLength());
-        var scheduler = host.Factory.Services.GetRequiredService<Scheduler>();
-        await scheduler.RunOnceAsync(Ct); await host.RunJobsAsync();
-        Assert.Equal("partial_data", (await host.AssessmentsAsync("SYS-003", "current"))[0].ReasonCode);
-        var path = $"/api/v1/organizations/{host.Org}/devices/{agent.DeviceId}/esu-evidence";
-        var body = new { validFrom = "2026-10-01T00:00:00Z", validUntil = "2026-11-01T00:00:00Z", source = "synthetic test", reviewed = true };
-        var reader = await StaffClient.SignInAsync(host.Factory, "Reader");
-        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsync(path, body)).Status);
-        Assert.Equal(HttpStatusCode.Forbidden, (await host.Admin.PostAsync(path, body, csrf: false)).Status);
-        var proof = await host.Admin.PostAsync(path, body, "PatchProofReceipt");
-        Assert.Equal(HttpStatusCode.OK, proof.Status);
-        var id = proof.Body.GetProperty("id").GetGuid();
-        Assert.Single((await host.Admin.GetAsync(path, "PatchEsuEvidencePage")).Body.GetProperty("items").EnumerateArray());
-        await host.RunJobsAsync();
+        await host.SweepAsync("catalog");
+        // The catalog alone decides (owner decision 2026-12-01): one month behind is a warning, no attestation or ESU evidence needed.
         var current = (await host.AssessmentsAsync("SYS-003", "current"))[0];
         Assert.Equal(("fail", "warning"), (current.Result, current.Severity));
-        var afterProofReview = await host.Admin.GetAsync(reviewPath, "DeviceCheckReview");
-        Assert.Equal(HttpStatusCode.OK, afterProofReview.Status);
-        Assert.True(afterProofReview.Body.GetProperty("informationalOnly").GetBoolean());
-        Assert.Equal("unknown", afterProofReview.Body.GetProperty("software").GetProperty("status").GetString());
-        var afterReviewAssessment = (await host.AssessmentsAsync("SYS-003", "current"))[0];
-        Assert.Equal(("fail", "warning"), (afterReviewAssessment.Result, afterReviewAssessment.Severity));
-        var (configuration, version) = await host.PolicyAsync();
-        var preview = await host.Admin.PostAsync($"/api/v1/organizations/{host.Org}/policy-impact", new { configuration }, "PolicyImpact", $"\"{version}\"");
-        Assert.Equal(HttpStatusCode.OK, preview.Status);
-        Assert.Contains(preview.Body.GetProperty("transitions").EnumerateArray(), item =>
-            item.GetProperty("checkId").GetString() == "SYS-003" && item.GetProperty("before").GetString() == "warning" && item.GetProperty("after").GetString() == "warning");
-        var octId = oct.Body.GetProperty("id").GetGuid();
-        Assert.Equal(HttpStatusCode.NoContent, (await host.Admin.PostAsync(branchPath + $"/{octId}/revoke", new { })).Status);
-        await scheduler.RunOnceAsync(Ct); await host.RunJobsAsync();
-        current = (await host.AssessmentsAsync("SYS-003", "current"))[0];
-        Assert.Equal(("unknown", "partial_data"), (current.Result, current.ReasonCode));
-        var again = await host.Admin.PostAsync(branchPath, new { branchBuild = 19045, securityMonth = "2026-10", monthlyKb = "5126657", requiresEsu = true, source = "synthetic test", reviewed = true }, "PatchProofReceipt");
-        Assert.Equal(HttpStatusCode.OK, again.Status);
-        await scheduler.RunOnceAsync(Ct); await host.RunJobsAsync();
-        current = (await host.AssessmentsAsync("SYS-003", "current"))[0];
-        Assert.Equal(("fail", "warning"), (current.Result, current.Severity));
-        var other = await host.Admin.PostAsync("/api/v1/organizations", new { name = "Other", timezone = "Europe/Oslo", reportLanguage = "en" }, "Organization");
-        var otherOrg = other.Body.GetProperty("id").GetGuid();
-        Assert.Equal(HttpStatusCode.NotFound, (await host.Admin.PostAsync($"/api/v1/organizations/{otherOrg}/devices/{agent.DeviceId}/esu-evidence/{id}/revoke", new { })).Status);
-        Assert.Equal(HttpStatusCode.NotFound, (await host.Admin.GetAsync($"/api/v1/organizations/{otherOrg}/devices/{agent.DeviceId}/esu-evidence")).Status);
-        Assert.Equal(HttpStatusCode.NoContent, (await host.Admin.PostAsync(path + $"/{id}/revoke", new { })).Status);
-        var esuHistory = (await host.Admin.GetAsync(path, "PatchEsuEvidencePage")).Body.GetProperty("items");
-        Assert.NotEqual(System.Text.Json.JsonValueKind.Null, esuHistory[0].GetProperty("revokedAt").ValueKind);
-        await host.RunJobsAsync();
-        current = (await host.AssessmentsAsync("SYS-003", "current"))[0];
-        Assert.Equal(("unknown", "partial_data"), (current.Result, current.ReasonCode));
-        Assert.Single(await host.AuditAsync("patch.esu_create"));
-        Assert.Single(await host.AuditAsync("patch.esu_revoke"));
-        var replacement = await host.Admin.PostAsync(path, body, "PatchProofReceipt");
-        Assert.Equal(HttpStatusCode.OK, replacement.Status);
-        await host.RunJobsAsync();
-        current = (await host.AssessmentsAsync("SYS-003", "current"))[0];
-        Assert.Equal(("fail", "warning"), (current.Result, current.Severity));
-        var restore = await host.Factory.Services.GetRequiredService<RestoreReplay>().RunAsync(
-            new RestoreOptions(host.Clock.GetUtcNow().AddHours(-1), Drill: true), Ct);
-        Assert.True(restore.Verification.Passed, string.Join("; ", restore.Verification.Problems));
-        var afterRestore = (await host.Admin.GetAsync(path, "PatchEsuEvidencePage")).Body.GetProperty("items");
-        Assert.All(afterRestore.EnumerateArray(), row => Assert.NotEqual(System.Text.Json.JsonValueKind.Null, row.GetProperty("revokedAt").ValueKind));
-        var branchAfterRestore = (await host.Admin.GetAsync(branchPath, "PatchBranchAttestationPage")).Body.GetProperty("items");
-        Assert.All(branchAfterRestore.EnumerateArray(), row => Assert.NotEqual(System.Text.Json.JsonValueKind.Null, row.GetProperty("revokedAt").ValueKind));
-        current = (await host.AssessmentsAsync("SYS-003", "current"))[0];
-        Assert.Equal(("unknown", "partial_data"), (current.Result, current.ReasonCode));
-
     }
 }

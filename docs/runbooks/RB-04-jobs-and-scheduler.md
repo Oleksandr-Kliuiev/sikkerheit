@@ -74,7 +74,7 @@ Operations, этап P1. Повторный сбор и отчёты в порт
    | Задание | Действие |
    | --- | --- |
    | `m365_collect` | «Innsamlinger» организации: причина подключения — RB-01; «Tidsavbrudd» или «Midlertidig feil» — «Samle inn nå». Сбой сразу у многих организаций — Graph или Entra: Azure Service Health и шаг 6; ночной сбор повторится сам |
-   | `report_generate`, `weekly_report` | «Rapporter» → «Uke» → «Lag rapport»: отчёт «Mislyktes» создаётся заново. «Oversettelse mangler» — нет текста на языке отчёта: Admin восполняет перевод (выпуск версии), затем «Lag rapport» |
+   | `report_generate`, `weekly_report`, `monthly_report` | «Rapporter» → «Uke» → «Lag rapport»: отчёт «Mislyktes» создаётся заново. «Oversettelse mangler» — нет текста на языке отчёта: Admin восполняет перевод (выпуск версии), затем «Lag rapport» |
    | `organization_export` | «Innstillinger» → «Lag eksport» заново |
    | `organization_delete` | Организация живёт дольше срока удаления — срочно. Чаще всего недоступен журнал безопасности (раздел ниже); после исправления задание повторяется само в течение часа |
    | `retention_purge` | Повторяется ежедневно; ошибка несколько дней подряд нарушает сроки хранения (`04`, «Сроки хранения») — разбор разработчиком |

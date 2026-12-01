@@ -32,8 +32,6 @@ const CollectionQualityTab = lazy(() => import('./pages/organization/CollectionQ
 const StaffPage = lazy(() => import('./pages/Staff').then((module) => ({ default: module.StaffPage })));
 const PolicyTemplateLibrary = lazy(() => import('./pages/policy-templates/PolicyTemplateLibrary')
   .then((module) => ({ default: module.PolicyTemplateLibrary })));
-const ReportTemplateLibrary = lazy(() => import('./pages/report-templates/ReportTemplateLibrary')
-  .then((module) => ({ default: module.ReportTemplateLibrary })));
 const WindowsReleasesPage = lazy(() => import('./pages/WindowsReleases').then((module) => ({ default: module.WindowsReleasesPage })));
 const WeeklyReportsPage = lazy(() => import('./pages/WeeklyReports').then((module) => ({ default: module.WeeklyReportsPage })));
 const PasswordAuditTab = lazy(() => import('./pages/organization/PasswordAuditTab').then((module) => ({ default: module.PasswordAuditTab })));
@@ -93,7 +91,6 @@ export function App() {
             <Route path="settings" element={<SettingsTab />} />
           </Route>
           <Route path="policy-templates" element={<PolicyTemplateLibrary />} />
-          <Route path="report-templates" element={<ReportTemplateLibrary />} />
           <Route path="findings" element={<FindingsQueuePage />} />
           <Route path="reports" element={<WeeklyReportsPage />} />
           <Route path="windows-releases" element={<WindowsReleasesPage />} />

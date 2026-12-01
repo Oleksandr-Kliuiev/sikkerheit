@@ -40,6 +40,9 @@ public sealed class ApiFactory(string connectionString, string? securityLogDirec
     /// <summary>The MSRC CVRF API: release documents by month (release_import).</summary>
     public FakeMsrc Msrc { get; } = new();
 
+    /// <summary>Public DNS over HTTPS (SYS-009 mail domains).</summary>
+    public FakeDoh Doh { get; } = new();
+
     /// <summary>Extra configuration of this instance (for example M365:CompanyTenantId); set before the first request.</summary>
     public Dictionary<string, string?> Settings { get; } = [];
     public Action<IServiceCollection>? ConfigureExtraServices { get; set; }
@@ -60,6 +63,8 @@ public sealed class ApiFactory(string connectionString, string? securityLogDirec
         builder.UseSetting("Database:MigrateOnStart", "false");
         builder.UseSetting("M365:ClientId", "11111111-2222-4333-8444-555555555555");
         builder.UseSetting("M365:ConsentRedirectUri", "https://localhost/consent-complete");
+        // Tests of the per-client rules run without the standard policy; tests of the standard set Settings["Policy:Standard"] = "true".
+        builder.UseSetting("Policy:Standard", "false");
         foreach (var (key, value) in Settings)
         {
             builder.UseSetting(key, value);
@@ -72,6 +77,7 @@ public sealed class ApiFactory(string connectionString, string? securityLogDirec
             services.RemoveAll<Sikkerheit.Host.Access.IStaffIdentityProvider>();
             services.AddSingleton<Sikkerheit.Host.Access.IStaffIdentityProvider>(StaffIdentity);
             services.AddHttpClient(Sikkerheit.Host.Assessment.ReleaseImportJob.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Msrc);
+            services.AddHttpClient(Sikkerheit.Host.Assessment.MailDomainResolver.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Doh);
             services.AddHttpClient<GraphClient>().ConfigurePrimaryHttpMessageHandler(() => Graph);
             services.RemoveAll<IGraphTokenProvider>();
             services.AddSingleton<IGraphTokenProvider>(new FakeGraphTokens(Graph));

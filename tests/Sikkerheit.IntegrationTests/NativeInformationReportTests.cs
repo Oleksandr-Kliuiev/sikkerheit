@@ -196,6 +196,7 @@ public sealed class NativeInformationReportTests(PostgresFixture postgres)
         Assert.NotEmpty(row.Explanation);
         // From v9 SYS-001 is judged from the PCs at period end; its last stored answer can be older than the period.
         var html = WebUtility.HtmlDecode(report.Html);
+        // From v14 the list of checks holds the assessed checks only (INV-352): a fact such as SYS-001 is not named anywhere.
         Assert.DoesNotContain(CheckNames.Name("SYS-001", report.Snapshot.Language), html, StringComparison.Ordinal);
         Assert.DoesNotContain(row.Explanation, html, StringComparison.Ordinal);
         Assert.Contains(report.Snapshot.Coverage.Rows, r => r.CheckId == "SYS-001" && r.Category == "informational");
@@ -215,11 +216,12 @@ public sealed class NativeInformationReportTests(PostgresFixture postgres)
         await using (var scope = await host.Scopes.OrganizationAsync(host.Org, AgentHost.Ct))
         {
             var saved = await scope.Db.Observations.Where(o => o.Source == "server" && OrganizationAssurance.CheckIds.Contains(o.CheckId)).ToArrayAsync(AgentHost.Ct);
-            Assert.Equal(OrganizationAssurance.CheckIds.Length, saved.Length);
+            // SYS-009 has its own source (the tenant's domains in public DNS): the assurance inputs never write it.
+            Assert.Equal(OrganizationAssurance.CheckIds.Where(id => id != "SYS-009").Order(), saved.Select(o => o.CheckId).Order());
             Assert.All(saved, o => { Assert.Equal("unavailable", o.CollectionStatus); Assert.Equal("partial_data", o.ReasonCode); Assert.Null(o.Evidence); });
         }
         var report = await ReportAsync(host);
-        foreach (var id in OrganizationAssurance.CheckIds)
+        foreach (var id in OrganizationAssurance.CheckIds.Where(id => id != "SYS-009"))
         {
             var row = Assert.Single(report.Snapshot.InformationalChecks!, r => r.CheckId == id);
             Assert.Contains("incomplete", row.Explanation, StringComparison.OrdinalIgnoreCase);

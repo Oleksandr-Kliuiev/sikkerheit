@@ -138,8 +138,8 @@ public static partial class Catalog
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ReportBlocks =
         new Dictionary<string, IReadOnlyList<string>>
     {
-        ["weekly"] = ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "limits"],
-        ["monthly"] = ["guide", "glance", "asks", "comment", "trend", "done", "open", "held", "coverage", "daily", "evidence", "limits", "appendix"],
+        ["weekly"] = ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "checks", "limits"],
+        ["monthly"] = ["guide", "glance", "asks", "comment", "trend", "done", "open", "held", "coverage", "daily", "evidence", "checks", "limits", "appendix"],
     };
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ReportAlwaysBlocks =
         new Dictionary<string, IReadOnlyList<string>>
@@ -150,8 +150,8 @@ public static partial class Catalog
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ReportDefaultBlocks =
         new Dictionary<string, IReadOnlyList<string>>
     {
-        ["weekly"] = ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "limits"],
-        ["monthly"] = ["guide", "glance", "asks", "comment", "done", "open", "held", "evidence", "limits", "appendix"],
+        ["weekly"] = ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "checks", "limits"],
+        ["monthly"] = ["guide", "glance", "asks", "comment", "done", "open", "held", "evidence", "checks", "limits", "appendix"],
     };
     public const string ReportAsksBlock = "asks";
     public static readonly IReadOnlyList<string> ReportTailBlocks = ["limits", "appendix"];
@@ -165,10 +165,10 @@ public static partial class Catalog
     };
     public static readonly IReadOnlyList<ReportBuiltInTemplate> ReportBuiltInTemplates =
     [
-        new("weekly", "ffffffff-0000-4000-8000-000000000201", "weekly", ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "limits"], []),
-        new("monthly", "ffffffff-0000-4000-8000-000000000202", "monthly", ["guide", "glance", "asks", "comment", "done", "open", "held", "evidence", "limits", "appendix"], []),
+        new("weekly", "ffffffff-0000-4000-8000-000000000201", "weekly", ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "checks", "limits"], []),
+        new("monthly", "ffffffff-0000-4000-8000-000000000202", "monthly", ["guide", "glance", "asks", "comment", "done", "open", "held", "evidence", "checks", "limits", "appendix"], []),
         new("short", "ffffffff-0000-4000-8000-000000000203", "monthly", ["glance", "asks", "comment", "done", "open", "limits"], [new("done", "groups", "tech")]),
-        new("insurance", "ffffffff-0000-4000-8000-000000000204", "monthly", ["glance", "held", "daily", "coverage", "evidence", "limits"], []),
+        new("insurance", "ffffffff-0000-4000-8000-000000000204", "monthly", ["glance", "held", "daily", "coverage", "evidence", "checks", "limits"], []),
     ];
     public static readonly IReadOnlyList<string> AuditReads = ["downloadOrganizationExport", "listAuditEvents", "downloadReport", "printReport", "getReportPreview"];
     public static readonly IReadOnlyList<string> CrossOrganizationOperations = ["listOrganizations", "createOrganization", "listFindingsAcrossOrganizations", "listStaff", "listPolicyTemplates", "createPolicyTemplate", "getPolicyTemplate", "listPolicyTemplateRevisions", "createPolicyTemplateRevision", "previewPolicyTemplate", "getCurrentStaff", "listWindowsReleases", "importWindowsReleases", "verifyWindowsReleaseMonth", "createPatchBranchAttestation", "revokePatchBranchAttestation", "listPatchBranchAttestations", "getFindingWeeklySummary", "listReportsAcrossOrganizations", "listPendingRegistrations", "listReportBlocks", "listReportTemplates", "createReportTemplate", "getReportTemplate", "updateReportTemplate"];

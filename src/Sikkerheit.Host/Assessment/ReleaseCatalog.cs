@@ -28,8 +28,9 @@ public sealed record WindowsReleaseMonthDto(string SecurityMonth, string State, 
     bool NoNewReleases);
 
 /// <summary>
-/// The Windows release catalog in the portal and its jobs (03 «Правило SYS-003 и каталог выпусков», RB-13): entries are
-/// imported as drafts, a month is put into effect only by an Admin who verified it, and the verification queues
+/// The Windows release catalog and its jobs (03 «Правило SYS-003 и каталог выпусков», RB-13). Since 2026-12-01 (owner decision)
+/// the service imports every month's Microsoft release data by itself and puts it into effect at once (ReleaseImportJob); a
+/// manual import of drafts and their verification by an Admin remain only as an override. A month put into effect queues
 /// patch_level_sweep for every organization.
 /// </summary>
 public static class ReleaseCatalog
@@ -164,6 +165,56 @@ public static class ReleaseCatalog
         return stored;
     }
 
+    /// <summary>
+    /// The automatic import: Microsoft's entries of the month are put into effect at once, and the month with them. An entry
+    /// equal to one already in effect is skipped; one that contradicts it is left as it is and logged — a verified entry is
+    /// never changed by an import. Returns the entries put into effect and those that contradicted.
+    /// </summary>
+    public static async Task<(int Stored, int Contradicting)> PutIntoEffectAsync(DbScope scope, string month, IReadOnlyList<ReleaseEntryBody> entries,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var stored = 0;
+        var contradicting = 0;
+        foreach (var entry in entries)
+        {
+            var existing = await scope.Db.WindowsReleases.SingleOrDefaultAsync(
+                r => r.Product == "client" && r.BranchBuild == entry.BranchBuild && r.Ubr == entry.Ubr, ct);
+            if (existing is { State: "verified" })
+            {
+                if (existing.Kb != entry.Kb || existing.SecurityMonth != entry.SecurityMonth) contradicting++;
+                continue;
+            }
+            if (existing is null)
+            {
+                existing = new WindowsRelease { Product = "client", BranchBuild = entry.BranchBuild, Ubr = entry.Ubr };
+                scope.Db.WindowsReleases.Add(existing);
+            }
+            existing.Kb = entry.Kb;
+            existing.ReleaseAt = entry.ReleaseAt.ToUniversalTime();
+            existing.Kind = entry.Kind;
+            existing.SecurityMonth = entry.SecurityMonth;
+            existing.CatalogMonth = month;
+            existing.AutoOffered = entry.AutoOffered;
+            existing.State = "verified";
+            existing.Source = "msrc_cvrf";
+            existing.ImportedBy = Guid.Empty;
+            existing.ImportedAt = now;
+            stored++;
+        }
+        await EnsureMonthAsync(scope, month, ct);
+        var row = await scope.Db.WindowsReleaseMonths.SingleAsync(m => m.SecurityMonth == month, ct);
+        if (row.State != "verified" || stored > 0)
+        {
+            // Put into effect by the service: no person verified it. New entries later count as a new verification (a new sweep).
+            row.State = "verified";
+            row.VerifiedAt = now;
+            row.VerifiedBy = null;
+        }
+        row.NoNewReleases = false;
+        await scope.Db.SaveChangesAsync(ct);
+        return (stored, contradicting);
+    }
+
     private static async Task<IResult> Verify(string securityMonth, HttpContext http, RequestBodies bodies, DbScopes scopes,
         TimeProvider clock, CancellationToken ct)
     {
@@ -206,9 +257,10 @@ public static class ReleaseCatalog
 }
 
 /// <summary>
-/// release_import: the CVRF document of a month from api.msrc.microsoft.com (fixed host and path) becomes draft entries.
-/// The documents change after the release and the data is sometimes imprecise, so Admin checks the draft against the Windows
-/// release information page before the month is verified (RB-13).
+/// release_import: the CVRF document of a month from api.msrc.microsoft.com (fixed host and path). Queued by the scheduler
+/// every day for a released month that is not in effect yet (inputId «YYYY-MM@YYYY-MM-DD»): its entries are put into effect at
+/// once. Queued from the portal (inputId «YYYY-MM») it stores drafts for an Admin to verify, as before. A document without any
+/// Windows client entry puts nothing into effect: the next day tries again, and release_catalog_check raises the alert.
 /// </summary>
 public sealed class ReleaseImportJob(DbScopes scopes, IHttpClientFactory http, TimeProvider clock, ILogger<ReleaseImportJob> logger)
     : IJobHandler
@@ -226,11 +278,23 @@ public sealed class ReleaseImportJob(DbScopes scopes, IHttpClientFactory http, T
 
     public async Task ExecuteAsync(JobLease lease, CancellationToken ct)
     {
-        var month = lease.InputId ?? throw new InvalidOperationException("release_import needs a month");
+        var input = lease.InputId ?? throw new InvalidOperationException("release_import needs a month");
+        var automatic = input.Contains('@', StringComparison.Ordinal);
+        var month = input.Split('@')[0];
         var client = http.CreateClient(HttpClientName);
         using var request = new HttpRequestMessage(HttpMethod.Get, Address(month));
         request.Headers.Accept.ParseAdd("application/json");
         using var response = await client.SendAsync(request, ct);
+        if (automatic && response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            // Microsoft has not published the month yet: the scheduler asks again the next day.
+            logger.LogWarning("Windows release import {Month}: Microsoft has no document for the month yet", month);
+            await using var waiting = await scopes.PlatformAsync(ct);
+            if (!await lease.HoldAsync(waiting, ct)) throw new JobLeaseLostException();
+            await lease.CompleteAsync(waiting, ct);
+            await waiting.CommitAsync(ct);
+            return;
+        }
         response.EnsureSuccessStatusCode();
         using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         var now = clock.GetUtcNow();
@@ -239,6 +303,24 @@ public sealed class ReleaseImportJob(DbScopes scopes, IHttpClientFactory http, T
         if (!await lease.HoldAsync(scope, ct))
         {
             throw new JobLeaseLostException();
+        }
+        if (automatic)
+        {
+            if (entries.Count == 0)
+            {
+                logger.LogError("Windows release import {Month}: the Microsoft document has no Windows client entries yet", month);
+            }
+            else
+            {
+                var (stored, contradicting) = await ReleaseCatalog.PutIntoEffectAsync(scope, month, entries, now, ct);
+                logger.LogInformation("Windows release import {Month}: {Stored} entries put into effect from {Count}", month, stored, entries.Count);
+                if (contradicting > 0)
+                    logger.LogWarning("Windows release import {Month}: {Contradicting} entries contradict the catalog in effect and were left as they are",
+                        month, contradicting);
+            }
+            await lease.CompleteAsync(scope, ct);
+            await scope.CommitAsync(ct);
+            return;
         }
         await ReleaseCatalog.EnsureMonthAsync(scope, month, ct);
         try
@@ -321,6 +403,22 @@ public sealed class ReleaseImportJob(DbScopes scopes, IHttpClientFactory http, T
 public sealed class ReleaseCatalogCheckJob(DbScopes scopes, TimeProvider clock, ILogger<ReleaseCatalogCheckJob> logger) : IJobHandler
 {
     public string Type => "release_catalog_check";
+
+    /// <summary>
+    /// Released months the service should have in effect: from three months back to the current month, each once its Patch
+    /// Tuesday has passed. The scheduler queues the import of those not in effect yet.
+    /// </summary>
+    public static IEnumerable<string> ReleasedMonths(DateTimeOffset now)
+    {
+        var date = now.UtcDateTime.Date;
+        var first = new DateTime(date.Year, date.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        for (var i = 3; i >= 0; i--)
+        {
+            var month = first.AddMonths(-i);
+            if (ServerRules.SecondTuesday(month.Year, month.Month) < date)
+                yield return month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        }
+    }
 
     /// <summary>The month that has to be verified by now, or null; the latest month whose deadline has passed.</summary>
     public static string? DueMonth(DateTimeOffset now)

@@ -214,6 +214,9 @@
     "SYS-009": [
       "expectedDomains"
     ],
+    "SYS-004": [
+      "ateraCustomerId"
+    ],
     "M365-011": [
       "allowedApplicationIds"
     ]
@@ -1171,7 +1174,8 @@
           "maximum": 720
         },
         "requireIntune": {},
-        "requireDefender": {}
+        "requireDefender": {},
+        "ateraCustomerId": {}
       }
     },
     "SYS-005": {

@@ -63,7 +63,7 @@ public static class PolicyTemplateApplications
     }
 
     private static async Task<IResult> Apply(Guid organizationId, HttpContext http, RequestBodies bodies, DbScopes scopes,
-        ContractSchemas schemas, Cursors tokens, TimeProvider clock, CancellationToken ct)
+        ContractSchemas schemas, Cursors tokens, TimeProvider clock, StandardPolicy standard, CancellationToken ct)
     {
         var body = (await bodies.ReadAsync<PolicyTemplateApplyRequest>(http, "PolicyTemplateApplyRequest")).Value;
         var actor = Actor.From(http.User);
@@ -90,7 +90,7 @@ public static class PolicyTemplateApplications
         if (PolicyTemplateContent.Hash(after) != position[1]) throw new ApiProblemException(ProblemCodes.RevisionMismatch);
         var now = clock.GetUtcNow();
         var revision = await PolicyWriting.CreateAsync(scope, organization, http.Request.Headers.IfMatch.ToString(),
-            after, actor, http.TraceIdentifier, now, ct);
+            after, actor, http.TraceIdentifier, now, ct, standard);
         var result = new PolicyTemplateApplication(body.TemplateId, body.TemplateRevision, revision.Version, now, false);
         await scope.Db.SaveChangesAsync(ct);
         await PolicyTemplateReceipts.InsertAsync(scope, tokenHash, actor.EntraUserId, result, ct);

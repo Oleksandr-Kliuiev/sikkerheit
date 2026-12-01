@@ -87,6 +87,7 @@ builder.Services.AddSingleton<ContractSchemas>();
 builder.Services.AddSingleton<RequestBodies>();
 builder.Services.AddSingleton<Sikkerheit.Host.ExternalChecks.ExternalRequestLimits>();
 builder.Services.AddSingleton<PolicyRules>();
+builder.Services.AddSingleton<StandardPolicy>();
 builder.Services.AddSingleton<StaffSessions>();
 var entra = configuration.GetSection("Auth:Entra").Get<EntraOptions>() ?? new EntraOptions();
 builder.Services.AddSingleton(entra);
@@ -177,10 +178,18 @@ builder.Services.AddTransient<IJobHandler, PatchLevelSweepJob>();
 builder.Services.AddTransient<IJobHandler, ScanRequestExpiryJob>();
 builder.Services.AddTransient<IJobHandler, AgentHealthJob>();
 builder.Services.AddTransient<IJobHandler, ReleaseImportJob>();
+builder.Services.AddHttpClient(MailDomainResolver.HttpClientName, client =>
+{
+    client.BaseAddress = new Uri("https://" + MailDomainResolver.Host);
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
+builder.Services.AddTransient<IJobHandler, MailDomainCheckJob>();
+builder.Services.AddTransient<IJobHandler, AteraCoverageJob>();
 builder.Services.AddTransient<IJobHandler, ReleaseCatalogCheckJob>();
 builder.Services.AddTransient<ReportService>();
 builder.Services.AddTransient<IJobHandler>(sp => sp.GetRequiredService<ReportService>());
 builder.Services.AddTransient<IJobHandler, WeeklyReportJob>();
+builder.Services.AddTransient<IJobHandler, MonthlyReportJob>();
 builder.Services.AddTransient<IJobHandler, Sikkerheit.Host.Exports.OrganizationExportJob>();
 builder.Services.AddTransient<IJobHandler, OrganizationDeleteJob>();
 builder.Services.AddTransient<IJobHandler, RetentionPurgeJob>();

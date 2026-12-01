@@ -383,4 +383,53 @@ public sealed class WorkerInvariantTests(PostgresFixture postgres) : IAsyncLifet
             jobs.Where(j => j.OrganizationId == early).Select(j => j.PeriodKey).Order());
         Assert.Equal(["2026-W47"], jobs.Where(j => j.OrganizationId == late).Select(j => j.PeriodKey));
     }
+
+    [Fact]
+    [Invariant("INV-347")]
+    public async Task Inv347_monthly_reports_are_made_by_the_scheduler_from_the_first_at_six_without_a_person()
+    {
+        // Created 7 October: September ended before the customer existed, October is its first (part) month.
+        var org = await _host.OrganizationAsync("Måned AS");
+        var scheduler = _host.Factory.Services.GetRequiredService<Scheduler>();
+        async Task<List<string>> MonthsAsync() =>
+            (await JobsAsync("monthly_report")).Where(j => j.OrganizationId == org).Select(j => j.PeriodKey!).Order().ToList();
+
+        await _host.MoveToAsync(2026, 10, 31, 23);
+        await scheduler.RunOnceAsync(Ct);
+        Assert.Empty(await MonthsAsync());
+        await _host.MoveToAsync(2026, 11, 1, 5, 30);
+        await scheduler.RunOnceAsync(Ct);
+        Assert.Empty(await MonthsAsync());
+        await _host.MoveToAsync(2026, 11, 1, 7);
+        await scheduler.RunOnceAsync(Ct);
+        Assert.Equal(["2026-10"], await MonthsAsync());
+        await _host.RunJobsAsync();
+
+        var (start, end) = Host.Reports.ReportPeriod.Month(TimeZoneInfo.FindSystemTimeZoneById(ContractHost.Oslo), 2026, 10);
+        async Task<List<Host.Data.Report>> MonthlyAsync()
+        {
+            await using var db = await _host.Scopes.OrganizationAsync(org, Ct);
+            return await db.Db.Reports.AsNoTracking().Where(r => r.Kind == "monthly").ToListAsync(Ct);
+        }
+        var report = Assert.Single(await MonthlyAsync());
+        Assert.Equal((start, end, "ready", 1), (report.PeriodStart, report.PeriodEnd, report.State, report.Version));
+        Assert.Null(report.CreatedBy);
+
+        // A repeat of the job leaves the ready month as it is: no second version.
+        await using (var platform = await _host.Scopes.PlatformAsync(Ct))
+        {
+            await using var requeue = new NpgsqlCommand("update job set state = 'queued', lease_owner = null, lease_until = null, next_attempt_at = now() - interval '1 minute' "
+                + "where type = 'monthly_report' and organization_id = @org and period_key = '2026-10'", platform.Connection, platform.Transaction);
+            requeue.Parameters.AddWithValue("org", org);
+            Assert.Equal(1, await requeue.ExecuteNonQueryAsync(Ct));
+            await platform.CommitAsync(Ct);
+        }
+        await _host.RunJobsAsync();
+        Assert.Equal(report.Id, Assert.Single(await MonthlyAsync()).Id);
+
+        // A month later the catch-up holds two months at most.
+        await _host.MoveToAsync(2026, 12, 1, 7);
+        await scheduler.RunOnceAsync(Ct);
+        Assert.Equal(["2026-10", "2026-11"], await MonthsAsync());
+    }
 }

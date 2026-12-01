@@ -132,7 +132,7 @@ public static class OrganizationEndpoints
     }
 
     private static async Task<IResult> Create(HttpContext http, RequestBodies bodies, DbScopes scopes,
-        PolicyRules policy, TimeProvider clock, CancellationToken ct)
+        PolicyRules policy, StandardPolicy standard, TimeProvider clock, CancellationToken ct)
     {
         var actor = Actor.From(http.User);
         var body = (await bodies.ReadAsync<OrganizationCreateBody>(http, "OrganizationCreate")).Value;
@@ -148,7 +148,10 @@ public static class OrganizationEndpoints
         scope.Db.PolicyRevisions.Add(new PolicyRevision
         {
             OrganizationId = organization.Id, Version = 1, EffectiveFrom = now, CreatedAt = now,
-            CreatedBy = actor.EntraUserId, Configuration = policy.DefaultConfiguration,
+            CreatedBy = actor.EntraUserId,
+            // A new client starts on the standard: everything collected and assessed (INV-352).
+            Configuration = standard.Enabled ? standard.Apply(JsonDocument.Parse(policy.DefaultConfiguration).RootElement, null).GetRawText()
+                : policy.DefaultConfiguration,
         });
         TenantConnections.Create(scope);
         AuditLog.Staff(scope, actor, "organization.create", "organization", organization.Id.ToString(), http.TraceIdentifier);
@@ -297,7 +300,7 @@ public static class OrganizationEndpoints
     }
 
     private static async Task<IResult> CreatePolicy(Guid organizationId, HttpContext http, RequestBodies bodies,
-        DbScopes scopes, TimeProvider clock, CancellationToken ct)
+        DbScopes scopes, TimeProvider clock, StandardPolicy standard, CancellationToken ct)
     {
         var actor = Actor.From(http.User);
         var ifMatch = http.Request.Headers.IfMatch.ToString();
@@ -306,13 +309,14 @@ public static class OrganizationEndpoints
             throw new ApiProblemException(ProblemCodes.IfMatchRequired);
         }
         var body = (await bodies.ReadAsync<PolicyRevisionCreateBody>(http, "PolicyRevisionCreate")).Value;
-        PolicyRules.Validate(body.Configuration);
+        // The writer validates the saved form: the standard one, with the tenant of the organization's connection.
+        if (!standard.Enabled) PolicyRules.Validate(body.Configuration, tenantKnown: true);
         var now = clock.GetUtcNow();
         await using var scope = await scopes.OrganizationAsync(organizationId, ct);
         var organization = await RequireOrganizationAsync(scope, forUpdate: true, ct);
         RequireActive(organization);
         var revision = await PolicyWriting.CreateAsync(scope, organization, ifMatch, body.Configuration, actor,
-            http.TraceIdentifier, now, ct);
+            http.TraceIdentifier, now, ct, standard);
         await scope.CommitAsync(ct);
         http.Response.Headers.ETag = $"\"{revision.Version}\"";
         return Results.Json(PolicyRevisionDto.From(revision), ApiJson.Options, statusCode: StatusCodes.Status201Created);

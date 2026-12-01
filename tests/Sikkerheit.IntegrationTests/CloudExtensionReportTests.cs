@@ -215,7 +215,7 @@ public sealed class CloudExtensionReportTests(PostgresFixture postgres)
         {
             var row = Assert.Single(snapshot.InformationalChecks!, row => row.CheckId == id);
             if (intuneDenied && id == "M365-008") Assert.NotEmpty(row.Explanation);
-            Assert.DoesNotContain(Sikkerheit.Host.Assessment.CheckNames.Name(id, snapshot.Language), download.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain(Sikkerheit.Host.Assessment.CheckNames.Name(id, snapshot.Language), ReportChecklistHtml.Without(download.Text), StringComparison.Ordinal);
             if ((id == "M365-011" && (permissionPartial || delegatedPartial || duplicatePrincipal)) ||
                 (id == "M365-012" && (appPartial || duplicateOwner || delegatedPartial || duplicatePrincipal)))
             {
@@ -314,7 +314,7 @@ public sealed class CloudExtensionReportTests(PostgresFixture postgres)
             if (intunePartial && checkId == "M365-008") Assert.NotEmpty(row.Explanation);
             if (intuneDenied && checkId == "M365-008")
                 Assert.DoesNotContain(row.Facts!, fact => fact.Value == ReportTexts.Get("yes", monthlySnapshot.Language));
-            Assert.DoesNotContain(Sikkerheit.Host.Assessment.CheckNames.Name(checkId, monthlySnapshot.Language), monthlyDownload.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain(Sikkerheit.Host.Assessment.CheckNames.Name(checkId, monthlySnapshot.Language), ReportChecklistHtml.Without(monthlyDownload.Text), StringComparison.Ordinal);
         }
         if (permissionObserved)
         {

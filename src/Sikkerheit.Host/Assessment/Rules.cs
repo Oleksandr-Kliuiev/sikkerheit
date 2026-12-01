@@ -34,7 +34,7 @@ public sealed record RuleInput(string CheckId, string SubjectKey, string Collect
 /// </summary>
 public static class RuleEngine
 {
-    public const string RuleVersion = "1.0.6";
+    public const string RuleVersion = "1.0.7";
 
     public static RuleOutcome Evaluate(RuleInput? observation, string checkId, JsonElement configuration)
     {

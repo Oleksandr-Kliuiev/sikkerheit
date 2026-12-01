@@ -1,5 +1,4 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useI18n } from '../i18n/i18n';
 import { ApiError, get, query, request, setCsrfToken } from './client';
 import type {
   Assessment,
@@ -14,14 +13,12 @@ import type {
   Organization,
   OrganizationExport,
   OrganizationOverview,
-  OrganizationReportSettings,
   OrganizationWeekReports,
   Page,
   PolicyRevision,
   PolicyTemplate,
   Report,
   ReportBlockCatalog,
-  ReportTemplate,
   StaffUser,
   TenantConnection,
   WindowsRelease,
@@ -175,24 +172,6 @@ export function useReports(organizationId: string) {
 /** What a report can hold: the blocks of each kind, their locks and options. It only changes with a new version of the service. */
 export function useReportBlocks() {
   return useQuery({ queryKey: ['report-blocks'], queryFn: () => get<ReportBlockCatalog>('/api/v1/report-blocks'), staleTime: 60 * 60_000 });
-}
-
-/** Report templates, the built-in ones first. The service names the built-in ones in the language of the request. */
-export function useReportTemplates(kind: ReportTemplate['kind'] | null, includeArchived = false) {
-  const { language } = useI18n();
-  return useQuery({
-    queryKey: ['report-templates', kind, includeArchived, language],
-    queryFn: () => all<ReportTemplate>(`/api/v1/report-templates${query({ kind, includeArchived: includeArchived ? 'true' : undefined })}`),
-  });
-}
-
-/** Which template the scheduled weekly report of a customer uses; null is the built-in one. */
-export function useReportSettings(organizationId: string, enabled = true) {
-  return useQuery({
-    queryKey: ['report-settings', organizationId],
-    enabled,
-    queryFn: () => get<OrganizationReportSettings>(`${org(organizationId)}/report-settings`),
-  });
 }
 
 /** Opened and verified fixes per week across all customers, each week in the customer's own time zone (05). */

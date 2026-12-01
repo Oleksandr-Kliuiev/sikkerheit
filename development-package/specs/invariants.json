@@ -920,7 +920,7 @@
       },
       "phase": "P1",
       "enforcement": "portal_api",
-      "negativeExample": "WIN-010 assessed при expectedTenantId = null.",
+      "negativeExample": "WIN-010 assessed при expectedTenantId = null без активного подключения Microsoft 365.",
       "expectedError": {
         "http": 422,
         "code": "policy_inputs_missing"
@@ -2728,14 +2728,14 @@
     },
     {
       "id": "INV-170",
-      "rule": "Записи каталога в состоянии draft в оценку SYS-003 не попадают: месяц вводит в действие только verifyWindowsReleaseMonth.",
+      "rule": "Записи каталога в состоянии draft в оценку SYS-003 не попадают: месяц вводит в действие автоматический импорт сервиса (release_import из планировщика) или verifyWindowsReleaseMonth.",
       "sourceDoc": {
         "file": "03-check-catalog.md",
         "section": "Правило SYS-003 и каталог выпусков"
       },
       "phase": "P2",
       "enforcement": "evaluator",
-      "negativeExample": "Импорт CVRF за месяц без сверки при наступившем сроке.",
+      "negativeExample": "Ручной импорт CVRF за месяц без сверки при наступившем сроке.",
       "expectedError": {
         "assessmentMode": "assessed",
         "result": "unknown",
@@ -3430,14 +3430,14 @@
     },
     {
       "id": "INV-214",
-      "rule": "WIN-016 не даёт pass при несопоставленном продукте или неполном каталоге CVE.",
+      "rule": "WIN-016 не даёт pass при неоднозначном сопоставлении или неполном каталоге CVE; продукт вне каталога не проверяется и пробелом не считается.",
       "sourceDoc": {
         "file": "03-check-catalog.md",
         "section": "Проверки Windows"
       },
       "phase": "P2",
       "enforcement": "evaluator",
-      "negativeExample": "Продукт отсутствует в точном name/publisher mapping.",
+      "negativeExample": "Сопоставленный продукт с advisoriesComplete=false.",
       "expectedError": {
         "assessmentMode": "assessed",
         "result": "unknown",
@@ -5522,6 +5522,111 @@
         "effect": "none"
       },
       "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-347",
+      "rule": "Задание monthly_report 1-го числа с 06:00 по времени организации создаёт отчёт за завершённый календарный месяц встроенным составом без участия сотрудника; догоняет не глубже 2 месяцев и не раньше месяца создания организации; существующий отчёт месяца и языка не меняется.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Отчёт и покрытие"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Задание создаёт отчёт за текущий месяц, до 06:00 1-го числа, за месяц до создания организации или новую версию готового.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-348",
+      "rule": "Со снимка v11 отчёты не называют техника и заявку Atera; месяц, наблюдение за которым началось не с первого дня, говорит об этом и не сравнивает с началом месяца; переустановка агента не даёт новых проблем и закрытий. Снимки v9 и v10 сохраняют байты.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Автоматический месячный отчёт пишет «Ваш техник исправил» или «Opp fra 0 ved månedsstart» для месяца, наблюдение за которым началось 26-го.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-349",
+      "rule": "Со снимка v12 блок «Hva vi sjekker» перечисляет каждую проверку, включённую у клиента и имеющую субъект на конец периода, с состоянием: проверка с отклонением названа отклонением, без свежего ответа — неизвестной и никогда не «I orden»; informational — «registreres, vurderes ikke». Снимки v9–v11 сохраняют байты.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Блок показывает WIN-002 «I orden», когда у одного ПК нет свежего ответа, или пропускает включённую WIN-008.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-350",
+      "rule": "Со снимка v13 informational-проверка в «Hva vi sjekker» без данных ни от одного субъекта (у последней оценки есть reasonCode) показана «Ingen data» с причиной, а не как сбор данных; с данными — «Vurderes ikke»; informational-проверка ядра стоит в своей области ядра. Снимки v9–v12 сохраняют байты.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "SYS-005 без единой загрузки бэкапов показан «Registreres · Data samles inn», а WIN-003 в режиме informational спрятан в конце списка.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-351",
+      "rule": "WIN-010 без expectedTenantId ожидает Entra tenant активного подключения Microsoft 365 организации; без активного подключения — unknown/applicability_input_missing. Политика с WIN-010 assessed и expectedTenantId = null принимается только при активном подключении.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Правило WIN-010"
+      },
+      "phase": "P1",
+      "enforcement": "evaluator",
+      "negativeExample": "ПК присоединён к Entra подключённого tenant, policy без expectedTenantId — оценка unknown/applicability_input_missing.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-06"
+    },
+    {
+      "id": "INV-352",
+      "rule": "Стандартная политика: сохранённая ревизия всегда в стандартном виде — все проверки агента, ядро Microsoft 365 и серверные проверки организации включены и оцениваются; без оценки только сведения (WIN-011, WIN-015, SYS-001, MAC-006…008, MAC-010, Linux-сведения), отложенная M365-007 и проверки без собственных входных данных (WIN-003 без одобренного антивируса, WIN-010 без tenant, SYS-010 без правил; WIN-016 берёт каталог, который ведёт сервис); полный сбор агента не реже раза в 4 часа (scanIntervalHours ≤ 4); причины включения не хранятся; настройки и исключения клиента сохраняются.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Стандартная политика"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "createPolicyRevision с WIN-009 вне activeCheckIds и WIN-001 в режиме informational сохраняет их выключенными.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-06"
+    },
+    {
+      "id": "INV-353",
+      "rule": "Задание recalculate_policy сначала приводит текущую политику организации к стандарту — новой ревизией от системы, только если она отличается (с tenant активного подключения в WIN-010); новая ruleVersion или новая версия стандарта (inputId standard:<версия>) ставит это задание всем активным организациям, подключение tenant — своей. Серверная проверка организации, источник которой ни разу не дал данных, не оценивается.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Стандартная политика"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "После выпуска политика клиента остаётся с выключенными проверками, а SYS-005 без единой загрузки бэкапов каждую неделю «Ukjent».",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-06"
     }
   ]
 }

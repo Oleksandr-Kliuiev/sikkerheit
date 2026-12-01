@@ -3672,7 +3672,8 @@ export interface components {
                  *       "parameters": {
                  *         "maxSnapshotAgeHours": 24,
                  *         "requireIntune": false,
-                 *         "requireDefender": false
+                 *         "requireDefender": false,
+                 *         "ateraCustomerId": null
                  *       },
                  *       "notApplicableEditionIds": []
                  *     }
@@ -3692,6 +3693,8 @@ export interface components {
                         requireIntune: boolean;
                         /** @default false */
                         requireDefender: boolean;
+                        /** @default null */
+                        ateraCustomerId: string | null;
                     };
                     enabledReason?: string;
                     /** @default [] */
@@ -10287,7 +10290,7 @@ export interface components {
         /** @description Один включённый блок отчёта в порядке показа. Обложка не входит в состав и показывается всегда. */
         ReportCompositionBlock: {
             /** @enum {string} */
-            id: "appendix" | "asks" | "comment" | "coverage" | "daily" | "done" | "evidence" | "glance" | "guide" | "held" | "limits" | "open" | "trend" | "wdecisions" | "wfixed" | "wnew" | "wopen" | "wsummary" | "wunknown";
+            id: "appendix" | "asks" | "checks" | "comment" | "coverage" | "daily" | "done" | "evidence" | "glance" | "guide" | "held" | "limits" | "open" | "trend" | "wdecisions" | "wfixed" | "wnew" | "wopen" | "wsummary" | "wunknown";
             /** @description Варианты объёма блока: weeks у trend, groups у done, which у open, size у appendix; иначе 422 validation_failed. */
             options?: {
                 /** @enum {string} */
@@ -10327,7 +10330,7 @@ export interface components {
         /** @description Блок каталога: название и фраза о том, что он показывает, на трёх языках. */
         ReportBlockInfo: {
             /** @enum {string} */
-            id: "appendix" | "asks" | "comment" | "coverage" | "daily" | "done" | "evidence" | "glance" | "guide" | "held" | "limits" | "open" | "trend" | "wdecisions" | "wfixed" | "wnew" | "wopen" | "wsummary" | "wunknown";
+            id: "appendix" | "asks" | "checks" | "comment" | "coverage" | "daily" | "done" | "evidence" | "glance" | "guide" | "held" | "limits" | "open" | "trend" | "wdecisions" | "wfixed" | "wnew" | "wopen" | "wsummary" | "wunknown";
             name: components["schemas"]["ReportLocalizedText"];
             description: components["schemas"]["ReportLocalizedText"];
             /**
@@ -10409,7 +10412,7 @@ export interface components {
         /** @description Состояние блока в этом черновике. */
         ReportPreviewBlock: {
             /** @enum {string} */
-            id: "appendix" | "asks" | "comment" | "coverage" | "daily" | "done" | "evidence" | "glance" | "guide" | "held" | "limits" | "open" | "trend" | "wdecisions" | "wfixed" | "wnew" | "wopen" | "wsummary" | "wunknown";
+            id: "appendix" | "asks" | "checks" | "comment" | "coverage" | "daily" | "done" | "evidence" | "glance" | "guide" | "held" | "limits" | "open" | "trend" | "wdecisions" | "wfixed" | "wnew" | "wopen" | "wsummary" | "wunknown";
             included: boolean;
             /** @description Блок нельзя убрать из этого отчёта прямо сейчас. */
             locked: boolean;
