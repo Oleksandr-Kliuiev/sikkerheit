@@ -166,6 +166,8 @@ function SourcesCard({ item }: { item: OrganizationOverview }) {
         : domainsOk ? { tone: 'good', mark: '\u2713', label: t('sources.badge.ok') } : { tone: 'warn', mark: '\u25b2', label: t('sources.badge.fix') } },
     { key: 'backup', name: t('how.source.backup.name'),
       text: backupAt ? t('sources.backup.connected', { time: formatDateTime(backupAt, locale) }) : t('sources.backup.none'),
+      // The upload key and the Atera script live on the customer's Sikkerhetskopi tab.
+      detail: backupAt ? undefined : <Link className="inline-link" to={`/organizations/${encodeURIComponent(id)}/backups`}>{t('sources.backup.howTo')}</Link>,
       badge: backupAt ? connected : notConnected },
     { key: 'atera', name: 'Atera', text: ateraNumber ? t('sources.atera.number', { number: ateraNumber }) : t('sources.atera.none'),
       detail: ateraNumber ? t('sources.atera.skip') : undefined, badge: ateraNumber ? connected : notConnected },

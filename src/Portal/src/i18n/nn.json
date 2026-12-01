@@ -2089,6 +2089,7 @@
   "sources.domains.none": "Domena er ikkje sjekka enno. Det skjer i natt.",
   "sources.domains.note": "Domena blir henta frå Microsoft 365 og sjekka kvar natt.",
   "sources.backup.none": "Ikkje kopla til. Vi veit ikkje om kopiane verkar.",
+  "sources.backup.howTo": "Slik koplar du det til",
   "sources.backup.connected": "Tilkopla. Siste data: {time}.",
   "sources.atera.number": "Kundenummer {number}. Lista over PC-ar blir henta kvar time.",
   "sources.atera.skip": "Serverar og PC-ar som ikkje har vore på på 30 dagar, blir ikkje talde.",

@@ -2089,6 +2089,7 @@
   "sources.domains.none": "The domains have not been checked yet. That happens tonight.",
   "sources.domains.note": "The domains come from Microsoft 365 and are checked every night.",
   "sources.backup.none": "Not connected. We do not know whether the backups work.",
+  "sources.backup.howTo": "How to connect it",
   "sources.backup.connected": "Connected. Latest data: {time}.",
   "sources.atera.number": "Customer number {number}. The PC list is read every hour.",
   "sources.atera.skip": "Servers and PCs not seen for 30 days are not counted.",
