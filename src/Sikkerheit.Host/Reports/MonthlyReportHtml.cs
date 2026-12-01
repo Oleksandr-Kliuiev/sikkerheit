@@ -23,7 +23,7 @@ public sealed partial class MonthlyReportHtml
     {
         _s = snapshot;
         _m = snapshot.Monthly ?? throw new InvalidOperationException("Monthly snapshot has no monthly projection");
-        _culture = CultureInfo.GetCultureInfo(snapshot.Language switch { "nb" => "nb-NO", "nn" => "nn-NO", _ => "en-GB" });
+        _culture = ReportCulture.For(snapshot.Language);
         _zone = TimeZoneInfo.FindSystemTimeZoneById(snapshot.Timezone);
     }
 

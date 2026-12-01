@@ -76,7 +76,8 @@ public sealed class RevisionReportHtmlTests
     [Theory]
     [InlineData("nb", false, "7dc3df781a5ec2312d974b45c91a5e61f5af2fe5c3f7950439fc2a092f865fad")]
     [InlineData("nn", false, "cd92862fa246fe449766a2d856b9c5c9d5de6429a380ea71e7edcf6508c333ac")]
-    [InlineData("en", false, "29efdaa2f640f46fc5b7eb420a22b10bc2d0412e2c100cd7bd5a8827a7a8f34c")]
+    // en as the service renders it (Linux, ICU 74: «23 Sept 2026»); the digest was first taken on macOS. See ReportCulture.
+    [InlineData("en", false, "7c77947112a5ed5e56fef9fa66437e0cb06e2f06b167cdb55fe9eae90b2dbad7")]
     [InlineData("nb", true, "4009052a059303319a2dabbbd3fce9db69eed2ca7b66af960577972704ffc6e9")]
     public void A_revision_finalized_before_layouts_keeps_its_report(string language, bool draft, string digest)
     {

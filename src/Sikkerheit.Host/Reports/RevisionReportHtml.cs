@@ -64,7 +64,7 @@ public static class RevisionReportHtml
         // Only the characters that mean something in HTML: Norwegian letters stay as they are.
         string E(string? value) => (value ?? "").Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal)
             .Replace(">", "&gt;", StringComparison.Ordinal).Replace("\"", "&quot;", StringComparison.Ordinal).Replace("'", "&#39;", StringComparison.Ordinal);
-        var culture = CultureInfo.GetCultureInfo(lang switch { "nn" => "nn-NO", "en" => "en-GB", _ => "nb-NO" });
+        var culture = ReportCulture.For(lang is "nn" or "en" ? lang : "nb");
         var zone = TimeZoneInfo.FindSystemTimeZoneById(model.Timezone);
         string Date(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, zone).ToString(lang == "en" ? "d MMM yyyy" : "dd.MM.yyyy", culture);
         var html = new StringBuilder();

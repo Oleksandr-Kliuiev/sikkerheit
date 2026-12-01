@@ -14,7 +14,7 @@ public sealed class MonthlyReportTests
     [Theory]
     [InlineData("nb", 2026, 9, "September er markert.", "30 sep. 2026")]
     [InlineData("nn", 2026, 9, "September er markert.", "30 sep. 2026")]
-    [InlineData("en", 2026, 9, "September is highlighted.", "30 Sep")]
+    [InlineData("en", 2026, 9, "September is highlighted.", "30 Sept 2026")]
     [InlineData("nb", 2028, 2, "Februar er markert.", "29 feb. 2028")]
     [InlineData("nn", 2028, 2, "Februar er markert.", "29 feb. 2028")]
     [InlineData("en", 2028, 2, "February is highlighted.", "29 Feb 2028")]

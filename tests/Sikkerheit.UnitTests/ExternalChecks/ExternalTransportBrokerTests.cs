@@ -23,7 +23,11 @@ public sealed class ExternalTransportBrokerTests
         if(!OperatingSystem.IsWindows()) File.SetUnixFileMode(path,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
         return path;
     }
+    // A capability is a socket a runner could reach: the published one or its temporary name. On Linux the owner journal
+    // (<id>.json, created with the broker) and the directory gate are the Host's own bookkeeping, not capabilities.
     private static string[] Capabilities(string directory)=>Directory.GetFileSystemEntries(directory)
+        .Where(p=>Path.GetFileName(p) is var name && (name.EndsWith(".sock",StringComparison.Ordinal) || name.StartsWith(".sk-",StringComparison.Ordinal))).ToArray();
+    private static string[] Leftovers(string directory)=>Directory.GetFileSystemEntries(directory)
         .Where(p=>Path.GetFileName(p)!=".gate").ToArray();
 
     [Theory]
@@ -52,10 +56,13 @@ public sealed class ExternalTransportBrokerTests
         var directory=DirectoryPath();var connected=false;
         try
         {
-            await using var broker=new ExternalTransportBroker(directory,IPAddress.Parse("8.8.8.8"),443,new Authority { Active=false },
-                DateTimeOffset.UtcNow.AddSeconds(20),TimeProvider.System,Ct,(_,_,_)=> { connected=true;throw new InvalidOperationException(); });
-            Assert.Equal("scope_inactive",(await Assert.ThrowsAsync<ExternalValidationException>(()=>broker.StartAsync(Ct))).Code);
-            Assert.False(connected);Assert.Empty(Capabilities(directory));
+            await using(var broker=new ExternalTransportBroker(directory,IPAddress.Parse("8.8.8.8"),443,new Authority { Active=false },
+                DateTimeOffset.UtcNow.AddSeconds(20),TimeProvider.System,Ct,(_,_,_)=> { connected=true;throw new InvalidOperationException(); }))
+            {
+                Assert.Equal("scope_inactive",(await Assert.ThrowsAsync<ExternalValidationException>(()=>broker.StartAsync(Ct))).Code);
+                Assert.False(connected);Assert.Empty(Capabilities(directory));
+            }
+            Assert.Empty(Leftovers(directory));
         }
         finally { Directory.Delete(directory,true); }
     }
@@ -81,7 +88,7 @@ public sealed class ExternalTransportBrokerTests
                 await connected.Task.WaitAsync(TimeSpan.FromSeconds(3),Ct);
                 Assert.Equal(1,broker.Attempts);Assert.Null(broker.Failure);
             }
-            Assert.NotNull(path);Assert.False(File.Exists(path));Assert.Empty(Capabilities(directory));
+            Assert.NotNull(path);Assert.False(File.Exists(path));Assert.Empty(Leftovers(directory));
         }
         finally { Directory.Delete(directory,true); }
     }
