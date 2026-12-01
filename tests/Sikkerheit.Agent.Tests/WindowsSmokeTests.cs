@@ -43,17 +43,26 @@ public sealed class WindowsSmokeTests
             var data = Encoding.UTF8.GetBytes("sikkerheit");
             var signature = created.Sign(data);
 
-            using var reopened = store.Open();
-            Assert.NotNull(reopened);
-            Assert.Equal(created.PublicKey, reopened!.PublicKey);
             Assert.Equal(64, signature.Length);
             Assert.Contains(created.KeyProtection, new[] { "tpm", "software" });
-            using var verifier = ECDsa.Create(new ECParameters
+            using (var verifier = ECDsa.Create(new ECParameters
             {
                 Curve = ECCurve.NamedCurves.nistP256,
                 Q = new ECPoint { X = Base64Url.Decode(created.PublicKey.X), Y = Base64Url.Decode(created.PublicKey.Y) },
-            });
-            Assert.True(verifier.VerifyData(data, signature, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
+            }))
+            {
+                Assert.True(verifier.VerifyData(data, signature, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
+            }
+            using var reopened = store.Open();
+            // A software key is restricted to SYSTEM: a test run as an administrator (CI runners without a TPM) must not
+            // be able to open it again. The agent runs as LocalSystem, where the key is found (lab: LocalSystem runs).
+            if (created.KeyProtection == "software" && !System.Security.Principal.WindowsIdentity.GetCurrent().IsSystem)
+            {
+                Assert.Null(reopened);
+                return;
+            }
+            Assert.NotNull(reopened);
+            Assert.Equal(created.PublicKey, reopened!.PublicKey);
         }
         finally
         {

@@ -2,6 +2,9 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
+// Tests read times as the technicians do, in Oslo time, on any machine: CI runs in UTC (Overview tests failed there).
+if (process.env.VITEST) process.env.TZ = 'Europe/Oslo';
+
 // The service serves the built portal from its wwwroot (02 «Компоненты»); in development Vite proxies the API.
 export default defineConfig({
   plugins: [react()],

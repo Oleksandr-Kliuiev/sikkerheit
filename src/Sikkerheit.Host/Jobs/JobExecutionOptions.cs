@@ -11,7 +11,7 @@ public sealed class JobExecutionOptions
     {
         if (CollectionConcurrency is < 1 or > 8 || MaintenanceConcurrency is < 1 or > 8 || ExternalConcurrency is < 1 or > 4)
         {
-            throw new InvalidOperationException("Collection/maintenance concurrency must be 1–8; external concurrency must be 1–4");
+            throw new InvalidOperationException("Jobs:CollectionConcurrency and Jobs:MaintenanceConcurrency must be 1–8; Jobs:ExternalConcurrency must be 1–4");
         }
     }
 }
