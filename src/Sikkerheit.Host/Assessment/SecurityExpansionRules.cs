@@ -45,9 +45,11 @@ internal static class SecurityExpansionRules
     {
         var facts = new List<bool?>();
         foreach (var (setting, field) in new[] { ("requireTamperProtection", "tamperProtected"),
-            ("requireCloudProtection", "cloudProtection"), ("requireBlockAtFirstSeen", "blockAtFirstSeen"),
-            ("requirePuaProtection", "puaProtection") })
+            ("requireCloudProtection", "cloudProtection"), ("requireBlockAtFirstSeen", "blockAtFirstSeen") })
             if (Required(p, setting)) facts.Add(Bool(e, field));
+        // Owner decision 2026-12-01: PUA protection alone off is a warning, not critical (it blocks adware and bundled
+        // installers, not malware). Tamper, cloud, block at first sight, exclusions and ASR stay critical.
+        bool? pua = Required(p, "requirePuaProtection") ? Bool(e, "puaProtection") : true;
         // Owner decision 2026-12-01: a list Windows hides (HideExclusionsFromLocalUsers) is judged by what is visible. A hidden
         // count is not read as zero and not counted; it no longer turns the whole Defender answer into «Ukjent».
         if (Int(e, "exclusionCount") is { } count) facts.Add(count <= p.GetProperty("maxExclusions").GetInt32());
@@ -58,6 +60,9 @@ internal static class SecurityExpansionRules
             facts.Add(matches.Length != 1 || matches[0].GetProperty("action").GetString() == "unknown" ? null
                 : matches[0].GetProperty("action").GetString() == "block");
         }
+        if (facts.Contains(false)) return RuleOutcome.Fail("critical", "security.fail");
+        if (pua == false) return RuleOutcome.Fail("warning", "security.fail");
+        facts.Add(pua);
         return Outcome(facts, "critical");
     }
 

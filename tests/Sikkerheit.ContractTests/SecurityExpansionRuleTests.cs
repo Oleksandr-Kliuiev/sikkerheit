@@ -40,6 +40,19 @@ public sealed class SecurityExpansionRuleTests
         Assert.Equal("fail", Run("WIN-017", hidden.Replace("\"exclusionCount\":null", "\"exclusionCount\":99")).Result);
     }
 
+    [Fact]
+    public void Defender_with_only_pua_protection_off_is_a_warning()
+    {
+        // Owner decision 2026-12-01: PUA alone is a warning; the core protections stay critical.
+        const string evidence = """{"tamperProtected":true,"cloudProtection":true,"blockAtFirstSeen":true,"puaProtection":false,"exclusionCount":0,"asrRules":[]}""";
+        var puaOnly = Run("WIN-017", evidence);
+        Assert.Equal(("fail", "warning"), (puaOnly.Result, puaOnly.Severity));
+        var withCloud = Run("WIN-017", evidence.Replace("\"cloudProtection\":true", "\"cloudProtection\":false"));
+        Assert.Equal(("fail", "critical"), (withCloud.Result, withCloud.Severity));
+        var unknownTamper = Run("WIN-017", evidence.Replace("\"tamperProtected\":true", "\"tamperProtected\":null"));
+        Assert.Equal(("fail", "warning"), (unknownTamper.Result, unknownTamper.Severity));
+    }
+
     [Fact, Invariant("INV-216")]
     public void Laps_requires_matching_backup_destination_and_fresh_event()
     {
