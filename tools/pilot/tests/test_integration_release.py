@@ -48,10 +48,10 @@ class Gates(unittest.TestCase):
 
     def test_only_pinned_prefix_up_to_the_full_inventory(self):
         g.migrations(self.pins[:15],self.pins,prefix=True);g.migrations(self.pins,self.pins)
-        # The live test server has 25; the release applies 0026-0028 after them.
-        g.migrations(self.pins[:25],self.pins,prefix=True)
-        self.assertEqual(['0026_retire_teams_digest.sql','0027_core_policy_template.sql','0028_report_composition.sql'],[r['name'] for r in self.pins[25:]])
-        with self.assertRaises(g.GateError):g.migrations(self.pins[:25],self.pins)
+        # The live server has 28; the release applies 0029 (install invitations) after them.
+        g.migrations(self.pins[:28],self.pins,prefix=True)
+        self.assertEqual(['0029_install_invitation.sql'],[r['name'] for r in self.pins[28:]])
+        with self.assertRaises(g.GateError):g.migrations(self.pins[:28],self.pins)
         for rows in [self.pins[:12],self.pins[:14]+[{'name':'x','sha256':'0'*64}],list(reversed(self.pins))]:
             with self.assertRaises(g.GateError):g.migrations(rows,self.pins,prefix=True)
         with self.assertRaises(g.GateError):g.inventory(PINS+b' ')

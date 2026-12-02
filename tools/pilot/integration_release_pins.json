@@ -113,6 +113,10 @@
     {
       "name": "0028_report_composition.sql",
       "sha256": "2947ac3e94c34b4dd4f32dde2421b134e188bccbd0e2342007cf493456d6f1bf"
+    },
+    {
+      "name": "0029_install_invitation.sql",
+      "sha256": "8dab0ad7a3fcb5bc1a287a2590cb8d93cd65efc93281ecc8128f99d9ecb952a1"
     }
   ]
 }

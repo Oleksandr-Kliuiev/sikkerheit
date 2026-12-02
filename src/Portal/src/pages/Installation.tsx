@@ -1,0 +1,394 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { del, get, post } from '../api/client';
+import { Badge, Button, Dialog, ErrorMessage, Field, Loading, Notice } from '../components/ui';
+import { useI18n } from '../i18n/i18n';
+import { useAuth } from '../lib/auth';
+import { formatDate, formatDateTime } from '../lib/format';
+
+/** Install invitations of an Atera customer (2026-12-02); the service API is outside the generated contract. */
+export interface Invitation {
+  id: string;
+  displayName: string;
+  email: string;
+  phone: string | null;
+  state: 'sent' | 'opened' | 'downloaded' | 'help' | 'installed' | 'expired' | 'revoked';
+  linkIssuedAt: string;
+  expiresAt: string;
+  openedAt: string | null;
+  downloadedAt: string | null;
+  helpRequestedAt: string | null;
+  helpReason: 'admin_password' | 'other' | null;
+  installedAt: string | null;
+  machineName: string | null;
+  matchMethod: 'automatic' | 'manual' | null;
+}
+
+export interface Campaign {
+  key: string;
+  name: string;
+  ateraCustomerId: number;
+  ateraFolderName: string | null;
+  linkDays: number;
+  checkedAt: string | null;
+  checkError: string | null;
+  invitations: Invitation[];
+  unmatchedAgents: { ateraAgentId: number; machineName: string; registeredAt: string }[];
+}
+
+interface Overview { ateraConnected: boolean; campaigns: Campaign[] }
+interface Issued { invitation: Invitation; token: string }
+
+const tones: Record<Invitation['state'], 'neutral' | 'good' | 'warn' | 'bad' | 'info'> = {
+  sent: 'neutral', opened: 'info', downloaded: 'info', help: 'bad', installed: 'good', expired: 'warn', revoked: 'neutral',
+};
+
+/** The e-mail the technician sends from their own mailbox; always Nynorsk, the language of the employee page. */
+export function invitationMail(campaign: Campaign, invitation: Invitation, link: string): string {
+  const first = invitation.displayName.split(/\s+/)[0] || invitation.displayName;
+  const until = new Intl.DateTimeFormat('nn-NO', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(invitation.expiresAt));
+  const subject = `Installer IT-tilsynet på PC-en din – ${campaign.name}`;
+  const body = [
+    `Hei ${first},`,
+    '',
+    `${campaign.name} har avtale med Vardahei IT om IT-drift og tryggleik. For at vi skal kunne halde jobb-PC-en din oppdatert og hjelpe deg når noko går gale, treng vi eit lite program på maskina.`,
+    '',
+    'Opne denne lenkja på PC-en og følg dei tre stega på sida. Det tek nokre minutt:',
+    link,
+    '',
+    `Lenkja er personleg og gjeld til ${until}.`,
+    '',
+    'Venleg helsing',
+    'Vardahei IT',
+  ].join('\r\n');
+  return `mailto:${encodeURIComponent(invitation.email).replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+export function InstallationPage() {
+  const { t } = useI18n();
+  const overview = useQuery({ queryKey: ['installation'], queryFn: () => get<Overview>('/api/v1/installation'), refetchInterval: 30_000 });
+  const [selected, setSelected] = useState<string | null>(null);
+  const campaigns = overview.data?.campaigns ?? [];
+  const campaign = campaigns.find((c) => c.key === selected) ?? campaigns[0];
+  return (
+    <>
+      <div className="page-header">
+        <div>
+          <h1>{t('install.title')}</h1>
+          <p className="page-sub">{t('install.lead')}</p>
+        </div>
+        {campaigns.length > 1 && campaign && (
+          <Field label={t('install.customer')}>
+            {(id) => (
+              <select id={id} value={campaign.key} onChange={(event) => setSelected(event.target.value)}>
+                {campaigns.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
+              </select>
+            )}
+          </Field>
+        )}
+      </div>
+      {overview.isPending && <Loading />}
+      <ErrorMessage error={overview.error} onRetry={() => void overview.refetch()} />
+      {overview.data && !campaign && <Notice>{t('install.none')}</Notice>}
+      {overview.data && campaign && <CampaignView campaign={campaign} ateraConnected={overview.data.ateraConnected} />}
+    </>
+  );
+}
+
+function CampaignView({ campaign, ateraConnected }: { campaign: Campaign; ateraConnected: boolean }) {
+  const { t, locale } = useI18n();
+  const { canWork } = useAuth();
+  const client = useQueryClient();
+  const [issued, setIssued] = useState<Issued | null>(null);
+  const [batch, setBatch] = useState<Issued[] | null>(null);
+  const [removing, setRemoving] = useState<Invitation | null>(null);
+  const refresh = () => client.invalidateQueries({ queryKey: ['installation'] });
+  const newLink = useMutation({
+    mutationFn: (id: string) => post<Issued>(`/api/v1/installation/invitations/${id}/link`, {}),
+    onSuccess: (result) => { setIssued(result); void refresh(); },
+  });
+  const revoke = useMutation({ mutationFn: (id: string) => post<void>(`/api/v1/installation/invitations/${id}/revoke`, {}), onSuccess: () => void refresh() });
+  const remove = useMutation({ mutationFn: (id: string) => del(`/api/v1/installation/invitations/${id}`), onSuccess: () => { setRemoving(null); void refresh(); } });
+
+  const active = campaign.invitations.filter((i) => i.state !== 'revoked');
+  const installed = active.filter((i) => i.state === 'installed').length;
+  const help = campaign.invitations.filter((i) => i.state === 'help');
+  const lastEvent = (i: Invitation) =>
+    i.installedAt ? t(i.matchMethod === 'manual' ? 'install.event.installedManual' : 'install.event.installed', { at: formatDateTime(i.installedAt, locale) })
+    : i.helpRequestedAt ? t(`install.event.help.${i.helpReason ?? 'other'}`, { at: formatDateTime(i.helpRequestedAt, locale) })
+    : i.downloadedAt ? t('install.event.downloaded', { at: formatDateTime(i.downloadedAt, locale) })
+    : i.openedAt ? t('install.event.opened', { at: formatDateTime(i.openedAt, locale) })
+    : t('install.event.sent', { at: formatDateTime(i.linkIssuedAt, locale) });
+
+  return (
+    <div className="stack">
+      <section className="card install-summary" aria-label={campaign.name}>
+        <div>
+          <h2>{campaign.name}</h2>
+          <p className="muted">
+            {t('install.ateraCustomer', { id: String(campaign.ateraCustomerId) })}
+            {campaign.ateraFolderName && ` · ${t('install.ateraFolder', { folder: campaign.ateraFolderName })}`}
+          </p>
+          <p className="muted">
+            {!ateraConnected ? t('install.atera.off')
+              : campaign.checkError ? t('install.atera.error', { code: campaign.checkError })
+              : campaign.checkedAt ? t('install.atera.checked', { at: formatDateTime(campaign.checkedAt, locale) })
+              : t('install.atera.waiting')}
+          </p>
+        </div>
+        <p className="install-count"><strong>{t('install.count', { installed: String(installed), total: String(active.length) })}</strong></p>
+      </section>
+
+      {help.length > 0 && (
+        <Notice tone="warn">
+          <span><strong>{t('install.helpNotice', { count: String(help.length) })}</strong>{' '}
+          {help.map((i) => `${i.displayName} (${t(`install.reason.${i.helpReason ?? 'other'}`)})`).join(', ')}</span>
+        </Notice>
+      )}
+
+      {canWork && <AddForm campaign={campaign} onIssued={(result) => { setIssued(result); void refresh(); }} />}
+      {canWork && <PasteForm campaign={campaign} onIssued={(results) => { setBatch(results); void refresh(); }} />}
+
+      <section className="card">
+        <div className="card-header"><h2>{t('install.employees')}</h2></div>
+        {campaign.invitations.length === 0 ? <p className="muted">{t('install.empty')}</p> : (
+          <div className="table-wrap" tabIndex={0} role="region" aria-label={t('install.employees')}>
+            <table className="table install-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t('install.col.employee')}</th>
+                  <th scope="col">{t('install.col.status')}</th>
+                  <th scope="col">{t('install.col.event')}</th>
+                  <th scope="col">{t('install.col.pc')}</th>
+                  {canWork && <th scope="col"><span className="visually-hidden">{t('install.col.actions')}</span></th>}
+                </tr>
+              </thead>
+              <tbody>
+                {campaign.invitations.map((i) => (
+                  <tr key={i.id}>
+                    <th scope="row">
+                      <span className="install-name">{i.displayName}</span>
+                      <span className="muted install-mail">{i.email}</span>
+                      {i.phone && <span className="muted install-mail">{i.phone}</span>}
+                    </th>
+                    <td className="install-state"><Badge tone={tones[i.state]}>{t(`install.state.${i.state}`)}</Badge></td>
+                    <td>
+                      {lastEvent(i)}
+                      {i.state !== 'installed' && i.state !== 'revoked' && (
+                        <span className="muted install-mail">{t('install.validUntil', { date: formatDate(i.expiresAt, locale) })}</span>
+                      )}
+                    </td>
+                    <td className={i.machineName ? undefined : 'install-no-pc'}>{i.machineName ?? '—'}</td>
+                    {canWork && (
+                      <td>
+                        <div className="install-actions install-row-actions">
+                          {i.state !== 'installed' && (
+                            <Button busy={newLink.isPending && newLink.variables === i.id} onClick={() => newLink.mutate(i.id)}>{t('install.newLink')}</Button>
+                          )}
+                          {i.state !== 'installed' && i.state !== 'revoked' && (
+                            <Button busy={revoke.isPending && revoke.variables === i.id} onClick={() => revoke.mutate(i.id)}>{t('install.revoke')}</Button>
+                          )}
+                          <Button variant="danger" onClick={() => setRemoving(i)}>{t('install.delete')}</Button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <ErrorMessage error={newLink.error ?? revoke.error} />
+      </section>
+
+      {campaign.unmatchedAgents.length > 0 && <Unmatched campaign={campaign} canWork={canWork} onBound={() => void refresh()} />}
+
+      <p className="muted install-footnote">{t('install.footnote', { days: String(campaign.linkDays) })}</p>
+
+      <LinkDialog campaign={campaign} issued={issued} onClose={() => setIssued(null)} />
+      <BatchDialog campaign={campaign} issued={batch} onClose={() => setBatch(null)} />
+      <Dialog open={removing !== null} title={t('install.deleteTitle')} onClose={() => setRemoving(null)}
+        footer={<>
+          <Button onClick={() => setRemoving(null)}>{t('install.cancel')}</Button>
+          <Button variant="danger" busy={remove.isPending} onClick={() => removing && remove.mutate(removing.id)}>{t('install.delete')}</Button>
+        </>}>
+        <p>{t('install.deleteText', { name: removing?.displayName ?? '' })}</p>
+        <ErrorMessage error={remove.error} />
+      </Dialog>
+    </div>
+  );
+}
+
+function AddForm({ campaign, onIssued }: { campaign: Campaign; onIssued: (issued: Issued) => void }) {
+  const { t } = useI18n();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const create = useMutation({
+    mutationFn: () => post<Issued>(`/api/v1/installation/${campaign.key}/invitations`,
+      { displayName: name.trim(), email: email.trim(), phone: phone.trim() || null }),
+    onSuccess: (result) => { setName(''); setEmail(''); setPhone(''); onIssued(result); },
+  });
+  const submit = (event: FormEvent) => { event.preventDefault(); create.mutate(); };
+  return (
+    <form className="card" onSubmit={submit} aria-labelledby="install-add">
+      <div className="card-header"><h2 id="install-add">{t('install.add')}</h2></div>
+      <div className="form-row align-end">
+        <Field label={t('install.name')}>{(id) => <input id={id} value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} autoComplete="off" />}</Field>
+        <Field label={t('install.email')}>{(id) => <input id={id} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={320} autoComplete="off" />}</Field>
+        <Field label={t('install.phone')}>{(id) => <input id={id} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} autoComplete="off" />}</Field>
+        <Button type="submit" variant="primary" busy={create.isPending}>{t('install.addButton')}</Button>
+      </div>
+      <ErrorMessage error={create.error} />
+    </form>
+  );
+}
+
+/** One employee per line: name; e-mail; mobile (a tab works too, so columns can be pasted straight from Excel). */
+export function parseEmployees(text: string): { rows: { displayName: string; email: string; phone: string | null }[]; bad: number[] } {
+  const rows: { displayName: string; email: string; phone: string | null }[] = [];
+  const bad: number[] = [];
+  text.split(/\r?\n/).forEach((line, index) => {
+    if (!line.trim()) return;
+    const [name = '', email = '', phone = ''] = line.split(/\t|;/).map((part) => part.trim());
+    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) bad.push(index + 1);
+    else rows.push({ displayName: name, email, phone: phone || null });
+  });
+  return { rows, bad };
+}
+
+function PasteForm({ campaign, onIssued }: { campaign: Campaign; onIssued: (issued: Issued[]) => void }) {
+  const { t } = useI18n();
+  const [text, setText] = useState('');
+  const [bad, setBad] = useState<number[]>([]);
+  const create = useMutation({
+    mutationFn: async (rows: { displayName: string; email: string; phone: string | null }[]) => {
+      const done: Issued[] = [];
+      for (const row of rows) {
+        try {
+          done.push(await post<Issued>(`/api/v1/installation/${campaign.key}/invitations`, row));
+        } catch (error) {
+          // The links made so far are shown even when a later line fails: each token is shown only once.
+          if (done.length > 0) onIssued(done);
+          throw error;
+        }
+      }
+      return done;
+    },
+    onSuccess: (done) => { setText(''); onIssued(done); },
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const parsed = parseEmployees(text);
+    setBad(parsed.bad);
+    if (parsed.bad.length === 0 && parsed.rows.length > 0) create.mutate(parsed.rows);
+  };
+  return (
+    <form className="card" onSubmit={submit} aria-labelledby="install-paste">
+      <details className="install-paste">
+        <summary><h2 id="install-paste">{t('install.bulk.toggle')}</h2></summary>
+        <div className="stack">
+          <Field label={t('install.bulk.label')} help={t('install.bulk.help')}>
+            {(id) => <textarea id={id} rows={8} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} />}
+          </Field>
+          {bad.length > 0 && <Notice tone="bad">{t('install.bulk.invalid', { lines: bad.join(', ') })}</Notice>}
+          <div><Button type="submit" variant="primary" busy={create.isPending}>{t('install.bulk.button')}</Button></div>
+          <ErrorMessage error={create.error} />
+        </div>
+      </details>
+    </form>
+  );
+}
+
+function BatchDialog({ campaign, issued, onClose }: { campaign: Campaign; issued: Issued[] | null; onClose: () => void }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState<string | null>(null);
+  const link = (item: Issued) => `${window.location.origin}/i/${item.token}`;
+  return (
+    <Dialog open={issued !== null} wide title={t('install.bulk.title', { count: String(issued?.length ?? 0) })} onClose={() => { setCopied(null); onClose(); }}
+      footer={<Button onClick={() => { setCopied(null); onClose(); }}>{t('install.done')}</Button>}>
+      <p>{t('install.bulk.text')}</p>
+      <ul className="install-agents">
+        {(issued ?? []).map((item) => (
+          <li key={item.invitation.id}>
+            <div>
+              <strong>{item.invitation.displayName}</strong>
+              <span className="muted install-mail">{item.invitation.email}</span>
+            </div>
+            <div className="install-actions">
+              <a className="button button-primary" href={invitationMail(campaign, item.invitation, link(item))}>{t('install.openMail')}</a>
+              <Button onClick={() => void navigator.clipboard.writeText(link(item)).then(() => setCopied(item.invitation.id))}>
+                {t(copied === item.invitation.id ? 'install.copied' : 'install.copy')}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Dialog>
+  );
+}
+
+function LinkDialog({ campaign, issued, onClose }: { campaign: Campaign; issued: Issued | null; onClose: () => void }) {
+  const { t, locale } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const link = issued ? `${window.location.origin}/i/${issued.token}` : '';
+  const close = () => { setCopied(false); onClose(); };
+  return (
+    <Dialog open={issued !== null} title={t('install.linkTitle', { name: issued?.invitation.displayName ?? '' })} onClose={close}
+      footer={<Button onClick={close}>{t('install.done')}</Button>}>
+      {issued && (
+        <div className="stack">
+          <p>{t('install.linkText', { email: issued.invitation.email, date: formatDate(issued.invitation.expiresAt, locale) })}</p>
+          <Field label={t('install.link')}>{(id) => <input id={id} className="install-link" readOnly value={link} onFocus={(e) => e.target.select()} />}</Field>
+          <div className="install-actions">
+            <a className="button button-primary" href={invitationMail(campaign, issued.invitation, link)}>{t('install.openMail')}</a>
+            <Button onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(true))}>{t(copied ? 'install.copied' : 'install.copy')}</Button>
+          </div>
+          <p className="muted">{t('install.linkOnce')}</p>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+function Unmatched({ campaign, canWork, onBound }: { campaign: Campaign; canWork: boolean; onBound: () => void }) {
+  const { t, locale } = useI18n();
+  const open = campaign.invitations.filter((i) => i.state !== 'installed');
+  const [choice, setChoice] = useState<Record<number, string>>({});
+  const bind = useMutation({
+    mutationFn: ({ agent, invitation }: { agent: number; invitation: string }) =>
+      post<void>(`/api/v1/installation/invitations/${invitation}/bind`, { ateraAgentId: agent }),
+    onSuccess: onBound,
+  });
+  return (
+    <section className="card">
+      <div className="card-header"><h2>{t('install.unmatched', { count: String(campaign.unmatchedAgents.length) })}</h2></div>
+      <p className="muted">{t('install.unmatchedLead')}</p>
+      <ul className="install-agents">
+        {campaign.unmatchedAgents.map((agent) => (
+          <li key={agent.ateraAgentId}>
+            <div>
+              <strong>{agent.machineName}</strong>
+              <span className="muted install-mail">{t('install.registered', { at: formatDateTime(agent.registeredAt, locale) })}</span>
+            </div>
+            {canWork && open.length > 0 && (
+              <div className="install-actions">
+                <Field label={t('install.bindTo')}>
+                  {(id) => (
+                    <select id={id} value={choice[agent.ateraAgentId] ?? ''} onChange={(e) => setChoice({ ...choice, [agent.ateraAgentId]: e.target.value })}>
+                      <option value="">{t('install.choose')}</option>
+                      {open.map((i) => <option key={i.id} value={i.id}>{i.displayName}</option>)}
+                    </select>
+                  )}
+                </Field>
+                <Button disabled={!choice[agent.ateraAgentId]} busy={bind.isPending && bind.variables?.agent === agent.ateraAgentId}
+                  onClick={() => bind.mutate({ agent: agent.ateraAgentId, invitation: choice[agent.ateraAgentId] ?? '' })}>{t('install.bind')}</Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <ErrorMessage error={bind.error} />
+    </section>
+  );
+}

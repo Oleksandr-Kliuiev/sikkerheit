@@ -28,7 +28,7 @@ export interface ApiResult<T> {
 }
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'PUT';
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
   /** Already encoded JSON, e.g. an exact operator report whose bytes and duplicate keys the server must inspect. */
   rawJson?: string;
@@ -87,6 +87,10 @@ export async function post<T>(path: string, body: unknown, ifMatch?: string | nu
 
 export async function patch<T>(path: string, body: unknown, ifMatch?: string | null): Promise<T> {
   return (await request<T>(path, { method: 'PATCH', body, ifMatch })).data;
+}
+
+export async function del(path: string): Promise<void> {
+  await request<void>(path, { method: 'DELETE' });
 }
 
 export async function put<T>(path: string, body: unknown, ifMatch?: string | null): Promise<ApiResult<T>> {

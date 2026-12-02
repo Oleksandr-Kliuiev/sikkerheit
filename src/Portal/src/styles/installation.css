@@ -1,0 +1,157 @@
+/* Install invitations (2026-12-02): summary, employee rows, link dialog and computers without an employee. */
+.install-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+
+.install-summary h2 {
+  margin: 0 0 4px;
+}
+
+.install-summary p {
+  margin: 0;
+}
+
+.install-count {
+  margin: 0;
+  font-size: 18px;
+  line-height: 26px;
+  font-variant-numeric: tabular-nums;
+}
+
+.install-name {
+  display: block;
+}
+
+.install-mail {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+}
+
+.install-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.install-actions > .field {
+  margin: 0;
+}
+
+.install-link {
+  width: 100%;
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 13px;
+}
+
+.install-agents {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.install-agents > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.install-footnote {
+  margin: 0;
+  font-size: 13px;
+}
+
+.install-row-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+.install-row-actions .button {
+  white-space: nowrap;
+}
+
+/* On narrow screens every employee is a card: the actions stay in view instead of past a sideways scroll. */
+@media (max-width: 1180px) {
+  .install-table {
+    min-width: 0;
+  }
+
+  .install-table thead {
+    display: none;
+  }
+
+  .install-table,
+  .install-table tbody,
+  .install-table tr,
+  .install-table th,
+  .install-table td {
+    display: block;
+    width: auto;
+  }
+
+  .install-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .install-table th,
+  .install-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .install-table tr > * {
+    flex: 1 1 100%;
+  }
+
+  .install-table tr > .install-state {
+    flex: 0 0 auto;
+  }
+
+  .install-table .install-no-pc {
+    display: none;
+  }
+
+  .install-row-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding-top: 4px;
+  }
+}
+
+.install-paste > summary {
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.install-paste > summary h2 {
+  display: inline;
+  margin: 0;
+}
+
+.install-paste[open] > summary {
+  margin-bottom: 12px;
+}
+
+.install-paste textarea {
+  width: 100%;
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 13px;
+}

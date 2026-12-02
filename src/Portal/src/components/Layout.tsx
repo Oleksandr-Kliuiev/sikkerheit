@@ -55,7 +55,7 @@ export function Layout() {
       ? `${customer ?? t('nav.organizations')} — ${t(tab) === tab ? t('nav.organizations') : t(tab)}`
       : t(parts[0] === 'findings' ? 'nav.findings' : parts[0] === 'staff' ? 'nav.staff' : parts[0] === 'overview' ? 'nav.overview'
         : parts[0] === 'reports' ? 'nav.reports' : parts[0] === 'help' ? 'how.title'
-        : parts[0] === 'windows-releases' ? 'nav.releases' : 'nav.organizations');
+        : parts[0] === 'windows-releases' ? 'nav.releases' : parts[0] === 'installation' ? 'nav.installation' : 'nav.organizations');
     document.title = `${title} — ${t('app.name')}`;
   }, [pathname, t, organizations.data]);
   // ⌘K / Ctrl+K opens «Søk eller gå til» anywhere in the portal; the same keys close it again.
@@ -80,6 +80,7 @@ export function Layout() {
     { to: '/reports', label: t('nav.reports'), icon: 'report' },
   ];
   const admin: Item[] = [
+    { to: '/installation', label: t('nav.installation'), icon: 'download' },
     { to: '/windows-releases', label: t('nav.releases'), icon: 'releases' },
     { to: '/staff', label: t('nav.staff'), icon: 'staff' },
   ];
