@@ -346,7 +346,32 @@
   }
 }
 
-/* «Kontrollene»: the 18 controls by area. A card says what and why; its answers open on demand. */
+/* «Hva vi sjekker» on «Slik fungerer det»: the 18 controls by area. A card says what and why; its answers open on demand. */
+.how-area {
+  display: grid;
+  gap: 6px;
+  margin-top: 24px;
+  scroll-margin: 96px;
+}
+
+/* A group label under the section's 16 px heading and above the cards' 15.5 px titles. */
+.how-area h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.how-area > p {
+  margin: 0;
+}
+
+.how-area > .how-note {
+  justify-self: start;
+}
+
 .control-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
@@ -366,7 +391,7 @@
   overflow-wrap: anywhere;
 }
 
-.control-card h3 {
+.control-card h4 {
   margin: 0;
   color: var(--ink);
   font-size: 15.5px;
@@ -452,13 +477,6 @@
   margin: 0;
   font-size: 14px;
   line-height: 1.5;
-}
-
-.how-card ul {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 14px;
-  line-height: 1.6;
 }
 
 .how-note {

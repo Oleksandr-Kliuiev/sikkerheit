@@ -55,7 +55,6 @@ export function Layout() {
       ? `${customer ?? t('nav.organizations')} — ${t(tab) === tab ? t('nav.organizations') : t(tab)}`
       : t(parts[0] === 'findings' ? 'nav.findings' : parts[0] === 'staff' ? 'nav.staff' : parts[0] === 'overview' ? 'nav.overview'
         : parts[0] === 'reports' ? 'nav.reports' : parts[0] === 'help' ? 'how.title'
-        : parts[0] === 'controls' ? 'controls.title'
         : parts[0] === 'windows-releases' ? 'nav.releases' : 'nav.organizations');
     document.title = `${title} — ${t('app.name')}`;
   }, [pathname, t, organizations.data]);
@@ -86,9 +85,7 @@ export function Layout() {
   ];
   // The rail lists help with the daily pages; on phones the four tabs stay, and help is in the menu.
   const help: Item = { to: '/help', label: t('nav.help'), icon: 'help' };
-  // The 18 controls explained; in the rail after the customers, on phones in the menu.
-  const controls: Item = { to: '/controls', label: t('nav.controls'), icon: 'shield' };
-  const railPages = [main[0]!, main[1]!, main[2]!, controls, main[3]!, help];
+  const railPages = [...main, help];
 
   return (
     <div className="shell">
@@ -142,7 +139,7 @@ export function Layout() {
           <span>{t('nav.menu')}</span>
         </button>
       </nav>
-      <AccountMenu admin={admin} help={help} controls={controls} />
+      <AccountMenu admin={admin} help={help} />
       <CommandPalette open={palette} pages={[...railPages, ...admin]} onClose={() => setPalette(false)} />
     </div>
   );
@@ -179,7 +176,7 @@ function AccountButton({ className, compact = false }: { className: string; comp
   );
 }
 
-function AccountMenu({ admin, help, controls }: { admin: Item[]; help: Item; controls: Item }) {
+function AccountMenu({ admin, help }: { admin: Item[]; help: Item }) {
   const { t } = useI18n();
   const { staff } = useAuth();
   const { theme, motion, setTheme, setMotion } = usePreferences();
@@ -206,7 +203,7 @@ function AccountMenu({ admin, help, controls }: { admin: Item[]; help: Item; con
         </span>
       </div>
       <div className="menu-section">
-        {[controls, help].map((item) => (
+        {[help].map((item) => (
           <NavLink key={item.to} to={item.to} viewTransition className="menu-item" onClick={closeMenu}>
             <Icon name={item.icon} />{item.label}
           </NavLink>

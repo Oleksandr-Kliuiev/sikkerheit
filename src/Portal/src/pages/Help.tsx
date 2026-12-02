@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
+import { CoreControls, ExtraChecks } from '../components/ControlCatalog';
 import { glossaryWords } from '../components/Hint';
 import { Section } from '../components/ui';
 import { useI18n } from '../i18n/i18n';
 import { STANDARD_M365_HOUR, STANDARD_SCAN_HOURS } from '../lib/check-sources';
-import { coreAreas, coreControls } from '../lib/core-policy';
 
-const questions = [1, 2, 3, 4, 5, 6, 7, 8];
+// «Hva betyr Ukjent?» was the second question; «Hva svarene betyr» and the glossary answer it now.
+const questions = [1, 3, 4, 5, 6, 7, 8];
 const sources = ['agent', 'm365', 'atera', 'open'] as const;
 const answers = [
   { key: 'ok', tone: 'good', mark: '✓' }, { key: 'warning', tone: 'warn', mark: '▲' }, { key: 'critical', tone: 'bad', mark: '■' },
@@ -16,17 +17,18 @@ const answers = [
 /**
  * «Slik fungerer Sikkerheit» (owner request 2026-12-01: a person who opens the portal for the first time understands what is
  * checked, how, how often and what the answers mean), then the common questions and the glossary every dotted word opens.
+ * The 18 controls and the additional checks are explained here only (owner 2026-12-02: one page, «Kontrollene» merged in).
  */
 export function HelpPage() {
   const { t, locale } = useI18n();
   const { hash } = useLocation();
-  // «Se i ordlisten» from a dotted word lands on that word.
+  // «Se i ordlisten» from a dotted word lands on that word; the old «Kontrollene» address lands on «Hva vi sjekker».
   useEffect(() => {
-    if (!hash.startsWith('#ord-')) return;
+    if (!hash) return;
     const entry = document.getElementById(decodeURIComponent(hash.slice(1)));
     if (!entry) return;
-    entry.scrollIntoView?.({ block: 'center' });
-    entry.focus({ preventScroll: true });
+    entry.scrollIntoView?.({ block: hash.startsWith('#ord-') ? 'center' : 'start' });
+    if (hash.startsWith('#ord-')) entry.focus({ preventScroll: true });
   }, [hash]);
   const words = [...glossaryWords].sort((a, b) => t(`glossary.${a}.title`).localeCompare(t(`glossary.${b}.title`), locale));
   const often: [string, string][] = [
@@ -55,19 +57,8 @@ export function HelpPage() {
       <div className="stack">
         <Section title={t('how.what.title')} id="how-what">
           <p className="help">{t('how.what.lead')}</p>
-          <div className="how-grid">
-            {coreAreas.map((area) => (
-              <article key={area} className="how-card">
-                <h3>{t(`controls.area.${area}.name`)}</h3>
-                <p className="muted">{t(`how.area.${area}`)}</p>
-                <ul>
-                  {coreControls.filter((control) => control.area === area).map((control) => <li key={control.slug}>{t(`controls.${control.slug}.name`)}</li>)}
-                </ul>
-                {area === 'data' && <p className="how-note">{t('how.area.dataNote')}</p>}
-              </article>
-            ))}
-          </div>
-          <p>{t('how.what.more')} <Link className="inline-link" to="/controls">{t('how.what.all')}</Link></p>
+          <CoreControls />
+          <ExtraChecks />
         </Section>
         <Section title={t('how.sources.title')} id="how-sources">
           <p className="help">{t('how.sources.lead')}</p>
@@ -101,7 +92,7 @@ export function HelpPage() {
             {questions.map((n) => (
               <details key={n}>
                 <summary>{t(`help.faq${n}.q`)}</summary>
-                <p>{t(`help.faq${n}.a`)}</p>
+                <p>{t(`help.faq${n}.a`, { hours: STANDARD_SCAN_HOURS })}</p>
               </details>
             ))}
           </div>

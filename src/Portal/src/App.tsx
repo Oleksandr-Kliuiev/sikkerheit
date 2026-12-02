@@ -32,7 +32,6 @@ const WindowsReleasesPage = lazy(() => import('./pages/WindowsReleases').then((m
 const WeeklyReportsPage = lazy(() => import('./pages/WeeklyReports').then((module) => ({ default: module.WeeklyReportsPage })));
 const ExternalChecksTab = lazy(() => import('./pages/organization/ExternalChecksTab').then((module) => ({ default: module.ExternalChecksTab })));
 const HelpPage = lazy(() => import('./pages/Help').then((module) => ({ default: module.HelpPage })));
-const ControlsPage = lazy(() => import('./pages/Controls').then((module) => ({ default: module.ControlsPage })));
 
 /** The consent return page is public; everything else needs a staff session. */
 export function Root() {
@@ -87,7 +86,8 @@ export function App() {
           <Route path="windows-releases" element={<WindowsReleasesPage />} />
           <Route path="staff" element={<StaffPage />} />
           <Route path="help" element={<HelpPage />} />
-          <Route path="controls" element={<ControlsPage />} />
+          {/* «Kontrollene» is part of «Slik fungerer det» since 2026-12-02; old links and bookmarks land there. */}
+          <Route path="controls" element={<Navigate to="/help#how-what" replace />} />
           {/* «Siden sist» is part of the overview (owner decision 2026-12-01). */}
           <Route path="since" element={<Navigate to="/overview" replace />} />
           <Route path="*" element={<NotFoundPage />} />
