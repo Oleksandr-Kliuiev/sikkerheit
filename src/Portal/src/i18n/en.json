@@ -1587,7 +1587,7 @@
   "audit.action.policy.revision_create": "New policy version saved",
   "audit.action.policy.template_apply": "Policy template applied",
   "audit.action.report.create": "Report made",
-  "audit.action.report.download": "Report downloaded",
+  "audit.action.report.download": "Report opened or downloaded",
   "audit.action.report.failed": "The report could not be made",
   "audit.action.report.preview": "Report draft opened",
   "audit.action.restore.deletion_postponed": "Deletion postponed after a data restore",
@@ -2084,5 +2084,18 @@
   "sources.badge.ok": "OK",
   "sources.badge.fix": "Should be fixed",
   "finding.howKnown": "How we know",
-  "finding.howOften": "How often"
+  "finding.howOften": "How often",
+  "view.open": "View",
+  "view.openLabel": "View {report}, {customer}",
+  "view.created": "created {at}",
+  "view.loading": "Loading the report …",
+  "view.frameTitle": "{report} for {customer}, {period}",
+  "view.frameFailed": "The report could not be shown here. Download it instead.",
+  "view.missingTitle": "Report not found",
+  "view.missing": "This customer has no such report.",
+  "view.notReady": "The report is not ready yet.",
+  "view.failedReport": "The report was not created.",
+  "view.toReports": "To the reports",
+  "view.replaced": "This is an older version. Version {version} replaces it.",
+  "view.openNewer": "View version {version}"
 }

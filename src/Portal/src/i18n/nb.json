@@ -1587,7 +1587,7 @@
   "audit.action.policy.revision_create": "Ny versjon av policyen lagret",
   "audit.action.policy.template_apply": "Policymal brukt",
   "audit.action.report.create": "Rapport laget",
-  "audit.action.report.download": "Rapport lastet ned",
+  "audit.action.report.download": "Rapport åpnet eller lastet ned",
   "audit.action.report.failed": "Rapporten kunne ikke lages",
   "audit.action.report.preview": "Utkast til rapport åpnet",
   "audit.action.restore.deletion_postponed": "Sletting utsatt etter gjenoppretting av data",
@@ -2084,5 +2084,18 @@
   "sources.badge.ok": "I orden",
   "sources.badge.fix": "Bør rettes",
   "finding.howKnown": "Hvordan vi vet det",
-  "finding.howOften": "Hvor ofte"
+  "finding.howOften": "Hvor ofte",
+  "view.open": "Vis",
+  "view.openLabel": "Vis {report}, {customer}",
+  "view.created": "laget {at}",
+  "view.loading": "Henter rapporten …",
+  "view.frameTitle": "{report} for {customer}, {period}",
+  "view.frameFailed": "Rapporten kunne ikke vises her. Last den ned i stedet.",
+  "view.missingTitle": "Fant ikke rapporten",
+  "view.missing": "Rapporten finnes ikke hos denne kunden.",
+  "view.notReady": "Rapporten er ikke ferdig ennå.",
+  "view.failedReport": "Rapporten ble ikke laget.",
+  "view.toReports": "Til rapportene",
+  "view.replaced": "Dette er en eldre versjon. Versjon {version} erstatter den.",
+  "view.openNewer": "Vis versjon {version}"
 }

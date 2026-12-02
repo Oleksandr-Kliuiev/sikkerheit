@@ -52,7 +52,7 @@ it('writes the activity log in words: who, what, on what and how it went', async
   expect(rows[0]).toContain('Policyversjon fornyet etter gjenoppretting');
   expect(rows[0]).toContain('Kunden');
   expect(rows[1]).toContain('Kari Nordmann');
-  expect(rows[1]).toContain('Rapport lastet ned');
+  expect(rows[1]).toContain('Rapport åpnet eller lastet ned');
   expect(rows[1]).toContain('Rapport 77777777');
   expect(rows[2]).toContain('Agent på PC');
   expect(rows[3]).toContain('Ansatt 66666666');

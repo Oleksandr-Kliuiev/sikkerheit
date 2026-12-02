@@ -144,6 +144,12 @@ export function ReportsTab() {
                     </td>
                     <td className="actions report-actions">
                       <div className="report-action-row">
+                        {report.state === 'ready' && (
+                          <Link className="button button-secondary" to={`/organizations/${encodeURIComponent(id)}/reports/${encodeURIComponent(report.id)}`}
+                            aria-label={t('view.openLabel', { report: kindName, customer: `${period}, ${t('reports.versionValue', { version: report.version })}` })}>
+                            {t('view.open')}
+                          </Link>
+                        )}
                         {report.state === 'ready' && <ReportDownload variant="secondary" href={`${org(id)}/reports/${report.id}/download`} />}
                         {canRebuild && (
                           <BuilderLink to={newVersion(report)} open={processing} label={t('reports.newVersionLabel', { kind: kindName, period })}>

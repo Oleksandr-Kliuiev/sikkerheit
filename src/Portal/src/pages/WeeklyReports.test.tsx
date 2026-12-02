@@ -141,3 +141,11 @@ it('gives readers no way into the builder', async () => {
   const ready = await screen.findByRole('region', { name: 'Fjord Regnskap AS' });
   expect(within(ready).queryByRole('link', { name: 'Create new version' })).toBeNull();
 });
+
+it('opens a ready report in the portal first; download stays beside it', async () => {
+  view();
+  const open = await screen.findByRole('link', { name: 'View Weekly report, Fjord Regnskap AS' });
+  expect(open.getAttribute('href')).toBe('/organizations/org-f/reports/r-f');
+  expect(open.className).toContain('button-primary');
+  expect(screen.getByRole('button', { name: /Download/ }).className).toContain('button-secondary');
+});
