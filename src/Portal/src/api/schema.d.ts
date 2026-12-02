@@ -332,8 +332,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Отчёты недели всех клиентов
-         * @description Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»): активные клиенты по имени, у каждого — границы недели в его timezone и её отчёты (05, «Отчёт и покрытие»).
+         * Отчёты недели или месяца всех клиентов
+         * @description Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»): активные клиенты по имени, у каждого — границы недели или месяца в его timezone и недельные или месячные отчёты этого периода (05, «Отчёт и покрытие»).
          */
         get: operations["listReportsAcrossOrganizations"];
         put?: never;
@@ -12513,12 +12513,14 @@ export interface operations {
     };
     listReportsAcrossOrganizations: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Непрозрачный cursor, связанный с запросом и фильтром; иначе 400 invalid_cursor. */
                 cursor?: string;
                 limit?: number;
-                /** @description ISO-неделя YYYY-Www не позже текущей; иначе 422 validation_failed. */
-                week: string;
+                /** @description ISO-неделя YYYY-Www не позже текущей; ровно один из week и month, иначе 422 validation_failed. */
+                week?: string;
+                /** @description Месяц YYYY-MM не позже текущего; ровно один из week и month, иначе 422 validation_failed. */
+                month?: string;
             };
             header?: never;
             path?: never;

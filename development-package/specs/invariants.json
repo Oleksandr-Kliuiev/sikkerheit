@@ -5627,6 +5627,22 @@
         "effect": "none"
       },
       "acceptance": "AT-06"
+    },
+    {
+      "id": "INV-354",
+      "rule": "listReportsAcrossOrganizations принимает ровно один из week и month; month — существующий месяц YYYY-MM не позже самого позднего текущего месяца клиентов, ответ месяца содержит только месячные отчёты с границами месяца в timezone клиента.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Сводка недель по всем клиентам"
+      },
+      "phase": "P1",
+      "enforcement": "portal_api",
+      "negativeExample": "month=2026-13, месяц после текущего, week вместе с month или ни одного из них.",
+      "expectedError": {
+        "http": 422,
+        "code": "validation_failed"
+      },
+      "acceptance": "AT-07"
     }
   ]
 }

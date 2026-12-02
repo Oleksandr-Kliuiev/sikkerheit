@@ -3299,7 +3299,7 @@
     "/api/v1/reports": {
       "get": {
         "operationId": "listReportsAcrossOrganizations",
-        "summary": "Отчёты недели всех клиентов",
+        "summary": "Отчёты недели или месяца всех клиентов",
         "x-phase": "P1",
         "security": [
           {
@@ -3406,7 +3406,7 @@
             }
           }
         },
-        "description": "Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»): активные клиенты по имени, у каждого — границы недели в его timezone и её отчёты (05, «Отчёт и покрытие»).",
+        "description": "Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»): активные клиенты по имени, у каждого — границы недели или месяца в его timezone и недельные или месячные отчёты этого периода (05, «Отчёт и покрытие»).",
         "x-allowed-roles": [
           "Admin",
           "Technician",
@@ -3436,14 +3436,24 @@
           {
             "name": "week",
             "in": "query",
-            "required": true,
             "schema": {
               "type": "string",
               "minLength": 8,
               "maxLength": 8,
               "pattern": "^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$"
             },
-            "description": "ISO-неделя YYYY-Www не позже текущей; иначе 422 validation_failed."
+            "description": "ISO-неделя YYYY-Www не позже текущей; ровно один из week и month, иначе 422 validation_failed."
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 7,
+              "maxLength": 7,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+            },
+            "description": "Месяц YYYY-MM не позже текущего; ровно один из week и month, иначе 422 validation_failed."
           }
         ]
       }

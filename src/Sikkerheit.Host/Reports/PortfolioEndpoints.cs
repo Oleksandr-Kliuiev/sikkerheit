@@ -17,8 +17,8 @@ public sealed record OrganizationWeekReportsDto(OrganizationDto Organization, Da
     IReadOnlyList<ReportDto> Reports);
 
 /// <summary>
-/// getFindingWeeklySummary and listReportsAcrossOrganizations (05 «Сводка недель по всем клиентам»): the weeks of active
-/// customers, each in its own time zone with the boundaries of its weekly report. Both read in the read-all scope of the
+/// getFindingWeeklySummary and listReportsAcrossOrganizations (05 «Сводка недель по всем клиентам»): the weeks or months of
+/// active customers, each in its own time zone with the boundaries of its weekly or monthly report. Both read in the read-all scope of the
 /// closed list (02 «Разделение клиентов»).
 /// </summary>
 public static class PortfolioEndpoints
@@ -65,20 +65,29 @@ public static class PortfolioEndpoints
     }
 
     private static async Task<IResult> WeekReports(DbScopes scopes, Cursors cursors, TimeProvider clock, string? week,
-        string? cursor, string? limit, CancellationToken ct)
+        string? month, string? cursor, string? limit, CancellationToken ct)
     {
         var size = OrganizationEndpoints.Limit(limit);
-        if (!ReportPeriod.TryParseKey(week, out var year, out var number))
+        // Exactly one period (05 «Сводка недель по всем клиентам», INV-252, INV-354): an ISO week or a calendar month.
+        var monthly = month is not null;
+        if (monthly == (week is not null))
         {
-            throw new ApiProblemException(ProblemCodes.ValidationFailed, "week must be an existing ISO week YYYY-Www");
+            throw new ApiProblemException(ProblemCodes.ValidationFailed, "give exactly one of week and month");
         }
-        var key = ReportPeriod.Key(year, number);
+        int year, number;
+        if (monthly ? !ReportPeriod.TryParseMonthKey(month, out year, out number) : !ReportPeriod.TryParseKey(week, out year, out number))
+        {
+            throw new ApiProblemException(ProblemCodes.ValidationFailed,
+                monthly ? "month must be a month YYYY-MM" : "week must be an existing ISO week YYYY-Www");
+        }
+        var key = monthly ? ReportPeriod.MonthKey(year, number) : ReportPeriod.Key(year, number);
         var position = cursors.Read(cursor, "listReportsAcrossOrganizations", null, key);
         var now = clock.GetUtcNow();
         await using var all = await scopes.ReadAllAsync(ct);
-        if ((year, number).CompareTo(Latest((await ActiveZonesAsync(all, ct)).Values, now)) > 0)
+        var zones = (await ActiveZonesAsync(all, ct)).Values;
+        if ((year, number).CompareTo(monthly ? LatestMonth(zones, now) : Latest(zones, now)) > 0)
         {
-            throw new ApiProblemException(ProblemCodes.ValidationFailed, "week is after the current week");
+            throw new ApiProblemException(ProblemCodes.ValidationFailed, monthly ? "month is after the current month" : "week is after the current week");
         }
         var page = (await OrganizationDirectory.ActivePageAsync(all, position?[0],
             position is null ? null : Guid.Parse(position[1]), size + 1, ct)).ToList();
@@ -88,31 +97,34 @@ public static class PortfolioEndpoints
             page.RemoveAt(size);
             next = cursors.Create("listReportsAcrossOrganizations", null, key, [page[^1].Name, page[^1].Id.ToString()]);
         }
-        var bounds = page.ToDictionary(o => o.Id,
-            o => ReportPeriod.Week(TimeZoneInfo.FindSystemTimeZoneById(o.Timezone), year, number));
-        var reports = await WeekReportsAsync(all, bounds, key, ct);
+        var bounds = page.ToDictionary(o => o.Id, o =>
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(o.Timezone);
+            return monthly ? ReportPeriod.Month(zone, year, number) : ReportPeriod.Week(zone, year, number);
+        });
+        var reports = await PeriodReportsAsync(all, bounds, monthly ? "monthly" : "weekly", key, ct);
         var items = page.Select(o => new OrganizationWeekReportsDto(o, bounds[o.Id].Start, bounds[o.Id].End,
             reports.Where(r => r.OrganizationId == o.Id).Select(r => ReportDto.From(r)).ToList())).ToList();
         return Results.Json(new Page<OrganizationWeekReportsDto>(items, next), ApiJson.Options);
     }
 
     /// <summary>
-    /// The reports of the week of the given organizations, newest first, one per language. A report belongs to the week by
-    /// its own time zone, so a customer that changed its time zone keeps its reports. The snapshot is not read.
+    /// The reports of one period and kind of the given organizations, newest first, one per language. A report belongs to the
+    /// period by its own time zone, so a customer that changed its time zone keeps its reports. The snapshot is not read.
     /// </summary>
-    private static async Task<IReadOnlyList<Report>> WeekReportsAsync(DbScope all,
-        IReadOnlyDictionary<Guid, (DateTimeOffset Start, DateTimeOffset End)> bounds, string key, CancellationToken ct)
+    private static async Task<IReadOnlyList<Report>> PeriodReportsAsync(DbScope all,
+        IReadOnlyDictionary<Guid, (DateTimeOffset Start, DateTimeOffset End)> bounds, string kind, string key, CancellationToken ct)
     {
         if (bounds.Count == 0)
         {
             return [];
         }
         var ids = bounds.Keys.ToArray();
-        // Monday 00:00 of one week lies within 26 hours in any two time zones.
+        // The start of one week or month lies within 26 hours in any two time zones.
         var from = bounds.Values.Min(b => b.Start) - TimeSpan.FromDays(2);
         var to = bounds.Values.Max(b => b.Start) + TimeSpan.FromDays(2);
         var rows = await all.Db.Reports.AsNoTracking()
-            .Where(r => r.Kind == "weekly" && ids.Contains(r.OrganizationId) && r.PeriodStart >= from && r.PeriodStart <= to)
+            .Where(r => r.Kind == kind && ids.Contains(r.OrganizationId) && r.PeriodStart >= from && r.PeriodStart <= to)
             .Select(r => new Report
             {
                 OrganizationId = r.OrganizationId, Id = r.Id, PeriodStart = r.PeriodStart, PeriodEnd = r.PeriodEnd,
@@ -137,6 +149,10 @@ public static class PortfolioEndpoints
     /// <summary>The latest current ISO week among the time zones; UTC without any.</summary>
     private static (int Year, int Week) Latest(IEnumerable<TimeZoneInfo> zones, DateTimeOffset now) =>
         zones.Select(zone => ReportPeriod.WeekOf(zone, now)).DefaultIfEmpty(ReportPeriod.WeekOf(TimeZoneInfo.Utc, now)).Max();
+
+    /// <summary>The latest current month among the time zones; UTC without any.</summary>
+    private static (int Year, int Month) LatestMonth(IEnumerable<TimeZoneInfo> zones, DateTimeOffset now) =>
+        zones.Select(zone => ReportPeriod.MonthOf(zone, now)).DefaultIfEmpty(ReportPeriod.MonthOf(TimeZoneInfo.Utc, now)).Max();
 
     private static int WeekCount(string? value)
     {

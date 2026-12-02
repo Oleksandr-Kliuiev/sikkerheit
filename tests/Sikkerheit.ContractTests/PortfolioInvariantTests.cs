@@ -207,4 +207,43 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
             .GetProperty("organization").GetProperty("name").GetString());
         Assert.Equal(JsonValueKind.Null, next.Body.GetProperty("nextCursor").ValueKind);
     }
+
+    [Fact]
+    [Invariant("INV-354")]
+    public async Task Inv354_reports_of_a_month_take_exactly_one_period_and_hold_only_monthly_reports()
+    {
+        var org = await _host.OrganizationAsync("Fjord Regnskap AS");
+        // Today is 21 October 2026: November is after the current month; one of week and month, never both or none.
+        foreach (var query in new[] { "month=2026-13", "month=2026-00", "month=2026-1", "month=2026-11", "month=2026-09&week=2026-W39", "" })
+        {
+            var answer = await _host.Admin.GetAsync($"/api/v1/reports?{query}", "OrganizationWeekReportsPage");
+            Assert.Equal((HttpStatusCode.UnprocessableEntity, ProblemCodes.ValidationFailed), (answer.Status, answer.Code));
+        }
+        // September in Oslo, the boundaries createReport takes; a weekly and a monthly report of September.
+        var month = Assert.Single(await PeriodRowsAsync("month=2026-09"));
+        Assert.Equal(DateTimeOffset.Parse("2026-08-31T22:00:00Z", System.Globalization.CultureInfo.InvariantCulture), month.GetProperty("periodStart").GetDateTimeOffset());
+        Assert.Equal(DateTimeOffset.Parse("2026-09-30T22:00:00Z", System.Globalization.CultureInfo.InvariantCulture), month.GetProperty("periodEnd").GetDateTimeOffset());
+        var week = Assert.Single(await WeekRowsAsync("2026-W39"));
+        foreach (var (row, kind) in new[] { (month, "monthly"), (week, "weekly") })
+        {
+            var created = await _host.Admin.PostAsync($"/api/v1/organizations/{org}/reports",
+                new { periodStart = row.GetProperty("periodStart").GetString(), periodEnd = row.GetProperty("periodEnd").GetString(), format = "html", kind },
+                "Report");
+            Assert.Equal(HttpStatusCode.Accepted, created.Status);
+        }
+        await _host.RunJobsAsync();
+        var monthly = Assert.Single(Assert.Single(await PeriodRowsAsync("month=2026-09")).GetProperty("reports").EnumerateArray());
+        Assert.Equal(("monthly", "ready"), (monthly.GetProperty("kind").GetString(), monthly.GetProperty("state").GetString()));
+        var weekly = Assert.Single(Assert.Single(await WeekRowsAsync("2026-W39")).GetProperty("reports").EnumerateArray());
+        Assert.Equal("weekly", weekly.GetProperty("kind").GetString());
+        // The current month is answered, still without a report.
+        Assert.Empty(Assert.Single(await PeriodRowsAsync("month=2026-10")).GetProperty("reports").EnumerateArray());
+    }
+
+    private async Task<List<JsonElement>> PeriodRowsAsync(string query)
+    {
+        var answer = await _host.Admin.GetAsync($"/api/v1/reports?{query}", "OrganizationWeekReportsPage");
+        Assert.Equal(HttpStatusCode.OK, answer.Status);
+        return answer.Body.GetProperty("items").EnumerateArray().ToList();
+    }
 }

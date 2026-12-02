@@ -2595,3 +2595,20 @@ button.download-option {
 .tabs-row .tabs a:focus-visible {
   outline-offset: -3px;
 }
+
+/* «Rapporter»: week or month, then the arrows through the periods. */
+.rep-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The switch stands as tall as the arrows beside it. */
+.rep-period > .segmented-control {
+  padding: 4px;
+}
+
+.rep-period > .segmented-control .segment {
+  min-height: 42px;
+}

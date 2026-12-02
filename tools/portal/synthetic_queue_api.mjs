@@ -290,6 +290,21 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false,
       if (!Number.isInteger(count) || count < 1 || count > 26) return json({ code: 'validation_failed' }, 422);
       return json(weeklySummary(count));
     }
+    if (p === '/api/v1/reports' && url.searchParams.has('month')) {
+      // The monthly reports of every customer, as the service answers ?month= (INV-354): exactly one of week and month.
+      const month = url.searchParams.get('month') ?? '';
+      const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > currentMonth || url.searchParams.has('week')) return json({ code: 'validation_failed' }, 422);
+      const [year, number] = month.split('-').map(Number);
+      const start = osloMidnight(new Date(Date.UTC(year, number - 1, 1))).toISOString();
+      const end = osloMidnight(new Date(Date.UTC(year, number, 1))).toISOString();
+      const monthOfReport = (report) => new Date(Date.parse(report.periodStart) + 12 * 3_600_000).toISOString().slice(0, 7);
+      // As the service: one report per language, the newest ready version.
+      const newest = (reports) => [...new Map(reports.sort((a, b) => (a.state === 'ready') - (b.state === 'ready') || a.version - b.version)
+        .map((report) => [report.language, report])).values()];
+      return json({ items: orgs.filter((item) => item.organization.status === 'active').map((item) => ({ organization: item.organization, periodStart: start, periodEnd: end,
+        reports: newest(reportRows(item.organization.id).filter((report) => report.kind === 'monthly' && monthOfReport(report) === month)) })), nextCursor: null });
+    }
     if (p === '/api/v1/reports') {
       const week = url.searchParams.get('week') ?? '';
       if (!/^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/.test(week) || week > currentWeek) return json({ code: 'validation_failed' }, 422);
