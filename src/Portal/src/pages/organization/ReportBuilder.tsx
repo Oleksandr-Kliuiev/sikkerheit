@@ -186,6 +186,7 @@ function Builder({ organization, catalog, reports, target, period, periods, peri
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ['reports', organization.id] });
       await client.invalidateQueries({ queryKey: ['week-reports'] });
+      await client.invalidateQueries({ queryKey: ['month-reports'] });
       toast({ tone: 'good', text: corrects ? t('builder.createdVersion', { version: corrects.version + 1, name: customer }) : t('builder.created', { name: customer }) });
       void navigate(backTo);
     },

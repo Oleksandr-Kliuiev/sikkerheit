@@ -14,6 +14,14 @@ def week_key(string):
     return string(8, 8, pattern=WEEK_PATTERN)
 
 
+# Month key YYYY-MM, as monthly reports name their period.
+MONTH_PATTERN = r'^[0-9]{4}-(0[1-9]|1[0-2])$'
+
+
+def month_key(string):
+    return string(7, 7, pattern=MONTH_PATTERN)
+
+
 def extend(schemas, obj, array, integer, number, string, enum, nullable, ref, time, boolean):
     count = integer(0)
     schemas['FindingWeek'] = obj({

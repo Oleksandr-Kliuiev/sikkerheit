@@ -2,7 +2,7 @@
 from contract_catalog import (ACCEPT_LANGUAGE_MAX, ADMIN_ROLES, AUDIT_READS, CHECK_IDS, DOWNLOAD_OPERATIONS,
                               LANGUAGES, LOCALIZED_OPERATIONS, QUERY_VALIDATED_OPERATIONS, READ_ROLES, SUBJECT_TYPES,
                               WORK_ROLES, WORKFLOW_STATES)
-from contract_portal_overview import SUMMARY_DEFAULT_WEEKS, SUMMARY_WEEKS, week_key
+from contract_portal_overview import SUMMARY_DEFAULT_WEEKS, SUMMARY_WEEKS, month_key, week_key
 from contract_schemas import ETAG, TIME_UTC, UUID, array, enum, integer, ref, string
 
 AGENT_HOST = 'https://agent.example.invalid'
@@ -293,12 +293,16 @@ def _finding_paths():
                 'Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»). Недели клиентов — '
                 'в их timezone, только активные клиенты и только числа (05, «Сводка недель по всем клиентам»).'))},
         '/api/v1/reports': {'get': operation(
-            'listReportsAcrossOrganizations', 'Отчёты недели всех клиентов', 'P1', 'portal', 200,
+            'listReportsAcrossOrganizations', 'Отчёты недели или месяца всех клиентов', 'P1', 'portal', 200,
             'OrganizationWeekReportsPage', roles=READ_ROLES, parameters=PAGE + [
-                {'name': 'week', 'in': 'query', 'required': True, 'schema': week_key(string),
-                 'description': 'ISO-неделя YYYY-Www не позже текущей; иначе 422 validation_failed.'}], description=(
+                {'name': 'week', 'in': 'query', 'schema': week_key(string),
+                 'description': 'ISO-неделя YYYY-Www не позже текущей; ровно один из week и month, иначе 422 validation_failed.'},
+                {'name': 'month', 'in': 'query', 'schema': month_key(string),
+                 'description': 'Месяц YYYY-MM не позже текущего; ровно один из week и month, иначе 422 validation_failed.'}],
+            description=(
                 'Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»): активные клиенты по '
-                'имени, у каждого — границы недели в его timezone и её отчёты (05, «Отчёт и покрытие»).'))},
+                'имени, у каждого — границы недели или месяца в его timezone и недельные или месячные отчёты этого '
+                'периода (05, «Отчёт и покрытие»).'))},
         o + '/assessments': {'get': operation(
             'listAssessments', 'Оценки и основания', 'P1', 'portal', 200, 'AssessmentPage', roles=READ_ROLES,
             parameters=ORG + PAGE + [

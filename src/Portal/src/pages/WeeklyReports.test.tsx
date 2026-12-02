@@ -28,6 +28,11 @@ const rows = [
   row('org-v', 'Vestland Bygg AS', []),
 ];
 
+const monthRows: OrganizationWeekReports[] = [
+  { ...row('org-f', 'Fjord Regnskap AS', [report('m-f', { kind: 'monthly', periodStart: '2026-09-30T22:00:00Z', periodEnd: '2026-10-31T23:00:00Z' })]),
+    periodStart: '2026-09-30T22:00:00Z', periodEnd: '2026-10-31T23:00:00Z' },
+  { ...row('org-v', 'Vestland Bygg AS', []), periodStart: '2026-09-30T22:00:00Z', periodEnd: '2026-10-31T23:00:00Z' },
+];
 const posts: { url: string; body: unknown }[] = [];
 beforeEach(() => {
   document.documentElement.dataset.motion = 'reduced';
@@ -38,17 +43,19 @@ beforeEach(() => {
       return Response.json(report('r-new', { state: 'queued', summary: null }), { status: 202 });
     }
     if (url.startsWith('/api/v1/reports?week=2026-W42')) return Response.json({ items: rows, nextCursor: null });
+    if (url.startsWith('/api/v1/reports?month=2026-10')) return Response.json({ items: monthRows, nextCursor: null });
+    if (url.startsWith('/api/v1/reports?month=')) return Response.json({ items: [], nextCursor: null });
     return Response.json({ items: [], nextCursor: null });
   }));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); delete document.documentElement.dataset.motion; });
 
-function view(role: 'Technician' | 'Reader' = 'Technician') {
+function view(role: 'Technician' | 'Reader' = 'Technician', entry = '/reports?week=2026-W42') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const staff = { entraUserId: 'worker', displayName: 'Kari Nordmann', roles: [role], csrfToken: 'synthetic',
     reportAutomation: { scheduledReportsEnabled: true, processingEnabled: true } } as unknown as CurrentStaff;
   render(<I18nProvider initial="en"><QueryClientProvider client={client}><ToastProvider>
-    <MemoryRouter initialEntries={['/reports?week=2026-W42']}>
+    <MemoryRouter initialEntries={[entry]}>
       <AuthProvider staff={staff}><Routes><Route path="reports" element={<WeeklyReportsPage />} /></Routes></AuthProvider>
     </MemoryRouter>
   </ToastProvider></QueryClientProvider></I18nProvider>);
@@ -57,7 +64,7 @@ function view(role: 'Technician' | 'Reader' = 'Technician') {
 it('lists every customer of the week with its state in words', async () => {
   view();
   expect(await screen.findByRole('button', { name: /Fjord Regnskap AS/ })).toBeTruthy();
-  expect(screen.getByRole('heading', { level: 1, name: 'Weekly reports' })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: 'Reports' })).toBeTruthy();
   expect(screen.getByText(/^Week 42 · /)).toBeTruthy();
   const list = screen.getByRole('region', { name: 'Customers' });
   expect(within(list).getAllByRole('button').map((button) => button.textContent)).toEqual([
@@ -148,4 +155,30 @@ it('opens a ready report in the portal first; download stays beside it', async (
   expect(open.getAttribute('href')).toBe('/organizations/org-f/reports/r-f');
   expect(open.className).toContain('button-primary');
   expect(screen.getByRole('button', { name: /Download/ }).className).toContain('button-secondary');
+});
+
+it('shows the monthly reports of every customer when «Month» is chosen, and creates a missing one as monthly', async () => {
+  view('Technician', '/reports?month=2026-10');
+  expect(await screen.findByText('Monthly report · October 2026')).toBeTruthy();
+  expect(screen.getByText('October 2026', { selector: '.page-sub' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Month' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Week' }).getAttribute('aria-pressed')).toBe('false');
+  expect(screen.getByRole('link', { name: 'View Monthly report, Fjord Regnskap AS' }).getAttribute('href')).toBe('/organizations/org-f/reports/m-f');
+  expect(screen.getByRole('link', { name: 'Previous month' }).getAttribute('href')).toBe('/reports?month=2026-09');
+  expect(screen.getByRole('link', { name: 'Next month' }).getAttribute('href')).toBe('/reports?month=2026-11');
+  await userEvent.click(screen.getByRole('button', { name: /Vestland Bygg AS/ }));
+  expect(screen.getByText('No report for this month yet.')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Create report' }));
+  expect(posts).toEqual([{ url: '/api/v1/organizations/org-v/reports', body: { kind: 'monthly', periodStart: '2026-09-30T22:00:00Z', periodEnd: '2026-10-31T23:00:00Z', format: 'html' } }]);
+});
+
+it('switches between a week and a month in the address', async () => {
+  view();
+  await screen.findByRole('button', { name: /Fjord Regnskap AS/ });
+  expect(screen.getByRole('button', { name: 'Week' }).getAttribute('aria-pressed')).toBe('true');
+  await userEvent.click(screen.getByRole('button', { name: 'Month' }));
+  // The last finished month of today, named as a month: «November 2026».
+  expect(await screen.findByText(/^[A-Z][a-z]+ \d{4}$/, { selector: '.page-sub' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Month' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('link', { name: 'Previous month' })).toBeTruthy();
 });

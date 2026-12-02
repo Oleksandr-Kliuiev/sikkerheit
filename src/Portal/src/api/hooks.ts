@@ -195,10 +195,11 @@ export function useWeeklySummary(weeks = 8) {
 }
 
 /** Every active customer with the week's boundaries in its time zone and the reports of that week. */
-export function useWeekReports(week: string) {
+/** The reports of one week (2026-W48) or one month (2026-11) for every active customer. */
+export function usePeriodReports(kind: 'week' | 'month', key: string) {
   return useQuery({
-    queryKey: ['week-reports', week],
-    queryFn: () => all<OrganizationWeekReports>(`/api/v1/reports?week=${encodeURIComponent(week)}`),
+    queryKey: [`${kind}-reports`, key],
+    queryFn: () => all<OrganizationWeekReports>(`/api/v1/reports?${kind}=${encodeURIComponent(key)}`),
     refetchInterval: (q) => (q.state.data?.some((row) => row.reports.some((report) => report.state === 'queued')) ? 5000 : false),
   });
 }
