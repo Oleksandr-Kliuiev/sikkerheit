@@ -110,8 +110,13 @@ async function desktop() {
     return document.activeElement === entry && box.top >= 0 && box.bottom <= innerHeight;
   }));
   check('the help page lists every word', await page.locator('.glossary-entry').count() === 20);
-  check('the help page says what, from where, how often and what the answers mean, then eight questions',
-    await page.locator('.how-card').count() === 8 && await page.locator('.how-answer').count() === 5 && await page.locator('.help-faq details').count() === 8);
+  check('the help page explains the 18 controls and the additional checks, where from, how often and the answers, then seven questions',
+    await page.locator('.control-card').count() === 18 && await page.locator('.controls-extra tbody tr').count() === 11
+    && await page.locator('.how-card').count() === 4 && await page.locator('.how-answer').count() === 5 && await page.locator('.help-faq details').count() === 7);
+  await page.goto(`${base}/controls`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(300);
+  check('the old «Kontrollene» address lands on «Hva vi sjekker»', new URL(page.url()).pathname === '/help'
+    && await page.evaluate(() => Math.abs(document.getElementById('how-what').getBoundingClientRect().top) < 140));
 
   // The intro hides, is remembered after a reload and comes back.
   await page.goto(`${base}/findings`, { waitUntil: 'networkidle' });
@@ -156,13 +161,13 @@ async function phone() {
   check('the sheet closes with its button', !(await bubbleState(page, 'ferske data')).open);
   await page.getByRole('button', { name: 'Meny' }).tap();
   check('help is in the phone menu', await page.locator('#account-menu').getByRole('link', { name: 'Slik fungerer det' }).isVisible());
-  check('«Kontrollene» is in the phone menu', await page.locator('#account-menu').getByRole('link', { name: 'Kontrollene' }).isVisible());
+  check('«Kontrollene» is no longer a separate menu item', await page.locator('#account-menu').getByRole('link', { name: 'Kontrollene' }).count() === 0);
   await context.close();
 }
 
 async function layout() {
   const customerPage = `/organizations/${createSyntheticApi().orgs[0].organization.id}`;
-  const pages = ['/overview', '/findings', '/organizations', '/controls', '/reports', '/help', customerPage];
+  const pages = ['/overview', '/findings', '/organizations', '/reports', '/help', customerPage];
   for (const theme of ['light', 'dark']) {
     for (const width of [1440, 768, 390, 320]) {
       const small = width < 600;
