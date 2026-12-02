@@ -1,0 +1,80 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { CurrentStaff, Report } from '../../api/types';
+import { ToastProvider } from '../../components/Toasts';
+import { I18nProvider } from '../../i18n/i18n';
+import { AuthProvider } from '../../lib/auth';
+import { unreadable } from '../../lib/readable-text';
+import { ReportViewPage } from './ReportView';
+
+const ORG = '00000000-0000-4000-8000-000000000001';
+const report = (id: string, over: Partial<Report> = {}): Report => ({
+  id, periodStart: '2026-11-22T23:00:00Z', periodEnd: '2026-11-29T23:00:00Z', timezone: 'Europe/Oslo', language: 'nb', state: 'ready',
+  format: 'html', kind: 'weekly', failureCode: null, summary: null, version: 1, replacesReportId: null, replacedByReportId: null, composition: null,
+  createdAt: '2026-11-30T05:00:00Z', createdBy: null, ...over,
+});
+const OLD = '00000000-0000-4000-8000-0000000000a1';
+const NEW = '00000000-0000-4000-8000-0000000000a2';
+const reports = [
+  report(OLD, { replacedByReportId: NEW }),
+  report(NEW, { version: 2, replacesReportId: OLD }),
+  report('00000000-0000-4000-8000-0000000000a3', { state: 'queued', periodStart: '2026-11-29T23:00:00Z', periodEnd: '2026-12-06T23:00:00Z' }),
+];
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === `/api/v1/organizations/${ORG}`) {
+      return Response.json({ id: ORG, name: 'Fjord Regnskap AS', timezone: 'Europe/Oslo', reportLanguage: 'nb', status: 'active', deletionDueAt: null,
+        createdAt: '2026-01-01T00:00:00Z' });
+    }
+    if (url.startsWith(`/api/v1/organizations/${ORG}/reports?`)) return Response.json({ items: reports, nextCursor: null });
+    return Response.json({ items: [], nextCursor: null });
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+function view(reportId: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const staff = { entraUserId: 'worker', displayName: 'Kari Nordmann', roles: ['Reader'], csrfToken: 'synthetic' } as unknown as CurrentStaff;
+  render(<I18nProvider initial="nb"><QueryClientProvider client={client}><ToastProvider>
+    <MemoryRouter initialEntries={[`/organizations/${ORG}/reports/${reportId}`]}>
+      <AuthProvider staff={staff}><Routes>
+        <Route path="organizations/:organizationId/reports/:reportId" element={<ReportViewPage />} />
+      </Routes></AuthProvider>
+    </MemoryRouter>
+  </ToastProvider></QueryClientProvider></I18nProvider>);
+}
+
+it('shows the stored report in the portal, with download beside it', async () => {
+  view(NEW);
+  const heading = await screen.findByRole('heading', { level: 1 });
+  expect(heading.textContent).toMatch(/^Ukerapport · /);
+  const frame = screen.getByTitle(/^Ukerapport for Fjord Regnskap AS, /) as HTMLIFrameElement;
+  // The print endpoint: the same stored bytes as the download, inline, and no scripts in the frame.
+  expect(frame.getAttribute('src')).toBe(`/api/v1/organizations/${ORG}/reports/${NEW}/print`);
+  expect(frame.getAttribute('sandbox')).toBe('allow-same-origin');
+  expect(screen.getByRole('button', { name: /Last ned/ })).toBeTruthy();
+  expect(screen.getByText(/Fjord Regnskap AS · Versjon 2 · /)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Rapporter' }).getAttribute('href')).toBe(`/organizations/${ORG}/reports`);
+  expect(screen.queryByText(/eldre versjon/)).toBeNull();
+  expect(unreadable(document.body.textContent ?? '')).toEqual([]);
+});
+
+it('says when a newer version replaces the report and links to it', async () => {
+  view(OLD);
+  expect(await screen.findByText('Dette er en eldre versjon. Versjon 2 erstatter den.')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Vis versjon 2' }).getAttribute('href')).toBe(`/organizations/${ORG}/reports/${NEW}`);
+});
+
+it('says in words when the report is not there or not ready, without a frame', async () => {
+  view('00000000-0000-4000-8000-0000000000ff');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Fant ikke rapporten' })).toBeTruthy();
+  expect(document.querySelector('iframe')).toBeNull();
+  cleanup();
+  view('00000000-0000-4000-8000-0000000000a3');
+  expect(await screen.findByText(/Rapporten er ikke ferdig ennå\./)).toBeTruthy();
+  expect(document.querySelector('iframe')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Last ned/ })).toBeNull();
+});

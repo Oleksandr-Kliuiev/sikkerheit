@@ -193,7 +193,13 @@ function ReportPreview({ row, week, weekNumber, now }: {
         <span className="muted small">{report ? t('weekly.languageLine', { language: t(`language.${report.language}`) }) : ''}</span>
         <div className="rep-action-buttons">
           {report?.state === 'ready' && (
-            <ReportDownload href={`${org(id)}/reports/${report.id}/download`} />
+            <>
+              <Link className="button button-primary" to={`/organizations/${encodeURIComponent(id)}/reports/${encodeURIComponent(report.id)}`}
+                aria-label={t('view.openLabel', { report: t(report.kind === 'monthly' ? 'reports.monthly' : 'reports.weekly'), customer: row.organization.name })}>
+                {t('view.open')}
+              </Link>
+              <ReportDownload variant="secondary" href={`${org(id)}/reports/${report.id}/download`} />
+            </>
           )}
           {canRebuild && <Link className="button button-secondary" to={`${builder}&replaces=${encodeURIComponent(report.id)}`}>{t('reports.newVersion')}</Link>}
           {canChoose && <Link className="button button-secondary" to={builder}>{t('weekly.chooseContent')}</Link>}

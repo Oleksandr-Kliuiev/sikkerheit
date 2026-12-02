@@ -404,6 +404,14 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false,
       return json(report, 202);
     }
     if (m) return json({ items: reportRows(m[1]), nextCursor: null });
+    // A ready report read in the portal: the print endpoint's headers, as the service sends them.
+    m = p.match(/^\/api\/v1\/organizations\/([^/]+)\/reports\/([^/]+)\/print$/);
+    if (m) {
+      const customer = orgs.find((item) => item.organization.id === m[1]);
+      return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', headers: { 'Content-Security-Policy': PRINT_CSP, 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer',
+        'Content-Disposition': `inline; filename="report-${m[2]}.html"`, 'Cache-Control': 'private, no-store' },
+        body: draftDocument(customer?.organization.name ?? '', 'weekly', { blocks: ids(...WEEKLY_DEFAULT) }).replace('<span class="stamp">Utkast</span>', '') });
+    }
     m = p.match(/^\/api\/v1\/organizations\/([^/]+)\/reports\/([^/]+)\/download$/);
     if (m) {
       return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8',

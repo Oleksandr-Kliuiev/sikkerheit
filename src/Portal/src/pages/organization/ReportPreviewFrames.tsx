@@ -9,7 +9,7 @@ export function isDraftLink(href: string): boolean {
 }
 
 /** A report answer is an HTML page with a language; a refusal is a problem document, or an error page of the browser. */
-function holdsReport(frame: HTMLIFrameElement): boolean {
+export function holdsReport(frame: HTMLIFrameElement): boolean {
   try {
     const page = frame.contentDocument;
     return page?.contentType === 'text/html' && page.querySelector('html[lang]') !== null;

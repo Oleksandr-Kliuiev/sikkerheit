@@ -26,6 +26,7 @@ const DevicesTab = lazy(() => import('./pages/organization/DevicesTab').then((mo
 const PolicyTab = lazy(() => import('./pages/organization/PolicyTab').then((module) => ({ default: module.PolicyTab })));
 const ReportsTab = lazy(() => import('./pages/organization/ReportsTab').then((module) => ({ default: module.ReportsTab })));
 const ReportBuilderPage = lazy(() => import('./pages/organization/ReportBuilder').then((module) => ({ default: module.ReportBuilderPage })));
+const ReportViewPage = lazy(() => import('./pages/organization/ReportView').then((module) => ({ default: module.ReportViewPage })));
 const SettingsTab = lazy(() => import('./pages/organization/SettingsTab').then((module) => ({ default: module.SettingsTab })));
 const StaffPage = lazy(() => import('./pages/Staff').then((module) => ({ default: module.StaffPage })));
 const WindowsReleasesPage = lazy(() => import('./pages/WindowsReleases').then((module) => ({ default: module.WindowsReleasesPage })));
@@ -67,6 +68,7 @@ export function App() {
           <Route path="overview" element={<DashboardPage />} />
           <Route path="organizations" element={<OrganizationsPage />} />
           <Route path="organizations/:organizationId/reports/new" element={<ReportBuilderPage />} />
+          <Route path="organizations/:organizationId/reports/:reportId" element={<ReportViewPage />} />
           <Route path="organizations/:organizationId" element={<OrganizationLayout />}>
             <Route index element={<OverviewTab />} />
             <Route path="findings" element={<FindingsTab />} />

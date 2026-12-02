@@ -425,3 +425,38 @@
     content: attr(data-label);
   }
 }
+
+/* A ready report read in the portal (owner 2026-12-02): the stored HTML in a frame as tall as the report. */
+.report-view-page {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.report-view-header {
+  margin-bottom: 0;
+}
+
+.report-view-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.report-view-frame {
+  display: block;
+  width: 100%;
+  min-height: 480px;
+  border: 0;
+  background: var(--paper);
+}
+
+.report-view-frame-hidden {
+  visibility: hidden;
+  min-height: 0;
+  height: 0;
+}
+
+.report-view-wait {
+  margin: 0;
+  padding: 24px 16px;
+}

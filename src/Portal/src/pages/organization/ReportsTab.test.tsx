@@ -66,6 +66,9 @@ it('lists the current version first, keeps a replaced one downloadable and offer
   expect(within(rows()[1]!).getByText('Replaced')).toBeTruthy();
   expect(within(rows()[1]!).getByText('Replaced by version 2')).toBeTruthy();
   expect(within(rows()[1]!).getByRole('button', { name: /Download/ })).toBeTruthy();
+  // Each version opens in the portal; the two links are told apart by their version.
+  expect(within(rows()[0]!).getByRole('link', { name: 'View Monthly report, September 2026, Version 2' }).getAttribute('href')).toBe('/organizations/org-1/reports/v2');
+  expect(within(rows()[1]!).getByRole('link', { name: 'View Monthly report, September 2026, Version 1' }).getAttribute('href')).toBe('/organizations/org-1/reports/v1');
   expect(within(rows()[0]!).getByRole('link', { name: /^Create new version: Monthly report, September 2026$/ }).getAttribute('href')).toBe('/organizations/org-1/reports/new?kind=monthly&replaces=v2');
   expect(within(rows()[1]!).queryByRole('link', { name: /Create new version/ })).toBeNull();
   expect(within(rows()[2]!).getByRole('link', { name: /Create new version/ })).toBeTruthy();

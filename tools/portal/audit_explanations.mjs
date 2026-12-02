@@ -204,7 +204,7 @@ async function customer() {
   await page.getByText('Detaljer').last().click();
   await page.getByRole('cell', { name: 'Policyversjon fornyet etter gjenoppretting' }).waitFor();
   const log = await page.locator('table').last().innerText();
-  check('the activity log is in words', log.includes('Rapport lastet ned') && log.includes('Agent på PC') && log.includes('Avvist'), log.slice(0, 200));
+  check('the activity log is in words', log.includes('Rapport åpnet eller lastet ned') && log.includes('Agent på PC') && log.includes('Avvist'), log.slice(0, 200));
   check('the activity log shows no keys, ids or codes', unreadable(log).length === 0, unreadable(log).join(', '));
   audits.push({ path: '/organizations/:id/settings', width: 1440, theme: 'light', findings: await auditPage(page) });
   await page.screenshot({ path: resolve(out, 'customer-settings-1440.png'), fullPage: true });
