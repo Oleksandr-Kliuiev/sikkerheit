@@ -2102,8 +2102,9 @@
   "monthly.preview": "Monthly report · {month}",
   "monthly.previous": "Previous month",
   "monthly.next": "Next month",
-  "monthly.lead": "One monthly report per customer for a finished month, in the customer's time zone. It is made automatically on the 1st of the month; the technician downloads it and sends it to the customer's manager.",
+  "monthly.lead": "One monthly report per customer for a finished month, in the customer's time zone. The technician downloads it and sends it to the customer's manager.",
   "monthly.current": "The month is not over yet: the reports are made once it has ended.",
   "monthly.missingText": "No report for this month yet.",
-  "monthly.notYetText": "The customer was added after this month, so there is no report."
+  "monthly.notYetText": "The customer was added after this month, so there is no report.",
+  "monthly.automationScheduled": "The monthly report is created automatically on the 1st of the month at 06:00 in the customer’s time zone, for the previous month. It is not sent."
 }

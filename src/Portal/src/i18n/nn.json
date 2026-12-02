@@ -2102,8 +2102,9 @@
   "monthly.preview": "Månadsrapport · {month}",
   "monthly.previous": "Førre månad",
   "monthly.next": "Neste månad",
-  "monthly.lead": "Éin månadsrapport per kunde for ein avslutta månad, i tidssona til kunden. Han blir laga automatisk den 1. i månaden; teknikaren lastar han ned og sender han til leiaren hos kunden.",
+  "monthly.lead": "Éin månadsrapport per kunde for ein avslutta månad, i tidssona til kunden. Teknikaren lastar han ned og sender han til leiaren hos kunden.",
   "monthly.current": "Månaden er ikkje over: rapportane blir laga etter at han er slutt.",
   "monthly.missingText": "Ingen rapport for denne månaden enno.",
-  "monthly.notYetText": "Kunden vart lagd til etter denne månaden, så det finst ingen rapport."
+  "monthly.notYetText": "Kunden vart lagd til etter denne månaden, så det finst ingen rapport.",
+  "monthly.automationScheduled": "Månadsrapporten blir laga automatisk den 1. i månaden kl. 06 i tidssona til kunden, for førre månad. Han blir ikkje send."
 }

@@ -161,6 +161,9 @@ it('shows the monthly reports of every customer when «Month» is chosen, and cr
   view('Technician', '/reports?month=2026-10');
   expect(await screen.findByText('Monthly report · October 2026')).toBeTruthy();
   expect(screen.getByText('October 2026', { selector: '.page-sub' })).toBeTruthy();
+  // The notice speaks of the monthly report here, not of Monday's weekly one.
+  expect(screen.getByText(/^The monthly report is created automatically on the 1st/)).toBeTruthy();
+  expect(screen.queryByText(/^The weekly report is created automatically/)).toBeNull();
   expect(screen.getByRole('button', { name: 'Month' }).getAttribute('aria-pressed')).toBe('true');
   expect(screen.getByRole('button', { name: 'Week' }).getAttribute('aria-pressed')).toBe('false');
   expect(screen.getByRole('link', { name: 'View Monthly report, Fjord Regnskap AS' }).getAttribute('href')).toBe('/organizations/org-f/reports/m-f');

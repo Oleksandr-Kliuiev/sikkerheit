@@ -126,7 +126,7 @@ export function WeeklyReportsPage() {
         t('intro.reports.3'),
         t('intro.reports.4'),
       ]} />
-      {automation && <Notice>{t(automation.scheduledReportsEnabled ? 'reports.automationScheduled' : 'reports.automationManual')}</Notice>}
+      {automation && <Notice>{t(!automation.scheduledReportsEnabled ? 'reports.automationManual' : kind === 'month' ? 'monthly.automationScheduled' : 'reports.automationScheduled')}</Notice>}
       {automation && !automation.processingEnabled && <Notice>{t('reports.processingPaused')}</Notice>}
       {week === current && <Notice>{t(`${words}.current`)}</Notice>}
       <ErrorMessage error={rows.error} onRetry={() => void rows.refetch()} />
