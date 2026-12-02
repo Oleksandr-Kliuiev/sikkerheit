@@ -69,7 +69,7 @@ public static partial class InvitePage
     public static string Expired(InvitationRow row, InstallCampaign campaign) => Shell($"""
         <section class="card narrow">
         <p class="eyebrow">{T("Lenkja er for gammal", "The link has expired")}</p>
-        <h1>{T($"Lenkja gjaldt til {DateNn(row.ExpiresAt)}", $"The link was valid until {DateEn(row.ExpiresAt)}")}</h1>
+        <h1>{T($"Lenkja gjaldt til {DateNn(row.ExpiresAt!.Value)}", $"The link was valid until {DateEn(row.ExpiresAt!.Value)}")}</h1>
         <p>{T("Av omsyn til tryggleiken varer lenkja berre ei stund. Be Vardahei IT om ei ny lenkje.",
               "For security the link lasts only a while. Ask Vardahei IT for a new link.")}{Phone(campaign)}</p>
         </section>
@@ -141,8 +141,8 @@ public static partial class InvitePage
             </section>
             <section class="card info grow" aria-labelledby="trust-h">
             <h2 id="trust-h">{T("Er dette ekte?", "Is this genuine?")}</h2>
-            <p>{T($"Ja. Lenkja er personleg for {E(row.Email)} og gjeld til {DateNn(row.ExpiresAt)}. Er du i tvil, kontakt Vardahei IT før du installerer.",
-                  $"Yes. The link is personal to {E(row.Email)} and is valid until {DateEn(row.ExpiresAt)}. If in doubt, contact Vardahei IT before you install.")}{Phone(campaign)}</p>
+            <p>{T($"Ja. Lenkja er personleg for {E(row.Email)} og gjeld til {DateNn(row.ExpiresAt!.Value)}. Er du i tvil, kontakt Vardahei IT før du installerer.",
+                  $"Yes. The link is personal to {E(row.Email)} and is valid until {DateEn(row.ExpiresAt!.Value)}. If in doubt, contact Vardahei IT before you install.")}{Phone(campaign)}</p>
             </section>
             </div>
             """);

@@ -2172,9 +2172,11 @@
   "install.footnote": "Lenkjene gjeld i {days} dagar. Sida for den tilsette er på nynorsk med engelsk som val.",
   "install.bulk.toggle": "Lim inn ei liste med tilsette",
   "install.bulk.label": "Éin tilsett per linje: namn; e-post; mobil",
-  "install.bulk.help": "Kolonnar kan òg limast inn rett frå Excel. Mobil kan stå tom.",
-  "install.bulk.button": "Legg til alle og lag lenkjer",
+  "install.bulk.help": "Kolonnar kan òg limast inn rett frå Excel. Mobil kan stå tom. Dei tilsette blir lagde inn som «Ikkje sendt»; lenkja og dei 14 dagane startar først når du sender.",
+  "install.bulk.button": "Legg til alle",
   "install.bulk.invalid": "Sjekk linje {lines}: kvar linje treng namn og ein gyldig e-post.",
-  "install.bulk.title": "Lenkjer til {count} tilsette",
-  "install.bulk.text": "Send kvar tilsett si eiga lenkje med «Opne i e-post». Lenkjene blir berre viste no: lukk vindauget først når alle er sende."
+  "install.state.draft": "Ikkje sendt",
+  "install.event.draft": "Lagt til {at}, lenkja er ikkje laga enno",
+  "install.sendLink": "Send lenkje",
+  "install.bulk.added": "{count} lagde til som «Ikkje sendt». Send kvar lenkje med «Send lenkje» når du er klar."
 }

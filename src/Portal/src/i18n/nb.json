@@ -2172,9 +2172,11 @@
   "install.footnote": "Lenkene gjelder i {days} dager. Siden for den ansatte er på nynorsk med engelsk som valg.",
   "install.bulk.toggle": "Lim inn en liste med ansatte",
   "install.bulk.label": "Én ansatt per linje: navn; e-post; mobil",
-  "install.bulk.help": "Kolonner kan også limes inn rett fra Excel. Mobil kan stå tom.",
-  "install.bulk.button": "Legg til alle og lag lenker",
+  "install.bulk.help": "Kolonner kan også limes inn rett fra Excel. Mobil kan stå tom. De ansatte legges inn som «Ikke sendt»; lenken og de 14 dagene starter først når du sender.",
+  "install.bulk.button": "Legg til alle",
   "install.bulk.invalid": "Sjekk linje {lines}: hver linje trenger navn og en gyldig e-post.",
-  "install.bulk.title": "Lenker til {count} ansatte",
-  "install.bulk.text": "Send hver ansatt sin egen lenke med «Åpne i e-post». Lenkene vises bare nå: lukk vinduet først når alle er sendt."
+  "install.state.draft": "Ikke sendt",
+  "install.event.draft": "Lagt til {at}, lenken er ikke laget ennå",
+  "install.sendLink": "Send lenke",
+  "install.bulk.added": "{count} lagt til som «Ikke sendt». Send hver lenke med «Send lenke» når du er klar."
 }

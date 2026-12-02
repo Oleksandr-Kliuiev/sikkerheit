@@ -40,6 +40,16 @@ public sealed class InstallMatchingTests
     }
 
     [Fact]
+    public void A_draft_has_no_link_until_it_is_sent_and_an_installed_computer_outranks_every_other_state()
+    {
+        var draft = Invitation(null) with { LinkIssuedAt = null, ExpiresAt = null };
+        Assert.Equal("draft", draft.State(T0.AddDays(30)));
+        Assert.Equal("revoked", (draft with { RevokedAt = T0 }).State(T0));
+        Assert.Equal("expired", Invitation(null).State(T0.AddDays(15)));
+        Assert.Equal("installed", Invitation(T0, installed: T0.AddMinutes(5)).State(T0.AddDays(30)));
+    }
+
+    [Fact]
     public void Tokens_are_43_url_safe_characters_and_only_their_hash_is_compared()
     {
         var token = InstallInvitations.NewToken();

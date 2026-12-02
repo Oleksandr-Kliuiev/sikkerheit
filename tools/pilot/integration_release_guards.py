@@ -6,9 +6,9 @@ import json
 from pathlib import PurePosixPath
 import re
 
-PIN_SHA = '50cca05e6476f797215686ca6a55e56fbfbc17c00110cd9e110bb2ce68435eef'
-# Every pinned SQL is applied in order; the live server ran 28 of them before the 0029 install invitations release.
-MIGRATION_COUNT = 29
+PIN_SHA = '4f1cddaddbf1d7165446b34ccbf0acba685578991ba8b01a720a61c952610cc7'
+# Every pinned SQL is applied in order; the live server ran 29 of them before the 0030 install invitation drafts release.
+MIGRATION_COUNT = 30
 # The only old rows the pinned migrations change. 0026 deletes the jobs of the retired Teams digest; 0027 adds the built-in
 # «Kjerne» template and its first revision. Everything else in every old table must stay byte-identical, so the comparison
 # reads each of these tables without exactly these rows, before and after, on the copy and on the live database.

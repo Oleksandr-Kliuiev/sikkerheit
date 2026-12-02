@@ -207,6 +207,35 @@ public sealed class InstallInvitationTests(PostgresFixture postgres) : IAsyncDis
         Assert.Equal(HttpStatusCode.NotFound, (await employee.GetAsync($"/i/{later}/fil", Ct)).StatusCode);
     }
 
+    [Fact]
+    public async Task A_list_loaded_in_advance_waits_as_not_sent_and_its_link_and_validity_start_when_it_is_sent()
+    {
+        await using var factory = await StartAsync();
+        var technician = await StaffClient.SignInAsync(factory, "Technician");
+        var created = await technician.PostAsync("/api/v1/installation/sogn-elektro/invitations",
+            new { displayName = "Tor Olav Kvam", email = "torolav@example.no", phone = "+47 951 53 368", draft = true });
+        Assert.Equal(HttpStatusCode.Created, created.Status);
+        Assert.Equal(JsonValueKind.Null, created.Body.GetProperty("token").ValueKind);
+        var id = created.Body.GetProperty("invitation").GetProperty("id").GetGuid();
+        var draft = await InvitationAsync(technician, id);
+        Assert.Equal("draft", draft.GetProperty("state").GetString());
+        Assert.Equal(JsonValueKind.Null, draft.GetProperty("expiresAt").ValueKind);
+        Assert.Equal(0, await Worker(factory).RunOnceAsync(Ct));
+
+        // Two days later the technician sends it: the 14 days start now, not when the list was loaded.
+        factory.Clock.Set(factory.Clock.GetUtcNow().AddDays(2));
+        technician = await StaffClient.SignInAsync(factory, "Technician");
+        var sent = await technician.PostAsync($"/api/v1/installation/invitations/{id}/link", new { });
+        Assert.Equal(HttpStatusCode.OK, sent.Status);
+        var token = sent.Body.GetProperty("token").GetString()!;
+        var invitation = await InvitationAsync(technician, id);
+        Assert.Equal("sent", invitation.GetProperty("state").GetString());
+        Assert.True(invitation.GetProperty("expiresAt").GetDateTimeOffset() > factory.Clock.GetUtcNow().AddDays(13));
+        Assert.Equal(HttpStatusCode.OK, (await StaffClient.Anonymous(factory).GetAsync($"/i/{token}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await technician.PostAsync("/api/v1/installation/sogn-elektro/invitations",
+            new { displayName = "X", email = "x@example.no", draft = "yes" })).Status);
+    }
+
     public ValueTask DisposeAsync()
     {
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }

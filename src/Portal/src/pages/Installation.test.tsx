@@ -14,7 +14,7 @@ const token = 'A'.repeat(43);
 function invitation(id: string, name: string, state: Invitation['state'], extra: Partial<Invitation> = {}): Invitation {
   return {
     id, displayName: name, email: `${(name.split(' ')[0] ?? name).toLowerCase()}@example.no`, phone: null, state,
-    linkIssuedAt: '2026-12-02T09:00:00Z', expiresAt: '2026-12-16T09:00:00Z', openedAt: null, downloadedAt: null,
+    createdAt: '2026-12-02T08:00:00Z', linkIssuedAt: '2026-12-02T09:00:00Z', expiresAt: '2026-12-16T09:00:00Z', openedAt: null, downloadedAt: null,
     helpRequestedAt: null, helpReason: null, installedAt: null, machineName: null, matchMethod: null, ...extra,
   };
 }
@@ -29,14 +29,21 @@ beforeEach(() => {
     invitations: [
       invitation('1', 'Kari Nordvik', 'help', { helpRequestedAt: '2026-12-02T09:30:00Z', helpReason: 'admin_password' }),
       invitation('2', 'Ingrid Solberg', 'installed', { installedAt: '2026-12-02T09:40:00Z', machineName: 'LAPTOP-INGRID', matchMethod: 'automatic' }),
+      invitation('4', 'Gaute Tufte', 'draft', { linkIssuedAt: null, expiresAt: null }),
     ],
     unmatchedAgents: [{ ateraAgentId: 926, machineName: 'DESKTOP-4K2M9Q', registeredAt: '2026-12-02T09:50:00Z' }],
   };
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/v1/installation' && (!init?.method || init.method === 'GET')) return Response.json({ ateraConnected: true, campaigns: [campaign] });
     if (url === '/api/v1/installation/sogn-elektro/invitations' && init?.method === 'POST') {
-      posts.push({ url, body: JSON.parse(String(init.body)) });
-      return Response.json({ invitation: invitation('3', 'Per Lunde', 'sent'), token }, { status: 201 });
+      const body = JSON.parse(String(init.body)) as { draft?: boolean };
+      posts.push({ url, body });
+      return body.draft
+        ? Response.json({ invitation: invitation('5', 'Tor Olav Kvam', 'draft', { linkIssuedAt: null, expiresAt: null }), token: null }, { status: 201 })
+        : Response.json({ invitation: invitation('3', 'Per Lunde', 'sent'), token }, { status: 201 });
+    }
+    if (url === '/api/v1/installation/invitations/4/link' && init?.method === 'POST') {
+      return Response.json({ invitation: invitation('4', 'Gaute Tufte', 'sent'), token });
     }
     throw new Error('Unexpected request: ' + url);
   }));
@@ -54,7 +61,7 @@ function view(roles = ['Technician']) {
 it('shows each employee with a worded status, who needs help and the computers without an employee', async () => {
   view();
   expect(await screen.findByRole('heading', { name: 'Sogn Elektro AS' })).toBeTruthy();
-  expect(screen.getByText('1 av 2 har agenten')).toBeTruthy();
+  expect(screen.getByText('1 av 3 har agenten')).toBeTruthy();
   const rows = within(screen.getByRole('table')).getAllByRole('row');
   expect(within(rows[1] as HTMLElement).getByText('Trenger hjelp')).toBeTruthy();
   expect(within(rows[2] as HTMLElement).getByText('LAPTOP-INGRID')).toBeTruthy();
@@ -91,11 +98,34 @@ it('writes the e-mail in Nynorsk with the first name, the link and the last vali
   expect(mail).toContain('Lenkja er personleg og gjeld til 16. desember 2026.');
 });
 
-it('reads a pasted list with semicolons or Excel tabs and names the lines without a name or a valid e-mail', () => {
-  const parsed = parseEmployees('Tor Olav Kvam; torolav@example.no; 95153368\n\nGaute Tufte\tgaute@example.no\nNo mail; nope\n; x@example.no');
+it('reads a pasted list with semicolons or Excel tabs and names the lines without a name, a valid e-mail or a valid phone', () => {
+  const parsed = parseEmployees('Tor Olav Kvam; torolav@example.no; 95153368\n\nGaute Tufte\tgaute@example.no\nNo mail; nope\n; x@example.no\nBad phone; b@example.no; ring meg');
   expect(parsed.rows).toEqual([
     { displayName: 'Tor Olav Kvam', email: 'torolav@example.no', phone: '95153368' },
     { displayName: 'Gaute Tufte', email: 'gaute@example.no', phone: null },
   ]);
-  expect(parsed.bad).toEqual([4, 5]);
+  expect(parsed.bad).toEqual([4, 5, 6]);
+});
+
+it('keeps a list loaded in advance as «Ikke sendt» and sends one link with its e-mail on «Send lenke»', async () => {
+  view();
+  await screen.findByRole('heading', { name: 'Sogn Elektro AS' });
+  const row = within(screen.getByRole('table')).getAllByRole('row').find((r) => r.textContent?.includes('Gaute Tufte')) as HTMLElement;
+  expect(within(row).getByText('Ikke sendt')).toBeTruthy();
+  expect(within(row).queryByText(/Lenken gjelder til/)).toBeNull();
+  expect(within(row).queryByRole('button', { name: 'Trekk tilbake' })).toBeNull();
+  await userEvent.click(within(row).getByRole('button', { name: 'Send lenke' }));
+  expect(((await screen.findByLabelText('Lenke')) as HTMLInputElement).value).toBe(`${window.location.origin}/i/${token}`);
+  expect(screen.getByRole('link', { name: 'Åpne i e-post' }).getAttribute('href')).toContain('mailto:gaute@example.no');
+});
+
+it('loads a pasted list as drafts without links', async () => {
+  view();
+  await screen.findByRole('heading', { name: 'Sogn Elektro AS' });
+  await userEvent.click(screen.getByText('Lim inn en liste med ansatte'));
+  await userEvent.type(screen.getByLabelText('Én ansatt per linje: navn; e-post; mobil'), 'Tor Olav Kvam; torolav@example.no; 95153368');
+  await userEvent.click(screen.getByRole('button', { name: 'Legg til alle' }));
+  expect(await screen.findByText(/1 lagt til som «Ikke sendt»/)).toBeTruthy();
+  expect(posts[0]?.body).toEqual({ displayName: 'Tor Olav Kvam', email: 'torolav@example.no', phone: '95153368', draft: true });
+  expect(screen.queryByLabelText('Lenke')).toBeNull();
 });

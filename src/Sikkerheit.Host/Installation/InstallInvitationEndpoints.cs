@@ -70,8 +70,11 @@ public static partial class InstallInvitationEndpoints
     {
         var campaign = campaigns.Find(campaignKey) ?? throw new ApiProblemException(ProblemCodes.NotFound);
         var (_, json) = await RequestBodies.ReadJsonAsync(http, 4096);
-        if (json.ValueKind != JsonValueKind.Object || json.EnumerateObject().Any(p => p.Name is not ("displayName" or "email" or "phone")))
+        if (json.ValueKind != JsonValueKind.Object || json.EnumerateObject().Any(p => p.Name is not ("displayName" or "email" or "phone" or "draft")))
             throw new ApiProblemException(ProblemCodes.ValidationFailed);
+        // A draft («Ikke sendt») has no link yet: the list is loaded in advance and each link starts when it is sent.
+        var draft = json.TryGetProperty("draft", out var flag) && (flag.ValueKind == JsonValueKind.True ? true
+            : flag.ValueKind == JsonValueKind.False ? false : throw new ApiProblemException(ProblemCodes.ValidationFailed, "draft"));
         var name = Field(json, "displayName", 200) ?? throw new ApiProblemException(ProblemCodes.ValidationFailed, "displayName");
         var email = Field(json, "email", 320) is { } e && EmailPattern().IsMatch(e) ? e
             : throw new ApiProblemException(ProblemCodes.ValidationFailed, "email");
@@ -79,12 +82,12 @@ public static partial class InstallInvitationEndpoints
         if (phone is not null && !PhonePattern().IsMatch(phone)) throw new ApiProblemException(ProblemCodes.ValidationFailed, "phone");
 
         var now = clock.GetUtcNow();
-        var token = InstallInvitations.NewToken();
+        var token = draft ? null : InstallInvitations.NewToken();
         var id = Guid.NewGuid();
         await using var scope = await scopes.PlatformAsync(ct);
         await using (var insert = new NpgsqlCommand("""
             insert into install_invitation (id,campaign_key,display_name,email,phone,token_hash,created_at,created_by,link_issued_at,expires_at)
-            values (@id,@campaign,@name,@email,@phone,@hash,@now,@by,@now,@expires)
+            values (@id,@campaign,@name,@email,@phone,@hash,@now,@by,@issued,@expires)
             """, scope.Connection, scope.Transaction))
         {
             insert.Parameters.AddWithValue("id", id);
@@ -92,10 +95,11 @@ public static partial class InstallInvitationEndpoints
             insert.Parameters.AddWithValue("name", name);
             insert.Parameters.AddWithValue("email", email);
             insert.Parameters.AddWithValue("phone", (object?)phone ?? DBNull.Value);
-            insert.Parameters.AddWithValue("hash", InstallInvitations.Hash(token));
+            insert.Parameters.AddWithValue("hash", token is null ? DBNull.Value : InstallInvitations.Hash(token));
             insert.Parameters.AddWithValue("now", now);
+            insert.Parameters.AddWithValue("issued", token is null ? DBNull.Value : now);
             insert.Parameters.AddWithValue("by", Actor.From(http.User).EntraUserId);
-            insert.Parameters.AddWithValue("expires", now.AddDays(campaign.LinkDays));
+            insert.Parameters.AddWithValue("expires", token is null ? DBNull.Value : now.AddDays(campaign.LinkDays));
             await insert.ExecuteNonQueryAsync(ct);
         }
         var row = await InstallInvitations.FindAsync(scope, "id=@id", p => p.AddWithValue("id", id), ct)
@@ -104,7 +108,10 @@ public static partial class InstallInvitationEndpoints
         return Results.Json(new { invitation = View(row, now), token }, ApiJson.Options, statusCode: StatusCodes.Status201Created);
     }
 
-    /// <summary>A new token replaces the old one (the old link stops working), the validity starts again and a revoke is undone.</summary>
+    /// <summary>
+    /// The first link of a draft, or a new token that replaces the old one (the old link stops working); the validity
+    /// starts again and a revoke is undone.
+    /// </summary>
     private static async Task<IResult> NewLink(Guid id, InstallCampaigns campaigns, DbScopes scopes, TimeProvider clock, CancellationToken ct)
     {
         var now = clock.GetUtcNow();

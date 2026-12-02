@@ -51,7 +51,7 @@ public sealed class InstallInvitationWorker(DbScopes scopes, InstallCampaigns ca
                 invitations = await InstallInvitations.ListAsync(read, campaign.Key, ct);
             if (invitations.Count == 0) continue;
             var waiting = invitations.Any(i => i.InstalledAt is null && i.RevokedAt is null && i.DownloadedAt is { } d && d > now - InstallMatching.After);
-            var live = invitations.Any(i => i.InstalledAt is null && i.RevokedAt is null && i.ExpiresAt > now);
+            var live = invitations.Any(i => i.InstalledAt is null && i.RevokedAt is null && i.ExpiresAt is { } e && e > now);
             var last = status.Get(campaign.Key)?.At;
             if (!waiting && !(live && (last is null || now - last >= IdleInterval))) continue;
 

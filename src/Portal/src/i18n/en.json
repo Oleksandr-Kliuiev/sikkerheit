@@ -2172,9 +2172,11 @@
   "install.footnote": "Links are valid for {days} days. The employee page is in Nynorsk with English as an option.",
   "install.bulk.toggle": "Paste a list of employees",
   "install.bulk.label": "One employee per line: name; e-mail; mobile",
-  "install.bulk.help": "Columns can also be pasted straight from Excel. Mobile may be empty.",
-  "install.bulk.button": "Add all and create links",
+  "install.bulk.help": "Columns can also be pasted straight from Excel. Mobile may be empty. The employees are added as «Not sent»; the link and its 14 days start only when you send it.",
+  "install.bulk.button": "Add all",
   "install.bulk.invalid": "Check line {lines}: every line needs a name and a valid e-mail.",
-  "install.bulk.title": "Links for {count} employees",
-  "install.bulk.text": "Send each employee their own link with «Open in e-mail». The links are shown only now: close the window only when all are sent."
+  "install.state.draft": "Not sent",
+  "install.event.draft": "Added {at}, the link is not created yet",
+  "install.sendLink": "Send link",
+  "install.bulk.added": "{count} added as «Not sent». Send each link with «Send link» when you are ready."
 }

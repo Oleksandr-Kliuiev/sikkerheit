@@ -65,7 +65,7 @@ public static class InvitePublic
         var (row, campaign) = await FindAsync(scope, token, campaigns, ct);
         if (row is null || campaign is null)
             return Results.Content(InvitePage.Invalid(), "text/html; charset=utf-8", statusCode: StatusCodes.Status404NotFound);
-        if (row.InstalledAt is null && row.ExpiresAt <= now)
+        if (row.InstalledAt is null && row.ExpiresAt is { } expires && expires <= now)
             return Results.Content(InvitePage.Expired(row, campaign), "text/html; charset=utf-8", statusCode: StatusCodes.Status410Gone);
         if (row.OpenedAt is null)
         {
@@ -101,7 +101,7 @@ public static class InvitePublic
         var now = clock.GetUtcNow();
         await using var scope = await scopes.PlatformAsync(ct);
         var (row, campaign) = await FindAsync(scope, token, campaigns, ct, forUpdate: true);
-        if (row is null || campaign is null || (row.InstalledAt is null && row.ExpiresAt <= now))
+        if (row is null || campaign is null || (row.InstalledAt is null && !(row.ExpiresAt > now)))
             return Results.Content(InvitePage.Invalid(), "text/html; charset=utf-8", statusCode: StatusCodes.Status404NotFound);
         FileStream file;
         try { file = new FileStream(campaign.InstallerPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true); }

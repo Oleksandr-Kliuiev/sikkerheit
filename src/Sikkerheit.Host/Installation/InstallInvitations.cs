@@ -6,18 +6,20 @@ using Sikkerheit.Host.Data;
 namespace Sikkerheit.Host.Installation;
 
 public sealed record InvitationRow(Guid Id, string CampaignKey, string DisplayName, string Email, string? Phone,
-    DateTimeOffset CreatedAt, DateTimeOffset LinkIssuedAt, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt,
+    DateTimeOffset CreatedAt, DateTimeOffset? LinkIssuedAt, DateTimeOffset? ExpiresAt, DateTimeOffset? RevokedAt,
     DateTimeOffset? OpenedAt, DateTimeOffset? DownloadedAt, int DownloadCount, DateTimeOffset? HelpRequestedAt,
     string? HelpReason, DateTimeOffset? InstalledAt, long? AteraAgentId, string? MachineName, string? MatchMethod)
 {
     /// <summary>
-    /// installed › revoked › expired › help › downloaded › opened › sent. A computer that came after the link
-    /// expired still counts as installed; help stays visible until the computer is there.
+    /// installed › revoked › draft › expired › help › downloaded › opened › sent. A draft has no link yet (the list
+    /// loaded in advance); a computer that came after the link expired still counts as installed; help stays visible
+    /// until the computer is there.
     /// </summary>
     public string State(DateTimeOffset now) =>
         InstalledAt is not null ? "installed"
         : RevokedAt is not null ? "revoked"
-        : ExpiresAt <= now ? "expired"
+        : ExpiresAt is not { } expires ? "draft"
+        : expires <= now ? "expired"
         : HelpRequestedAt is not null ? "help"
         : DownloadedAt is not null ? "downloaded"
         : OpenedAt is not null ? "opened"
@@ -47,7 +49,7 @@ public static class InstallInvitations
 
     internal static InvitationRow Read(NpgsqlDataReader r) => new(
         r.GetGuid(0), r.GetString(1), r.GetString(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4),
-        r.GetFieldValue<DateTimeOffset>(5), r.GetFieldValue<DateTimeOffset>(6), r.GetFieldValue<DateTimeOffset>(7),
+        r.GetFieldValue<DateTimeOffset>(5), Time(r, 6), Time(r, 7),
         Time(r, 8), Time(r, 9), Time(r, 10), r.GetInt32(11), Time(r, 12), r.IsDBNull(13) ? null : r.GetString(13),
         Time(r, 14), r.IsDBNull(15) ? null : r.GetInt64(15), r.IsDBNull(16) ? null : r.GetString(16),
         r.IsDBNull(17) ? null : r.GetString(17));
