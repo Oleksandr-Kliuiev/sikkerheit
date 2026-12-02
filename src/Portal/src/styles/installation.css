@@ -155,3 +155,13 @@
   font-family: var(--font-mono, ui-monospace, Menlo, monospace);
   font-size: 13px;
 }
+
+/* The short address is typed letter by letter from an SMS: a larger monospaced line. */
+.install-short {
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+.install-sms {
+  align-items: center;
+}

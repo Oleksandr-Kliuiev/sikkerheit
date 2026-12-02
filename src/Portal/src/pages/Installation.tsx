@@ -38,7 +38,7 @@ export interface Campaign {
 }
 
 interface Overview { ateraConnected: boolean; campaigns: Campaign[] }
-interface Issued { invitation: Invitation; token: string }
+interface Issued { invitation: Invitation; token: string; shortCode: string | null }
 
 const tones: Record<Invitation['state'], 'neutral' | 'good' | 'warn' | 'bad' | 'info'> = {
   draft: 'neutral', sent: 'neutral', opened: 'info', downloaded: 'info', help: 'bad', installed: 'good', expired: 'warn', revoked: 'neutral',
@@ -64,6 +64,15 @@ export function invitationMail(campaign: Campaign, invitation: Invitation, link:
     'Vardahei IT',
   ].join('\r\n');
   return `mailto:${encodeURIComponent(invitation.email).replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/** The SMS for typing the short address on the work PC; Nynorsk like the page, short enough for one message. */
+export function invitationSms(invitation: Invitation, shortAddress: string): string {
+  const first = invitation.displayName.split(/\s+/)[0] || invitation.displayName;
+  const until = invitation.expiresAt
+    ? new Intl.DateTimeFormat('nn-NO', { day: 'numeric', month: 'long' }).format(new Date(invitation.expiresAt)) : null;
+  return `Hei ${first}! Vardahei IT: skriv ${shortAddress} i nettlesaren på jobb-PC-en for å installere IT-tilsynet.`
+    + (until ? ` Gjeld til ${until}.` : '');
 }
 
 export function InstallationPage() {
@@ -308,9 +317,12 @@ function PasteForm({ campaign, onAdded }: { campaign: Campaign; onAdded: () => v
 
 function LinkDialog({ campaign, issued, onClose }: { campaign: Campaign; issued: Issued | null; onClose: () => void }) {
   const { t, locale } = useI18n();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'link' | 'sms' | null>(null);
   const link = issued ? `${window.location.origin}/i/${issued.token}` : '';
-  const close = () => { setCopied(false); onClose(); };
+  // Typed by hand on the PC, so without https:// (the browser adds it and the site answers only over HTTPS).
+  const shortAddress = issued?.shortCode ? `${window.location.host}/k/${issued.shortCode}` : null;
+  const close = () => { setCopied(null); onClose(); };
+  const copy = (text: string, what: 'link' | 'sms') => void navigator.clipboard.writeText(text).then(() => setCopied(what));
   return (
     <Dialog open={issued !== null} title={t('install.linkTitle', { name: issued?.invitation.displayName ?? '' })} onClose={close}
       footer={<Button onClick={close}>{t('install.done')}</Button>}>
@@ -320,8 +332,21 @@ function LinkDialog({ campaign, issued, onClose }: { campaign: Campaign; issued:
           <Field label={t('install.link')}>{(id) => <input id={id} className="install-link" readOnly value={link} onFocus={(e) => e.target.select()} />}</Field>
           <div className="install-actions">
             <a className="button button-primary" href={invitationMail(campaign, issued.invitation, link)}>{t('install.openMail')}</a>
-            <Button onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(true))}>{t(copied ? 'install.copied' : 'install.copy')}</Button>
+            <Button onClick={() => copy(link, 'link')}>{t(copied === 'link' ? 'install.copied' : 'install.copy')}</Button>
           </div>
+          {shortAddress && (
+            <>
+              <Field label={t('install.shortLink')} help={t('install.shortHelp')}>
+                {(id) => <input id={id} className="install-link install-short" readOnly value={shortAddress} onFocus={(e) => e.target.select()} />}
+              </Field>
+              <div className="install-actions install-sms">
+                <Button onClick={() => copy(invitationSms(issued.invitation, shortAddress), 'sms')}>
+                  {t(copied === 'sms' ? 'install.smsCopied' : 'install.copySms')}
+                </Button>
+                {issued.invitation.phone && <span className="muted">{t('install.smsTo', { phone: issued.invitation.phone })}</span>}
+              </div>
+            </>
+          )}
           <p className="muted">{t('install.linkOnce')}</p>
         </div>
       )}

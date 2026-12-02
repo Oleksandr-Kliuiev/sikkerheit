@@ -42,6 +42,29 @@ public static class InstallInvitations
 
     public static string Hash(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(token)));
 
+    /// <summary>
+    /// Letters and digits that cannot be mistaken for each other when typed from an SMS (no 0/O, 1/I/L): 31 symbols, so
+    /// eight of them are 31^8 ≈ 8.5·10^11 codes. Codes live as long as their link and wrong guesses are rate limited
+    /// (InstallCodeLimits), because the installer behind them enrols computers into the Atera account.
+    /// </summary>
+    public const string CodeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+    public const int CodeLength = 8;
+
+    public static string NewShortCode() =>
+        new(Enumerable.Range(0, CodeLength).Select(_ => CodeAlphabet[RandomNumberGenerator.GetInt32(CodeAlphabet.Length)]).ToArray());
+
+    /// <summary>What an employee typed (any case, with or without the dash or spaces) as the canonical code, or null.</summary>
+    public static string? NormalizeCode(string? typed)
+    {
+        if (typed is null || typed.Length > 20) return null;
+        var code = new string(typed.Where(c => c is not ('-' or ' ')).Select(char.ToUpperInvariant).ToArray());
+        return code.Length == CodeLength && code.All(CodeAlphabet.Contains) ? code : null;
+    }
+
+    public static string FormatCode(string code) => code[..4] + "-" + code[4..];
+
+    public static string HashCode(string code) => Hash("short:" + code);
+
     internal const string Columns = """
         id,campaign_key,display_name,email,phone,created_at,link_issued_at,expires_at,revoked_at,opened_at,downloaded_at,
         download_count,help_requested_at,help_reason,installed_at,atera_agent_id,machine_name,match_method

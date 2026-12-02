@@ -7,7 +7,7 @@ import type { CurrentStaff } from '../api/types';
 import { I18nProvider } from '../i18n/i18n';
 import { AuthProvider } from '../lib/auth';
 import { unreadable } from '../lib/readable-text';
-import { InstallationPage, invitationMail, parseEmployees, type Campaign, type Invitation } from './Installation';
+import { InstallationPage, invitationMail, invitationSms, parseEmployees, type Campaign, type Invitation } from './Installation';
 
 const token = 'A'.repeat(43);
 
@@ -40,10 +40,10 @@ beforeEach(() => {
       posts.push({ url, body });
       return body.draft
         ? Response.json({ invitation: invitation('5', 'Tor Olav Kvam', 'draft', { linkIssuedAt: null, expiresAt: null }), token: null }, { status: 201 })
-        : Response.json({ invitation: invitation('3', 'Per Lunde', 'sent'), token }, { status: 201 });
+        : Response.json({ invitation: invitation('3', 'Per Lunde', 'sent', { phone: '+47 900 00 000' }), token, shortCode: 'K7MP-3XQA' }, { status: 201 });
     }
     if (url === '/api/v1/installation/invitations/4/link' && init?.method === 'POST') {
-      return Response.json({ invitation: invitation('4', 'Gaute Tufte', 'sent'), token });
+      return Response.json({ invitation: invitation('4', 'Gaute Tufte', 'sent'), token, shortCode: 'ABCD-EFGH' });
     }
     throw new Error('Unexpected request: ' + url);
   }));
@@ -82,6 +82,9 @@ it('adds an employee and shows the link once with a ready e-mail', async () => {
   const mail = screen.getByRole('link', { name: 'Åpne i e-post' }).getAttribute('href') ?? '';
   expect(mail.startsWith('mailto:per@example.no?subject=')).toBe(true);
   expect(decodeURIComponent(mail)).toContain(`/i/${token}`);
+  expect((screen.getByLabelText('Kort adresse for SMS') as HTMLInputElement).value).toBe(`${window.location.host}/k/K7MP-3XQA`);
+  expect(screen.getByText('Mobil: +47 900 00 000')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Kopier SMS-tekst' })).toBeTruthy();
 });
 
 it('gives a reader the list without the actions', async () => {
@@ -128,4 +131,10 @@ it('loads a pasted list as drafts without links', async () => {
   expect(await screen.findByText(/1 lagt til som «Ikke sendt»/)).toBeTruthy();
   expect(posts[0]?.body).toEqual({ displayName: 'Tor Olav Kvam', email: 'torolav@example.no', phone: '95153368', draft: true });
   expect(screen.queryByLabelText('Lenke')).toBeNull();
+});
+
+it('writes the text message in Nynorsk with the short address and the last valid day', () => {
+  const sms = invitationSms(invitation('9', 'Kari Nordvik', 'sent'), 'sikkerheit.vardahei.tech/k/K7MP-3XQA');
+  expect(sms).toBe('Hei Kari! Vardahei IT: skriv sikkerheit.vardahei.tech/k/K7MP-3XQA i nettlesaren på jobb-PC-en for å installere IT-tilsynet. Gjeld til 16. desember.');
+  expect(sms.length).toBeLessThanOrEqual(160);
 });

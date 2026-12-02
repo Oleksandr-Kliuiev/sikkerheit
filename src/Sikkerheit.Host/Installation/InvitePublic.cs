@@ -28,10 +28,14 @@ public static class InvitePublic
             http.Response.Headers.CacheControl = "public, max-age=86400";
             return Results.Bytes(Logo.Value, "image/png");
         });
-        app.MapGet("/i/{token}", Page);
-        app.MapGet("/i/{token}/status", Status);
-        app.MapGet("/i/{token}/fil", Download);
-        app.MapPost("/i/{token}/hjelp", Help);
+        // The long link from the e-mail (/i/{token}) and the short code from an SMS (/k/XXXX-XXXX) lead to the same page.
+        foreach (var prefix in new[] { "/i", "/k" })
+        {
+            app.MapGet(prefix + "/{key}", Page);
+            app.MapGet(prefix + "/{key}/status", Status);
+            app.MapGet(prefix + "/{key}/fil", Download);
+            app.MapPost(prefix + "/{key}/hjelp", Help);
+        }
     }
 
     private static readonly Lazy<byte[]> Logo = new(() =>
@@ -58,27 +62,45 @@ public static class InvitePublic
         headers["X-Robots-Tag"] = "noindex, nofollow";
     }
 
-    private static async Task<(InvitationRow? Row, InstallCampaign? Campaign)> FindAsync(DbScope scope, string token,
-        InstallCampaigns campaigns, CancellationToken ct, bool forUpdate = false)
+    private static bool IsShort(HttpContext http) => http.Request.Path.StartsWithSegments("/k");
+
+    /// <summary>
+    /// The invitation of a long token or a short code, and the base path its page uses for status, download and help.
+    /// A short code is checked against the miss budget first, and every code that matches nothing counts against it.
+    /// </summary>
+    private static async Task<(InvitationRow? Row, InstallCampaign? Campaign, string Base)> FindAsync(DbScope scope, HttpContext http,
+        string key, InstallCampaigns campaigns, InstallCodeLimits codes, CancellationToken ct, bool forUpdate = false)
     {
-        if (!InstallInvitations.IsToken(token)) return (null, null);
-        var row = await InstallInvitations.FindAsync(scope, "token_hash=@hash",
-            p => p.AddWithValue("hash", InstallInvitations.Hash(token)), ct, forUpdate);
-        if (row is null || row.RevokedAt is not null) return (null, null);
+        string where, hash, basePath;
+        if (IsShort(http))
+        {
+            codes.Check(http);
+            var code = InstallInvitations.NormalizeCode(key);
+            if (code is null) { codes.Miss(http); return (null, null, ""); }
+            (where, hash, basePath) = ("short_code_hash=@hash", InstallInvitations.HashCode(code), "/k/" + InstallInvitations.FormatCode(code));
+        }
+        else
+        {
+            if (!InstallInvitations.IsToken(key)) return (null, null, "");
+            (where, hash, basePath) = ("token_hash=@hash", InstallInvitations.Hash(key), "/i/" + key);
+        }
+        var row = await InstallInvitations.FindAsync(scope, where, p => p.AddWithValue("hash", hash), ct, forUpdate);
+        if (row is null && IsShort(http)) codes.Miss(http);
+        if (row is null || row.RevokedAt is not null) return (null, null, basePath);
         var campaign = campaigns.Find(row.CampaignKey);
-        return campaign is null ? (null, null) : (row, campaign);
+        return campaign is null ? (null, null, basePath) : (row, campaign, basePath);
     }
 
-    private static async Task<IResult> Page(string token, HttpContext http, AgentLimits limits, InstallCampaigns campaigns,
-        DbScopes scopes, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> Page(string key, HttpContext http, AgentLimits limits, InstallCampaigns campaigns,
+        InstallCodeLimits codes, DbScopes scopes, TimeProvider clock, CancellationToken ct)
     {
         limits.HitAnonymous(http);
         Private(http);
         var now = clock.GetUtcNow();
         await using var scope = await scopes.PlatformAsync(ct);
-        var (row, campaign) = await FindAsync(scope, token, campaigns, ct);
+        var (row, campaign, basePath) = await FindAsync(scope, http, key, campaigns, codes, ct);
         if (row is null || campaign is null)
-            return Results.Content(InvitePage.Invalid(), "text/html; charset=utf-8", statusCode: StatusCodes.Status404NotFound);
+            return Results.Content(InvitePage.Invalid(IsShort(http)), "text/html; charset=utf-8", statusCode: StatusCodes.Status404NotFound);
         if (row.InstalledAt is null && row.ExpiresAt is { } expires && expires <= now)
             return Results.Content(InvitePage.Expired(row, campaign), "text/html; charset=utf-8", statusCode: StatusCodes.Status410Gone);
         if (row.OpenedAt is null)
@@ -90,16 +112,16 @@ public static class InvitePublic
             await opened.ExecuteNonQueryAsync(ct);
             await scope.CommitAsync(ct);
         }
-        return Results.Content(InvitePage.Active(token, row, campaign, now), "text/html; charset=utf-8");
+        return Results.Content(InvitePage.Active(basePath, row, campaign, now), "text/html; charset=utf-8");
     }
 
-    private static async Task<IResult> Status(string token, HttpContext http, AgentLimits limits, InstallCampaigns campaigns,
-        DbScopes scopes, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> Status(string key, HttpContext http, AgentLimits limits, InstallCampaigns campaigns,
+        InstallCodeLimits codes, DbScopes scopes, TimeProvider clock, CancellationToken ct)
     {
         limits.HitAnonymous(http);
         Private(http);
         await using var scope = await scopes.PlatformAsync(ct);
-        var (row, _) = await FindAsync(scope, token, campaigns, ct);
+        var (row, _, _) = await FindAsync(scope, http, key, campaigns, codes, ct);
         if (row is null) throw new ApiProblemException(ProblemCodes.NotFound);
         var state = row.InstalledAt is not null ? "installed" : row.HelpRequestedAt is not null ? "help"
             : row.DownloadedAt is not null ? "downloaded" : "waiting";
@@ -107,16 +129,16 @@ public static class InvitePublic
             installedAt = row.InstalledAt }, ApiJson.Options);
     }
 
-    private static async Task<IResult> Download(string token, HttpContext http, AgentLimits limits, InstallCampaigns campaigns,
-        DbScopes scopes, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> Download(string key, HttpContext http, AgentLimits limits, InstallCampaigns campaigns,
+        InstallCodeLimits codes, DbScopes scopes, TimeProvider clock, CancellationToken ct)
     {
         limits.HitAnonymous(http);
         Private(http);
         var now = clock.GetUtcNow();
         await using var scope = await scopes.PlatformAsync(ct);
-        var (row, campaign) = await FindAsync(scope, token, campaigns, ct, forUpdate: true);
+        var (row, campaign, _) = await FindAsync(scope, http, key, campaigns, codes, ct, forUpdate: true);
         if (row is null || campaign is null || (row.InstalledAt is null && !(row.ExpiresAt > now)))
-            return Results.Content(InvitePage.Invalid(), "text/html; charset=utf-8", statusCode: StatusCodes.Status404NotFound);
+            return Results.Content(InvitePage.Invalid(IsShort(http)), "text/html; charset=utf-8", statusCode: StatusCodes.Status404NotFound);
         FileStream file;
         try { file = new FileStream(campaign.InstallerPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -136,8 +158,8 @@ public static class InvitePublic
         return Results.File(file, "application/x-msi", campaign.InstallerFileName);
     }
 
-    private static async Task<IResult> Help(string token, HttpContext http, AgentLimits limits, InstallCampaigns campaigns,
-        DbScopes scopes, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> Help(string key, HttpContext http, AgentLimits limits, InstallCampaigns campaigns,
+        InstallCodeLimits codes, DbScopes scopes, TimeProvider clock, CancellationToken ct)
     {
         limits.HitAnonymous(http);
         Private(http);
@@ -146,7 +168,7 @@ public static class InvitePublic
             && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
         if (reason is not ("admin_password" or "other")) throw new ApiProblemException(ProblemCodes.ValidationFailed);
         await using var scope = await scopes.PlatformAsync(ct);
-        var (row, _) = await FindAsync(scope, token, campaigns, ct, forUpdate: true);
+        var (row, _, _) = await FindAsync(scope, http, key, campaigns, codes, ct, forUpdate: true);
         if (row is null || row.InstalledAt is not null) throw new ApiProblemException(ProblemCodes.NotFound);
         await using var update = new NpgsqlCommand(
             "update install_invitation set help_requested_at=@now, help_reason=@reason where id=@id", scope.Connection, scope.Transaction);

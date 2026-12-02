@@ -2178,5 +2178,10 @@
   "install.state.draft": "Ikke sendt",
   "install.event.draft": "Lagt til {at}, lenken er ikke laget ennå",
   "install.sendLink": "Send lenke",
-  "install.bulk.added": "{count} lagt til som «Ikke sendt». Send hver lenke med «Send lenke» når du er klar."
+  "install.bulk.added": "{count} lagt til som «Ikke sendt». Send hver lenke med «Send lenke» når du er klar.",
+  "install.shortLink": "Kort adresse for SMS",
+  "install.shortHelp": "Til å skrive inn for hånd i nettleseren på PC-en. Store og små bokstaver er det samme, og bindestreken kan utelates.",
+  "install.copySms": "Kopier SMS-tekst",
+  "install.smsCopied": "SMS-tekst kopiert",
+  "install.smsTo": "Mobil: {phone}"
 }

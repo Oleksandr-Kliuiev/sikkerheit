@@ -83,11 +83,12 @@ public static partial class InstallInvitationEndpoints
 
         var now = clock.GetUtcNow();
         var token = draft ? null : InstallInvitations.NewToken();
+        var shortCode = draft ? null : InstallInvitations.NewShortCode();
         var id = Guid.NewGuid();
         await using var scope = await scopes.PlatformAsync(ct);
         await using (var insert = new NpgsqlCommand("""
-            insert into install_invitation (id,campaign_key,display_name,email,phone,token_hash,created_at,created_by,link_issued_at,expires_at)
-            values (@id,@campaign,@name,@email,@phone,@hash,@now,@by,@issued,@expires)
+            insert into install_invitation (id,campaign_key,display_name,email,phone,token_hash,short_code_hash,created_at,created_by,link_issued_at,expires_at)
+            values (@id,@campaign,@name,@email,@phone,@hash,@code,@now,@by,@issued,@expires)
             """, scope.Connection, scope.Transaction))
         {
             insert.Parameters.AddWithValue("id", id);
@@ -96,6 +97,7 @@ public static partial class InstallInvitationEndpoints
             insert.Parameters.AddWithValue("email", email);
             insert.Parameters.AddWithValue("phone", (object?)phone ?? DBNull.Value);
             insert.Parameters.AddWithValue("hash", token is null ? DBNull.Value : InstallInvitations.Hash(token));
+            insert.Parameters.AddWithValue("code", shortCode is null ? DBNull.Value : InstallInvitations.HashCode(shortCode));
             insert.Parameters.AddWithValue("now", now);
             insert.Parameters.AddWithValue("issued", token is null ? DBNull.Value : now);
             insert.Parameters.AddWithValue("by", Actor.From(http.User).EntraUserId);
@@ -105,7 +107,8 @@ public static partial class InstallInvitationEndpoints
         var row = await InstallInvitations.FindAsync(scope, "id=@id", p => p.AddWithValue("id", id), ct)
             ?? throw new ApiProblemException(ProblemCodes.NotFound);
         await scope.CommitAsync(ct);
-        return Results.Json(new { invitation = View(row, now), token }, ApiJson.Options, statusCode: StatusCodes.Status201Created);
+        return Results.Json(new { invitation = View(row, now), token, shortCode = shortCode is null ? null : InstallInvitations.FormatCode(shortCode) },
+            ApiJson.Options, statusCode: StatusCodes.Status201Created);
     }
 
     /// <summary>
@@ -121,11 +124,14 @@ public static partial class InstallInvitationEndpoints
         var campaign = campaigns.Find(row.CampaignKey) ?? throw new ApiProblemException(ProblemCodes.NotFound);
         if (row.InstalledAt is not null) throw new ApiProblemException(ProblemCodes.ValidationFailed, "installed");
         var token = InstallInvitations.NewToken();
+        var shortCode = InstallInvitations.NewShortCode();
         await using (var update = new NpgsqlCommand("""
-            update install_invitation set token_hash=@hash, link_issued_at=@now, expires_at=@expires, revoked_at=null where id=@id
+            update install_invitation set token_hash=@hash, short_code_hash=@code, link_issued_at=@now, expires_at=@expires, revoked_at=null
+            where id=@id
             """, scope.Connection, scope.Transaction))
         {
             update.Parameters.AddWithValue("hash", InstallInvitations.Hash(token));
+            update.Parameters.AddWithValue("code", InstallInvitations.HashCode(shortCode));
             update.Parameters.AddWithValue("now", now);
             update.Parameters.AddWithValue("expires", now.AddDays(campaign.LinkDays));
             update.Parameters.AddWithValue("id", id);
@@ -133,7 +139,7 @@ public static partial class InstallInvitationEndpoints
         }
         row = await InstallInvitations.FindAsync(scope, "id=@id", p => p.AddWithValue("id", id), ct) ?? row;
         await scope.CommitAsync(ct);
-        return Results.Json(new { invitation = View(row, now), token }, ApiJson.Options);
+        return Results.Json(new { invitation = View(row, now), token, shortCode = InstallInvitations.FormatCode(shortCode) }, ApiJson.Options);
     }
 
     private static async Task<IResult> Revoke(Guid id, DbScopes scopes, TimeProvider clock, CancellationToken ct)

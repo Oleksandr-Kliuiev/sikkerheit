@@ -145,6 +145,7 @@ var installInvitations = configuration.GetSection("InstallInvitations").Get<Sikk
 builder.Services.AddSingleton(installInvitations);
 builder.Services.AddSingleton<Sikkerheit.Host.Installation.InstallCampaigns>();
 builder.Services.AddSingleton<Sikkerheit.Host.Installation.InstallCheckStatus>();
+builder.Services.AddSingleton<Sikkerheit.Host.Installation.InstallCodeLimits>();
 // Install invitations read Atera with the inventory's own key; without a key the links still work and binding is manual.
 if (!string.IsNullOrWhiteSpace(ateraInventory.ApiKeyFile))
     builder.Services.AddHostedService<Sikkerheit.Host.Installation.InstallInvitationWorker>();

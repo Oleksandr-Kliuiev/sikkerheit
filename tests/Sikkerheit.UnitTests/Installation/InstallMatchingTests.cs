@@ -61,6 +61,21 @@ public sealed class InstallMatchingTests
     }
 
     [Fact]
+    public void A_short_code_is_eight_unambiguous_symbols_typed_in_any_case_with_or_without_the_dash()
+    {
+        var code = InstallInvitations.NewShortCode();
+        Assert.Equal(8, code.Length);
+        Assert.All(code, c => Assert.Contains(c, InstallInvitations.CodeAlphabet));
+        Assert.DoesNotContain(InstallInvitations.CodeAlphabet, c => c is '0' or 'O' or '1' or 'I' or 'L');
+        Assert.Equal("K7MP3XQA", InstallInvitations.NormalizeCode("k7mp-3xqa"));
+        Assert.Equal("K7MP3XQA", InstallInvitations.NormalizeCode(" K7MP 3XQA "));
+        Assert.Null(InstallInvitations.NormalizeCode("K7MP-3XQ"));
+        Assert.Null(InstallInvitations.NormalizeCode("K7MP-3XQO"));
+        Assert.Equal("K7MP-3XQA", InstallInvitations.FormatCode("K7MP3XQA"));
+        Assert.NotEqual(InstallInvitations.Hash("K7MP3XQA"), InstallInvitations.HashCode("K7MP3XQA"));
+    }
+
+    [Fact]
     public void A_campaign_folder_needs_a_valid_manifest_and_its_installer_file()
     {
         var root = Directory.CreateTempSubdirectory("install-campaigns").FullName;

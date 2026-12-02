@@ -121,6 +121,10 @@
     {
       "name": "0030_install_invitation_draft.sql",
       "sha256": "5da1e522c792a21171cd871aff66d88eb006bacc0ed0d2d3f388c23305799b25"
+    },
+    {
+      "name": "0031_install_invitation_short_code.sql",
+      "sha256": "2e3ec9e80c13965f34feadf4730062233d751d21ac654a7794ba33df48990011"
     }
   ]
 }

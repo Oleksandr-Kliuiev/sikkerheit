@@ -32,7 +32,7 @@ public static partial class InvitePage
 
     private static string FirstName(string displayName) => displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? displayName;
 
-    private static string Shell(string body, string? token = null, string state = "") => $$"""
+    private static string Shell(string body, string? basePath = null, string state = "") => $$"""
         <!doctype html>
         <html lang="nn">
         <head>
@@ -42,9 +42,9 @@ public static partial class InvitePage
         <meta name="referrer" content="no-referrer">
         <title>Installer IT-tilsynet · Vardahei IT</title>
         <link rel="stylesheet" href="/i/assets/invite.css?v=4">
-        <script src="/i/assets/invite.js?v=3" defer></script>
+        <script src="/i/assets/invite.js?v=4" defer></script>
         </head>
-        <body{{(token is null ? "" : $" data-token=\"{token}\" data-state=\"{state}\"")}}>
+        <body{{(basePath is null ? "" : $" data-base=\"{basePath}\" data-state=\"{state}\"")}}>
         <header class="bar"><div class="wrap bar-row">
         <div class="brand"><img src="/i/assets/vardahei-logo.png" alt="Vardahei IT" width="140" height="32"></div>
         <div class="lang" role="group" aria-label="Språk / Language">
@@ -58,7 +58,13 @@ public static partial class InvitePage
         </html>
         """;
 
-    public static string Invalid() => Shell($"""
+    public static string Invalid(bool shortCode = false) => Shell(shortCode ? $"""
+        <section class="card narrow">
+        <h1>{T("Koden er ikkje gyldig", "This code is not valid")}</h1>
+        <p>{T("Sjekk at du har skrive adressa nøyaktig som i SMS-en. Store og små bokstavar er det same, og bindestreken kan du hoppe over. Koden kan òg vere erstatta av ein nyare.",
+              "Check that you typed the address exactly as in the text message. Upper and lower case are the same, and you may leave out the dash. The code may also have been replaced by a newer one.")}</p>
+        </section>
+        """ : $"""
         <section class="card narrow">
         <h1>{T("Lenkja er ikkje gyldig", "This link is not valid")}</h1>
         <p>{T("Lenkja kan vere skriven feil, eller ho er erstatta av ei nyare lenkje. Opne den nyaste e-posten frå Vardahei IT, eller kontakt oss.",
@@ -78,7 +84,7 @@ public static partial class InvitePage
     private static string Phone(InstallCampaign campaign) => campaign.SupportPhone is { } phone
         ? " " + T($"Telefon: {E(phone)}.", $"Phone: {E(phone)}.") : "";
 
-    public static string Active(string token, InvitationRow row, InstallCampaign campaign, DateTimeOffset now)
+    public static string Active(string basePath, InvitationRow row, InstallCampaign campaign, DateTimeOffset now)
     {
         var done = row.InstalledAt is not null;
         var name = E(FirstName(row.DisplayName));
@@ -101,7 +107,7 @@ public static partial class InvitePage
                    "The program has to be installed on your Windows PC. Open the e-mail from Vardahei IT on the PC and press the same link there.")}</p>
                 </div>
                 <div class="download" id="download">
-                <a class="button primary" id="download-link" href="/i/{token}/fil" download>
+                <a class="button primary" id="download-link" href="{basePath}/fil" download>
                 <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v10m0 0l-4-4m4 4l4-4M4 16h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 {T("Last ned installasjonsfila", "Download the installer")}</a>
                 <p class="hint">{T("Berre for 64-bits Windows · fila er signert av Atera Networks Ltd", "64-bit Windows only · the file is signed by Atera Networks Ltd")}</p>
@@ -166,7 +172,7 @@ public static partial class InvitePage
                 """);
         }
         body.Append($"""<footer class="foot"><span>{T($"Vardahei IT · IT-drift for {company}", $"Vardahei IT · IT operations for {company}")}</span></footer>""");
-        return Shell(body.ToString(), token, done ? "installed" : row.DownloadedAt is not null ? "downloaded" : "waiting");
+        return Shell(body.ToString(), basePath, done ? "installed" : row.DownloadedAt is not null ? "downloaded" : "waiting");
     }
 
     private static string StatusBox(InvitationRow row, bool done)

@@ -87,8 +87,8 @@ public static partial class InvitePage
           document.querySelectorAll('[data-lang]').forEach(function (b) {
             b.addEventListener('click', function () { setLang(b.getAttribute('data-lang')); });
           });
-          var token = body.getAttribute('data-token');
-          if (!token) return;
+          var base = body.getAttribute('data-base');
+          if (!base) return;
           var ua = navigator.userAgent || '';
           var windows = /Windows NT/.test(ua) && !/Windows Phone/.test(ua);
           var other = document.getElementById('other-os');
@@ -114,7 +114,7 @@ public static partial class InvitePage
             b.addEventListener('click', function () {
               var error = document.getElementById('help-error');
               error.hidden = true;
-              fetch('/i/' + token + '/hjelp', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+              fetch(base + '/hjelp', { method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ reason: b.getAttribute('data-help') }), credentials: 'omit' })
                 .then(function (r) {
                   if (!r.ok) throw new Error(String(r.status));
@@ -128,7 +128,7 @@ public static partial class InvitePage
           var started = Date.now();
           function poll() {
             if (Date.now() - started > 2 * 60 * 60 * 1000) return;
-            fetch('/i/' + token + '/status', { credentials: 'omit', cache: 'no-store' })
+            fetch(base + '/status', { credentials: 'omit', cache: 'no-store' })
               .then(function (r) { return r.ok ? r.json() : null; })
               .then(function (s) {
                 if (s && s.state === 'installed') { show('installed'); return; }

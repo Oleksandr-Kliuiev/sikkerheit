@@ -250,6 +250,52 @@ public sealed class InstallInvitationTests(PostgresFixture postgres) : IAsyncDis
             new { displayName = "X", email = "x@example.no", draft = "yes" })).Status);
     }
 
+    [Fact]
+    public async Task The_short_code_from_an_sms_opens_the_same_page_and_wrong_codes_run_out_of_tries_without_closing_the_long_link()
+    {
+        await using var factory = await StartAsync();
+        var technician = await StaffClient.SignInAsync(factory, "Technician");
+        var created = await technician.PostAsync("/api/v1/installation/sogn-elektro/invitations", new { displayName = "Gaute Tufte", email = "gaute@example.no" });
+        var id = created.Body.GetProperty("invitation").GetProperty("id").GetGuid();
+        var token = created.Body.GetProperty("token").GetString()!;
+        var code = created.Body.GetProperty("shortCode").GetString()!;
+        Assert.Matches("^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$", code);
+        var employee = StaffClient.Anonymous(factory);
+
+        // Typed from the SMS in lower case and without the dash: the page links its download and status to the code.
+        using (var page = await employee.GetAsync($"/k/{code.Replace("-", "").ToLowerInvariant()}", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+            var html = await page.Content.ReadAsStringAsync(Ct);
+            Assert.Contains($"data-base=\"/k/{code}\"", html);
+            Assert.Contains($"href=\"/k/{code}/fil\"", html);
+        }
+        using (var file = await employee.GetAsync($"/k/{code}/fil", Ct)) Assert.Equal(_installer, await file.Content.ReadAsByteArrayAsync(Ct));
+        Assert.Equal("downloaded", JsonDocument.Parse(await employee.GetStringAsync($"/k/{code}/status", Ct)).RootElement.GetProperty("state").GetString());
+
+        // A new link replaces the code as well.
+        var renewed = await technician.PostAsync($"/api/v1/installation/invitations/{id}/link", new { });
+        var newCode = renewed.Body.GetProperty("shortCode").GetString()!;
+        token = renewed.Body.GetProperty("token").GetString()!;
+        Assert.NotEqual(code, newCode);
+        using (var old = await employee.GetAsync($"/k/{code}", Ct))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, old.StatusCode);
+            Assert.Contains("Koden er ikkje gyldig", await old.Content.ReadAsStringAsync(Ct));
+        }
+
+        // Wrong codes use up the hour's budget of the address; then even the right code waits, the long link does not.
+        var tries = 1;
+        HttpStatusCode status;
+        do { using var wrong = await employee.GetAsync("/k/ZZZZ-ZZZ" + (tries % 9 + 2), Ct); status = wrong.StatusCode; tries++; }
+        while (status == HttpStatusCode.NotFound && tries < 100);
+        Assert.Equal(HttpStatusCode.TooManyRequests, status);
+        // The replaced code above was the first miss: 29 more wrong codes answer 404, the next one 429.
+        Assert.Equal(InstallCodeLimits.MissesPerAddressPerHour, tries - 1);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await employee.GetAsync($"/k/{newCode}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await employee.GetAsync($"/i/{token}", Ct)).StatusCode);
+    }
+
     public ValueTask DisposeAsync()
     {
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }

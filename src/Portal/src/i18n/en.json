@@ -2178,5 +2178,10 @@
   "install.state.draft": "Not sent",
   "install.event.draft": "Added {at}, the link is not created yet",
   "install.sendLink": "Send link",
-  "install.bulk.added": "{count} added as «Not sent». Send each link with «Send link» when you are ready."
+  "install.bulk.added": "{count} added as «Not sent». Send each link with «Send link» when you are ready.",
+  "install.shortLink": "Short address for a text message",
+  "install.shortHelp": "For typing by hand in the browser on the PC. Upper and lower case are the same, and the dash may be left out.",
+  "install.copySms": "Copy text message",
+  "install.smsCopied": "Text message copied",
+  "install.smsTo": "Mobile: {phone}"
 }
