@@ -30,6 +30,13 @@ public sealed class InstallInvitationTests(PostgresFixture postgres) : IAsyncDis
             });
     }
 
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Sikkerheit.slnx"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("repository root not found");
+    }
+
     private static byte[] RandomBytes(int count) => System.Security.Cryptography.RandomNumberGenerator.GetBytes(count);
 
     private async Task<ApiFactory> StartAsync()
@@ -93,6 +100,13 @@ public sealed class InstallInvitationTests(PostgresFixture postgres) : IAsyncDis
             Assert.Contains("Sogn Elektro AS", html);
             Assert.Equal(InvitePublic.PagePolicy, page.Headers.GetValues("Content-Security-Policy").Single());
             Assert.Equal("no-referrer", page.Headers.GetValues("Referrer-Policy").Single());
+            Assert.Contains("<img src=\"/i/assets/vardahei-logo.png\" alt=\"Vardahei IT\"", html);
+        }
+        using (var logo = await employee.GetAsync("/i/assets/vardahei-logo.png", Ct))
+        {
+            Assert.Equal("image/png", logo.Content.Headers.ContentType!.MediaType);
+            Assert.Equal(await File.ReadAllBytesAsync(Path.Combine(RepoRoot(), "src/Portal/src/assets/vardahei-logo.png"), Ct),
+                await logo.Content.ReadAsByteArrayAsync(Ct));
         }
         Assert.Equal("opened", (await InvitationAsync(technician, id)).GetProperty("state").GetString());
 

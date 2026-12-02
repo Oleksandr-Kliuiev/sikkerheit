@@ -20,8 +20,8 @@ public static partial class InvitePage
         .bar{background:var(--surface);border-bottom:1px solid var(--border)}
         .wrap{max-width:1040px;margin:0 auto;padding-left:16px;padding-right:16px}
         .bar-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
-        .brand{display:flex;align-items:center;gap:8px;color:var(--accent)}
-        .brand span{font-size:16px;line-height:24px;font-weight:600;color:var(--ink-strong)}
+        .brand{display:flex;align-items:center;min-height:44px}
+        .brand img{display:block;width:140px;height:auto}
         .lang{display:flex;gap:4px;padding:3px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface)}
         .lang button{min-height:36px;padding:0 14px;border:0;border-radius:4px;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
         .lang button[aria-pressed="true"]{background:var(--accent);color:#fff;font-weight:600}

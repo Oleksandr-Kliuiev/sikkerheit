@@ -41,12 +41,12 @@ public static partial class InvitePage
         <meta name="robots" content="noindex, nofollow">
         <meta name="referrer" content="no-referrer">
         <title>Installer IT-tilsynet · Vardahei IT</title>
-        <link rel="stylesheet" href="/i/assets/invite.css?v=3">
+        <link rel="stylesheet" href="/i/assets/invite.css?v=4">
         <script src="/i/assets/invite.js?v=3" defer></script>
         </head>
         <body{{(token is null ? "" : $" data-token=\"{token}\" data-state=\"{state}\"")}}>
         <header class="bar"><div class="wrap bar-row">
-        <div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M3 23 L11 9 L15 15 L18 11 L25 23 Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Vardahei IT</span></div>
+        <div class="brand"><img src="/i/assets/vardahei-logo.png" alt="Vardahei IT" width="140" height="32"></div>
         <div class="lang" role="group" aria-label="Språk / Language">
         <button type="button" data-lang="nn" aria-pressed="true">Nynorsk</button>
         <button type="button" data-lang="en" aria-pressed="false">English</button>

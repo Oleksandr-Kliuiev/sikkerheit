@@ -23,11 +23,25 @@ public static class InvitePublic
     {
         app.MapGet("/i/assets/invite.css", (HttpContext http) => Asset(http, InvitePage.Css, "text/css; charset=utf-8"));
         app.MapGet("/i/assets/invite.js", (HttpContext http) => Asset(http, InvitePage.Script, "text/javascript; charset=utf-8"));
+        app.MapGet("/i/assets/vardahei-logo.png", (HttpContext http) =>
+        {
+            http.Response.Headers.CacheControl = "public, max-age=86400";
+            return Results.Bytes(Logo.Value, "image/png");
+        });
         app.MapGet("/i/{token}", Page);
         app.MapGet("/i/{token}/status", Status);
         app.MapGet("/i/{token}/fil", Download);
         app.MapPost("/i/{token}/hjelp", Help);
     }
+
+    private static readonly Lazy<byte[]> Logo = new(() =>
+    {
+        using var stream = typeof(InvitePublic).Assembly.GetManifestResourceStream("Sikkerheit.Host.Installation.vardahei-logo.png")
+            ?? throw new InvalidOperationException("Embedded Vardahei logo is missing");
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return copy.ToArray();
+    });
 
     private static IResult Asset(HttpContext http, string body, string type)
     {
