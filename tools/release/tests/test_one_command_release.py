@@ -46,6 +46,34 @@ class OneCommandReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'integration_release_pins'):
             self.review([migration], added=[migration])
 
+    def test_a_stale_database_is_fetched_into_a_new_cache_and_replaces_the_old_one(self):
+        cache = self.work / 'security-ci-db'
+        (cache / 'db').mkdir(parents=True)
+        (cache / 'snapshot.json').write_text('old')
+        seen = []
+
+        def download(step, *args, log):
+            target = Path(args[args.index('--cache') + 1])
+            seen.append(target.exists())  # the download step refuses an existing cache
+            target.mkdir()
+            (target / 'snapshot.json').write_text('new')
+        stale = mock.Mock(returncode=1)
+        with mock.patch.object(release, 'VULN_DB', cache), mock.patch.object(release, 'run', return_value=stale), \
+                mock.patch.object(release, 'security_ci', side_effect=download):
+            release.fresh_vulnerability_database(self.work)
+        self.assertEqual(seen, [False])
+        self.assertEqual((cache / 'snapshot.json').read_text(), 'new')
+        self.assertFalse(cache.with_name('security-ci-db.old').exists())
+
+    def test_a_failed_database_fetch_keeps_the_old_cache(self):
+        cache = self.work / 'security-ci-db'
+        cache.mkdir()
+        (cache / 'snapshot.json').write_text('old')
+        with mock.patch.object(release, 'VULN_DB', cache), mock.patch.object(release, 'run', return_value=mock.Mock(returncode=1)), \
+                mock.patch.object(release, 'security_ci', side_effect=SystemExit('database refused')), self.assertRaises(SystemExit):
+            release.fresh_vulnerability_database(self.work)
+        self.assertEqual((cache / 'snapshot.json').read_text(), 'old')
+
     def test_server_steps_need_the_owners_words_and_a_valid_name(self):
         for argv, reason in ((['release.py', 'deploy', '20261202'], 'authority'), (['release.py', 'build', 'next'], 'date')):
             with mock.patch.object(sys, 'argv', argv), self.assertRaisesRegex(SystemExit, reason):

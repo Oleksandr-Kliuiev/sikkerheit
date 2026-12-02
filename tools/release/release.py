@@ -104,9 +104,18 @@ def fresh_vulnerability_database(work):
                  f'database.metadata(pathlib.Path("{VULN_DB}"), max_age_hours=20)'])
     if check.returncode == 0:
         return
-    VULN_DB.mkdir(mode=0o700, exist_ok=True)
-    security_ci('database', '--image-record', str(BASE_IMAGE_RECORD), '--cache', str(VULN_DB), '--work', str(work / 'ci-db-work'),
+    # The download step accepts only a cache directory that does not exist yet: fetch into a new one and replace the old
+    # cache only after the fetch succeeded, so a failed refresh keeps the previous database.
+    fresh = VULN_DB.with_name(VULN_DB.name + '.new')
+    shutil.rmtree(fresh, ignore_errors=True)
+    security_ci('database', '--image-record', str(BASE_IMAGE_RECORD), '--cache', str(fresh), '--work', str(work / 'ci-db-work'),
                 log=work / 'ci-db.log')
+    stale = VULN_DB.with_name(VULN_DB.name + '.old')
+    shutil.rmtree(stale, ignore_errors=True)
+    if VULN_DB.exists():
+        VULN_DB.rename(stale)
+    fresh.rename(VULN_DB)
+    shutil.rmtree(stale, ignore_errors=True)
 
 
 def image_identity(archive):
