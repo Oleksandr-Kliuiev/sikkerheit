@@ -86,7 +86,7 @@ export function OrganizationLayout() {
                 {overview && organization.data.status === 'active' && <CustomerStateBadge state={customerState(overview, now)} />}
               </div>
               <p className="muted">
-                {organization.data.timezone} · {t(`language.${organization.data.reportLanguage}`)}
+                {organization.data.timezone} · {t('organization.reportLanguage', { language: t(`language.${organization.data.reportLanguage}`) })}
                 {organization.data.status !== 'active' && (
                   <>
                     {' · '}

@@ -1,5 +1,6 @@
 using Sikkerheit.Agent.Collectors;
 using Sikkerheit.Agent.Collectors.Mapping;
+using Sikkerheit.Agent.Collectors.Windows;
 
 namespace Sikkerheit.Agent.Tests;
 
@@ -135,6 +136,15 @@ public sealed class MappingTests
         Assert.Equal(expected, evidence["joinType"]!.GetValue<string>());
         Assert.Equal(entra ? "22222222-2222-4222-8222-222222222222" : null, evidence["tenantId"]?.GetValue<string>());
         Assert.Null(evidence["entraDeviceId"]); // a value that is not a guid is not passed on
+    }
+
+    [Fact]
+    public void A_failed_join_api_call_is_a_temporary_error_and_not_a_missing_join()
+    {
+        JoinApiResults.EnsureSucceeded("NetGetAadJoinInformation", 0);
+        var failure = Assert.Throws<CollectorException>(() => JoinApiResults.EnsureSucceeded("NetGetAadJoinInformation", unchecked((int)0x80070005)));
+        Assert.Equal(ReasonCodes.TemporaryError, failure.ReasonCode);
+        Assert.Contains("0x80070005", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]

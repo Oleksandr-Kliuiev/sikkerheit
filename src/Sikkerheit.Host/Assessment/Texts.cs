@@ -160,6 +160,15 @@ public static class Texts
         foreach (var (key, value) in WindowsTexts.Explanations) { Explanations[key] = value; }
     }
 
+    /// <summary>Readable values of enum arguments in explanations ("{name}.{value}"); other values are shown as stored.</summary>
+    private static readonly Dictionary<string, (string Nb, string Nn, string En)> ArgumentValues = new(StringComparer.Ordinal)
+    {
+        ["joinType.entra_joined"] = ("koblet til Entra ID", "kopla til Entra ID", "joined to Entra ID"),
+        ["joinType.hybrid_joined"] = ("hybrid: domene og Entra ID", "hybrid: domene og Entra ID", "hybrid: domain and Entra ID"),
+        ["joinType.domain_joined"] = ("bare koblet til lokalt domene", "berre kopla til lokalt domene", "joined to a local domain only"),
+        ["joinType.not_joined"] = ("ikke koblet til domene eller Entra ID", "ikkje kopla til domene eller Entra ID", "not joined to a domain or Entra ID"),
+    };
+
     public static string Title(string checkId, string language) => Pick(Titles, checkId, language) ?? checkId;
 
     public static string Recommendation(string checkId, string language) => Pick(Recommendations, checkId, language) ?? "";
@@ -175,7 +184,8 @@ public static class Texts
         {
             foreach (var argument in args.EnumerateObject())
             {
-                text = text.Replace("{" + argument.Name + "}", argument.Value.GetString(), StringComparison.Ordinal);
+                var value = argument.Value.GetString();
+                text = text.Replace("{" + argument.Name + "}", Pick(ArgumentValues, argument.Name + "." + value, language) ?? value, StringComparison.Ordinal);
             }
         }
         return text.Length > 2000 ? text[..2000] : text;

@@ -170,6 +170,8 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
                     }}>
                     <td>
                       <SeverityBadge severity={finding.severity} resolved={finding.technicalState === 'resolved'} />
+                      {/* The whole row opens the panel: hovering or focusing it darkens it and says so (as on the customer's page). */}
+                      <span className="finding-row-overlay" aria-hidden="true">{t('groups.actionDetails')}<Icon name="chevron" /></span>
                     </td>
                     <th scope="row">
                       <button type="button" className="link-button" onClick={(event) => { event.stopPropagation(); open(finding, event.currentTarget.closest('tr')); }}>

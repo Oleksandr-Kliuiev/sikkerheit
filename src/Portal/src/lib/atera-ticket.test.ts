@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Finding } from '../api/types';
 import { dictionaries, translate } from '../i18n/i18n';
-import { ateraTicketNumber, findingFromLink, findingLink, needsTicket, parseAteraLink, ticketText } from './atera-ticket';
+import { ateraTicketNumber, findingFromLink, findingLink, groupTicketText, needsTicket, parseAteraLink, ticketText } from './atera-ticket';
 import { unreadable } from './readable-text';
 
 const t = (key: string, values?: Record<string, string | number>) => translate('nb', key, values);
@@ -143,4 +143,20 @@ describe('needsTicket', () => {
     expect(needsTicket(state('open', 'risk_accepted'))).toBe(false);
     expect(needsTicket(state('open', 'suppressed'))).toBe(false);
   });
+});
+
+it('writes one ticket for a deviation on several PCs: scope, numbered steps without code marks, and the way back to the group', () => {
+  const text = groupTicketText({
+    organizationId, checkId: 'WIN-018', title: 'Påloggingspolicy oppfyller ikke standarden', customer: 'IRAS', subjects: ['GLENN', 'NILS2022'],
+    risk: 'Korte passord gjør gjetting enklere.', steps: ['Kjør `net accounts`.', 'Sett terskel for WIN-018.'],
+    route: finding({ checkId: 'WIN-018', subject: { type: 'device', key: 'd', displayName: 'GLENN', deviceId: 'd' } } as Partial<Finding>), origin,
+  }, t);
+  const lines = text.split('\n');
+  expect(lines[0]).toBe('IRAS: Påloggingspolicy oppfyller ikke standarden');
+  expect(text).toContain('Omfang: GLENN, NILS2022');
+  expect(text).toContain('1. Kjør net accounts.');
+  expect(text).toContain(`2. Sett terskel for «${t('check.WIN-018')}».`);
+  expect(lines.at(-1)).toBe(`${t('ateraLink.text.link')}: ${origin}/organizations/${organizationId}/findings?check=WIN-018`);
+  // The address carries the customer's id; the text a person reads does not.
+  expect(unreadable(lines.slice(0, -1).join('\n'))).toEqual([]);
 });

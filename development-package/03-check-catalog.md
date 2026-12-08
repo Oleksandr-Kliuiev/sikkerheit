@@ -541,6 +541,8 @@ Intune/MDE ограничены 2000 устройствами; превышен�
 | entra_joined, hybrid_joined | null | unknown/`unmapped_state` |
 | domain_joined, not_joined | — | fail |
 
+Агент передаёт `joinType` только при успешных вызовах `NetGetJoinInformation` и `NetGetAadJoinInformation`; `NetGetAadJoinInformation` с успехом и без данных означает, что устройство не присоединено к Entra ID. Ошибка любого вызова — наблюдение недоступно с `temporary_error`, а не `not_joined`: иначе сбой API выглядит как отклонение. Заголовок проверки не называет причину («не присоединена к Entra ID клиента»); причину называет объяснение результата (не присоединена, присоединена только к домену, другой tenant).
+
 ### Правило WIN-006
 
 Evidence — время последнего успешного поиска и последней успешной установки службы автоматического обновления (`LastSearchSuccessDate`, `LastInstallationSuccessDate`) и признак политики WSUS. Это показатель работоспособности службы обновлений, а не уровня исправлений: уровень оценивает SYS-003.

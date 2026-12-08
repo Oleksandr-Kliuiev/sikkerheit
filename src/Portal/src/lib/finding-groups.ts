@@ -1,0 +1,65 @@
+import type { Finding } from '../api/types';
+
+/** Where a deviation lives: on PCs, in Microsoft 365, or in what the service can see at all (coverage and sources). */
+export type FindingArea = 'pc' | 'm365' | 'cov';
+
+export const findingAreas: readonly FindingArea[] = ['pc', 'm365', 'cov'];
+
+/** All open findings of one check at one customer: one row in the list, one dialog. */
+export interface FindingGroup {
+  key: string;
+  organizationId: string;
+  checkId: Finding['checkId'];
+  title: string;
+  severity: Finding['severity'];
+  /** The earliest opening of the group: how long the deviation has existed at this customer. */
+  openedAt: string;
+  area: FindingArea;
+  findings: Finding[];
+}
+
+export function areaOf(finding: Pick<Finding, 'checkId' | 'subject'>): FindingArea {
+  if (finding.checkId.startsWith('M365-') || finding.subject.type === 'tenant' || finding.subject.type === 'user') return 'm365';
+  if (finding.subject.type === 'device' || finding.subject.deviceId) return 'pc';
+  if (/^(WIN|MAC|LIN)-/.test(finding.checkId)) return 'pc';
+  return 'cov';
+}
+
+const severityRank: Record<string, number> = { critical: 0, warning: 1 };
+
+const groupKey = (finding: Pick<Finding, 'organizationId' | 'checkId'>) => `${finding.organizationId}:${finding.checkId}`;
+
+/**
+ * Groups findings by customer and check. Order: the worst severity first, then the oldest deviation, then the most subjects;
+ * inside a group the subjects are sorted by name so the facts table reads like an inventory.
+ */
+export function groupFindings(findings: readonly Finding[], name: (finding: Finding) => string): FindingGroup[] {
+  const groups = new Map<string, FindingGroup>();
+  for (const finding of findings) {
+    const key = groupKey(finding);
+    const group = groups.get(key);
+    if (!group) {
+      groups.set(key, {
+        key, organizationId: finding.organizationId, checkId: finding.checkId, title: finding.title, severity: finding.severity,
+        openedAt: finding.openedAt, area: areaOf(finding), findings: [finding],
+      });
+      continue;
+    }
+    group.findings.push(finding);
+    if ((severityRank[finding.severity] ?? 9) < (severityRank[group.severity] ?? 9)) group.severity = finding.severity;
+    if (Date.parse(finding.openedAt) < Date.parse(group.openedAt)) group.openedAt = finding.openedAt;
+  }
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  const result = [...groups.values()];
+  for (const group of result) group.findings.sort((a, b) => collator.compare(name(a), name(b)));
+  return result.sort((a, b) =>
+    (severityRank[a.severity] ?? 9) - (severityRank[b.severity] ?? 9)
+    || Date.parse(a.openedAt) - Date.parse(b.openedAt)
+    || b.findings.length - a.findings.length
+    || a.checkId.localeCompare(b.checkId));
+}
+
+/** Whole days between an opening and now, never negative. */
+export function ageInDays(openedAt: string, now = Date.now()): number {
+  return Math.max(0, Math.floor((now - Date.parse(openedAt)) / 86_400_000));
+}

@@ -141,7 +141,7 @@ export function Facts({ items }: { items: [ReactNode, ReactNode][] }) {
  * The drawer variant slides in from the right (a sheet from below on phones) and plays its exit on the content it
  * still holds before onClose runs; with reduced motion it closes at once.
  */
-export function Dialog({ open, title, onClose, children, footer, wide = false, variant = 'modal', header }: {
+export function Dialog({ open, title, onClose, children, footer, wide = false, variant = 'modal', header, closeOnBackdrop = false, className: extra }: {
   open: boolean;
   title: ReactNode;
   onClose: () => void;
@@ -151,6 +151,9 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, v
   variant?: 'modal' | 'drawer';
   /** Content above the title in the header (badges of a finding). */
   header?: ReactNode;
+  /** A click on the dimmed page around the dialog closes it (a dialog that only shows; never one with a form). */
+  closeOnBackdrop?: boolean;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const footerRef = useRef<HTMLElement>(null);
@@ -203,10 +206,17 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, v
       dialog.close?.();
     }
   }, [open]);
-  const className = ['dialog', wide ? 'dialog-wide' : '', variant === 'drawer' ? 'dialog-drawer' : '', closing ? 'dialog-closing' : '']
+  const className = ['dialog', wide ? 'dialog-wide' : '', variant === 'drawer' ? 'dialog-drawer' : '', closing ? 'dialog-closing' : '', extra ?? '']
     .filter(Boolean).join(' ');
   return (
     <dialog ref={ref} className={className} aria-labelledby={open ? titleId : undefined} onClose={onClose}
+      onClick={closeOnBackdrop ? (event) => {
+        // The backdrop belongs to the <dialog> element: a click outside its box lands on the dialog itself.
+        if (event.target !== event.currentTarget) return;
+        const box = event.currentTarget.getBoundingClientRect();
+        const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+        if (outside) requestClose();
+      } : undefined}
       onCancel={(event) => {
         event.preventDefault();
         requestClose();

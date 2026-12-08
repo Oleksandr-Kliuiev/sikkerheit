@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -337,6 +338,21 @@ internal sealed class SecureBootReader : ISecureBootReader
     }
 }
 
+/// <summary>
+/// WIN-010: a failed join API call is a temporary error, not "not joined". Before this, a failure of
+/// NetGetAadJoinInformation was reported as not_joined and raised a false deviation.
+/// </summary>
+internal static class JoinApiResults
+{
+    public static void EnsureSucceeded(string api, int result)
+    {
+        if (result != 0)
+        {
+            throw new CollectorException(ReasonCodes.TemporaryError, api + " failed: 0x" + result.ToString("X8", CultureInfo.InvariantCulture));
+        }
+    }
+}
+
 [SupportedOSPlatform("windows")]
 internal sealed class JoinReader : IJoinReader
 {
@@ -344,15 +360,15 @@ internal sealed class JoinReader : IJoinReader
 
     public JoinRaw Read()
     {
-        var domain = false;
-        if (Native.NetGetJoinInformation(null, out var name, out var status) == 0)
-        {
-            domain = status == NetSetupDomainName;
-            Native.NetApiBufferFree(name);
-        }
+        var netResult = Native.NetGetJoinInformation(null, out var name, out var status);
+        JoinApiResults.EnsureSucceeded("NetGetJoinInformation", netResult);
+        var domain = status == NetSetupDomainName;
+        Native.NetApiBufferFree(name);
         var hr = Native.NetGetAadJoinInformation(null, out var info);
-        if (hr != 0 || info == IntPtr.Zero)
+        JoinApiResults.EnsureSucceeded("NetGetAadJoinInformation", hr);
+        if (info == IntPtr.Zero)
         {
+            // S_OK without join information: the device is not joined to Entra ID.
             return new JoinRaw(domain, false, null, null);
         }
         try

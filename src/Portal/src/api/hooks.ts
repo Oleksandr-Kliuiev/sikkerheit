@@ -160,6 +160,15 @@ export function useCurrentAssessment(finding: Pick<Finding, 'organizationId' | '
   });
 }
 
+/** The current results of one check on every subject of a customer: the facts table of a deviation dialog. */
+export function useCheckAssessments(organizationId: string, checkId: string, language: string, enabled = true) {
+  return useQuery({
+    queryKey: ['assessments-check', organizationId, checkId, language],
+    enabled,
+    queryFn: () => all<Assessment>(`${org(organizationId)}/assessments${query({ scope: 'current', checkId })}`, 5),
+  });
+}
+
 /** The current customer-wide result of one check (SYS-004, SYS-005, SYS-009): its evidence says what the source delivered. */
 export function useOrganizationCheck(organizationId: string, checkId: Assessment['checkId'], enabled = true) {
   return useQuery({
