@@ -31,6 +31,7 @@ internal sealed partial class PaperReport
 
     private static readonly HtmlEncoder Encoder = HtmlEncoder.Create(UnicodeRanges.All);
     private static readonly string Css = Resource("PaperReport.css");
+    private static readonly string PlainCss = Resource("PaperReport.v15.css");
 
     private readonly ReportSnapshot _s;
     private readonly string _lang;
@@ -74,8 +75,10 @@ internal sealed partial class PaperReport
         return reader.ReadToEnd().ReplaceLineEndings("\n");
     }
 
-    /// <summary>A label in the report's language; from v11 a «key@11» wording replaces the old one where it named the technician or Atera.</summary>
-    private string T(string key) => ReportTexts.Get(Automatic && ReportTexts.Has(key + "@11") ? key + "@11" : key, _lang);
+    /// <summary>A label in the report's language; from v11 a «key@11» wording replaces the old one where it named the technician or Atera,
+    /// from v15 a «key@15» where it said «problem» instead of «avvik».</summary>
+    private string T(string key) => ReportTexts.Get(Plain && ReportTexts.Has(key + "@15") ? key + "@15"
+        : Automatic && ReportTexts.Has(key + "@11") ? key + "@11" : key, _lang);
 
     private string T(string key, params (string Name, object Value)[] values) => values.Aggregate(T(key), (text, value) =>
         text.Replace("{" + value.Name + "}", Convert.ToString(value.Value, CultureInfo.InvariantCulture), StringComparison.Ordinal));
@@ -157,10 +160,10 @@ internal sealed partial class PaperReport
             .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
             .Append("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:\">\n")
             .Append("<meta name=\"referrer\" content=\"no-referrer\">\n<title>").Append(E(title)).Append("</title>\n<style>")
-            .Append(Css).Append(ReportHtml.TableStyle).Append(PageStyle()).Append("</style>\n</head>\n<body>\n<main>\n<article class=\"paper ")
+            .Append(Css).Append(ReportHtml.TableStyle).Append(Plain ? PlainCss : "").Append(PageStyle()).Append("</style>\n</head>\n<body>\n<main>\n<article class=\"paper ")
             .Append(Weekly ? "weekly" : "monthly").Append("\">\n");
         Cover();
-        foreach (var block in _composition.Blocks) Block(block);
+        foreach (var block in Plain && Weekly ? _composition.Blocks.OrderBy(b => PlainWeeklyOrder.IndexOf(b.Id)).ToList() : _composition.Blocks) Block(block);
         _html.Append("<footer class=\"paper-foot\"><span>").Append(E(_s.OrganizationName + " · " + PeriodLabel)).Append("</span><span>")
             .Append(E(DataLine())).Append("</span></footer>\n</article>\n</main>\n</body>\n</html>\n");
         return _html.ToString();
@@ -319,7 +322,8 @@ internal sealed partial class PaperReport
 
     private void Guide()
     {
-        if (Weekly && WeekQuiet) return;
+        // From v15 the weekly report explains itself: no reading guide.
+        if (Weekly && (WeekQuiet || Plain)) return;
         var rows = Weekly
             ? new List<(string Class, string Term, string Text, bool Show)>
             {
@@ -344,7 +348,9 @@ internal sealed partial class PaperReport
         _html.Append("</dl></aside>\n");
     }
 
-    private IReadOnlyList<string> Omitted() => Catalog.ReportBlocks[_s.Kind].Where(id => !On(id) && (HasChecklist || id != "checks")).Select(id => T($"block.{id}.name")).ToList();
+    /// <summary>The blocks of the kind left out of the composition; the weekly appendix exists from v15 only.</summary>
+    private IReadOnlyList<string> Omitted() => Catalog.ReportBlocks[_s.Kind]
+        .Where(id => !On(id) && (HasChecklist || id != "checks") && (Plain || !Weekly || id != ReportBlocks.Appendix)).Select(id => T($"block.{id}.name")).ToList();
 
     private void LimitsBlock() => Section(ReportBlocks.Limits, T("block.limits.name"), null, () =>
     {
@@ -363,6 +369,7 @@ internal sealed partial class PaperReport
         Note(T("paper.unknownNote") + " " + (Automatic && !Weekly
             ? T("paper.dataAt.monthSentence", ("month", MonthName), ("at", DataStamp)) : T("paper.dataAt.sentence", ("at", DataStamp))));
         if (_s.DetailsExpired) Note(T("retentionNote"));
+        if (Plain && Weekly && On(ReportBlocks.Appendix)) Note(T("paper.v15.limits.appendix"));
     });
 
     private IEnumerable<string> Watched()

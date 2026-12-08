@@ -281,6 +281,7 @@ public static class ReportTexts
         foreach (var (key, text) in PaperReportTexts.Labels) Labels.Add(key, text);
         foreach (var (key, text) in AutomaticReportTexts.Labels) Labels.Add(key, text);
         foreach (var (key, text) in ChecklistReportTexts.Labels) Labels.Add(key, text);
+        foreach (var (key, text) in PlainReportTexts.Labels) Labels.Add(key, text);
     }
 
     public static string Get(string key, string language) =>

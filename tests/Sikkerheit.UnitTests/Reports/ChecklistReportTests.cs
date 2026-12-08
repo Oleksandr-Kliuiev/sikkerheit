@@ -97,7 +97,7 @@ public sealed class ChecklistReportTests
             new CoveragePair("organization", "org", week.OrganizationName, "SYS-006", "informational", null, null, "partial_data", at, false, false, true),
             new CoveragePair("device", "pc", "FJR-PC09", "WIN-011", "informational", null, null, null, at, false, false, true)]).ToList();
         var snapshot = week with { Coverage = week.Coverage with { Rows = rows }, Composition = null };
-        Assert.Equal(14, snapshot.SnapshotVersion);
+        Assert.Equal(15, snapshot.SnapshotVersion);
         var lines = ReportChecklist.Build(snapshot);
         Assert.DoesNotContain(lines, l => l.State is "info" or "nodata");
         Assert.DoesNotContain(lines, l => l.CheckId is "SYS-006" or "WIN-011");

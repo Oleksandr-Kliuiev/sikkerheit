@@ -402,7 +402,8 @@ public sealed class ReportCompositionWorkerInvariantTests(PostgresFixture postgr
         Assert.Empty(facts.New);
         Assert.Empty(facts.StillOpen);
         Assert.Single(facts.OpenedByChange);
-        var html = ReportHtml.Render(snapshot);
+        // Until v15 the weekly report names the check by its id.
+        var html = ReportHtml.Render(snapshot with { SnapshotVersion = 14 });
         Assert.Contains("(SYS-004)", html, StringComparison.Ordinal);
         Assert.Contains("Natt-jobb", html, StringComparison.Ordinal);
         // A report made as v9 did not have these rows and must not get them.
@@ -531,8 +532,13 @@ public sealed class ReportCompositionWorkerInvariantTests(PostgresFixture postgr
         Assert.Single(facts.Improved);
         Assert.Equal(2, facts.Closed.Count);
         var html = ReportHtml.Render(snapshot);
-        Assert.Contains("1 Verifisert løst", System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(html, "<[^>]+>", " "), "\\s+", " "), StringComparison.Ordinal);
-        Assert.Contains("Andre lukkinger", html, StringComparison.Ordinal);
+        var text = System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(html, "<[^>]+>", " "), "\\s+", " ");
+        // From v15: one closed after a new check, the other two closed for other reasons and said apart.
+        Assert.Contains("1 lukket", text, StringComparison.Ordinal);
+        Assert.Contains("2 til lukket av andre grunner", text, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, "Bekreftet lukket av ny kontroll"));
+        var delivered = ReportHtml.Render(snapshot with { SnapshotVersion = 14 });
+        Assert.Contains("Andre lukkinger", delivered, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -571,6 +577,63 @@ public sealed class ReportCompositionWorkerInvariantTests(PostgresFixture postgr
         Assert.DoesNotContain("%", text, StringComparison.Ordinal);
         // The appendix may name them for the IT contact.
         Assert.Contains("M365-001", html[html.IndexOf("data-block=\"appendix\"", StringComparison.Ordinal)..], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Invariant("INV-355")]
+    public void From_v15_open_issues_are_one_row_per_check_without_ids_and_pcs_in_atera_without_the_agent_are_not_checked()
+    {
+        var devices = Enumerable.Range(1, 3).Select(i => new ReportDevice($"PC-{i}", "windows", WeekStart.AddDays(-30), WeekEnd.AddHours(-1), "fresh", Guid.NewGuid())).ToList();
+        var org = new ReportSubject("organization", "org", "Kontrakt AS");
+        ReportOpenFinding Admin(int i) => new(Guid.NewGuid(), "WIN-008", new("device", $"d{i}", $"PC-{i}"), "warning", "new", WeekStart.AddDays(1), true);
+        var restart = new ReportOpenFinding(Guid.NewGuid(), "WIN-007", new("device", "d1", "PC-1"), "warning", "new", WeekStart.AddDays(2), true);
+        var bitlocker = new ReportOpenFinding(Guid.NewGuid(), "WIN-002", new("volume", "d2/c", "PC-2 — C:"), "critical", "new", WeekStart.AddDays(-20), false);
+        var coverage = new ReportOpenFinding(Guid.NewGuid(), "SYS-004", org, "warning", "new", WeekStart.AddDays(1), true);
+        var mfa = new ReportOpenFinding(Guid.NewGuid(), "M365-001", new("user", "u1", "ole@kontrakt.example"), "warning", "new", WeekStart.AddDays(-10), false);
+        // Local admins came with a change of the checks, the restart was found by a collection: only the restart is a new issue.
+        var snapshot = Snapshot("weekly", [new(restart.FindingId, "WIN-007", restart.Subject, "opened", "source_change", "warning", WeekStart.AddDays(2))],
+            [Admin(1), Admin(2), Admin(3), restart, bitlocker, coverage, mfa], devices) with
+        {
+            AgentCoverage = new ReportAgentCoverage(5, 2, WeekEnd.AddHours(-1)),
+        };
+        var html = ReportHtml.Render(snapshot);
+        var appendix = html.IndexOf("data-block=\"appendix\"", StringComparison.Ordinal);
+        Assert.True(appendix > 0);
+        var client = html[..appendix];
+        // One row per check with its risk and scope; no check id on the customer's pages, only in the appendix.
+        Assert.Contains("Brukere med lokale administratorrettigheter", client, StringComparison.Ordinal);
+        Assert.Contains("3 av 3 PC-er", client, StringComparison.Ordinal);
+        Assert.Contains("Skadevare som startes av brukeren", client, StringComparison.Ordinal);
+        foreach (var id in new[] { "WIN-008", "WIN-007", "WIN-002", "M365-001", "SYS-004" })
+        {
+            Assert.DoesNotContain(id, client, StringComparison.Ordinal);
+            Assert.Contains(id, html[appendix..], StringComparison.Ordinal);
+        }
+        // At most three priority actions: critical first, then the fixed order of the checks.
+        var priorities = html.Split("<ol class=\"prio\">")[1].Split("</ol>")[0];
+        Assert.Equal(3, priorities.Split("<li>").Length - 1);
+        Assert.True(priorities.IndexOf("BitLocker", StringComparison.Ordinal) < priorities.IndexOf("MFA", StringComparison.Ordinal));
+        Assert.True(priorities.IndexOf("MFA", StringComparison.Ordinal) < priorities.IndexOf("Start PC-1", StringComparison.Ordinal));
+        Assert.DoesNotContain("administratorrettigheter", priorities, StringComparison.Ordinal);
+        // The issues opened by a change of checks are a figure of their own, not new issues.
+        Assert.Contains("avvik fra nye kontroller", client, StringComparison.Ordinal);
+        Assert.Contains("1 nytt avvik ble registrert", client, StringComparison.Ordinal);
+        // PCs in Atera without the agent are named as not checked; SYS-004 is not also a row; backup without a source is not checked.
+        Assert.Contains("2 av 5 PC-er i Atera", client, StringComparison.Ordinal);
+        Assert.Contains("Sikkerhetskopieringen er ikke koblet til Sikkerheit", client, StringComparison.Ordinal);
+        Assert.DoesNotContain("Dekning av enheter", client, StringComparison.Ordinal);
+        Assert.DoesNotContain("problem", client, StringComparison.OrdinalIgnoreCase);
+        // The monthly report shows its open issues the same way, without an account name.
+        var monthHtml = ReportHtml.Render(snapshot with { Kind = "monthly", Monthly = new MonthlyReportData([], [new(new DateOnly(2026, 10, 1), snapshot.Coverage)], [], [], [], 0, 0, new DateOnly(2026, 10, 1), null, 0, []) });
+        var month = monthHtml[..monthHtml.IndexOf("data-block=\"appendix\"", StringComparison.Ordinal)];
+        Assert.Contains("Brukere med lokale administratorrettigheter", month, StringComparison.Ordinal);
+        Assert.DoesNotContain("ole@kontrakt.example", month, StringComparison.Ordinal);
+        // A report delivered as v14 keeps its layout: no table, no appendix, no Atera line.
+        var delivered = ReportHtml.Render(snapshot with { SnapshotVersion = 14 });
+        Assert.Contains("(WIN-008)", delivered, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-block=\"appendix\"", delivered, StringComparison.Ordinal);
+        Assert.DoesNotContain("i Atera", delivered, StringComparison.Ordinal);
+        Assert.DoesNotContain("Teknisk vedlegg", delivered, StringComparison.Ordinal);
     }
 }
 

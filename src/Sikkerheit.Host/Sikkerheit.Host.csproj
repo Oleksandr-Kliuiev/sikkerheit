@@ -11,6 +11,7 @@
     <EmbeddedResource Include="Reports\Monthly\MonthlyReport.css" />
     <EmbeddedResource Include="Reports\Monthly\MonthlyReportTexts.json" />
     <EmbeddedResource Include="Reports\Paper\PaperReport.css" />
+    <EmbeddedResource Include="Reports\Paper\PaperReport.v15.css" />
     <!-- The Vardahei logo of the portal (src/Portal/src/assets), for the employee page of install invitations. -->
     <EmbeddedResource Include="Installation\vardahei-logo.png" LogicalName="Sikkerheit.Host.Installation.vardahei-logo.png" />
     <!-- Local development settings (docker database) never reach a deployment package. -->

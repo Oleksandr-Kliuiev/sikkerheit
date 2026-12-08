@@ -8,6 +8,12 @@ internal sealed partial class PaperReport
 {
     private void AppendixBlock()
     {
+        // The weekly appendix exists from v15: details per PC with the check ids.
+        if (Weekly)
+        {
+            if (Plain) PlainAppendix();
+            return;
+        }
         var full = ReportBlocks.Option(_composition, ReportBlocks.Appendix, "size") == "full";
         _html.Append("<section class=\"block appendix\" data-block=\"appendix\"><div class=\"sec-head\"><p class=\"cover-kind\">").Append(E(T("block.appendix.name"))).Append("</p><h2>")
             .Append(E(T("paper.ap.title", ("org", _s.OrganizationName)))).Append("</h2><p>").Append(E(T("paper.ap.sub", ("month", MonthName)))).Append("</p></div>");

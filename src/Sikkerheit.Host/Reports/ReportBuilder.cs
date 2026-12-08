@@ -51,7 +51,8 @@ public sealed record ReportSnapshot(
     IReadOnlyList<ReportInformation>? InformationalChecks = null, bool? M365AssessmentDisabled = null,
     string Kind = "weekly", MonthlyReportData? Monthly = null, IReadOnlyList<ReportExternalEvidence>? ExternalEvidence = null,
     IReadOnlyList<ReportSoftwareRisk>? SoftwareRisks = null, ReportMonitoring? Monitoring = null, ReportBackups? Backups = null,
-    ReportComposition? Composition = null, string? CommentBy = null, WeeklyReportData? Weekly = null, ReportReplaced? Replaces = null)
+    ReportComposition? Composition = null, string? CommentBy = null, WeeklyReportData? Weekly = null, ReportReplaced? Replaces = null,
+    ReportAgentCoverage? AgentCoverage = null)
 {
     /// <summary>v7: the sources the client has at period end (Monitoring) and the integration-aware layout. v8: the backup
     /// jobs the client asked us to watch (Backups), shown per job in the technical part and on the monthly client pages.
@@ -59,8 +60,9 @@ public sealed record ReportSnapshot(
     /// report answers first, facts per PC stay on the customer page, one name per check (ReportNames) and no percentages. v12: the block
     /// «Hva vi sjekker» lists every check switched on with its state (ReportChecklist, INV-349). v13: there an informational check without
     /// data says so, and an informational check of the core stays in its area (INV-350). v14: under the standard policy the list holds
-    /// the assessed checks only (INV-352).</summary>
-    public const int CurrentVersion = 14;
+    /// the assessed checks only (INV-352). v15: the reports in plain language (05 «Снимок v15», INV-355): open issues one row per check with
+    /// risk and scope, priority actions, the PCs in Atera without the agent (AgentCoverage) and the details per PC in the weekly appendix.</summary>
+    public const int CurrentVersion = 15;
 
     public string PeriodKey => IsoWeek;
 
@@ -106,7 +108,8 @@ public static class ReportBuilder
             ExternalEvidence: await ExternalReportData.ReadAsync(scope, org, start, end, coverage, events, open, report.Language, ct),
             SoftwareRisks: await SoftwareRiskReportData.ReadAsync(scope, org, coverage, report.Language, ct),
             Monitoring: await ReportMonitoringData.ReadAsync(scope, org, end, coverage, ct),
-            Backups: await ReportBackupData.ReadAsync(scope, org, end, coverage, ct));
+            Backups: await ReportBackupData.ReadAsync(scope, org, end, coverage, ct),
+            AgentCoverage: await ReportAgentCoverageData.ReadAsync(scope, org, end, coverage, ct));
     }
 
     /// <summary>

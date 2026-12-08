@@ -267,6 +267,11 @@ internal sealed partial class PaperReport
     private void OpenBlock()
     {
         var onlyCritical = ReportBlocks.Option(_composition, "open", "which") == "critical";
+        if (Plain)
+        {
+            OpenTable(onlyCritical);
+            return;
+        }
         Section("open", T("paper.m.open.title"), null, () =>
         {
             if (_s.OpenAtEnd.Count == 0)

@@ -138,7 +138,7 @@ public static partial class Catalog
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ReportBlocks =
         new Dictionary<string, IReadOnlyList<string>>
     {
-        ["weekly"] = ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "checks", "limits"],
+        ["weekly"] = ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "checks", "limits", "appendix"],
         ["monthly"] = ["guide", "glance", "asks", "comment", "trend", "done", "open", "held", "coverage", "daily", "evidence", "checks", "limits", "appendix"],
     };
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ReportAlwaysBlocks =
@@ -150,7 +150,7 @@ public static partial class Catalog
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ReportDefaultBlocks =
         new Dictionary<string, IReadOnlyList<string>>
     {
-        ["weekly"] = ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "checks", "limits"],
+        ["weekly"] = ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "checks", "limits", "appendix"],
         ["monthly"] = ["guide", "glance", "asks", "comment", "done", "open", "held", "evidence", "checks", "limits", "appendix"],
     };
     public const string ReportAsksBlock = "asks";
@@ -165,7 +165,7 @@ public static partial class Catalog
     };
     public static readonly IReadOnlyList<ReportBuiltInTemplate> ReportBuiltInTemplates =
     [
-        new("weekly", "ffffffff-0000-4000-8000-000000000201", "weekly", ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "checks", "limits"], []),
+        new("weekly", "ffffffff-0000-4000-8000-000000000201", "weekly", ["guide", "wsummary", "wnew", "wfixed", "wopen", "wunknown", "wdecisions", "checks", "limits", "appendix"], []),
         new("monthly", "ffffffff-0000-4000-8000-000000000202", "monthly", ["guide", "glance", "asks", "comment", "done", "open", "held", "evidence", "checks", "limits", "appendix"], []),
         new("short", "ffffffff-0000-4000-8000-000000000203", "monthly", ["glance", "asks", "comment", "done", "open", "limits"], [new("done", "groups", "tech")]),
         new("insurance", "ffffffff-0000-4000-8000-000000000204", "monthly", ["glance", "held", "daily", "coverage", "evidence", "checks", "limits"], []),

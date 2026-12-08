@@ -42,7 +42,13 @@ internal sealed partial class PaperReport
         return sentence;
     }
 
-    private void WeeklySummary() => Section("wsummary", T("block.wsummary.name"), null, () =>
+    private void WeeklySummary()
+    {
+        if (Plain) PlainSummary();
+        else OldWeeklySummary();
+    }
+
+    private void OldWeeklySummary() => Section("wsummary", T("block.wsummary.name"), null, () =>
     {
         Headline(_f.New.Count > 0 || _f.OpenedByChange.Count > 0 || _f.BackupsNotInOrder.Count > 0 ? "warn" : _f.Unknown.Count > 0 || _f.StillOpen.Count > 0 ? "warn" : "good", WeeklySentence(), null);
         var critical = _f.New.Count(e => e.Severity == "critical");
@@ -75,6 +81,8 @@ internal sealed partial class PaperReport
 
     private void WeeklyNew()
     {
+        // From v15 the new issues are rows of «Åpne avvik» and a figure of «Endringer i perioden».
+        if (Plain) return;
         if (_f.New.Count > 0) WeeklyFound();
         if (_f.OpenedByChange.Count == 0) return;
         Section("wnew", T("paper.byChange.title"), T("paper.byChange.sub"), () => Ticks(() =>
@@ -109,6 +117,11 @@ internal sealed partial class PaperReport
 
     private void WeeklyFixed()
     {
+        if (Plain)
+        {
+            PlainClosed();
+            return;
+        }
         if (_f.Improved.Count > 0)
         {
             Section("wfixed", T("block.wfixed.name"), T("paper.w.fixed.sub"), () => Ticks(() =>
@@ -150,6 +163,11 @@ internal sealed partial class PaperReport
 
     private void WeeklyOpen()
     {
+        if (Plain)
+        {
+            OpenTable(onlyCritical: false);
+            return;
+        }
         if (_f.StillOpen.Count == 0) return;
         Section("wopen", T("block.wopen.name"), null, () => Ticks(() =>
         {
@@ -159,7 +177,13 @@ internal sealed partial class PaperReport
         }));
     }
 
-    private void WeeklyUnknown() => Section("wunknown", T("block.wunknown.name"), T("paper.w.unknown.sub"), () =>
+    private void WeeklyUnknown()
+    {
+        if (Plain) PlainUnchecked();
+        else OldWeeklyUnknown();
+    }
+
+    private void OldWeeklyUnknown() => Section("wunknown", T("block.wunknown.name"), T("paper.w.unknown.sub"), () =>
     {
         _html.Append("<dl class=\"src-list\">");
         var any = false;
@@ -244,7 +268,7 @@ internal sealed partial class PaperReport
             ? u.At is { } at ? T("paper.unknown.m365.stale", ("date", DateTimeLong(at))) : T("sources.noCollection") + "."
             : T("paper.unknown.m365.connection", ("status", T("connection." + u.State)))),
         "backup" => (T("paper.unknown.backup", ("name", u.Name + (u.State is { Length: > 0 } server ? " (" + server + ")" : ""))), BackupUnknownReason(u)),
-        _ => (CheckName(u.CheckId!) + " (" + u.CheckId + "): " + Names(u.Subjects ?? []), Reason(u)),
+        _ => (CheckName(u.CheckId!) + (Plain ? "" : " (" + u.CheckId + ")") + ": " + Names(u.Subjects ?? []), Reason(u)),
     };
 
     /// <summary>Fresh facts that still leave a job unjudged (no retention, say): v10 gives the last good backup instead of calling the data old.</summary>
