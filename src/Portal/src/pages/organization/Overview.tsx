@@ -4,7 +4,8 @@ import { Link } from 'react-router';
 import { idempotencyKey, post } from '../../api/client';
 import { org, useConnection, useDevices, useOpenFindings, useOrganizationCheck, useOrganizations, usePolicyRevisions, useReports, useRuns } from '../../api/hooks';
 import type { CollectionRun, ConsentStart, Finding, OrganizationOverview, Page, TenantConnection } from '../../api/types';
-import { FindingDrawer, subjectText } from '../../components/FindingDrawer';
+import { subjectText } from '../../components/FindingDrawer';
+import { FindingGroupWalk } from '../../components/FindingGroupWalk';
 import { Term } from '../../components/Hint';
 import { Icon, severityIcon } from '../../components/Icon';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
@@ -111,7 +112,8 @@ function SummaryCard({ item }: { item: OrganizationOverview }) {
           </ul>
         </>
       )}
-      {selected && <FindingDrawer organizationId={id} findingId={selected.id} onClose={() => setSelected(null)} />}
+      {selected && <FindingGroupWalk findings={top} start={selected} organizationNames={new Map([[id, item.organization.name]])}
+        onClose={() => setSelected(null)} />}
     </Section>
   );
 }

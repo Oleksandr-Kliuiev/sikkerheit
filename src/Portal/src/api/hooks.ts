@@ -136,10 +136,11 @@ export function useFindingEvents(organizationId: string, findingId: string, poll
 }
 
 /** Every open finding of a customer (up to 2 000): counts per PC and the summary on the customer overview. */
-export function useOpenFindings(organizationId: string, language: string) {
+export function useOpenFindings(organizationId: string, language: string, enabled = true) {
   return useQuery({
     queryKey: ['findings', organizationId, 'open-all', language],
     queryFn: () => all<Finding>(`${org(organizationId)}/findings${query({ technicalState: ['open'] })}`),
+    enabled,
   });
 }
 
