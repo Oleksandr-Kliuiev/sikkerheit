@@ -18,7 +18,7 @@ it('every check with its own help has risk, a manual check, steps and what close
 
 it('falls back to the recommendation of the service, never to an empty block', () => {
   const t = (key: string) => translate('nb', key);
-  const help = findingHelp('LIN-012', 'Gjør dette.', t);
+  const help = findingHelp('XYZ-001', 'Gjør dette.', t);
   expect(help.steps).toEqual(['Gjør dette.']);
   expect(help.verify).toBeNull();
 });
