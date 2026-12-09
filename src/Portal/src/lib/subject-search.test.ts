@@ -25,11 +25,11 @@ it('finds PCs of every customer by name, a name that starts with the query first
   ]);
 });
 
-it('finds an account once and opens its most serious deviation', () => {
+it('finds an account once and opens all its deviations in its own organization', () => {
   const hits = searchSubjects('glenn@', devices, findings);
   expect(hits).toEqual([{
     kind: 'account', key: 'account:org-a:glenn@fjord.example', title: 'glenn@fjord.example', organizationId: 'org-a', open: 2,
-    to: '/organizations/org-a/findings?check=M365-001',
+    to: '/organizations/org-a/findings?account=glenn%40fjord.example',
   }]);
 });
 

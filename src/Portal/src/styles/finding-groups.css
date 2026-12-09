@@ -241,6 +241,7 @@
 
 .group-dialog-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 
@@ -299,6 +300,7 @@
 .facts-table th,
 .facts-table thead th {
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .facts-table th[scope='row'] {
@@ -375,14 +377,14 @@
 /* Phones: each PC or account is a card with the column names beside the values, nothing scrolls sideways. */
 /* As a table, a long text beside the PC, account or domain must not squeeze the name into pieces: it keeps room for a
    computer name and breaks only between words. */
-@media (min-width: 721px) {
+@media (min-width: 901px) {
   .facts-table th[scope='row'] {
     min-width: 9.5rem;
     overflow-wrap: break-word;
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .facts-table-wrap {
     overflow: visible;
     border: 0;
@@ -420,12 +422,15 @@
 
   .facts-table td[data-label] {
     display: grid;
-    grid-template-columns: minmax(7rem, 40%) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
     gap: 0.75rem;
   }
 
   .facts-table td[data-label]::before {
     content: attr(data-label);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
     color: var(--muted);
     font-family: var(--font-ui);
     font-size: 0.8125rem;
@@ -435,6 +440,13 @@
   .facts-table .fact-work {
     width: auto;
     white-space: normal;
+  }
+
+  @media (max-width: 480px) {
+    .facts-table td[data-label] {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.125rem;
+    }
   }
 
   /* A further row of the same finding repeats nothing. */

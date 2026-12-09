@@ -3165,6 +3165,157 @@
         ]
       }
     },
+    "/api/v1/findings/verified": {
+      "get": {
+        "operationId": "listVerifiedFindingEvents",
+        "summary": "Подтверждённые исправления недели",
+        "x-phase": "P1",
+        "security": [
+          {
+            "PortalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный результат по семантике 05-data-and-api.md.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifiedFindingEventPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Seconds before retry."
+              }
+            }
+          },
+          "503": {
+            "description": "Problem с безопасным кодом из каталога Problem.code (05) и correlationId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Seconds before retry."
+              }
+            }
+          }
+        },
+        "description": "События resolved с source_change из числа verified той же недели активных клиентов.",
+        "x-allowed-roles": [
+          "Admin",
+          "Technician",
+          "Reader"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "description": "Непрозрачный cursor, связанный с запросом и фильтром; иначе 400 invalid_cursor."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "week",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 8,
+              "pattern": "^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$"
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/findings/weekly-summary": {
       "get": {
         "operationId": "getFindingWeeklySummary",
@@ -32833,6 +32984,16 @@
             "format": "uuid",
             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
           },
+          "latestScanRequest": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ScanRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "atera": {
             "type": [
               "object",
@@ -33402,6 +33563,13 @@
             ]
           },
           "expiresAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$"
+          },
+          "createdAt": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
@@ -47021,6 +47189,169 @@
           "checks",
           "devices",
           "qualification"
+        ]
+      },
+      "VerifiedFindingEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "findingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "checkId": {
+            "type": "string",
+            "enum": [
+              "M365-001",
+              "M365-002",
+              "M365-003",
+              "M365-004",
+              "M365-005",
+              "M365-006",
+              "M365-007",
+              "M365-008",
+              "M365-009",
+              "M365-010",
+              "M365-011",
+              "M365-012",
+              "WIN-001",
+              "WIN-002",
+              "WIN-003",
+              "WIN-004",
+              "WIN-005",
+              "WIN-006",
+              "WIN-007",
+              "WIN-008",
+              "WIN-009",
+              "WIN-010",
+              "WIN-011",
+              "WIN-012",
+              "WIN-013",
+              "WIN-014",
+              "WIN-015",
+              "WIN-016",
+              "WIN-017",
+              "WIN-018",
+              "WIN-019",
+              "WIN-020",
+              "WIN-021",
+              "WIN-022",
+              "WIN-023",
+              "WIN-024",
+              "WIN-025",
+              "MAC-001",
+              "MAC-002",
+              "MAC-003",
+              "MAC-004",
+              "MAC-005",
+              "MAC-006",
+              "MAC-007",
+              "MAC-008",
+              "MAC-009",
+              "MAC-010",
+              "LIN-001",
+              "LIN-002",
+              "LIN-003",
+              "LIN-004",
+              "LIN-005",
+              "LIN-006",
+              "LIN-007",
+              "LIN-008",
+              "LIN-009",
+              "LIN-010",
+              "LIN-011",
+              "LIN-012",
+              "SYS-001",
+              "SYS-002",
+              "SYS-003",
+              "SYS-010",
+              "SYS-004",
+              "SYS-005",
+              "SYS-006",
+              "SYS-007",
+              "SYS-008",
+              "SYS-009",
+              "SYS-011",
+              "SYS-012",
+              "DNS-001",
+              "DNS-002",
+              "DNS-003",
+              "DNS-004",
+              "DNS-005",
+              "TLS-001",
+              "TLS-002",
+              "TLS-003",
+              "TLS-004",
+              "TLS-005",
+              "SSH-001",
+              "WEB-001",
+              "WEB-002",
+              "WEB-003"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "occurredAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "findingId",
+          "checkId",
+          "subject",
+          "occurredAt"
+        ]
+      },
+      "VerifiedFindingEventPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VerifiedFindingEvent"
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
         ]
       },
       "FindingWeek": {

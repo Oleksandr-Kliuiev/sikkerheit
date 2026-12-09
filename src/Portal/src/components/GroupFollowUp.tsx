@@ -1,5 +1,6 @@
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { Link } from 'react-router';
 import { post, request } from '../api/client';
 import { all, org, useStaff } from '../api/hooks';
 import type { Finding, FindingEvent } from '../api/types';
@@ -230,7 +231,7 @@ function GroupDecision({ group }: { group: FindingGroup }) {
 const SHORT_HISTORY = 20;
 
 /** «Historikk»: what happened to the deviation on all its PCs or accounts, read when the reader opens it. */
-export function GroupHistory({ group }: { group: FindingGroup }) {
+export function GroupHistory({ group, closedHistoryHref }: { group: FindingGroup; closedHistoryHref?: string }) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [whole, setWhole] = useState(false);
@@ -254,6 +255,7 @@ export function GroupHistory({ group }: { group: FindingGroup }) {
   return (
     <details className="group-technical group-history" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>{t('finding.history')}</summary>
+      {open && closedHistoryHref && <p><Link to={closedHistoryHref}>{t('closed.forCheck')}</Link></p>}
       {open && pending && <Loading />}
       {failed && <ErrorMessage error={failed.error} onRetry={() => void failed.refetch()} />}
       {open && !pending && (

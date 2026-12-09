@@ -30,6 +30,15 @@ public sealed class AgentLifecycleTests(PostgresFixture postgres) : IAsyncLifeti
 
     private string DevicePath(Guid device, string tail = "") => $"/api/v1/organizations/{_host.Org}/devices/{device}{tail}";
 
+    private async Task<string?> LatestRequestStateAsync(Guid device, StaffClient? session = null)
+    {
+        var page = await (session ?? _host.Admin).GetAsync($"/api/v1/organizations/{_host.Org}/devices", "DevicePage");
+        Assert.Equal(HttpStatusCode.OK, page.Status);
+        var item = page.Body.GetProperty("items").EnumerateArray().Single(d => d.GetProperty("id").GetGuid() == device);
+        var request = item.GetProperty("latestScanRequest");
+        return request.ValueKind == JsonValueKind.Null ? null : request.GetProperty("state").GetString();
+    }
+
     [Fact]
     public async Task A_rescan_request_is_delivered_with_the_check_in_and_completed_by_its_batch()
     {
@@ -40,6 +49,9 @@ public sealed class AgentLifecycleTests(PostgresFixture postgres) : IAsyncLifeti
         Assert.Equal(HttpStatusCode.Accepted, requested.Status);
         var id = requested.Body.GetProperty("id").GetString();
         Assert.Equal("requested", requested.Body.GetProperty("state").GetString());
+        Assert.Equal(requested.Body.GetProperty("expiresAt").GetDateTimeOffset().AddHours(-24),
+            requested.Body.GetProperty("createdAt").GetDateTimeOffset());
+        Assert.Equal("requested", await LatestRequestStateAsync(agent.DeviceId.Value));
         // The same key and a second request both return the open one.
         var repeat = await _host.Admin.PostAsync(DevicePath(agent.DeviceId.Value, "/scan-requests"),
             new { idempotencyKey = key, reason = "verify_remediation" }, "ScanRequest");
@@ -51,9 +63,11 @@ public sealed class AgentLifecycleTests(PostgresFixture postgres) : IAsyncLifeti
         Assert.Equal(id, config.Body.GetProperty("pendingScanRequestId").GetString());
         Assert.Equal("delivered", await _host.ReadAsync(async scope => (await scope.Db.ScanRequests.SingleAsync(Ct)).State));
 
+        Assert.Equal("delivered", await LatestRequestStateAsync(agent.DeviceId.Value));
         var batch = agent.Batch(edit: b => b["scanRequestId"] = id);
         Assert.Equal(HttpStatusCode.OK, (await agent.SubmitAsync(batch)).Status);
         Assert.Equal("completed", await _host.ReadAsync(async scope => (await scope.Db.ScanRequests.SingleAsync(Ct)).State));
+        Assert.Equal("completed", await LatestRequestStateAsync(agent.DeviceId.Value));
         Assert.Null((await agent.CheckInAsync()).Body.GetProperty("pendingScanRequestId").GetString());
     }
 
@@ -68,6 +82,8 @@ public sealed class AgentLifecycleTests(PostgresFixture postgres) : IAsyncLifeti
         await _host.Admin.PostAsync(DevicePath(agent.DeviceId!.Value, "/scan-requests"),
             new { idempotencyKey = Guid.NewGuid(), reason = "verify_remediation" }, "ScanRequest");
         _host.Clock.Set(Now.AddHours(25));
+        var reader = await StaffClient.SignInAsync(_host.Factory, "Reader");
+        Assert.Equal("expired", await LatestRequestStateAsync(agent.DeviceId.Value, reader));
         await _host.Factory.Services.GetRequiredService<Scheduler>().RunOnceAsync(Ct);
         await _host.RunJobsAsync();
         Assert.Equal("expired", await _host.ReadAsync(async scope => (await scope.Db.ScanRequests.SingleAsync(Ct)).State));

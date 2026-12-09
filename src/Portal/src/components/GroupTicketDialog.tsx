@@ -4,10 +4,11 @@ import { post, request } from '../api/client';
 import { org, useOrganization } from '../api/hooks';
 import type { Finding } from '../api/types';
 import { useI18n } from '../i18n/i18n';
-import { ATERA_HOME, ateraTicketNumber, groupTicketText, parseAteraLink } from '../lib/atera-ticket';
+import { ATERA_HOME, ateraTicketNumber, groupTicketText, needsTicket, parseAteraLink } from '../lib/atera-ticket';
 import type { FindingGroup } from '../lib/finding-groups';
 import type { FindingHelp } from '../lib/finding-help';
 import type { TicketLine } from '../lib/group-follow-up';
+import { subjectText } from './FindingDrawer';
 import { Rich } from './Hint';
 import { Icon } from './Icon';
 import { useToast } from './Toasts';
@@ -17,11 +18,12 @@ import { Button, Dialog, ErrorMessage, Field } from './ui';
  * «Lag sak i Atera» for a whole deviation: one text for every PC or account, one ticket, and its link saved on each
  * finding of the group that has none yet. The ticket itself is made in Atera, as for a single finding.
  */
-export function GroupTicketDialog({ group, findings, subjects, help, organizationName, onClose }: {
+export function GroupTicketDialog({ group, findings, subjects, facts, help, organizationName, onClose }: {
   group: FindingGroup;
   /** The findings that still need a ticket; the link is saved on these. */
   findings: Finding[];
   subjects: string[];
+  facts: string[];
   help: FindingHelp;
   organizationName?: string;
   onClose: () => void;
@@ -32,8 +34,9 @@ export function GroupTicketDialog({ group, findings, subjects, help, organizatio
   const organization = useOrganization(group.organizationId, !organizationName);
   const customer = organizationName ?? organization.data?.name;
   const text = groupTicketText({
-    organizationId: group.organizationId, checkId: group.checkId, title: group.title, customer, subjects,
-    risk: help.risk, steps: help.steps, route: group.findings[0]!, origin: window.location.origin,
+    organizationId: group.organizationId, checkId: group.checkId, title: findings[0]?.title ?? group.title, customer, subjects, facts,
+    links: findings.map(finding => ({ finding, subject: subjectText(finding, t) })),
+    risk: help.risk, steps: help.steps, requirement: group.checkId === 'M365-002' ? help.note : null, route: findings[0] ?? group.findings[0]!, origin: window.location.origin,
   }, t);
 
   const box = useRef<HTMLTextAreaElement>(null);
@@ -65,18 +68,24 @@ export function GroupTicketDialog({ group, findings, subjects, help, organizatio
   const save = useMutation({
     mutationFn: async (url: string) => {
       // Each finding has its own revision; it is read just before the link is saved on it.
+      let linked = 0;
       for (const finding of findings) {
         const path = `${org(finding.organizationId)}/findings/${encodeURIComponent(finding.id)}`;
         const current = await request<Finding>(path);
-        if (current.data.ateraTicket || current.data.technicalState !== 'open') continue;
+        if (!needsTicket(current.data)) continue;
         await post(`${path}/atera-link`, { url, customerAndFindingConfirmed: true }, current.etag);
+        linked++;
       }
+      return linked;
     },
-    onSuccess: async (_, url) => {
+    onSettled: async () => {
       await client.invalidateQueries({ queryKey: ['findings'] });
       await client.invalidateQueries({ queryKey: ['finding'] });
+    },
+    onSuccess: (linked, url) => {
       const number = ateraTicketNumber(url);
-      toast({ tone: 'good', text: t('groupTicket.linked', { ticket: number ? t('ateraLink.ticket', { number }) : t('ateraLink.ticketUnnumbered'), count: findings.length }) });
+      toast(linked ? { tone: 'good', text: t('groupTicket.linked', { ticket: number ? t('ateraLink.ticket', { number }) : t('ateraLink.ticketUnnumbered'), count: linked }) }
+        : { tone: 'info', text: t('groupTicket.noneEligible') });
       onClose();
     },
   });

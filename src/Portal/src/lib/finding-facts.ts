@@ -1,3 +1,4 @@
+import { nonblockingAsr } from './finding-guidance';
 import type { components } from '../api/schema';
 import type { Assessment, Finding } from '../api/types';
 
@@ -175,15 +176,18 @@ const formatters: Partial<Record<Finding['checkId'], { columns: Columns; cells: 
     ],
   },
   'WIN-017': {
-    columns: ({ t }) => [t('facts.col.pua'), t('facts.col.tamper'), t('facts.col.cloud'), t('facts.col.asr')],
+    columns: ({ t }) => [t('facts.col.pua'), t('facts.col.tamper'), t('facts.col.cloud'), t('facts.col.firstSeen'), t('facts.col.exclusions'), t('facts.col.asr')],
     cells: (e, _f, { t, parameters }) => {
-      const asr = list(e.asrRules).filter((rule) => rule.action === 'block' || rule.action === 'warn' || rule.action === 'audit');
-      const required = Array.isArray(parameters.requiredAsrRuleIds) ? parameters.requiredAsrRuleIds.length : 0;
+      const asr = list(e.asrRules).filter(rule => rule.action === 'block');
+      const badRules = nonblockingAsr(e, parameters);
+      const exclusions = num(e.exclusionCount), maximum = num(parameters.maxExclusions);
       return [
         onOff(bool(e.puaProtection), parameters.requirePuaProtection !== false, t),
         onOff(bool(e.tamperProtected), parameters.requireTamperProtection !== false, t),
         onOff(bool(e.cloudProtection), parameters.requireCloudProtection !== false, t),
-        { text: t('facts.value.rules', { count: asr.length }), bad: asr.length < required },
+        onOff(bool(e.blockAtFirstSeen), parameters.requireBlockAtFirstSeen === true, t),
+        { text: exclusions === null ? '—' : String(exclusions), bad: exclusions !== null && maximum !== null && exclusions > maximum },
+        { text: badRules.length ? badRules.join(', ') : t('facts.value.rules', { count: asr.length }), bad: badRules.length > 0 },
       ];
     },
   },
@@ -351,9 +355,9 @@ function softwareTable(input: FactInput): FactTable {
     const assessment = assessments.get(finding.id);
     return {
       finding, subject: subject(finding),
-      cells: [names.length
+      cells: [unanswered(assessment, t) ?? (names.length
         ? { text: names.join('\n'), bad: true, mono: true }
-        : unanswered(assessment, t) ?? { text: assessment?.explanation ?? (assessments.has(finding.id) ? t('facts.value.unknown') : t('common.loading')) }],
+        : { text: assessment?.explanation ?? (assessments.has(finding.id) ? t('facts.value.unknown') : t('common.loading')) })],
     };
   });
   return { columns: [t('facts.col.outdatedPrograms')], rows };

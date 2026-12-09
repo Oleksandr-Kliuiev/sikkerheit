@@ -15,9 +15,10 @@ public sealed record IdentityResolutionBody(string Decision);
 
 public sealed record ScanRequestCreateBody(Guid IdempotencyKey, string Reason);
 
-public sealed record ScanRequestDto(Guid Id, string State, DateTimeOffset ExpiresAt)
+public sealed record ScanRequestDto(Guid Id, string State, DateTimeOffset ExpiresAt, DateTimeOffset CreatedAt)
 {
-    public static ScanRequestDto From(ScanRequest r) => new(r.Id, r.State, r.ExpiresAt);
+    public static ScanRequestDto From(ScanRequest r, DateTimeOffset now) => new(r.Id,
+        r.State is "requested" or "delivered" && r.ExpiresAt <= now ? "expired" : r.State, r.ExpiresAt, r.CreatedAt);
 }
 
 /// <summary>Devices in the portal (FR-09, FR-10; 05 «API портала»): list, name, revocation, identity decisions, rescans.</summary>
@@ -70,7 +71,16 @@ public static class DeviceEndpoints
         }
         var now = clock.GetUtcNow();
         var inventory = await AteraInventoryStore.LatestAsync(scope, ateraOptions, now, ct);
-        return Results.Json(new Page<DeviceDto>(rows.Select(d => DeviceDto.From(d, now) with { Atera = inventory.GetValueOrDefault(d.Id) }).ToList(), next), ApiJson.Options);
+        var ids = rows.Select(d => d.Id).ToArray();
+        var latest = await scope.Db.ScanRequests.AsNoTracking().Where(r => r.OrganizationId == organizationId && ids.Contains(r.DeviceId))
+            .GroupBy(r => r.DeviceId).Select(g => g.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).First())
+            .ToDictionaryAsync(r => r.DeviceId, ct);
+        var items = rows.Select(d => DeviceDto.From(d, now) with
+        {
+            Atera = inventory.GetValueOrDefault(d.Id),
+            LatestScanRequest = latest.TryGetValue(d.Id, out var request) ? ScanRequestDto.From(request, now) : null,
+        }).ToList();
+        return Results.Json(new Page<DeviceDto>(items, next), ApiJson.Options);
     }
 
     private static async Task<Device> RequireDeviceAsync(DbScope scope, Guid deviceId, bool forUpdate, CancellationToken ct) =>
@@ -176,7 +186,7 @@ public static class DeviceEndpoints
         {
             var previous = await scope.Db.ScanRequests.AsNoTracking()
                 .SingleAsync(r => r.OrganizationId == organizationId && r.Id == Guid.Parse(replay.ResultId!), ct);
-            return Results.Json(ScanRequestDto.From(previous), ApiJson.Options, statusCode: StatusCodes.Status202Accepted);
+            return Results.Json(ScanRequestDto.From(previous, now), ApiJson.Options, statusCode: StatusCodes.Status202Accepted);
         }
         OrganizationEndpoints.RequireActive(organization);
         if (device.Status != "active")
@@ -204,6 +214,6 @@ public static class DeviceEndpoints
         await Idempotency.RecordAsync(scope, operation, request.Value.IdempotencyKey, request.RawHash, 202, live.Id.ToString(), null, now, ct);
         AuditLog.Staff(scope, actor, "device.scan_request", "device", deviceId.ToString(), http.TraceIdentifier);
         await scope.CommitAsync(ct);
-        return Results.Json(ScanRequestDto.From(live), ApiJson.Options, statusCode: StatusCodes.Status202Accepted);
+        return Results.Json(ScanRequestDto.From(live, now), ApiJson.Options, statusCode: StatusCodes.Status202Accepted);
     }
 }

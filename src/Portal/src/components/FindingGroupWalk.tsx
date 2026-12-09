@@ -15,7 +15,8 @@ const keyOf = (finding: Pick<Finding, 'organizationId' | 'checkId'>) => `${findi
  * completed from all open findings of that customer (owner review 2026-12-08: a row opens the dialog, never the side
  * panel). A deviation that leaves the list while it is shown, closed by a fresh collection, closes the dialog.
  */
-export function FindingGroupWalk({ findings, start, organizationNames, onClose }: {
+export function FindingGroupWalk({ findings, start, organizationNames, onClose, expand = true }: {
+  expand?: boolean;
   /** The list as shown; only open findings take part. */
   findings: readonly Finding[];
   start: Pick<Finding, 'organizationId' | 'checkId'>;
@@ -43,8 +44,8 @@ export function FindingGroupWalk({ findings, start, organizationNames, onClose }
   useEffect(() => {
     if (gone) onClose();
   }, [gone, onClose]);
-  const all = useOpenFindings(current?.organizationId ?? '', language, Boolean(current));
-  const complete = useMemo(() => groupFindings(all.data ?? [], name).find((group) => group.key === key), [all.data, key, name]);
+  const all = useOpenFindings(current?.organizationId ?? '', language, Boolean(current) && expand);
+  const complete = useMemo(() => expand ? groupFindings(all.data ?? [], name).find((group) => group.key === key) : undefined, [all.data, key, name, expand]);
   const walk: FindingGroup[] = useMemo(
     () => (complete ? listed.map((group) => (group.key === key ? complete : group)) : listed),
     [listed, complete, key]);

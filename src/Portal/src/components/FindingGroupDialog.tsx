@@ -1,28 +1,29 @@
-import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { get, idempotencyKey, post } from '../api/client';
-import { org, useCheckAssessments, usePolicyRevisions, useRuns } from '../api/hooks';
+import { useQueries } from '@tanstack/react-query';
+import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { get } from '../api/client';
+import { org, useCheckAssessments, usePolicyRevisions } from '../api/hooks';
 import type { components } from '../api/schema';
-import type { Assessment, CollectionRun, ScanRequest } from '../api/types';
+import type { Assessment } from '../api/types';
 import { useI18n } from '../i18n/i18n';
+import { DeviceRecheckStatus, useDeviceRechecks } from './DeviceRechecks';
 import { needsTicket } from '../lib/atera-ticket';
 import { useAuth } from '../lib/auth';
 import { sourceOf } from '../lib/check-sources';
 import { factTable } from '../lib/finding-facts';
 import { ageInDays, type FindingGroup } from '../lib/finding-groups';
-import { codeParts, findingHelp } from '../lib/finding-help';
+import { codeParts } from '../lib/finding-help';
 import { formatDateTime } from '../lib/format';
 import { subjectsLine, type TicketLine } from '../lib/group-follow-up';
 import generatedDefaults from '../lib/policy-defaults.g.json';
-import { runFinished, verificationRoute } from '../lib/verification';
+import { verificationRoute } from '../lib/verification';
 import { FindingWork } from './FindingAteraLink';
 import { subjectText } from './FindingDrawer';
 import { GroupFollowUp, GroupHistory } from './GroupFollowUp';
 import { GroupTicketChangeDialog, GroupTicketDialog } from './GroupTicketDialog';
 import { Icon } from './Icon';
-import { RunTrail } from './RunTrail';
-import { useToast } from './Toasts';
-import { Button, Dialog, ErrorMessage, Notice, SeverityBadge } from './ui';
+import { GroupCollectionResult, useGroupCollection } from './GroupCollection';
+import { guidanceFor, ticketFacts } from '../lib/finding-guidance';
+import { Button, Dialog, ErrorMessage, SeverityBadge } from './ui';
 
 type DeviceCheckReview = components['schemas']['DeviceCheckReview'];
 const defaults = generatedDefaults as { checks: Record<string, { parameters?: Record<string, unknown> }> };
@@ -45,31 +46,35 @@ function Code({ value }: { value: string }) {
     : <span key={index}>{part.text}</span>))}</>;
 }
 
-type Recheck = { kind: 'device'; count: number } | { kind: 'collection'; runId: string };
-
 /**
  * A deviation of one check at one customer, for every PC or account it holds: the facts the service saw, why it matters,
  * how to check by hand, the steps, and what closes it. «Forrige» and «Neste» walk the list as filtered. The work on it is
  * here too, for all its PCs or accounts at once: the Atera tickets, accepted risk and the history (owner review 2026-12-09:
  * one dialog, no side panel for an open deviation).
  */
-export function FindingGroupDialog({ groups, index, organizationName, onIndex, onClose }: {
+interface DialogProps {
   groups: FindingGroup[];
   index: number;
   organizationName?: string;
+  closedHistoryHref?: string;
   onIndex: (index: number) => void;
   onClose: () => void;
-}) {
+}
+
+export function FindingGroupDialog(props: DialogProps) {
+  return <GroupDialog key={props.groups[props.index]!.key} {...props} />;
+}
+
+function GroupDialog({ groups, index, organizationName, closedHistoryHref, onIndex, onClose }: DialogProps) {
   const { t, locale, language } = useI18n();
   const { canWork } = useAuth();
-  const client = useQueryClient();
-  const toast = useToast();
   const group = groups[index]!;
   const { organizationId, checkId } = group;
   const assessments = useCheckAssessments(organizationId, checkId, language);
-  const policy = usePolicyRevisions(organizationId).data?.items?.[0]?.configuration as
+  const revisions = usePolicyRevisions(organizationId);
+  const policy = revisions.data?.items?.[0]?.configuration as
     { checks?: Record<string, { parameters?: Record<string, unknown> }> } | undefined;
-  const parameters = policy?.checks?.[checkId]?.parameters ?? defaults.checks[checkId]?.parameters ?? {};
+  const parameters = { ...defaults.checks[checkId]?.parameters, ...policy?.checks?.[checkId]?.parameters };
   const deviceIds = checkId === 'WIN-016'
     ? [...new Set(group.findings.map((finding) => finding.subject.deviceId ?? finding.subject.key))] : [];
   const reviews = useQueries({
@@ -87,11 +92,16 @@ export function FindingGroupDialog({ groups, index, organizationName, onIndex, o
     return map;
   }, [assessments.data, group.findings]);
   const reviewMap = new Map(deviceIds.map((deviceId, position) => [deviceId, reviews[position]?.data]));
-  const table = factTable(checkId, {
+  const input = {
     findings: group.findings, assessments: byFinding, parameters, reviews: reviewMap,
-    subject: (finding) => subjectText(finding, t), t, locale,
-  });
-  const help = findingHelp(checkId, group.findings[0]?.recommendation ?? '', t);
+    subject: (finding: FindingGroup['findings'][number]) => subjectText(finding, t), t, locale,
+  };
+  const table = factTable(checkId, input);
+  const guidance = (findings: FindingGroup['findings']) => guidanceFor(checkId, { ...input, findings },
+    Boolean(policy?.checks?.[checkId]), policy?.checks?.['M365-001']?.parameters?.phoneMethodsAccepted);
+  const help = guidance(group.findings);
+  const preparingTicket = ['M365-002', 'WIN-016', 'WIN-017', 'SYS-009'].includes(checkId)
+    && (assessments.isPending || revisions.isPending || reviews.some(review => review.isPending));
   const observed = group.findings.map((finding) => finding.latestObservedAt).sort().at(-1);
 
   // «Neste» shows the next deviation from its top, not where the reader left the previous one.
@@ -102,53 +112,16 @@ export function FindingGroupDialog({ groups, index, organizationName, onIndex, o
   }, [group.key]);
 
   const route = verificationRoute(group.findings[0]!);
-  const recheck = useMutation({
-    mutationFn: async (): Promise<Recheck> => {
-      if (route.kind === 'collection') {
-        // A second request while a run is open joins that run (05 «Подключение M365 и сбор»).
-        const run = await post<CollectionRun>(`${org(organizationId)}/collection-runs`, { idempotencyKey: idempotencyKey() });
-        return { kind: 'collection', runId: run.id };
-      }
-      const devices = [...new Set(group.findings.flatMap((finding) => {
-        const each = verificationRoute(finding);
-        return each.kind === 'device' ? [each.deviceId] : [];
-      }))];
-      await Promise.all(devices.map((deviceId) => post<ScanRequest>(
-        `${org(organizationId)}/devices/${encodeURIComponent(deviceId)}/scan-requests`,
-        { idempotencyKey: idempotencyKey(), reason: 'verify_remediation' })));
-      return { kind: 'device', count: devices.length };
-    },
-    onSuccess: () => void client.invalidateQueries({ queryKey: ['runs', organizationId] }),
-  });
-  const { reset } = recheck;
-  useEffect(() => reset(), [group.key, reset]);
-
-  // A Microsoft 365 collection is followed here until it ends; the lists are then read again. A deviation that is gone
-  // leaves the list and this dialog with it, so that is said in a notice that outlives the dialog.
-  const runId = recheck.data?.kind === 'collection' ? recheck.data.runId : null;
-  const runs = useRuns(organizationId, runId !== null);
-  const run = runId ? runs.data?.items.find((item) => item.id === runId) : undefined;
-  const collecting = runId !== null && !runFinished(run);
-  const settled = useRef<string | null>(null);
-  const { title } = group;
-  useEffect(() => {
-    if (!run || !runFinished(run) || settled.current === run.id) return;
-    settled.current = run.id;
-    void (async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['findings'] }),
-        client.invalidateQueries({ queryKey: ['assessments-check', organizationId, checkId] }),
-      ]);
-      const open = client.getQueryData<{ checkId: string }[]>(['findings', organizationId, 'open-all', language]);
-      if (run.state !== 'failed' && open && !open.some((finding) => finding.checkId === checkId)) {
-        toast({ tone: 'good', text: t('verify.toastVerified', { title }) });
-      }
-    })();
-  }, [run, client, organizationId, checkId, language, title, t, toast]);
-
+  const collection = useGroupCollection(group);
+  const scans = useDeviceRechecks(organizationId, route.kind === 'device'
+    ? [...new Set(group.findings.map(f => f.subject.deviceId ?? f.subject.key))] : []);
+  const deviceRequest = scans.request;
+  const recheck = route.kind === 'device' ? deviceRequest : collection.request;
+  const collecting = collection.collecting;
   const ticketable = group.findings.filter(needsTicket);
   // The dialog on top: a new ticket for the deviation, or the link of one ticket that follows it already.
   const [ticket, setTicket] = useState<'create' | TicketLine | null>(null);
+  const ticketRows = table.rows.filter(row => needsTicket(row.finding));
   const ticketOpener = useRef<HTMLElement | null>(null);
   function openTicket(event: MouseEvent<HTMLElement>, which: 'create' | TicketLine = 'create') {
     ticketOpener.current = event.currentTarget;
@@ -166,8 +139,8 @@ export function FindingGroupDialog({ groups, index, organizationName, onIndex, o
   return (
     <>
       {ticket === 'create' && (
-        <GroupTicketDialog group={group} findings={ticketable} organizationName={organizationName} help={help}
-          subjects={table.rows.map((row) => row.subject)} onClose={closeTicket} />
+        <GroupTicketDialog group={group} findings={ticketable} organizationName={organizationName} help={guidance(ticketable)}
+          facts={ticketFacts(checkId, { ...table, rows: ticketRows })} subjects={[...new Set(ticketRows.map(row => row.subject))]} onClose={closeTicket} />
       )}
       {ticket && ticket !== 'create' && <GroupTicketChangeDialog line={ticket} onClose={closeTicket} />}
       <Dialog open wide closeOnBackdrop className="group-dialog" title={group.title} onClose={onClose}
@@ -194,13 +167,13 @@ export function FindingGroupDialog({ groups, index, organizationName, onIndex, o
             {canWork && (
               <div className="button-row">
                 {canRecheck && (
-                  <Button busy={recheck.isPending} disabled={collecting || recheck.data?.kind === 'device'} onClick={() => recheck.mutate()}>
+                  <Button busy={recheck.isPending} disabled={collecting || (route.kind === 'device' && (!scans.query.data || scans.waiting))} onClick={() => recheck.mutate()}>
                     <Icon name="refresh" className={collecting ? 'spin' : undefined} />
-                    {collecting ? t('verify.collecting') : recheck.data?.kind === 'device' ? t('verify.waiting') : t('verify.request')}
+                    {collecting ? t('verify.collecting') : scans.waiting ? t('verify.waiting') : t('verify.request')}
                   </Button>
                 )}
                 {ticketable.length > 0 && (
-                  <Button variant="primary" onClick={(event) => openTicket(event)}><Icon name="copy" />{t('ateraLink.create')}</Button>
+                  <Button variant="primary" busy={preparingTicket} onClick={(event) => openTicket(event)}><Icon name="copy" />{t('ateraLink.create')}</Button>
                 )}
               </div>
             )}
@@ -211,22 +184,10 @@ export function FindingGroupDialog({ groups, index, organizationName, onIndex, o
             {scopeText(group, t)}
             {organizationName && <> · {organizationName}</>}
           </p>
-          {recheck.data?.kind === 'device' && (
-            <Notice tone="good">
-              {t(`groupDialog.recheckDevices.${recheck.data.count === 1 ? 'one' : 'other'}`, { count: recheck.data.count })}
-            </Notice>
-          )}
-          {runId !== null && collecting && <RunTrail run={run} name={organizationName ?? t('verify.theCustomer')} />}
-          {run && !collecting && (
-            <div className="verify-card verify-warn" role="status">
-              <Icon name="warning" />
-              {run.state === 'failed'
-                ? <p>{t('verify.failed', { reason: run.failureCode ? t(`runFailure.${run.failureCode}`) : t('runState.failed') })}</p>
-                : <p><strong>{t('verify.still')}</strong> {t('verify.stillHelp', { time: formatDateTime(run.completedAt, locale) })}</p>}
-            </div>
-          )}
+          {route.kind === 'device' && <DeviceRecheckStatus status={scans} />}
+          <GroupCollectionResult collection={collection} name={organizationName ?? t('verify.theCustomer')} />
           {!canRecheck && <p className="help">{t(route.kind === 'external' ? 'domain.verify' : 'verify.scheduled')}</p>}
-          <ErrorMessage error={recheck.error} />
+          <ErrorMessage error={deviceRequest.error} />
 
           <section className="group-section" aria-labelledby={`facts-${group.key}`}>
             <h3 id={`facts-${group.key}`}>{t('groupDialog.facts')}</h3>
@@ -291,7 +252,7 @@ export function FindingGroupDialog({ groups, index, organizationName, onIndex, o
           <div ref={follow} tabIndex={-1} className="group-follow-anchor">
             <GroupFollowUp key={group.key} group={group} onChangeTicket={(line, event) => openTicket(event, line)} />
           </div>
-          <GroupHistory key={`history:${group.key}`} group={group} />
+          <GroupHistory key={`history:${group.key}`} group={group} closedHistoryHref={closedHistoryHref} />
           <details className="group-technical">
             <summary>{t('groupDialog.technical')}</summary>
             {group.findings.map((finding) => {

@@ -135,6 +135,9 @@ export interface GroupTicketInput {
   customer?: string;
   /** The PCs or accounts in words, in the order of the facts table. */
   subjects: string[];
+  facts?: string[];
+  requirement?: string | null;
+  links?: { finding: Finding; subject: string }[];
   /** Why the deviation matters (the risk of the dialog). */
   risk: string | null;
   steps: string[];
@@ -148,18 +151,21 @@ export function groupLink(origin: string, organizationId: string, checkId: strin
 }
 
 /** One ticket for a check on several PCs or accounts: the scope, the risk, the numbered steps and the way back. */
-export function groupTicketText({ organizationId, checkId, title, customer, subjects, risk, steps, route, origin }: GroupTicketInput, t: Translate): string {
+export function groupTicketText({ organizationId, checkId, title, customer, subjects, facts = [], links, requirement, risk, steps, route, origin }: GroupTicketInput, t: Translate): string {
   const heading = plain(customer ? `${customer}: ${title}` : title, t);
   return [
     heading,
     '',
     `${t('ateraLink.text.scope')}: ${subjects.join(', ')}`,
+    ...facts,
+    ...(requirement ? [requirement] : []),
     ...(risk ? [`${t('ateraLink.text.why')}: ${plain(risk, t)}`] : []),
     `${t('ateraLink.text.fix')}:`,
-    ...steps.map((step, index) => `${index + 1}. ${plain(step.replaceAll('`', ''), t)}`),
+    ...steps.map((step, index) => `${index + 1}. ${checkId === 'WIN-017' ? step.replaceAll('`', '') : plain(step.replaceAll('`', ''), t)}`),
     `${t('ateraLink.text.confirm')}: ${t(`ateraLink.confirmBy.${verificationRoute(route).kind}`)}`,
     t('ateraLink.text.close'),
     '',
-    `${t('ateraLink.text.link')}: ${groupLink(origin, organizationId, checkId)}`,
+    ...(links ? links.map(({ finding, subject }) =>
+      `${t('ateraLink.text.link')} (${subject}): ${findingLink(origin, finding)}`) : [`${t('ateraLink.text.link')}: ${groupLink(origin, organizationId, checkId)}`]),
   ].join('\n');
 }

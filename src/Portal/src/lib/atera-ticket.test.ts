@@ -26,7 +26,9 @@ describe('ticket text', () => {
     expect(text).toContain('Slik retter du det: Slå på BitLocker på systemdisken og lagre gjenopprettingsnøkkelen.');
     expect(text).toContain('Slik bekreftes rettingen: Problemet lukkes først når en ny innsamling fra PC-en viser at det er rettet.');
     expect(text).not.toMatch(/skanning/);
-    expect(text).toContain('Lukk denne saken når problemet står som «Verifisert løst» i Sikkerheit.');
+    expect(text).toContain('Bruk «Verifisert løst» for bekreftede rettinger');
+    expect(text).toContain('årsaken fra historikken når kontrollen ikke lenger gjelder');
+    expect(text).toContain('Hold saken åpen mens et avvik gjenstår eller mangler nytt svar');
   });
 
   it('holds no GUID, check id or dictionary key, also with real ids in the link', () => {

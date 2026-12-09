@@ -38,9 +38,9 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
     }
 
     /// <summary>A finding opened long before and one state event of it at the moment.</summary>
-    private async Task EventAsync(Guid org, string eventType, string cause, DateTimeOffset at)
+    private async Task<Guid> EventAsync(Guid org, string eventType, string cause, DateTimeOffset at, Guid? findingId = null)
     {
-        var finding = await _host.InsertFindingAsync(org, openedAt: at.AddDays(-30));
+        var finding = findingId ?? await _host.InsertFindingAsync(org, openedAt: at.AddDays(-30));
         await using var scope = await _host.Scopes.OrganizationAsync(org, Ct);
         scope.Db.FindingEvents.Add(new FindingEvent
         {
@@ -48,6 +48,7 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
             ActorId = cause == "manual_action" ? Guid.NewGuid() : null, OccurredAt = at,
         });
         await scope.CommitAsync(Ct);
+        return finding;
     }
 
     private async Task<List<Week>> SummaryAsync(int weeks)
@@ -107,6 +108,35 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
         }
         Assert.Equal((1, 0), summary.Where(w => w.Key == "2026-W42").Select(w => (w.Opened, w.Verified)).Single());
         Assert.Equal((1, 1), summary.Where(w => w.Key == "2026-W43").Select(w => (w.Opened, w.Verified)).Single());
+    }
+
+    [Fact]
+    public async Task Verified_week_details_use_summary_boundaries_and_page_the_events()
+    {
+        var oslo = await _host.OrganizationAsync("Fjord AS");
+        var york = await OrganizationAsync("Hudson AS", "America/New_York");
+        var start = new DateTimeOffset(2026, 10, 18, 22, 0, 0, TimeSpan.Zero);
+        var reopened = await EventAsync(oslo, "resolved", "source_change", start);
+        await EventAsync(york, "resolved", "source_change", start);
+        await EventAsync(oslo, "resolved", "applicability_change", start.AddHours(2));
+        await EventAsync(oslo, "reopened", "source_change", start.AddMinutes(20), reopened);
+        await EventAsync(oslo, "resolved", "source_change", start.AddHours(1), reopened);
+        var weeks = await SummaryAsync(2);
+        Assert.Equal(2, weeks.Single(w => w.Key == "2026-W43").Verified);
+        const string path = "/api/v1/findings/verified?week=2026-W43&limit=1";
+        var first = await _host.Admin.GetAsync(path, "VerifiedFindingEventPage");
+        var item = Assert.Single(first.Body.GetProperty("items").EnumerateArray());
+        Assert.Equal(start.AddHours(1), item.GetProperty("occurredAt").GetDateTimeOffset());
+        Assert.Equal(oslo, item.GetProperty("organizationId").GetGuid());
+        Assert.Equal(reopened, item.GetProperty("findingId").GetGuid());
+        var cursor = Uri.EscapeDataString(first.Body.GetProperty("nextCursor").GetString()!);
+        var next = await _host.Admin.GetAsync(path + "&cursor=" + cursor, "VerifiedFindingEventPage");
+        Assert.Equal(start, Assert.Single(next.Body.GetProperty("items").EnumerateArray()).GetProperty("occurredAt").GetDateTimeOffset());
+        Assert.Equal(JsonValueKind.Null, next.Body.GetProperty("nextCursor").ValueKind);
+        var previous = await _host.Admin.GetAsync("/api/v1/findings/verified?week=2026-W42", "VerifiedFindingEventPage");
+        Assert.Equal(york, Assert.Single(previous.Body.GetProperty("items").EnumerateArray()).GetProperty("organizationId").GetGuid());
+        var wrong = await _host.Admin.GetAsync("/api/v1/findings/verified?week=2026-W42&cursor=" + cursor, "VerifiedFindingEventPage");
+        Assert.NotEqual(HttpStatusCode.OK, wrong.Status);
     }
 
     [Fact]

@@ -249,7 +249,7 @@ AUDIT_READS = ['downloadOrganizationExport', 'listAuditEvents', 'downloadReport'
 CROSS_ORG_OPERATIONS = ['listOrganizations', 'createOrganization', 'listFindingsAcrossOrganizations', 'listStaff',
                         'listPolicyTemplates', 'createPolicyTemplate', 'getPolicyTemplate', 'listPolicyTemplateRevisions',
                         'createPolicyTemplateRevision', 'previewPolicyTemplate', 'getCurrentStaff', 'listWindowsReleases', 'importWindowsReleases', 'verifyWindowsReleaseMonth', 'createPatchBranchAttestation', 'revokePatchBranchAttestation', 'listPatchBranchAttestations',
-                        'getFindingWeeklySummary', 'listReportsAcrossOrganizations', 'listPendingRegistrations',
+                        'getFindingWeeklySummary', 'listVerifiedFindingEvents', 'listReportsAcrossOrganizations', 'listPendingRegistrations',
                         'listReportBlocks', 'listReportTemplates', 'createReportTemplate', 'getReportTemplate',
                         'updateReportTemplate']
 # Actions of changeOrganizationLifecycle (OrganizationLifecycleChange.action and audit details).
@@ -267,7 +267,7 @@ AUDIT_DETAILS = {'policy.template_apply': 'PolicyTemplateApplicationAuditDetails
 LOCALIZED_OPERATIONS = ['listAssessments', 'listFindings', 'listFindingsAcrossOrganizations', 'getFinding',
                         'patchFinding', 'decideFindingRisk', 'listReportTemplates', 'getReportTemplate']
 # Portal GET operations that answer 422 validation_failed for a query value outside the contract.
-QUERY_VALIDATED_OPERATIONS = ['getFindingWeeklySummary', 'listReportsAcrossOrganizations', 'downloadReport', 'listReportTemplates',
+QUERY_VALIDATED_OPERATIONS = ['getFindingWeeklySummary', 'listVerifiedFindingEvents', 'listReportsAcrossOrganizations', 'downloadReport', 'listReportTemplates',
                               'listExternalAssets', 'listExternalProfiles', 'listExternalScopes', 'listExternalRuns']
 # Portal GET operations that may answer 409 (resource not ready).
 DOWNLOAD_OPERATIONS = ['downloadReport', 'printReport', 'downloadOrganizationExport', 'getReportPreview']

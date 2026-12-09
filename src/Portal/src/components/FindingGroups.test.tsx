@@ -87,10 +87,21 @@ it('opens the dialog with the facts per PC, walks to the next deviation and retu
 });
 
 it('asks every PC of the deviation for a new check', async () => {
+  const devices = ['GLENN', 'NILS2022'].map(name => ({ id: 'dev-' + name, displayName: name, latestScanRequest: null as object | null }));
+  const fallback = fetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+  fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url.includes('/devices?')) return Response.json({items: devices, nextCursor: null});
+    if (url.endsWith('/scan-requests')) {
+      const device = devices.find(d => url.includes(d.id))!;
+      device.latestScanRequest = { id: device.id, state: 'requested', createdAt: '2026-12-09T10:00:00Z', expiresAt: '2026-12-10T10:00:00Z' };
+      return Response.json(device.latestScanRequest, { status: 202 });
+    }
+    return fallback(url, init);
+  });
   view('/?check=WIN-018');
   const dialog = await screen.findByRole('dialog', { name: /Login policy/ });
   await userEvent.click(within(dialog).getByRole('button', { name: 'Request a new collection' }));
-  await within(dialog).findByText(/A new check has been requested for 2 PCs/);
+  await within(dialog).findByRole('button', { name: 'Waiting for the agent' });
   const scans = fetch.mock.calls.filter(([url, init]) => init?.method === 'POST' && String(url).includes('/scan-requests')).map(([url]) => String(url));
   expect(scans.sort()).toEqual([`/api/v1/organizations/${org}/devices/dev-GLENN/scan-requests`, `/api/v1/organizations/${org}/devices/dev-NILS2022/scan-requests`]);
 });
@@ -234,12 +245,14 @@ it('reads the history when it is opened and shows one line for an event on both 
 
 it('follows a Microsoft 365 collection it asked for and says when the result is the same', async () => {
   const account = { type: 'user', key: 'u1', displayName: 'ola@iras.no', deviceId: null };
-  const mfa = finding('m1', 'M365-001', 'ola', { title: 'Administrator without MFA', subject: account });
+  const mfa = finding('m1', 'M365-001', 'ola', { title: 'Administrator without MFA', subject: account, assessmentResult: 'fail' });
   let runState = 'queued';
   service([mfa], (url, init) => {
+    if (url.includes('/assessments?')) return Response.json({ items: [{ subject: account, result: 'fail', freshness: 'fresh',
+      assessmentMode: 'assessed', observedAt: '2026-12-09T13:04:59Z' }], nextCursor: null });
     if (url.endsWith('/collection-runs') && init?.method === 'POST') return Response.json({ id: 'run-1', state: 'queued', capabilities: [] }, { status: 202 });
     if (url.includes('/collection-runs?')) {
-      return Response.json({ items: [{ id: 'run-1', state: runState, capabilities: [], progress: null, failureCode: null, completedAt: '2026-12-09T13:05:00Z' }], nextCursor: null });
+      return Response.json({ items: [{ id: 'run-1', state: runState, startedAt: '2026-12-09T13:00:00Z', capabilities: [], progress: null, failureCode: null, completedAt: '2026-12-09T13:05:00Z' }], nextCursor: null });
     }
     return undefined;
   });

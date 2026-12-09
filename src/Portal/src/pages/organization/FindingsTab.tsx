@@ -14,6 +14,8 @@ export function FindingsTab() {
   const { t } = useI18n();
   const organization = useOrganization(id);
   const [params, setParams] = useSearchParams();
+  const account = params.get('account');
+  if (account) return <FindingGroups organizationId={id} organizationName={organization.data?.name} account={account} />;
   const rows = params.get('view') === 'rows';
   function choose(next: boolean) {
     setParams((current) => {

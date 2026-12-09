@@ -304,6 +304,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/findings/verified": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Подтверждённые исправления недели
+         * @description События resolved с source_change из числа verified той же недели активных клиентов.
+         */
+        get: operations["listVerifiedFindingEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/findings/weekly-summary": {
         parameters: {
             query?: never;
@@ -4620,6 +4640,7 @@ export interface components {
             lastFullScanAt: string | null;
             /** Format: uuid */
             enrollmentKeyId: string | null;
+            latestScanRequest?: components["schemas"]["ScanRequest"] | null;
             /** @description Необязательный read-only импорт по проверенной ID-связи. imported означает получение данных, не безопасность. null/старое время/ошибка не означают отсутствие обновлений. Внешние сведения не заменяют подписанные факты агента. */
             atera?: {
                 /** Format: uuid */
@@ -4730,6 +4751,8 @@ export interface components {
             state: "requested" | "delivered" | "completed" | "expired";
             /** Format: date-time */
             expiresAt: string;
+            /** Format: date-time */
+            createdAt?: string;
         };
         PolicyTemplateContent: {
             /** @constant */
@@ -9035,6 +9058,23 @@ export interface components {
             devices: components["schemas"]["DeviceCompatibility"][];
             qualification: components["schemas"]["CheckQualification"][];
         };
+        VerifiedFindingEvent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            findingId: string;
+            /** @enum {string} */
+            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
+            subject: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        VerifiedFindingEventPage: {
+            items: components["schemas"]["VerifiedFindingEvent"][];
+            nextCursor: string | null;
+        };
         FindingWeek: {
             /** @description ISO-неделя; у каждого клиента — в его timezone. */
             week: string;
@@ -12407,6 +12447,98 @@ export interface operations {
             };
             /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            429: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            503: {
+                headers: {
+                    /** @description Seconds before retry. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listVerifiedFindingEvents: {
+        parameters: {
+            query: {
+                /** @description Непрозрачный cursor, связанный с запросом и фильтром; иначе 400 invalid_cursor. */
+                cursor?: string;
+                limit?: number;
+                week: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный результат по семантике 05-data-and-api.md. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifiedFindingEventPage"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem с безопасным кодом из каталога Problem.code (05) и correlationId. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -284,6 +284,11 @@ def _finding_paths():
             'listFindingsAcrossOrganizations', 'Очередь проблем всех клиентов', 'P1', 'portal', 200, 'FindingPage',
             roles=READ_ROLES, parameters=PAGE + FINDING_FILTERS, description=(
                 'Чтение во всех организациях (область чтения all, 02 «Разделение клиентов»).'))},
+        '/api/v1/findings/verified': {'get': operation(
+            'listVerifiedFindingEvents', 'Подтверждённые исправления недели', 'P1', 'portal', 200,
+            'VerifiedFindingEventPage', roles=READ_ROLES, parameters=PAGE + [
+                {'name': 'week', 'in': 'query', 'required': True, 'schema': week_key(string)}],
+            description='События resolved с source_change из числа verified той же недели активных клиентов.')},
         '/api/v1/findings/weekly-summary': {'get': operation(
             'getFindingWeeklySummary', 'Недельная сводка проблем всех клиентов', 'P1', 'portal', 200,
             'FindingWeeklySummary', roles=READ_ROLES, parameters=[

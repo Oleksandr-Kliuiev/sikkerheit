@@ -29,6 +29,7 @@ public static class PortfolioEndpoints
     public static void Map(IEndpointRouteBuilder app)
     {
         app.MapGet("/api/v1/findings/weekly-summary", WeeklySummary).RequireStaff(StaffRoles.All);
+        app.MapGet("/api/v1/findings/verified", VerifiedWeek).RequireStaff(StaffRoles.All);
         app.MapGet("/api/v1/reports", WeekReports).RequireStaff(StaffRoles.All);
     }
 
@@ -62,6 +63,36 @@ public static class PortfolioEndpoints
                 Sum(ReportEventClass.OpenedOther), Sum(ReportEventClass.ClosedOther));
         }).ToList();
         return Results.Json(new FindingWeeklySummaryDto(now, result), ApiJson.Options);
+    }
+
+    private static async Task<IResult> VerifiedWeek(DbScopes scopes, Cursors cursors, TimeProvider clock, string? week,
+        string? cursor, string? limit, CancellationToken ct)
+    {
+        const string operation = "listVerifiedFindingEvents";
+        if (!ReportPeriod.TryParseKey(week, out var year, out var number))
+            throw new ApiProblemException(ProblemCodes.ValidationFailed, "week must be an existing ISO week YYYY-Www");
+        var key = ReportPeriod.Key(year, number);
+        var size = OrganizationEndpoints.Limit(limit);
+        var position = cursors.Read(cursor, operation, null, key);
+        await using var all = await scopes.ReadAllAsync(ct);
+        var zones = await ActiveZonesAsync(all, ct);
+        if ((year, number).CompareTo(Latest(zones.Values, clock.GetUtcNow())) > 0)
+            throw new ApiProblemException(ProblemCodes.ValidationFailed, "week is after the current week");
+        var windows = zones.Select(customer =>
+        {
+            var (start, end) = ReportPeriod.Week(customer.Value, year, number);
+            return new OrganizationWeek(customer.Key, key, start, end);
+        }).ToList();
+        var items = await FindingHistory.VerifiedEventsAsync(all, windows,
+            position is null ? null : DateTimeOffset.Parse(position[0], CultureInfo.InvariantCulture),
+            position is null ? Guid.Empty : Guid.Parse(position[1]), position is null ? Guid.Empty : Guid.Parse(position[2]), size + 1, ct);
+        string? next = null;
+        if (items.Count > size)
+        {
+            items.RemoveAt(size);
+            next = cursors.Create(operation, null, key, [items[^1].OccurredAt.ToString("O", CultureInfo.InvariantCulture), items[^1].Id.ToString(), items[^1].OrganizationId.ToString()]);
+        }
+        return Results.Json(new Page<VerifiedFindingEvent>(items, next), ApiJson.Options);
     }
 
     private static async Task<IResult> WeekReports(DbScopes scopes, Cursors cursors, TimeProvider clock, string? week,

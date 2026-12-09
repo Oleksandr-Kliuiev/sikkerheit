@@ -24,6 +24,14 @@ def month_key(string):
 
 def extend(schemas, obj, array, integer, number, string, enum, nullable, ref, time, boolean):
     count = integer(0)
+    finding = schemas['Finding']['properties']
+    schemas['VerifiedFindingEvent'] = obj({'id': finding['id'], 'organizationId': finding['organizationId'],
+                                          'findingId': finding['id'], 'checkId': finding['checkId'],
+                                          'subject': string(1024), 'occurredAt': time})
+    schemas['VerifiedFindingEventPage'] = obj({'items': array(ref('VerifiedFindingEvent'), 100),
+                                              'nextCursor': nullable(string(2048))})
+    schemas['Device']['properties']['latestScanRequest'] = {'oneOf': [ref('ScanRequest'), {'type': 'null'}]}
+    schemas['ScanRequest']['properties']['createdAt'] = time
     schemas['FindingWeek'] = obj({
         'week': {**week_key(string), 'description': 'ISO-неделя; у каждого клиента — в его timezone.'},
         'complete': {**boolean, 'description': 'Неделя закончилась у всех учтённых клиентов.'},

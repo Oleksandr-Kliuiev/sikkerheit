@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useFinding, useOrganizations, type FindingFilters } from '../api/hooks';
+import { useFinding, useOrganizations, useWeeklySummary, type FindingFilters } from '../api/hooks';
 import { FindingDrawer } from '../components/FindingDrawer';
 import { FindingGroupWalk } from '../components/FindingGroupWalk';
 import { FindingsList } from '../components/Findings';
@@ -11,6 +11,8 @@ import { PageIntro } from '../components/PageIntro';
 import { useI18n } from '../i18n/i18n';
 import { findingFromLink } from '../lib/atera-ticket';
 import { summarize } from '../lib/overview';
+import { parseWeekKey } from '../lib/weekly';
+import { VerifiedWeek } from './VerifiedWeek';
 import { useNow } from '../lib/use-now';
 
 /** Entry points from the overview figures (?view=…); unknown values open the default «all open». */
@@ -33,12 +35,14 @@ export function FindingsQueuePage() {
   // The link in an Atera ticket opens that finding over the queue: its deviation while open, its panel once closed.
   const linked = findingFromLink(params.get('finding'));
   const organizations = useOrganizations();
+  const week = params.get('verifiedWeek');
   const now = useNow();
   const summary = useMemo(() => (organizations.data ? summarize(organizations.data, now) : null), [organizations.data, now]);
   const names = useMemo(
     () => new Map((organizations.data ?? []).map((item) => [item.organization.id, item.organization.name])),
     [organizations.data],
   );
+  if (week && parseWeekKey(week)) return <VerifiedWeekPage week={week} names={names} />;
   return (
     <>
       <div className="page-header">
@@ -72,8 +76,14 @@ export function FindingsQueuePage() {
   );
 }
 
+function VerifiedWeekPage({ week, names }: { week: string; names: Map<string, string> }) {
+  const weeks = useWeeklySummary();
+  const reportWeek = weeks.data?.weeks.filter(w => w.complete).at(-1)?.week;
+  return <VerifiedWeek week={week} names={names} reportWeek={reportWeek} />;
+}
+
 /**
- * One finding by its link. An open one shows the deviation dialog of its check at its customer, with every PC or account;
+ * A persistent link names a single finding. An open one shows the deviation for that subject;
  * a closed one shows its panel: how it was closed and its history.
  */
 function LinkedFinding({ organizationId, findingId, names, onClose }: {
@@ -87,6 +97,6 @@ function LinkedFinding({ organizationId, findingId, names, onClose }: {
   const finding = detail.data?.finding;
   const listed = useMemo(() => (finding ? [finding] : []), [finding]);
   if (detail.isPending) return null;
-  if (finding?.technicalState === 'open') return <FindingGroupWalk findings={listed} start={finding} organizationNames={names} onClose={onClose} />;
+  if (finding?.technicalState === 'open') return <FindingGroupWalk expand={false} findings={listed} start={finding} organizationNames={names} onClose={onClose} />;
   return <FindingDrawer organizationId={organizationId} findingId={findingId} organizationName={names.get(organizationId)} onClose={onClose} />;
 }
