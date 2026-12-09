@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Sikkerheit.Host.Assessment;
 
-/// <summary>Qualified facts only. Nuclei v1 is positive-only; a missing match never confirms a fix.</summary>
+/// <summary>Qualified facts only. WEB passes only on an answered request without a match; no answer never confirms a fix.</summary>
 public static class ServiceRules
 {
     public static RuleOutcome Evaluate(RuleInput input, JsonElement check)
@@ -49,8 +49,14 @@ public static class ServiceRules
     }
     private static RuleOutcome Count(JsonElement f, string key, string failure) => f.GetProperty(key).ValueKind != JsonValueKind.Number
         ? Unknown("incomplete") : f.GetProperty(key).GetInt32() > 0 ? Fail(failure) : Pass();
-    private static RuleOutcome Exposure(JsonElement f) => Boolean(f, "matched") == true &&
-        f.GetProperty("evidenceKind").GetString() is "content" or "protocol" ? Fail("exposure") : Unknown("positive_only");
+    private static RuleOutcome Exposure(JsonElement f) => (Boolean(f, "matched"), f.GetProperty("evidenceKind").ValueKind == JsonValueKind.String
+        ? f.GetProperty("evidenceKind").GetString() : null) switch
+    {
+        (true, "content" or "protocol") => Fail("exposure"),
+        // The managed adapter measured the service's answer to the template's single request; the marker was absent.
+        (false, "response") => Pass(),
+        _ => Unknown("web_inconclusive"),
+    };
     private static bool? Boolean(JsonElement f, string key) => f.GetProperty(key).ValueKind switch
     { JsonValueKind.True => true, JsonValueKind.False => false, _ => null };
     private static RuleOutcome Pass() => RuleOutcome.Pass("service.pass");

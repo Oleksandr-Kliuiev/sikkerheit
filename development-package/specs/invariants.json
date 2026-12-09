@@ -4766,14 +4766,14 @@
     },
     {
       "id": "INV-299",
-      "rule": "Отсутствие Nuclei finding и version-only совпадение не доказывают безопасность или подтверждённую экспозицию; WEB не даёт pass.",
+      "rule": "WEB даёт pass только по свежему managed-результату matched=false/evidenceKind=response (сервер ответил, признака нет); отсутствие ответа, Nuclei без результата, matched=false без response и version-only совпадение не доказывают ни безопасность, ни экспозицию.",
       "sourceDoc": {
         "file": "03-check-catalog.md",
         "section": "Внешние сервисы TLS, SSH и HTTP"
       },
       "phase": "P2",
       "enforcement": "evaluator",
-      "negativeExample": "WEB-002 managed result matched=false либо matched=true/evidenceKind=version.",
+      "negativeExample": "WEB-002 managed result unsupported без facts, matched=false/evidenceKind=content либо matched=true/evidenceKind=version.",
       "expectedError": {
         "assessmentMode": "assessed",
         "result": "unknown",
@@ -5658,6 +5658,21 @@
         "effect": "none"
       },
       "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-356",
+      "rule": "Managed Nuclei сообщает observed matched=false только с evidenceKind=response, когда сервер ответил на единственный запрос шаблона; ошибка соединения, TLS или таймаут остаются unsupported без facts. Observed matched=true допускается только с content.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Внешние сервисы TLS, SSH и HTTP"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Ответ транспорта nuclei: observed matched=false/evidenceKind=content, matched=true/evidenceKind=response либо прежнее ограничение positive_only рядом с matched=false.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
     }
   ]
 }

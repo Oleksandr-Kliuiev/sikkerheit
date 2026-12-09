@@ -96,7 +96,7 @@ public sealed class ExternalManagedFixture : IAsyncDisposable
         var output=JsonSerializer.SerializeToUtf8Bytes(new
         {
             schemaVersion="sikkerheit-transport-output-v1",unsupportedCapabilities=Approval.Adapter switch
-                { "testssl"=>new[] { "gost_engine" },"nuclei"=>new[] { "positive_only" },_=>[] },
+                { "testssl"=>new[] { "gost_engine" },_=>[] },
             checks=typedChecks ?? new[] { JsonSerializer.SerializeToElement(new { checkId=Approval.Checks[0],status="observed",reasonCode=(string?)null,
                 facts=Approval.Adapter=="testssl" ? JsonSerializer.SerializeToElement(new { weakCipherCount=0 })
                     : JsonSerializer.SerializeToElement(new { weakAlgorithmCount=0,hostKeyMinimumBits=(int?)null }) }) },

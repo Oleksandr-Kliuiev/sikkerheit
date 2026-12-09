@@ -112,6 +112,9 @@ def main():
                 assert observed[0] == {'path': entry['path'], 'host': expected_host, 'method': 'GET'}
                 assert not canary_requests
                 if mode == 'positive': assert minimized['facts']['matched'] is True
+                elif mode in ('fixed', 'redirect'):
+                    # The service answered (404 or an unfollowed 302): a negative measurement.
+                    assert minimized['facts'] == {'matched': False, 'evidenceKind': 'response'}, minimized
                 else: assert minimized['facts'] is None and minimized['status'] == 'unsupported'
                 results.append({'case': mode, 'checkId': entry['id'], 'exitCode': measured['code'],
                                 'requests': len(observed), 'noSecretInMinimized': True, 'result': minimized,
@@ -143,7 +146,7 @@ def main():
                 validated = managed_request(json.dumps({'schemaVersion': 'sikkerheit-transport-worker-v1',
                     'adapter': 'nuclei', **target, 'checks': [entry['id'] for entry in registry['templates']]}).encode())
                 receipt = managed_execute(validated, executor=lambda value: run(value, socket_path))
-                assert receipt['unsupportedCapabilities'] == ['positive_only']
+                assert receipt['unsupportedCapabilities'] == []
                 until = time.monotonic() + 1
                 while broker.snapshot()['active'] and time.monotonic() < until: time.sleep(.02)
                 stats = broker.snapshot()
@@ -157,7 +160,7 @@ def main():
                             'reservations': len(reserved), 'socketRemoved': True})
         print(json.dumps({'passed': True, 'qualificationOnly': True, 'cases': results,
                           'canaryRequests': len(canary_requests), 'rulesRevision': registry['rulesRevision'],
-                          'network': 'none', 'coverage': 'positive_only', 'service': target['service'],
+                          'network': 'none', 'coverage': 'answered_negative', 'service': target['service'],
                           'sniPreserved': (bool(sni_names) and all(name == target['host'] for name in sni_names))
                                           if https else None}))
     finally:

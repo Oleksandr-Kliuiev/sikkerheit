@@ -26,7 +26,11 @@ internal static class ExternalFacts
         {
             Closed(facts, "matched", "evidenceKind");
             Boolean(facts, "matched");
-            Choice(facts, "evidenceKind", "content", "protocol", "version");
+            Choice(facts, "evidenceKind", "content", "protocol", "version", "response");
+            // "response" is the measured answer without a match; it never accompanies a match or an unknown.
+            if (facts.GetProperty("evidenceKind").ValueKind == JsonValueKind.String && facts.GetProperty("evidenceKind").GetString() == "response"
+                && facts.GetProperty("matched").ValueKind != JsonValueKind.False)
+                throw Invalid();
             return;
         }
         switch (check)
