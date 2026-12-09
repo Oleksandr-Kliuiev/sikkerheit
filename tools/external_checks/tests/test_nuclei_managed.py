@@ -33,16 +33,17 @@ class ManagedNucleiTests(unittest.TestCase):
         del value['port']
         with self.assertRaises(InvalidNucleiInput): managed_worker.request(encode(value))
 
-    def test_kernel_guard_is_required_and_generic_output_preserves_only_minimized_positive_only_facts(self):
+    def test_kernel_guard_is_required_and_generic_output_preserves_only_minimized_facts(self):
         parsed = managed_worker.request(encode(self.worker()))
-        rows = [{'checkId': parsed['checks'][0], 'status': 'unsupported', 'reasonCode': 'unsupported', 'facts': None}]
-        fake = lambda _value: {'checks': rows, 'raw': 'SYNTHETIC_SECRET', 'coverage': 'positive_only'}
+        rows = [{'checkId': parsed['checks'][0], 'status': 'observed', 'reasonCode': None,
+                 'facts': {'matched': False, 'evidenceKind': 'response'}}]
+        fake = lambda _value: {'checks': rows, 'raw': 'SYNTHETIC_SECRET', 'coverage': 'answered_negative'}
         status = 'CapEff:\t0000000000000000\nNoNewPrivs:\t1\nSeccomp:\t2\n'
         with patch.object(managed_worker.os, 'getuid', return_value=65532), \
                 patch.object(managed_worker.Path, 'read_text', return_value=status):
             result = managed_worker.execute(parsed, executor=fake)
             self.assertEqual({'schemaVersion': 'sikkerheit-transport-output-v1', 'checks': rows,
-                              'unsupportedCapabilities': ['positive_only']}, result)
+                              'unsupportedCapabilities': []}, result)
             self.assertNotIn('SYNTHETIC_SECRET', encode(result).decode())
         with patch.object(managed_worker.os, 'getuid', return_value=0):
             with self.assertRaises(InvalidNucleiInput): managed_worker.execute(parsed, executor=fake)

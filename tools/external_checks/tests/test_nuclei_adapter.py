@@ -27,6 +27,15 @@ def positive(registry, index=0):
             'matcher-status': True, 'info': {'severity': entry['severity']}}
 
 
+def answered(registry, index=0):
+    # Shape of a real nuclei 3.11.1 -matcher-status line for an answered request without a match.
+    entry = registry['templates'][index]
+    return {'template-id': entry['id'], 'type': 'http', 'host': '127.0.0.1', 'port': '54321',
+            'scheme': 'https', 'url': 'https://127.0.0.1:54321', 'ip': '127.0.0.1',
+            'timestamp': '2026-12-08T21:32:56.852572054Z', 'matcher-status': False,
+            'info': {'severity': entry['severity']}}
+
+
 class ReviewedTemplateTests(unittest.TestCase):
     def test_all_reviewed_templates_are_content_only_one_get_with_exact_revision(self):
         value = load()
@@ -87,7 +96,7 @@ class DestinationBoundaryTests(unittest.TestCase):
         self.assertEqual('Host: service.example.invalid', args[args.index('-header') + 1])
         self.assertEqual(TARGET['host'], args[args.index('-sni') + 1])
         for required in ('-disable-update-check', '-no-interactsh', '-disable-redirects', '-no-httpx',
-                         '-no-stdin', '-disable-clustering', '-omit-raw', '-omit-template'):
+                         '-no-stdin', '-disable-clustering', '-omit-raw', '-omit-template', '-matcher-status'):
             self.assertIn(required, args)
         for forbidden in ('-code', '-headless', '-file', '-workflows', '-automatic-scan', '-proxy', '-auth'):
             self.assertNotIn(forbidden, args)
@@ -120,7 +129,7 @@ class DestinationBoundaryTests(unittest.TestCase):
         self.assertTrue(all(v == 'true' for k, v in env.items() if k.startswith('DISABLE_NUCLEI_')))
 
 
-class PositiveOnlyTests(unittest.TestCase):
+class MeasuredOutcomeTests(unittest.TestCase):
     def test_measured_matches_drop_every_response_secret_identity_url_and_template_field(self):
         registry = load()
         for index, entry in enumerate(registry['templates']):
@@ -134,18 +143,58 @@ class PositiveOnlyTests(unittest.TestCase):
             self.assertNotIn(CANARY, json.dumps(result))
             self.assertEqual({'checkId', 'status', 'reasonCode', 'facts'}, result.keys())
 
-    def test_no_match_is_unknown_even_when_process_exit_is_successful(self):
+    def test_empty_output_is_unknown_even_when_process_exit_is_successful(self):
         registry = load(); entry = registry['templates'][0]
         result = normalize(b'', 0, registry, entry['id'], TARGET, 54321)
         self.assertEqual('unsupported', result['status'])
         self.assertEqual('unsupported', result['reasonCode'])
         self.assertIsNone(result['facts'])
 
+    def test_answered_request_without_match_is_a_negative_measurement_without_response_data(self):
+        registry = load()
+        for index, entry in enumerate(registry['templates']):
+            value = answered(registry, index)
+            value.update({'request': CANARY, 'response': CANARY, 'curl-command': CANARY, 'template': CANARY})
+            result = normalize(json.dumps(value).encode(), 0, registry, entry['id'], TARGET, 54321)
+            self.assertEqual({'checkId': entry['id'], 'status': 'observed', 'reasonCode': None,
+                              'facts': {'matched': False, 'evidenceKind': 'response'}}, result)
+            self.assertNotIn(CANARY, json.dumps(result))
+
+    def test_connection_tls_timeout_or_unaddressed_failures_never_become_negative_evidence(self):
+        # Error texts observed from nuclei 3.11.1 -matcher-status against a closed, resetting,
+        # silent and non-TLS endpoint. None of them carries a peer address.
+        registry = load(); check = registry['templates'][0]['id']
+        for error in ('port closed or filtered', 'EOF', 'got err while executing https://127.0.0.1:54321/',
+                      'tls: first record does not look like a TLS handshake'):
+            with self.subTest(error=error):
+                value = answered(registry); del value['ip']; value['error'] = error
+                result = normalize(json.dumps(value).encode(), 0, registry, check, TARGET, 54321)
+                self.assertEqual(('unsupported', 'unsupported', None),
+                                 (result['status'], result['reasonCode'], result['facts']))
+        for change in ({'error': 'EOF'}, {'ip': None}, {'ip': '8.8.8.8'}):
+            with self.subTest(change=change):
+                value = answered(registry); value.update(change)
+                result = normalize(json.dumps(value).encode(), 0, registry, check, TARGET, 54321)
+                self.assertEqual('unsupported', result['status']); self.assertIsNone(result['facts'])
+        value = answered(registry); del value['ip']
+        self.assertEqual('unsupported', normalize(json.dumps(value).encode(), 0, registry, check, TARGET, 54321)['status'])
+
+    def test_negative_line_of_a_foreign_scope_or_with_a_match_location_is_refused(self):
+        registry = load(); check = registry['templates'][0]['id']
+        for key, value in [('template-id', 'foreign-template'), ('host', '8.8.8.8'), ('port', '443'),
+                           ('scheme', 'http'), ('type', 'dns'), ('info', {'severity': 'critical'}),
+                           ('matched-at', 'https://127.0.0.1:54321' + registry['templates'][0]['path'])]:
+            with self.subTest(key=key):
+                changed = answered(registry); changed[key] = value
+                with self.assertRaises(InvalidNucleiInput):
+                    normalize(json.dumps(changed).encode(), 0, registry, check, TARGET, 54321)
+
     def test_foreign_endpoint_path_template_severity_or_nonpositive_status_is_refused(self):
         registry = load(); check = registry['templates'][0]['id']
         mutations = [('template-id', 'foreign-template'), ('matched-at', 'https://other.example/'),
                      ('host', '8.8.8.8'), ('port', '443'), ('scheme', 'http'), ('type', 'dns'),
-                     ('matcher-status', False), ('matcher-status', 1), ('info', {'severity': 'critical'})]
+                     ('matcher-status', 1), ('matcher-status', None), ('error', 'EOF'),
+                     ('info', {'severity': 'critical'})]
         for key, value in mutations:
             with self.subTest(key=key, value=value):
                 changed = positive(registry); changed[key] = value
@@ -174,7 +223,7 @@ class RunnerBoundaryTests(unittest.TestCase):
         registry = load(); registry['engine']['sha256'] = hashlib.sha256(b'synthetic-binary').hexdigest()
         return registry
 
-    def test_runner_binds_binary_socket_registry_environment_and_keeps_positive_only_coverage(self):
+    def test_runner_binds_binary_socket_registry_environment_and_reports_answered_negative_coverage(self):
         registry = self.registry(); checks = [entry['id'] for entry in registry['templates']]
         calls = []
         def execute(args, **kwargs):
@@ -186,7 +235,7 @@ class RunnerBoundaryTests(unittest.TestCase):
                 patch.object(runner, 'Relay', self.FakeRelay):
             result = runner.run({'schemaVersion': 'sikkerheit-nuclei-request-v1', 'target': TARGET,
                                  'checks': checks}, execute=execute)
-        self.assertEqual('positive_only', result['coverage'])
+        self.assertEqual('answered_negative', result['coverage'])
         self.assertEqual(3, len(calls)); self.assertNotIn(CANARY, json.dumps(result))
         for args, kwargs in calls:
             self.assertEqual(['env', '-i'], args[:2])

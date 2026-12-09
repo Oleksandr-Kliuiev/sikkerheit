@@ -77,6 +77,6 @@ internal static class FleetExternalEvidence
         return adapter=="checkdmarc"
             ? JsonSerializer.SerializeToUtf8Bytes(new { schemaVersion="sikkerheit-checkdmarc-output-v1",state="result",queries=Array.Empty<object>(),needsPolicy=false,checks=rows },ApiJson.Options)
             : JsonSerializer.SerializeToUtf8Bytes(new { schemaVersion="sikkerheit-transport-output-v1",
-                unsupportedCapabilities=adapter switch { "testssl"=>new[] { "gost_engine" },"nuclei"=>new[] { "positive_only" },_=>[] },checks=rows },ApiJson.Options);
+                unsupportedCapabilities=adapter switch { "testssl"=>new[] { "gost_engine" },_=>[] },checks=rows },ApiJson.Options);
     }
 }

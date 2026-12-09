@@ -1,1 +1,1 @@
-"""Reviewed, positive-only Nuclei HTTP adapter. No automatic vulnerability verdicts."""
+"""Reviewed Nuclei HTTP adapter: a match confirms exposure, an answered request without a match is a negative measurement."""

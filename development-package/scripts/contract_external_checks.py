@@ -25,7 +25,7 @@ def extend(schemas, obj, array, integer, string, enum, nullable, ref, time, uuid
         'ssh-audit': {'ssh_algorithms': obj({'weakAlgorithmCount': nullable(integer(0, maximum=1000)),
                                              'hostKeyMinimumBits': nullable(integer(0, maximum=32768))})},
         'nuclei': {'*': obj({'matched': nullable(boolean),
-                             'evidenceKind': nullable(enum('content', 'protocol', 'version'))})},
+                             'evidenceKind': nullable(enum('content', 'protocol', 'version', 'response'))})},
     }
     _extend(schemas, obj, array, integer, string, enum, nullable, ref, time, uuid, boolean,
             digest, rules, check_ref, version, adapters, target, facts)

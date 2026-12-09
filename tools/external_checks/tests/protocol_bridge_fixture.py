@@ -38,7 +38,7 @@ def main():
                 for name in worker['checks']]
         kwargs['on_cleanup'](True)
         return {'result': {'schemaVersion': 'sikkerheit-transport-output-v1', 'checks': rows,
-                           'unsupportedCapabilities': ['positive_only'] if worker['adapter'] == 'nuclei' else []}}
+                           'unsupportedCapabilities': []}}
 
     def bind(listener):
         listener.bind(str(args.socket)); args.socket.chmod(0o660)

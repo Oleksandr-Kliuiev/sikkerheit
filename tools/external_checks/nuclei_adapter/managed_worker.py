@@ -28,7 +28,7 @@ def execute(value, *, executor=run):
         raise InvalidNucleiInput('kernel_isolation_required')
     measured = executor(value)
     return {'schemaVersion': 'sikkerheit-transport-output-v1', 'checks': measured['checks'],
-            'unsupportedCapabilities': ['positive_only']}
+            'unsupportedCapabilities': []}
 
 
 if __name__ == '__main__':

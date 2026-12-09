@@ -1,6 +1,6 @@
 namespace Sikkerheit.Host.ExternalChecks;
 
-/// <summary>Reviewed positive-only v1 template family. A configuration entry still requires an explicit image approval.</summary>
+/// <summary>Reviewed v1 template family: a match confirms exposure, an answered request without a match is negative evidence. A configuration entry still requires an explicit image approval.</summary>
 internal static class ExternalNucleiProfile
 {
     internal const string Version = "3.11.1";

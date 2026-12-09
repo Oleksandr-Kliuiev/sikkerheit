@@ -36,7 +36,7 @@ public sealed class ServiceRuleTests
         ["sourceBinding"] = new string('c', 64), ["sourceKind"] = "managed_runner",
         ["runCreatedAt"] = UtcTimeConverter.Format(Now.AddMinutes(-1)), ["observedAt"] = UtcTimeConverter.Format(Now),
         ["receivedAt"] = UtcTimeConverter.Format(Now), ["runState"] = "partial", ["checkStatus"] = "observed", ["checkReason"] = null,
-        ["limitations"] = id.StartsWith("WEB-", StringComparison.Ordinal) ? new JsonArray("positive_only") : new JsonArray(), ["facts"] = Facts(id),
+        ["limitations"] = new JsonArray(), ["facts"] = Facts(id),
     };
     private static RuleOutcome Evaluate(string id, JsonObject? evidence = null, string? binding = null, DateTimeOffset? observed = null,
         JsonObject? policy = null) => RuleEngine.Evaluate(new(id, Guid.NewGuid().ToString(), "collected",
@@ -54,18 +54,27 @@ public sealed class ServiceRuleTests
     }
 
     [Fact, Invariant("INV-299")]
-    public void Nuclei_absence_false_and_version_only_never_produce_pass_or_confirm_exposure()
+    public void Web_passes_only_on_an_answer_without_match_and_no_answer_false_or_version_only_stay_unknown()
     {
         foreach (var id in new[] { "WEB-001", "WEB-002", "WEB-003" })
         {
             Assert.Equal("fail", Evaluate(id).Result);
-            foreach (var pair in new (bool? Matched, string? Kind)[] { (false, "content"), (null, null), (true, "version") })
+            foreach (var pair in new (bool? Matched, string? Kind)[] { (false, "content"), (false, null), (null, null),
+                (true, "version"), (true, "response"), (null, "response") })
             {
                 var e = Evidence(id); e["facts"]!["matched"] = pair.Matched; e["facts"]!["evidenceKind"] = pair.Kind;
                 Assert.Equal("unknown", Evaluate(id, e).Result); Assert.Equal("partial_data", Evaluate(id, e).ReasonCode);
             }
             var missing = Evidence(id); missing["checkStatus"] = "unsupported"; missing["checkReason"] = "unsupported"; missing["facts"] = null;
             Assert.Equal("unknown", Evaluate(id, missing).Result);
+            var answered = Evidence(id); answered["facts"] = new JsonObject { ["matched"] = false, ["evidenceKind"] = "response" };
+            Assert.Equal("pass", Evaluate(id, answered).Result);
+            Assert.Empty(Schemas.ValidateComponent(id.Replace("-", "", StringComparison.Ordinal) + "Evidence", JsonSerializer.SerializeToElement(answered)));
+            var operatorFacts = Evidence(id); operatorFacts["facts"] = new JsonObject { ["matched"] = false, ["evidenceKind"] = "response" };
+            operatorFacts["sourceKind"] = "operator_provided";
+            Assert.Equal("unknown", Evaluate(id, operatorFacts).Result);
+            Assert.Equal("unknown", Evaluate(id, answered, binding: new string('d', 64)).Result);
+            Assert.Equal("pass", Evaluate(id, answered, binding: new string('c', 64)).Result);
         }
     }
 

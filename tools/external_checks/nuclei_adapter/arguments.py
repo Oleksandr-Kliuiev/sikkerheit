@@ -52,7 +52,7 @@ def argv(registry, check, target, relay_port):
             '-config', '/opt/sikkerheit/nuclei_adapter/empty-config.yaml', '-type', 'http',
             '-disable-update-check', '-no-interactsh', '-disable-redirects', '-no-httpx',
             '-no-stdin', '-disable-clustering', '-jsonl', '-omit-raw', '-omit-template',
-            '-no-color', '-silent', '-timeout', '3', '-retries', '0', '-concurrency', '1',
+            '-no-color', '-silent', '-matcher-status', '-timeout', '3', '-retries', '0', '-concurrency', '1',
             '-bulk-size', '1', '-rate-limit', '1', '-max-host-error', '1',
             '-response-size-read', '65536', '-response-size-save', '0']
     return args

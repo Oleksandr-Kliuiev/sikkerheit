@@ -8800,7 +8800,7 @@ export interface components {
             facts: {
                 matched: boolean | null;
                 /** @enum {string|null} */
-                evidenceKind: "content" | "protocol" | "version" | null;
+                evidenceKind: "content" | "protocol" | "version" | "response" | null;
             } | null;
         };
         WEB002Evidence: {
@@ -8837,7 +8837,7 @@ export interface components {
             facts: {
                 matched: boolean | null;
                 /** @enum {string|null} */
-                evidenceKind: "content" | "protocol" | "version" | null;
+                evidenceKind: "content" | "protocol" | "version" | "response" | null;
             } | null;
         };
         WEB003Evidence: {
@@ -8874,7 +8874,7 @@ export interface components {
             facts: {
                 matched: boolean | null;
                 /** @enum {string|null} */
-                evidenceKind: "content" | "protocol" | "version" | null;
+                evidenceKind: "content" | "protocol" | "version" | "response" | null;
             } | null;
         };
         OrganizationOverviewPage: {
@@ -9942,7 +9942,7 @@ export interface components {
                 facts: {
                     matched: boolean | null;
                     /** @enum {string|null} */
-                    evidenceKind: "content" | "protocol" | "version" | null;
+                    evidenceKind: "content" | "protocol" | "version" | "response" | null;
                 };
             } | {
                 checkId: string;
