@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { useOrganizations } from '../api/hooks';
+import { useOrganizations, useSubjectIndex } from '../api/hooks';
 import { dictionaries, useI18n } from '../i18n/i18n';
 import { customerState, type CustomerState } from '../lib/overview';
+import { searchSubjects } from '../lib/subject-search';
 import { interceptLeave } from '../lib/use-leave-guard';
 import { useNow } from '../lib/use-now';
 import { Icon, type IconName } from './Icon';
@@ -16,9 +17,11 @@ export interface PalettePage {
 interface Result {
   key: string;
   title: string;
-  kind: 'page' | 'customer' | 'check';
+  kind: 'page' | 'customer' | 'device' | 'account' | 'check';
   icon: IconName;
   to: string;
+  /** The customer of a PC or an account, and its open deviations. */
+  detail?: string;
 }
 
 // Check names come from the portal's own strings (check.<ID>), so searching them needs no request.
@@ -32,11 +35,11 @@ export function paletteShortcut(): string {
 }
 
 /**
- * «Søk eller gå til» (⌘K / Ctrl+K): pages, customers and checks in one list. ↑ ↓ choose, ↵ opens, Esc closes; the
+ * «Søk eller gå til» (⌘K / Ctrl+K): pages, customers, PCs, accounts and checks in one list. ↑ ↓ choose, ↵ opens, Esc closes; the
  * input is a combobox, so a screen reader hears the chosen result and the number of results.
  */
 export function CommandPalette({ open, pages, onClose }: { open: boolean; pages: PalettePage[]; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const navigate = useNavigate();
   const organizations = useOrganizations();
   const now = useNow();
@@ -45,6 +48,12 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
   const listId = useId();
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
+  // PCs and accounts are read once the user has typed two characters: the first search of a session costs one request
+  // per customer, so nothing is fetched for a palette that is only used to jump between pages.
+  const searching = open && query.trim().length >= 2;
+  const activeIds = useMemo(() => (organizations.data ?? []).filter((item) => item.organization.status === 'active')
+    .map((item) => item.organization.id), [organizations.data]);
+  const subjects = useSubjectIndex(activeIds, language, searching);
 
   useEffect(() => {
     const element = dialog.current;
@@ -77,8 +86,14 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
       key: `check:${id}`, title: `${id} · ${t(`check.${id}`)}`, kind: 'check', icon: 'cairn', to: `/findings?check=${encodeURIComponent(id)}`,
     }));
     const hit = (result: Result) => result.title.toLowerCase().includes(q);
-    return [...pageResults.filter(hit), ...customers.map(customer).filter(hit), ...checks.filter(hit)].slice(0, LIMIT);
-  }, [organizations.data, now, pages, query, t]);
+    const names = new Map(customers.map(({ item }) => [item.organization.id, item.organization.name]));
+    const found = searchSubjects(q, subjects.devices, subjects.findings ?? []).map((subject): Result => ({
+      key: subject.key, title: subject.title, kind: subject.kind, icon: subject.kind === 'device' ? 'laptop' : 'user', to: subject.to,
+      detail: t(`palette.detail.${subject.open === 0 ? 'none' : subject.open === 1 ? 'one' : 'other'}`,
+        { customer: names.get(subject.organizationId) ?? '', count: subject.open }),
+    }));
+    return [...pageResults.filter(hit), ...customers.map(customer).filter(hit), ...found, ...checks.filter(hit)].slice(0, LIMIT);
+  }, [organizations.data, now, pages, query, t, subjects.devices, subjects.findings]);
   const active = Math.min(index, results.length - 1);
 
   // The chosen result stays in view when the list is taller than a phone screen.
@@ -128,12 +143,17 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
                 className={`palette-item${position === active ? ' palette-item-active' : ''}`}
                 onMouseMove={() => { if (position !== active) setIndex(position); }} onClick={() => go(result)}>
                 <Icon name={result.icon} />
-                <span className="palette-title">{result.title}</span>
+                <span className="palette-text">
+                  <span className="palette-title">{result.title}</span>
+                  {result.detail && <span className="palette-detail">{result.detail}</span>}
+                </span>
                 <span className="palette-kind">{t(`palette.kind.${result.kind}`)}</span>
               </li>
             ))}
           </ul>
-          {trimmed !== '' && results.length === 0 && <p className="palette-empty">{t('palette.empty', { query: trimmed })}</p>}
+          {trimmed !== '' && results.length === 0 && (
+            <p className="palette-empty">{subjects.loading ? t('palette.searching') : t('palette.empty', { query: trimmed })}</p>
+          )}
           <p className="visually-hidden" role="status">{t('palette.count', { count: results.length })}</p>
           <p className="palette-foot" aria-hidden="true">
             <span><kbd>↑</kbd> <kbd>↓</kbd> {t('palette.keyChoose')}</span>

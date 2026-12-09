@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, get, query, request, setCsrfToken } from './client';
 import type {
   Assessment,
@@ -142,6 +142,33 @@ export function useOpenFindings(organizationId: string, language: string, enable
     queryFn: () => all<Finding>(`${org(organizationId)}/findings${query({ technicalState: ['open'] })}`),
     enabled,
   });
+}
+
+/**
+ * PCs and accounts for «Søk eller gå til». There is no search endpoint: the open findings of every customer are one paged
+ * list, the PCs are read customer by customer. Both start when the user types and are kept for five minutes.
+ */
+export function useSubjectIndex(organizationIds: readonly string[], language: string, enabled: boolean) {
+  const staleTime = 5 * 60_000;
+  const findings = useQuery({
+    queryKey: ['findings', 'all', 'open-all', language],
+    queryFn: () => all<Finding>(`/api/v1/findings${query({ technicalState: ['open'] })}`),
+    enabled,
+    staleTime,
+  });
+  const devices = useQueries({
+    queries: organizationIds.map((id) => ({
+      queryKey: ['devices', id, 'search'],
+      queryFn: async () => ({ organizationId: id, devices: await all<Device>(`${org(id)}/devices${query({ status: 'active' })}`, 5) }),
+      enabled,
+      staleTime,
+    })),
+  });
+  return {
+    findings: findings.data,
+    devices: devices.flatMap((result) => result.data ?? []),
+    loading: enabled && (findings.isPending || devices.some((result) => result.isPending)),
+  };
 }
 
 export function useAssessments(organizationId: string, scope: 'current' | 'all', language: string) {

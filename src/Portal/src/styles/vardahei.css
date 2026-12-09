@@ -1520,12 +1520,26 @@ input[type='radio'] {
   color: var(--accent-text);
 }
 
-.palette-title {
+/* A PC or an account has a second line: whose it is and its open deviations. */
+.palette-text {
+  display: grid;
   flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.palette-title,
+.palette-detail {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.palette-detail {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
 }
 
 .palette-kind {

@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { useOpenFindings } from '../api/hooks';
 import type { Finding } from '../api/types';
 import { useI18n } from '../i18n/i18n';
-import { ageInDays, findingAreas, groupFindings, type FindingArea } from '../lib/finding-groups';
+import { ageInDays, findingAreas, groupFindings, type FindingArea, type FindingGroup } from '../lib/finding-groups';
 import { FindingDrawer, subjectText } from './FindingDrawer';
 import { FindingGroupDialog, scopeText } from './FindingGroupDialog';
 import { Icon } from './Icon';
@@ -15,11 +15,35 @@ type AreaFilter = 'all' | FindingArea;
 const rowId = (checkId: string) => `finding-group-${checkId}`;
 
 /**
+ * One deviation as a row: what is wrong, a second line (where, or what to do), severity and age. The whole row is the
+ * button; hovering or focusing it darkens it and says what it does.
+ */
+export function FindingGroupRow({ group, scope, id, onOpen }: { group: FindingGroup; scope: string; id?: string; onOpen: () => void }) {
+  const { t, locale } = useI18n();
+  const days = ageInDays(group.openedAt);
+  return (
+    <button type="button" id={id} className={`finding-row finding-row-${group.severity}`} onClick={onOpen}>
+      <span className="finding-row-bar" aria-hidden="true" />
+      <span className="finding-row-main">
+        <span className="finding-row-title">{group.title}</span>
+        <span className="finding-row-scope">{scope}</span>
+      </span>
+      <span className="finding-row-severity"><SeverityBadge severity={group.severity} /></span>
+      <span className="finding-row-age" title={new Date(group.openedAt).toLocaleString(locale)}>
+        {t(`groups.age.${days === 0 ? 'today' : days === 1 ? 'one' : 'other'}`, { count: days })}
+      </span>
+      <Icon name="chevron" className="finding-row-chevron" />
+      <span className="finding-row-overlay" aria-hidden="true">{t('groups.action')}<Icon name="chevron" /></span>
+    </button>
+  );
+}
+
+/**
  * The open deviations of one customer, one row per check (owner review 2026-12-07): what is wrong, where, and since when.
  * The whole row is the button; hovering or focusing it darkens it and says what it does. The dialog has the facts and steps.
  */
 export function FindingGroups({ organizationId, organizationName }: { organizationId: string; organizationName?: string }) {
-  const { t, locale, language } = useI18n();
+  const { t, language } = useI18n();
   const client = useQueryClient();
   const open = useOpenFindings(organizationId, language);
   const [area, setArea] = useState<AreaFilter>('all');
@@ -82,27 +106,11 @@ export function FindingGroups({ organizationId, organizationName }: { organizati
       )}
       {visible.length > 0 && (
         <ul className="finding-rows" aria-label={t('groups.listLabel')}>
-          {visible.map((group) => {
-            const days = ageInDays(group.openedAt);
-            return (
-              <li key={group.key}>
-                <button type="button" id={rowId(group.checkId)} className={`finding-row finding-row-${group.severity}`}
-                  onClick={() => show(group.checkId, false)}>
-                  <span className="finding-row-bar" aria-hidden="true" />
-                  <span className="finding-row-main">
-                    <span className="finding-row-title">{group.title}</span>
-                    <span className="finding-row-scope">{scopeText(group, t)}</span>
-                  </span>
-                  <span className="finding-row-severity"><SeverityBadge severity={group.severity} /></span>
-                  <span className="finding-row-age" title={new Date(group.openedAt).toLocaleString(locale)}>
-                    {t(`groups.age.${days === 0 ? 'today' : days === 1 ? 'one' : 'other'}`, { count: days })}
-                  </span>
-                  <Icon name="chevron" className="finding-row-chevron" />
-                  <span className="finding-row-overlay" aria-hidden="true">{t('groups.action')}<Icon name="chevron" /></span>
-                </button>
-              </li>
-            );
-          })}
+          {visible.map((group) => (
+            <li key={group.key}>
+              <FindingGroupRow group={group} id={rowId(group.checkId)} scope={scopeText(group, t)} onOpen={() => show(group.checkId, false)} />
+            </li>
+          ))}
         </ul>
       )}
       {index >= 0 && (

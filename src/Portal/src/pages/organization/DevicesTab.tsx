@@ -1,14 +1,18 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { useOutletContext } from 'react-router';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useOutletContext, useSearchParams } from 'react-router';
 import { idempotencyKey, patch, post } from '../../api/client';
 import { org, useDevices, useEnrollmentKeys, useOpenFindings, usePolicyRevisions } from '../../api/hooks';
-import type { Device, DeviceDecision, EnrollmentKey, EnrollmentKeySummary, Organization, ScanRequest } from '../../api/types';
+import type { Device, DeviceDecision, EnrollmentKey, EnrollmentKeySummary, Finding, Organization, ScanRequest } from '../../api/types';
+import { FindingDrawer, subjectText } from '../../components/FindingDrawer';
+import { FindingGroupDialog } from '../../components/FindingGroupDialog';
+import { FindingGroupRow } from '../../components/FindingGroups';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
 import { decisionsFor, deviceTone } from '../../lib/devices';
 import { isDeviceFresh, platformName } from '../../lib/device-freshness';
+import { findingsOfDevice, groupFindings, type FindingGroup } from '../../lib/finding-groups';
 import { formatDateTime } from '../../lib/format';
 import { useNow } from '../../lib/use-now';
 import { useOrganizationId } from './OrganizationLayout';
@@ -47,12 +51,26 @@ function DevicesCard({ organization }: { organization: Organization }) {
   const { t, locale, language } = useI18n();
   const id = useOrganizationId();
   const { isAdmin } = useAuth();
+  const client = useQueryClient();
   const open = useOpenFindings(id, language);
   const counts = countsByDevice(open.data ?? []);
   const keys = useEnrollmentKeys(id, isAdmin);
   const [keyId, setKeyId] = useState('');
   const [status, setStatus] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
+  // ?device=<id> opens the PC (a link from «Søk eller gå til»); the deviation shown on top of it is not part of the address.
+  const [params, setParams] = useSearchParams();
+  const selected = params.get('device');
+  const [check, setCheck] = useState<string | null>(null);
+  const [finding, setFinding] = useState<Finding | null>(null);
+  function select(deviceId: string | null) {
+    setCheck(null);
+    setParams((before) => {
+      const next = new URLSearchParams(before);
+      if (deviceId) next.set('device', deviceId);
+      else next.delete('device');
+      return next;
+    }, { replace: deviceId === null });
+  }
   const now = useNow();
   const policy = usePolicyRevisions(id).data?.items[0]?.configuration;
   const devices = useDevices(id, { status, enrollmentKeyId: keyId });
@@ -62,6 +80,24 @@ function DevicesCard({ organization }: { organization: Organization }) {
       - Number(a.device.status === 'active' && !isDeviceFresh(a.device, policy, now)) || a.index - b.index)
     .map(({ device }) => device);
   const current = items.find((device) => device.id === selected) ?? null;
+  const currentId = current?.id ?? null;
+  // What is wrong on this PC: its open deviations, one row per check, its volumes included.
+  const deviations = useMemo(
+    () => (currentId ? groupFindings(findingsOfDevice(open.data ?? [], currentId), (item) => subjectText(item, t)) : []),
+    [open.data, currentId, t]);
+  const shown = check ? deviations.findIndex((group) => group.checkId === check) : -1;
+  // Back to the row of the deviation shown last. The PC is not drawn while a deviation covers it, so the browser has
+  // dropped the focus its row had; it is set again once the deviation has left the page.
+  const returnTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!returnTo.current || shown >= 0) return;
+    document.getElementById(deviationRowId(returnTo.current))?.focus();
+    returnTo.current = null;
+  }, [shown]);
+  function closeCheck() {
+    returnTo.current = check;
+    setCheck(null);
+  }
   return (
     <Section title={t('devices.title')} id="devices-title">
       <p className="muted">{t('devices.lead')}</p>
@@ -107,9 +143,9 @@ function DevicesCard({ organization }: { organization: Organization }) {
                 const fresh = isDeviceFresh(device, policy, now);
                 const count = counts.get(device.id);
                 return (
-                  <tr key={device.id} className="clickable" onClick={() => setSelected(device.id)}>
+                  <tr key={device.id} className="clickable" onClick={() => select(device.id)}>
                     <th scope="row" className="wrap">
-                      <button type="button" className="link-button" onClick={() => setSelected(device.id)}>
+                      <button type="button" className="link-button" onClick={(event) => { event.stopPropagation(); select(device.id); }}>
                         {device.displayName}
                       </button> <span className="muted">{platformName(device.platform)}</span>
                     </th>
@@ -143,12 +179,46 @@ function DevicesCard({ organization }: { organization: Organization }) {
           {t('common.loadMore')}
         </Button>
       )}
-      {current && <DeviceDialog device={current} organization={organization} onClose={() => setSelected(null)} />}
+      {current && (
+        <DeviceDialog device={current} organization={organization} onClose={() => select(null)}
+          deviations={deviations} deviationsPending={open.isPending} deviationsError={open.error} onOpenCheck={setCheck} covered={shown >= 0} />
+      )}
+      {/* On top of the PC: the same dialog as in «Avvik», with the facts of this PC only. The PC stays mounted but is not
+          drawn meanwhile, so one dialog is on screen at a time and closing the deviation returns to the row it was opened from. */}
+      {current && shown >= 0 && (
+        <FindingGroupDialog groups={deviations} index={shown} organizationName={organization.name}
+          onIndex={(next) => setCheck(deviations[next]?.checkId ?? null)} onClose={closeCheck} onOpenFinding={setFinding} />
+      )}
+      {finding && (
+        <FindingDrawer organizationId={finding.organizationId} findingId={finding.id} organizationName={organization.name}
+          onClose={() => {
+            setFinding(null);
+            void client.invalidateQueries({ queryKey: ['findings'] });
+          }} />
+      )}
     </Section>
   );
 }
 
-function DeviceDialog({ device, organization, onClose }: { device: Device; organization: Organization; onClose: () => void }) {
+const deviationRowId = (checkId: string) => `device-deviation-${checkId}`;
+
+/** The second line of a deviation inside the PC: the volume when it is about one, then what to do. */
+function deviationText(group: FindingGroup, t: (key: string) => string): string {
+  const parts = group.findings.filter((finding) => finding.subject.type !== 'device').map((finding) => subjectText(finding, t));
+  const recommendation = group.findings[0]?.recommendation ?? '';
+  return parts.length > 0 ? `${parts.join(', ')} · ${recommendation}` : recommendation;
+}
+
+function DeviceDialog({ device, organization, onClose, deviations, deviationsPending, deviationsError, onOpenCheck, covered }: {
+  device: Device;
+  organization: Organization;
+  onClose: () => void;
+  deviations: FindingGroup[];
+  deviationsPending: boolean;
+  deviationsError: unknown;
+  onOpenCheck: (checkId: string) => void;
+  covered: boolean;
+}) {
   const { t, locale } = useI18n();
   const { isAdmin, canWork } = useAuth();
   const id = useOrganizationId();
@@ -178,9 +248,26 @@ function DeviceDialog({ device, organization, onClose }: { device: Device; organ
   });
   const active = device.status === 'active';
   const decisions = decisionsFor(device.identityConflict);
+  const deviationsId = useId();
   return (
     <Dialog open onClose={onClose} wide title={`${device.displayName} · ${platformName(device.platform)}`}
+      className={covered ? 'dialog-covered' : undefined}
       footer={<Button onClick={onClose}>{t('common.close')}</Button>}>
+      <section className="stack device-deviations" aria-labelledby={deviationsId}>
+        <h3 id={deviationsId}>{t('devices.deviationsTitle')}</h3>
+        {deviationsPending && <Loading />}
+        <ErrorMessage error={deviationsError} />
+        {!deviationsPending && !deviationsError && deviations.length === 0 && <p className="muted">{t('devices.deviationsNone')}</p>}
+        {deviations.length > 0 && (
+          <ul className="finding-rows" aria-labelledby={deviationsId}>
+            {deviations.map((group) => (
+              <li key={group.key}>
+                <FindingGroupRow group={group} id={deviationRowId(group.checkId)} scope={deviationText(group, t)} onOpen={() => onOpenCheck(group.checkId)} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <Facts
         items={[
           [t('devices.status'), t(`deviceStatus.${device.status}`)],

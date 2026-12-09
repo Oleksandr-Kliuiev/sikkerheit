@@ -44,6 +44,7 @@ function respond(devices: Device[], keys: EnrollmentKeySummary[], nextCursor: st
     if (path.endsWith('/check-review')) return json({ deviceId: devices[0]?.id, informationalOnly: true, software: null,
       updates: { status: 'unknown', sourceAt: null, rawCount: null, groups: [], rebootRequired: null, rebootObservedAt: null }, xProtect: null });
     if (path.includes('/policy-revisions')) return json({ items: [], nextCursor: null });
+    if (path.includes('/assessments?')) return json({ items: [], nextCursor: null });
     if (path.includes('/findings')) return json({ items: findings, nextCursor: null });
     if (path.includes('/devices')) {
       return json({ items: devices, nextCursor });
@@ -52,14 +53,14 @@ function respond(devices: Device[], keys: EnrollmentKeySummary[], nextCursor: st
   }));
 }
 
-function view(roles: CurrentStaff['roles']) {
+function view(roles: CurrentStaff['roles'], search = '') {
   const staff = { entraUserId: '55555555-5555-4555-8555-555555555555', displayName: 'Kari', roles, csrfToken: 'x' } as CurrentStaff;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <I18nProvider initial="en">
       <QueryClientProvider client={client}>
         <AuthProvider staff={staff}>
-          <MemoryRouter initialEntries={[`/organizations/${organization.id}/devices`]}>
+          <MemoryRouter initialEntries={[`/organizations/${organization.id}/devices${search}`]}>
             <Routes>
               <Route path="organizations/:organizationId" element={<Outlet context={organization} />}>
                 <Route path="devices" element={<DevicesTab />} />
@@ -148,6 +149,50 @@ describe('DevicesTab', () => {
     expect(within(freshRow).getByText('Fresh')).toBeTruthy();
     await waitFor(() => expect(within(silentRow).getByText('Critical: 1 · warnings: 1')).toBeTruthy());
     expect(within(freshRow).getByText('none')).toBeTruthy();
+  });
+
+  it('lists the open deviations of a PC in its dialog and opens one with that PC only', async () => {
+    const anne = device({});
+    const other = device({ id: '88888888-8888-4888-8888-888888888888', displayName: 'PC-BJORN' });
+    const open = (id: string, checkId: string, title: string, subject: object, change: object = {}) => ({
+      id, organizationId: organization.id, checkId, title, severity: 'warning', technicalState: 'open', workflowState: 'new', freshness: 'fresh',
+      recommendation: 'Restart the PC.', openedAt: '2026-11-30T10:00:00Z', latestObservedAt: '2026-12-07T10:00:00Z', reopenedAt: null, ateraTicket: null,
+      subject, ...change,
+    });
+    const pc = (item: Device) => ({ type: 'device', key: item.id, displayName: item.displayName, deviceId: item.id });
+    respond([anne, other], [key], null, [], [
+      open('f1', 'WIN-007', 'Pending restart', pc(anne)),
+      open('f2', 'WIN-001', 'Disk is not encrypted', { type: 'volume', key: 'v1', displayName: 'C:', deviceId: anne.id },
+        { severity: 'critical', recommendation: 'Turn on BitLocker.' }),
+      open('f3', 'WIN-007', 'Pending restart', pc(other)),
+    ]);
+    view(['Technician']);
+    await userEvent.click(await screen.findByRole('button', { name: 'PC-ANNE' }));
+    const dialog = await screen.findByRole('dialog');
+    const list = await within(dialog).findByRole('list', { name: 'Open deviations on this device' });
+    const rows = within(list).getAllByRole('button');
+    // Critical first; a volume is named, and the second line says what to do.
+    expect(rows.map((row) => row.querySelector('.finding-row-title')?.textContent)).toEqual(['Disk is not encrypted', 'Pending restart']);
+    expect(rows[0]!.textContent).toContain('C: · Turn on BitLocker.');
+    expect(rows[1]!.textContent).toContain('Restart the PC.');
+    await userEvent.click(rows[1]!);
+    const deviation = await screen.findByRole('dialog', { name: 'Pending restart' });
+    expect(within(deviation).getByText(/1 PC: PC-ANNE/)).toBeTruthy();
+    expect(within(deviation).queryByText(/PC-BJORN/)).toBeNull();
+    // The PC stays open underneath; closing the deviation returns to it.
+    expect(screen.getAllByRole('dialog')).toHaveLength(2);
+    await userEvent.click(within(deviation).getAllByRole('button', { name: 'Close' })[0]!);
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+    await waitFor(() => expect(document.activeElement?.id).toBe('device-deviation-WIN-007'));
+    expect(within(screen.getByRole('dialog')).getByRole('list', { name: 'Open deviations on this device' })).toBeTruthy();
+  });
+
+  it('opens the PC named in the address and says when it has no open deviations', async () => {
+    const other = device({ id: '88888888-8888-4888-8888-888888888888', displayName: 'PC-BJORN' });
+    respond([device({}), other], [key]);
+    view(['Technician'], `?device=${other.id}`);
+    const dialog = await screen.findByRole('dialog', { name: /PC-BJORN/ });
+    expect(await within(dialog).findByText('No open deviations on this device.')).toBeTruthy();
   });
 
   it('lets an Admin resolve an identity conflict with the decision that fits its kind', async () => {
