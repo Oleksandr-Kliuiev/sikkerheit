@@ -236,6 +236,19 @@
   overflow-wrap: anywhere;
 }
 
+/* A long command: a block of its own, wrapped inside the dialog, selected whole with one click. */
+.group-section code.code-command {
+  display: block;
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  user-select: all;
+}
+
 .group-steps {
   margin: 0 0 0.5rem;
   padding-left: 1.4rem;
@@ -247,7 +260,9 @@
   margin: 0.25rem 0 0.5rem;
 }
 
-.facts-table th {
+/* Column headings wrap (.table thead th keeps them on one line): a dialog at tablet width has no room for five of them. */
+.facts-table th,
+.facts-table thead th {
   white-space: normal;
 }
 
@@ -322,6 +337,15 @@
 }
 
 /* Phones: each PC or account is a card with the column names beside the values, nothing scrolls sideways. */
+/* As a table, a long text beside the PC, account or domain must not squeeze the name into pieces: it keeps room for a
+   computer name and breaks only between words. */
+@media (min-width: 721px) {
+  .facts-table th[scope='row'] {
+    min-width: 9.5rem;
+    overflow-wrap: break-word;
+  }
+}
+
 @media (max-width: 720px) {
   .facts-table-wrap {
     overflow: visible;

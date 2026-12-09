@@ -18,8 +18,11 @@ def facts(obj, string, integer, boolean, nullable, array, enum, time):
         'excludedDevices': array(obj({'source': enum('atera', 'agent'), 'id': reference,
             'reason': string(500, pattern=r'^[^\u0000-\u001F<>]+$'), 'expiresAt': time}), 2000),
         'devices': array(obj({'ateraAgentId': reference, 'deviceId': nullable(uuid), 'entraDeviceId': nullable(uuid),
-            'agent': status, 'intune': status, 'defender': status}), 2000)})
+            'agent': status, 'intune': status, 'defender': status,
+            # The computer name Atera reports, so a gap can be acted on; absent in file inventories and older results.
+            'name': nullable(string(256, pattern=r'^[^\u0000-\u001F<>]+$'))}), 2000)})
     coverage['required'].remove('excludedDevices')
+    coverage['properties']['devices']['items']['required'].remove('name')
     backups = obj({'provider': reference, 'observedAt': time, 'complete': boolean, 'workloads': array(obj({
         'id': reference, 'lastSuccessAt': nullable(time), 'lastAttemptAt': nullable(time),
         'lastAttemptStatus': enum('success', 'failed', 'running', 'unknown'),

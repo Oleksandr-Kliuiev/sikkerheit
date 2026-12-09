@@ -54,6 +54,53 @@ function dateText(value: unknown, locale: string): string | null {
 /** The relative id at the end of a SID: 500 is the built-in administrator, 1000+ are accounts made on the PC. */
 export const relativeId = (sid: string) => sid.split('-').at(-1) ?? sid;
 
+/** Relative ids Windows and Active Directory always give the same account or group (facts.rid.<id>). */
+const knownRelativeIds = new Set(['500', '501', '503', '504', '512', '513', '514', '515', '518', '519', '520']);
+
+/**
+ * The object id of an Entra account or group from its SID (S-1-12-1-a-b-c-d): the four numbers are the bytes of the id,
+ * so the technician can look the account up in the Entra admin center.
+ */
+export function entraObjectId(sid: string): string | null {
+  const match = /^S-1-12-1-(\d+)-(\d+)-(\d+)-(\d+)$/.exec(sid);
+  if (!match) return null;
+  const [a, b, c, d] = match.slice(1).map(Number) as [number, number, number, number];
+  if ([a, b, c, d].some((part) => part > 0xffffffff)) return null;
+  const hex = (value: number, length: number) => value.toString(16).padStart(length, '0');
+  const bytes = (value: number) => [0, 8, 16, 24].map((shift) => hex((value >>> shift) & 0xff, 2)).join('');
+  return `${hex(a, 8)}-${hex(b & 0xffff, 4)}-${hex(b >>> 16, 4)}-${bytes(c).slice(0, 4)}-${bytes(c).slice(4)}${bytes(d)}`;
+}
+
+/**
+ * A SID with what can be said about it without the account name (the agent sends SIDs only): the name of a well-known
+ * relative id, or the Entra object id.
+ */
+export function sidText(sid: string, t: Translate): string {
+  const entra = entraObjectId(sid);
+  if (entra) return `${sid}\n${t('facts.value.entraObject', { id: entra })}`;
+  const rid = relativeId(sid);
+  return sid.startsWith('S-1-5-21-') && knownRelativeIds.has(rid) ? `${sid}\n${t(`facts.rid.${rid}`)}` : sid;
+}
+
+/** The consent policies Microsoft ships (facts.consent.<kind>), by the id after «ManagePermissionGrantsForSelf.». */
+const consentPolicyKinds: Record<string, string> = {
+  'microsoft-user-default-legacy': 'legacy',
+  'microsoft-user-default-recommended': 'recommended',
+  'microsoft-user-default-low': 'low',
+  'microsoft-user-default-allow-consent-apps': 'mailApps',
+  'microsoft-user-default-allow-consent-mail-apps': 'mailApps',
+};
+const consentPrefix = 'ManagePermissionGrantsForSelf.';
+
+/**
+ * The latest check gave no answer (the collection timed out, the source is missing): the deviation stays open on the last
+ * answered check, and the row says so instead of showing the reason as if it were the deviation.
+ */
+function unanswered(assessment: Assessment | null | undefined, t: Translate): FactCell | null {
+  if (assessment?.result !== 'unknown') return null;
+  return { text: t('facts.value.notCheckedNow', { reason: assessment.explanation }) };
+}
+
 type Columns = (input: FactInput) => string[];
 type Cells = (evidence: Evidence, finding: Finding, input: FactInput) => FactCell[];
 
@@ -77,10 +124,21 @@ const formatters: Partial<Record<Finding['checkId'], { columns: Columns; cells: 
     },
   },
   'M365-006': {
-    columns: ({ t }) => [t('facts.col.consentPolicies')],
-    cells: (e, _f, { t }) => {
+    columns: ({ t }) => [t('facts.col.consentPolicies'), t('facts.col.consentPolicyIds')],
+    cells: (e, _f, { t, parameters }) => {
       const policies = Array.isArray(e.permissionGrantPolicies) ? e.permissionGrantPolicies.filter((p): p is string => typeof p === 'string') : [];
-      return [policies.length ? { text: policies.join(', '), mono: true, bad: true } : { text: t('facts.value.none') }];
+      if (policies.length === 0) return [{ text: t('facts.value.none') }, { text: '—' }];
+      const allowed = (Array.isArray(parameters.allowedPermissionGrantPolicies) ? parameters.allowedPermissionGrantPolicies : [])
+        .map((policy) => String(policy).toLowerCase());
+      const own = policies.filter((policy) => policy.startsWith(consentPrefix));
+      const kind = (policy: string) => consentPolicyKinds[policy.slice(consentPrefix.length).toLowerCase()] ?? 'custom';
+      // What the users may consent to, in words; the policies for resources an app owner manages are not user consent.
+      const words = (own.length ? own : policies).map((policy) => (policy.startsWith(consentPrefix) ? t(`facts.consent.${kind(policy)}`) : policy));
+      const breaks = own.some((policy) => kind(policy) !== 'mailApps' && !allowed.includes(policy.toLowerCase()));
+      return [
+        { text: [...new Set(words)].join('\n'), bad: breaks },
+        { text: policies.map((policy) => (policy.startsWith(consentPrefix) ? policy.slice(consentPrefix.length) : policy)).join('\n'), mono: true },
+      ];
     },
   },
   'WIN-007': {
@@ -105,7 +163,7 @@ const formatters: Partial<Record<Finding['checkId'], { columns: Columns; cells: 
       const summary = [...counts].map(([kind, count]) => t(`facts.member.${kind}.${count === 1 ? 'one' : 'other'}`, { count })).join(', ');
       return [
         { text: summary || t('facts.value.none'), bad: members.length > 0 },
-        { text: members.map((m) => String(m.sid)).join('\n') || '—', mono: true },
+        { text: members.map((m) => sidText(String(m.sid), t)).join('\n') || '—', mono: true },
       ];
     },
   },
@@ -154,8 +212,10 @@ const formatters: Partial<Record<Finding['checkId'], { columns: Columns; cells: 
       const accounts = list(e.accounts).filter((a) => a.disabled === false
         && (a.passwordRequired === false || relativeId(String(a.sid)) === '501'));
       return [
-        { text: accounts.map((a) => t('facts.value.localAccount', { rid: relativeId(String(a.sid)) })).join(', ') || t('facts.value.none'),
-          bad: accounts.length > 0 },
+        { text: accounts.map((a) => {
+          const rid = relativeId(String(a.sid));
+          return knownRelativeIds.has(rid) ? t(`facts.rid.${rid}`) : t('facts.value.localAccount', { rid });
+        }).join('\n') || t('facts.value.none'), bad: accounts.length > 0 },
         { text: accounts.map((a) => String(a.sid)).join('\n') || '—', mono: true },
       ];
     },
@@ -207,22 +267,41 @@ const formatters: Partial<Record<Finding['checkId'], { columns: Columns; cells: 
   },
 };
 
-/** SYS-004: one row per Atera agent that has no Sikkerheit agent; the subject is the customer, not a PC. */
+/** Agent states of SYS-004 that are a gap: the PC is in Atera, and Sikkerheit has no current data from it. */
+const coverageGaps = new Set(['unmapped', 'missing', 'stale', 'conflict']);
+
+/**
+ * SYS-004: one row per PC in Atera without current data from the Sikkerheit agent; the subject is the customer, not a PC.
+ * The PC is named as Atera names it; results stored before the name was kept show the Atera agent id.
+ */
 function coverageTable(input: FactInput): FactTable {
   const { t, findings, assessments } = input;
   const rows: FactRow[] = [];
   for (const finding of findings) {
-    const evidence = record(assessments.get(finding.id)?.evidence);
-    const missing = list(evidence.devices).filter((device) => device.agent === 'missing' || device.agent === 'stale');
-    for (const device of missing) {
+    const assessment = assessments.get(finding.id);
+    const evidence = record(assessment?.evidence);
+    const gaps = list(evidence.devices).filter((device) => coverageGaps.has(String(device.agent)))
+      // Named PCs first, by name; rows of older results without a name last, by agent id.
+      .sort((a, b) => Number(!str(a.name)) - Number(!str(b.name)) || (str(a.name) ?? '').localeCompare(str(b.name) ?? '')
+        || String(a.ateraAgentId).localeCompare(String(b.ateraAgentId), undefined, { numeric: true }));
+    for (const device of gaps) {
       rows.push({
         finding,
-        subject: t('facts.value.ateraAgent', { id: String(device.ateraAgentId) }),
-        cells: [{ text: t(`facts.agent.${String(device.agent)}`), bad: true }],
+        subject: str(device.name) ?? t('facts.value.ateraAgent', { id: String(device.ateraAgentId) }),
+        cells: [{ text: t(`facts.agent.${String(device.agent)}`), bad: true },
+          { text: String(device.ateraAgentId), mono: true }],
       });
     }
+    // PCs with the Sikkerheit agent that Atera does not list, and a result without rows: never an empty table.
+    const unmatched = num(evidence.unmatchedAgentCount) ?? 0;
+    if (unmatched > 0) {
+      rows.push({ finding, subject: input.subject(finding), cells: [{ text: t('facts.value.notInAtera', { count: unmatched }), bad: true }] });
+    } else if (gaps.length === 0) {
+      rows.push({ finding, subject: input.subject(finding),
+        cells: [{ text: assessment?.explanation ?? (assessments.has(finding.id) ? t('facts.value.noEvidence') : t('common.loading')) }] });
+    }
   }
-  return { columns: [t('facts.col.agentState')], rows };
+  return { columns: [t('facts.col.agentState'), t('facts.col.ateraAgentId')], rows };
 }
 
 /**
@@ -259,18 +338,22 @@ function domainTable(input: FactInput): FactTable {
   return { columns: ['SPF', 'DKIM', 'DMARC', 'MTA-STS', t('facts.col.tlsRpt')], rows };
 }
 
-/** WIN-016: the outdated programs from the PC's software review (name, installed and current version). */
+/**
+ * WIN-016: the outdated programs from the PC's software review (name, installed and current version). Without the review
+ * the service's explanation names them («Må oppdateres: Google Chrome 141 → 142»).
+ */
 function softwareTable(input: FactInput): FactTable {
   const { t, findings, reviews, subject, assessments } = input;
   const rows = findings.map((finding): FactRow => {
     const deviceId = finding.subject.deviceId ?? finding.subject.key;
     const products = reviews?.get(deviceId)?.software?.products.filter((product) => product.status === 'outdated') ?? [];
     const names = products.map((product) => `${product.name} ${product.installedVersion ?? '?'} → ${product.targetVersion ?? '?'}`);
+    const assessment = assessments.get(finding.id);
     return {
       finding, subject: subject(finding),
       cells: [names.length
         ? { text: names.join('\n'), bad: true, mono: true }
-        : { text: assessments.get(finding.id)?.explanation ?? t('facts.value.unknown') }],
+        : unanswered(assessment, t) ?? { text: assessment?.explanation ?? (assessments.has(finding.id) ? t('facts.value.unknown') : t('common.loading')) }],
     };
   });
   return { columns: [t('facts.col.outdatedPrograms')], rows };
@@ -291,7 +374,8 @@ export function factTable(checkId: Finding['checkId'], input: FactInput): FactTa
       columns: [t('facts.col.result')],
       rows: findings.map((finding) => ({
         finding, subject: subject(finding),
-        cells: [{ text: assessments.get(finding.id)?.explanation ?? (assessments.has(finding.id) ? '—' : t('common.loading')) }],
+        cells: [unanswered(assessments.get(finding.id), t)
+          ?? { text: assessments.get(finding.id)?.explanation ?? (assessments.has(finding.id) ? '—' : t('common.loading')) }],
       })),
     };
   }
@@ -300,6 +384,8 @@ export function factTable(checkId: Finding['checkId'], input: FactInput): FactTa
     rows: findings.map((finding) => {
       const assessment = assessments.get(finding.id);
       const evidence = assessment?.evidence;
+      const noAnswer = unanswered(assessment, t);
+      if (noAnswer) return { finding, subject: subject(finding), cells: [noAnswer] };
       // Expired evidence (older than 90 days) or no current result: the explanation is all the service still has.
       const cells = evidence ? formatter.cells(record(evidence), finding, input)
         : [{ text: assessment?.explanation ?? (assessments.has(finding.id) ? t('facts.value.noEvidence') : t('common.loading')) }];

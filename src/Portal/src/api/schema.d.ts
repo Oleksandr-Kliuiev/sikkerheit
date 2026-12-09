@@ -8114,6 +8114,7 @@ export interface components {
                 intune: "present" | "missing" | "stale" | "unmapped" | "conflict" | null;
                 /** @enum {string|null} */
                 defender: "present" | "missing" | "stale" | "unmapped" | "conflict" | null;
+                name?: string | null;
             }[];
         };
         SYS005Evidence: {

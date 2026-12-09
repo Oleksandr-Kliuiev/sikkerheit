@@ -965,6 +965,15 @@
                     "conflict",
                     null
                   ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "^[^\\u0000-\\u001F<>]+$"
                 }
               },
               "required": [

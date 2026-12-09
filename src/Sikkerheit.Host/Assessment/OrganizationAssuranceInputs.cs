@@ -146,6 +146,8 @@ public static class OrganizationAssuranceInputs
             ["agents"] = new JsonArray(agents.Select(a => (JsonNode)new JsonObject
             {
                 ["agentId"] = a.AgentId.ToString(System.Globalization.CultureInfo.InvariantCulture), ["customerId"] = customer,
+                // The technician finds a PC without the agent by its name, not by the Atera agent id.
+                ["name"] = CoverageName(a.MachineName),
             }).ToArray()),
         });
         var bound = new AssuranceCustomerOptions
@@ -154,6 +156,13 @@ public static class OrganizationAssuranceInputs
             ExcludedAteraAgentIds = options.ExcludedAteraAgentIds, ExcludedDeviceIds = options.ExcludedDeviceIds,
         };
         return await CoverageAsync(scope, inventory, bound, now, ct);
+    }
+
+    /// <summary>A computer name as the evidence contract accepts it: trimmed, at most 256 characters, no control characters or markup.</summary>
+    internal static string? CoverageName(string? machineName)
+    {
+        var name = machineName?.Trim();
+        return string.IsNullOrEmpty(name) || name.Length > 256 || name.Any(c => c < 32 || c is '<' or '>') ? null : name;
     }
 
     private static async Task<JsonObject> CoverageAsync(DbScope scope, JsonElement inventory, AssuranceCustomerOptions options,
@@ -215,9 +224,12 @@ public static class OrganizationAssuranceInputs
                 return seen.ValueKind != JsonValueKind.String || seen.GetDateTimeOffset() > now ? null
                     : now - seen.GetDateTimeOffset() > TimeSpan.FromHours(options.AgentMaxAgeHours) ? "stale" : "present";
             }
-            facts.Add(new JsonObject { ["ateraAgentId"] = id, ["deviceId"] = binding?.DeviceId.ToString(),
+            var fact = new JsonObject { ["ateraAgentId"] = id, ["deviceId"] = binding?.DeviceId.ToString(),
                 ["entraDeviceId"] = binding?.EntraDeviceId?.ToString(), ["agent"] = agentState,
-                ["intune"] = CloudState(intune), ["defender"] = CloudState(defender) });
+                ["intune"] = CloudState(intune), ["defender"] = CloudState(defender) };
+            // Only the Atera API path carries names; a file inventory has none and the field is left out.
+            if (row.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String) fact["name"] = name.GetString();
+            facts.Add(fact);
         }
         JsonObject Source(Observation? observation)
         {

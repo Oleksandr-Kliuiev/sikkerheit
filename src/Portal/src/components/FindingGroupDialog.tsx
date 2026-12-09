@@ -35,8 +35,13 @@ export function scopeText(group: FindingGroup, t: (key: string, values?: Record<
   return `${t(`groups.scope.${unit}.${count === 1 ? 'one' : 'other'}`, { count })}: ${names.join(', ')}${more}`;
 }
 
+/** A command too long for a line of text stands on its own lines and is selected whole with one click, ready to copy. */
+const longCommand = 60;
+
 function Code({ value }: { value: string }) {
-  return <>{codeParts(value).map((part, index) => (part.code ? <code key={index}>{part.text}</code> : <span key={index}>{part.text}</span>))}</>;
+  return <>{codeParts(value).map((part, index) => (part.code
+    ? <code key={index} className={part.text.length > longCommand ? 'code-command' : undefined}>{part.text}</code>
+    : <span key={index}>{part.text}</span>))}</>;
 }
 
 type Recheck = { kind: 'device'; count: number } | { kind: 'collection' };

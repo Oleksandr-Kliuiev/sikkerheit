@@ -54,7 +54,7 @@ public sealed class SoftwareKevRuleTests
     public void Affected_cve_is_enriched_once_without_creating_a_second_outcome()
     {
         var outcome = Run(); Assert.Equal("fail", outcome.Result); Assert.Equal("critical", outcome.Severity);
-        Assert.Equal("software.kev_fail", outcome.Explanation); Assert.Equal("1", outcome.Arguments!["kevAffectedCount"]);
+        Assert.Equal("software.kev_fail_named", outcome.Explanation); Assert.Equal("1", outcome.Arguments!["kevAffectedCount"]);
         Assert.Equal("1", outcome.Arguments["kevRansomwareCount"]); Assert.Equal("CVE-2026-12345", outcome.Arguments["kevCves"]);
         Assert.Equal("fresh", outcome.Arguments["kevStatus"]);
         foreach (var language in new[] { "nb", "nn", "en" })
@@ -69,7 +69,7 @@ public sealed class SoftwareKevRuleTests
     public void Missing_membership_and_unavailable_feed_do_not_remove_an_affected_cve()
     {
         foreach (var outcome in new[] { Run(edit: c => c["kev"] = null), Run(edit: c => c["kev"]!["entries"] = new JsonArray()) })
-        { Assert.Equal("fail", outcome.Result); Assert.Equal("critical", outcome.Severity); Assert.Equal("software.fail", outcome.Explanation); }
+        { Assert.Equal("fail", outcome.Result); Assert.Equal("critical", outcome.Severity); Assert.Equal("software.fail_named", outcome.Explanation); }
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class SoftwareKevRuleTests
     {
         var outcome = Run(edit: c => { c["kev"]!["dateReleased"] = "2026-10-01T18:00:00Z";
             c["kev"]!["entries"]![0]!["dateAdded"] = "2026-10-01"; });
-        Assert.Equal("fail", outcome.Result); Assert.Equal("software.kev_stale_fail", outcome.Explanation);
+        Assert.Equal("fail", outcome.Result); Assert.Equal("software.kev_stale_fail_named", outcome.Explanation);
         Assert.Equal("stale", outcome.Arguments!["kevStatus"]);
         Assert.Equal("unknown", Run(edit: c => c["publishedAt"] = "2026-10-01T18:00:00Z").Result);
     }
@@ -86,9 +86,9 @@ public sealed class SoftwareKevRuleTests
     public void Future_or_ambiguous_metadata_cannot_claim_current_exploitation_evidence()
     {
         var future = Run(edit: c => c["kev"]!["retrievedAt"] = "2026-10-31T08:00:00Z");
-        Assert.Equal("software.fail", future.Explanation); Assert.Equal("invalid_time", future.Arguments!["kevStatus"]);
+        Assert.Equal("software.fail_named", future.Explanation); Assert.Equal("invalid_time", future.Arguments!["kevStatus"]);
         var duplicate = Run(edit: c => c["kev"]!["entries"]!.AsArray().Add(c["kev"]!["entries"]![0]!.DeepClone()));
-        Assert.Equal("software.fail", duplicate.Explanation); Assert.Equal("invalid_metadata", duplicate.Arguments!["kevStatus"]);
+        Assert.Equal("software.fail_named", duplicate.Explanation); Assert.Equal("invalid_metadata", duplicate.Arguments!["kevStatus"]);
     }
 
     [Fact]
