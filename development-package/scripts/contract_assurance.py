@@ -30,8 +30,12 @@ def facts(obj, string, integer, boolean, nullable, array, enum, time):
         'mailboxes': array(obj({'id': uuid, 'forwardingExternal': nullable(boolean),
             'externalInboxRules': nullable(integer(0)), 'suspiciousInboxRules': nullable(integer(0)),
             'smtpAuthDisabled': nullable(boolean)}), 2000),
+        # mtaSts/tlsRpt are facts of SYS-009 only (owner decision 2026-12-09): optional, null for a domain without MX.
         'domains': array(obj({'name': string(253, pattern=r'^[a-z0-9.-]+$'), 'spf': enum('pass', 'fail', 'unknown'),
-            'dkim': enum('pass', 'fail', 'unknown'), 'dmarc': enum('pass', 'fail', 'unknown')}), 100)})
+            'dkim': enum('pass', 'fail', 'unknown'), 'dmarc': enum('pass', 'fail', 'unknown'),
+            'mtaSts': nullable(enum('enforce', 'testing', 'none', 'missing', 'invalid', 'unknown')),
+            'tlsRpt': nullable(enum('present', 'missing', 'unknown'))},
+            required=['name', 'spf', 'dkim', 'dmarc']), 100)})
     apps = obj({'observedAt': time, 'complete': boolean, 'applications': array(obj({
         'id': uuid, 'appId': uuid, 'managedLocally': boolean, 'enabled': nullable(boolean), 'ownerCount': nullable(integer(0)),
         'applicationPermissions': array(reference, 500, unique=True),

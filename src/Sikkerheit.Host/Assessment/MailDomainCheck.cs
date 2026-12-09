@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Sikkerheit.Contracts;
 using Sikkerheit.Host.Data;
+using Sikkerheit.Host.ExternalChecks;
 using Sikkerheit.Host.Jobs;
 using Sikkerheit.Host.M365;
 using Sikkerheit.Host.Organizations;
@@ -160,15 +161,74 @@ public static class MailDomainRules
         }
         return anyKey ? "pass" : "fail";
     }
+
+    /// <summary>
+    /// MTA-STS of a mail domain, a fact only (owner decision 2026-12-09: it does not change the SYS-009 result). Null for a domain
+    /// without MX. No _mta-sts TXT with v=STSv1 is missing; a record whose policy cannot be fetched over HTTPS (public address,
+    /// verified certificate, no redirect) or does not read as STSv1 with a mode is invalid; otherwise the policy's mode.
+    /// </summary>
+    public static async Task<string?> MtaStsAsync(MailDomainResolver dns, IExternalPublicHttps https, string name, CancellationToken ct)
+    {
+        var mx = await dns.QueryAsync(name, "MX", ct);
+        if (mx is null) return "unknown";
+        if (mx.Count == 0) return null;
+        var txt = await dns.QueryAsync("_mta-sts." + name, "TXT", ct);
+        if (txt is null) return "unknown";
+        if (!txt.Any(v => v.StartsWith("v=STSv1", StringComparison.OrdinalIgnoreCase))) return "missing";
+        try
+        {
+            var response = await https.SendAsync(ExternalHttpsRequest.Policy(name), ct);
+            return response.Status == HttpStatusCode.OK ? PolicyMode(response.Body) ?? "invalid" : "invalid";
+        }
+        catch (Exception error) when (error is ExternalFetchException or ExternalValidationException)
+        {
+            return "invalid";
+        }
+    }
+
+    /// <summary>The mode of an MTA-STS policy (RFC 8461 section 3.2): version STSv1 and one mode of enforce, testing or none.</summary>
+    public static string? PolicyMode(byte[] body)
+    {
+        string text;
+        try { text = new System.Text.UTF8Encoding(false, true).GetString(body); }
+        catch (System.Text.DecoderFallbackException) { return null; }
+        var fields = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in text.Split('\n'))
+        {
+            var trimmed = line.TrimEnd('\r');
+            if (trimmed.Length == 0) continue;
+            var at = trimmed.IndexOf(':', StringComparison.Ordinal);
+            if (at <= 0) return null;
+            var key = trimmed[..at].Trim();
+            if (!fields.TryGetValue(key, out var values)) fields[key] = values = [];
+            values.Add(trimmed[(at + 1)..].Trim());
+        }
+        if (fields.GetValueOrDefault("version") is not ["STSv1"]) return null;
+        return fields.GetValueOrDefault("mode") is [var mode] && mode.ToLowerInvariant() is "enforce" or "testing" or "none"
+            ? mode.ToLowerInvariant() : null;
+    }
+
+    /// <summary>SMTP TLS reporting (RFC 8460) of a mail domain, a fact only: null without MX, present with v=TLSRPTv1 and rua.</summary>
+    public static async Task<string?> TlsRptAsync(MailDomainResolver dns, string name, CancellationToken ct)
+    {
+        var mx = await dns.QueryAsync(name, "MX", ct);
+        if (mx is null) return "unknown";
+        if (mx.Count == 0) return null;
+        var txt = await dns.QueryAsync("_smtp._tls." + name, "TXT", ct);
+        if (txt is null) return "unknown";
+        return txt.Any(v => v.StartsWith("v=TLSRPTv1", StringComparison.OrdinalIgnoreCase)
+            && v.Contains("rua=", StringComparison.OrdinalIgnoreCase)) ? "present" : "missing";
+    }
 }
 
 /// <summary>
 /// mail_domain_check (daily, organizations with an active Microsoft 365 connection; owner decision 2026-12-01): the verified
-/// domains of the tenant from Graph, their SPF, DKIM and DMARC from public DNS, written as the SYS-009 fact of the organization.
+/// domains of the tenant from Graph, their SPF, DKIM and DMARC from public DNS (with MTA-STS and TLS reporting as facts only),
+/// written as the SYS-009 fact of the organization.
 /// No domain list in the policy and no file on the server is needed.
 /// </summary>
 public sealed class MailDomainCheckJob(DbScopes scopes, GraphClient graph, IHttpClientFactory http, ContractSchemas schemas,
-    TimeProvider clock, ILogger<MailDomainCheckJob> logger, StandardPolicy? standardPolicy = null) : IJobHandler
+    TimeProvider clock, ILogger<MailDomainCheckJob> logger, IExternalPublicHttps https, StandardPolicy? standardPolicy = null) : IJobHandler
 {
     public string Type => "mail_domain_check";
 
@@ -218,6 +278,8 @@ public sealed class MailDomainCheckJob(DbScopes scopes, GraphClient graph, IHttp
                 ["spf"] = await MailDomainRules.SpfAsync(dns, name, ct),
                 ["dkim"] = await MailDomainRules.DkimAsync(dns, name, ct),
                 ["dmarc"] = await MailDomainRules.DmarcAsync(dns, name, ct),
+                ["mtaSts"] = await MailDomainRules.MtaStsAsync(dns, https, name, ct),
+                ["tlsRpt"] = await MailDomainRules.TlsRptAsync(dns, name, ct),
             });
         }
         var now = clock.GetUtcNow();

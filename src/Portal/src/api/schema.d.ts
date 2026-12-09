@@ -8066,6 +8066,10 @@ export interface components {
                     dkim: "pass" | "fail" | "unknown";
                     /** @enum {string} */
                     dmarc: "pass" | "fail" | "unknown";
+                    /** @enum {string|null} */
+                    mtaSts?: "enforce" | "testing" | "none" | "missing" | "invalid" | "unknown" | null;
+                    /** @enum {string|null} */
+                    tlsRpt?: "present" | "missing" | "unknown" | null;
                 }[];
             } | null;
         };
@@ -8175,6 +8179,10 @@ export interface components {
                 dkim: "pass" | "fail" | "unknown";
                 /** @enum {string} */
                 dmarc: "pass" | "fail" | "unknown";
+                /** @enum {string|null} */
+                mtaSts?: "enforce" | "testing" | "none" | "missing" | "invalid" | "unknown" | null;
+                /** @enum {string|null} */
+                tlsRpt?: "present" | "missing" | "unknown" | null;
             }[];
         };
         SYS008Evidence: {
@@ -8198,6 +8206,10 @@ export interface components {
                 dkim: "pass" | "fail" | "unknown";
                 /** @enum {string} */
                 dmarc: "pass" | "fail" | "unknown";
+                /** @enum {string|null} */
+                mtaSts?: "enforce" | "testing" | "none" | "missing" | "invalid" | "unknown" | null;
+                /** @enum {string|null} */
+                tlsRpt?: "present" | "missing" | "unknown" | null;
             }[];
         };
         SYS009Evidence: {
@@ -8221,6 +8233,10 @@ export interface components {
                 dkim: "pass" | "fail" | "unknown";
                 /** @enum {string} */
                 dmarc: "pass" | "fail" | "unknown";
+                /** @enum {string|null} */
+                mtaSts?: "enforce" | "testing" | "none" | "missing" | "invalid" | "unknown" | null;
+                /** @enum {string|null} */
+                tlsRpt?: "present" | "missing" | "unknown" | null;
             }[];
         };
         M365011Evidence: {

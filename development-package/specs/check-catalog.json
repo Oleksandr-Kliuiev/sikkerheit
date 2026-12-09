@@ -1357,6 +1357,33 @@
                     "fail",
                     "unknown"
                   ]
+                },
+                "mtaSts": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "enforce",
+                    "testing",
+                    "none",
+                    "missing",
+                    "invalid",
+                    "unknown",
+                    null
+                  ]
+                },
+                "tlsRpt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "present",
+                    "missing",
+                    "unknown",
+                    null
+                  ]
                 }
               },
               "required": [
@@ -1498,6 +1525,33 @@
                     "fail",
                     "unknown"
                   ]
+                },
+                "mtaSts": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "enforce",
+                    "testing",
+                    "none",
+                    "missing",
+                    "invalid",
+                    "unknown",
+                    null
+                  ]
+                },
+                "tlsRpt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "present",
+                    "missing",
+                    "unknown",
+                    null
+                  ]
                 }
               },
               "required": [
@@ -1638,6 +1692,33 @@
                     "pass",
                     "fail",
                     "unknown"
+                  ]
+                },
+                "mtaSts": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "enforce",
+                    "testing",
+                    "none",
+                    "missing",
+                    "invalid",
+                    "unknown",
+                    null
+                  ]
+                },
+                "tlsRpt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "present",
+                    "missing",
+                    "unknown",
+                    null
                   ]
                 }
               },

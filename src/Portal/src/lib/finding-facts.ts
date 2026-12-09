@@ -225,6 +225,40 @@ function coverageTable(input: FactInput): FactTable {
   return { columns: [t('facts.col.agentState')], rows };
 }
 
+/**
+ * SYS-009: one row per domain of the customer. SPF, DKIM and DMARC decide the result; MTA-STS and TLS reporting are facts
+ * only (owner decision 2026-12-09) and are never marked as failing. Null means a domain without mail (no MX).
+ */
+function domainTable(input: FactInput): FactTable {
+  const { t, findings, assessments, subject } = input;
+  const mail = (value: unknown): FactCell => {
+    const text = str(value) ?? 'unknown';
+    return { text: t(`facts.mail.${text}`), bad: text === 'fail' };
+  };
+  const rows: FactRow[] = [];
+  for (const finding of findings) {
+    const assessment = assessments.get(finding.id);
+    const domains = list(record(assessment?.evidence).domains);
+    if (domains.length === 0) {
+      rows.push({ finding, subject: subject(finding),
+        cells: [{ text: assessment?.explanation ?? (assessments.has(finding.id) ? t('facts.value.noEvidence') : t('common.loading')) }] });
+      continue;
+    }
+    for (const domain of domains) {
+      const mtaSts = str(domain.mtaSts);
+      const tlsRpt = str(domain.tlsRpt);
+      rows.push({
+        finding, subject: String(domain.name),
+        cells: [mail(domain.spf), mail(domain.dkim), mail(domain.dmarc),
+          // Older results have no MTA-STS/TLS-RPT yet: «—» until the next nightly check.
+          { text: mtaSts ? t(`facts.mtaSts.${mtaSts}`) : domain.mtaSts === null ? t('facts.mail.noMail') : '—' },
+          { text: tlsRpt ? t(`facts.tlsRpt.${tlsRpt}`) : domain.tlsRpt === null ? t('facts.mail.noMail') : '—' }],
+      });
+    }
+  }
+  return { columns: ['SPF', 'DKIM', 'DMARC', 'MTA-STS', t('facts.col.tlsRpt')], rows };
+}
+
 /** WIN-016: the outdated programs from the PC's software review (name, installed and current version). */
 function softwareTable(input: FactInput): FactTable {
   const { t, findings, reviews, subject, assessments } = input;
@@ -249,6 +283,7 @@ function softwareTable(input: FactInput): FactTable {
 export function factTable(checkId: Finding['checkId'], input: FactInput): FactTable {
   if (checkId === 'SYS-004') return coverageTable(input);
   if (checkId === 'WIN-016') return softwareTable(input);
+  if (checkId === 'SYS-009') return domainTable(input);
   const { t, findings, assessments, subject } = input;
   const formatter = formatters[checkId];
   if (!formatter) {
@@ -273,4 +308,4 @@ export function factTable(checkId: Finding['checkId'], input: FactInput): FactTa
   };
 }
 
-export const hasFactColumns = (checkId: string) => checkId in formatters || checkId === 'SYS-004' || checkId === 'WIN-016';
+export const hasFactColumns = (checkId: string) => checkId in formatters || ['SYS-004', 'SYS-009', 'WIN-016'].includes(checkId);

@@ -51,3 +51,18 @@ it('WIN-010 names the join in words', () => {
   const table = factTable('WIN-010', input([finding('GLENN', 'WIN-010')], [['GLENN', assessment({ joinType: 'not_joined', tenantId: null, entraDeviceId: null })]]));
   expect(table.rows[0]!.cells[0]).toEqual({ text: 'Ikke tilknyttet', bad: true });
 });
+
+it('SYS-009 shows one row per domain; MTA-STS and TLS reporting are facts and never marked as failing', () => {
+  const customer = { ...finding('org-mail', 'SYS-009'), subject: { type: 'organization', key: 'o', displayName: null, deviceId: null } } as Finding;
+  const table = factTable('SYS-009', input([customer], [['org-mail', assessment({ domains: [
+    { name: 'kunde.no', spf: 'pass', dkim: 'pass', dmarc: 'fail', mtaSts: 'missing', tlsRpt: 'missing' },
+    { name: 'parkert.no', spf: 'pass', dkim: 'pass', dmarc: 'pass', mtaSts: null, tlsRpt: null },
+    { name: 'gammel.no', spf: 'unknown', dkim: 'pass', dmarc: 'pass' },
+  ] })]]));
+  expect(table.columns).toEqual(['SPF', 'DKIM', 'DMARC', 'MTA-STS', 'TLS-rapportering']);
+  expect(table.rows.map((row) => row.subject)).toEqual(['kunde.no', 'parkert.no', 'gammel.no']);
+  expect(table.rows[0]!.cells).toEqual([{ text: 'I orden', bad: false }, { text: 'I orden', bad: false },
+    { text: 'Ikke i orden', bad: true }, { text: 'Ikke satt opp' }, { text: 'Ikke satt opp' }]);
+  expect(table.rows[1]!.cells.slice(3)).toEqual([{ text: 'Ingen e-post' }, { text: 'Ingen e-post' }]);
+  expect(table.rows[2]!.cells.map((cell) => cell.text)).toEqual(['Ukjent', 'I orden', 'I orden', '—', '—']);
+});
