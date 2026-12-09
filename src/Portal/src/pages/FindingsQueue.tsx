@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useOrganizations, type FindingFilters } from '../api/hooks';
+import { useFinding, useOrganizations, type FindingFilters } from '../api/hooks';
 import { FindingDrawer } from '../components/FindingDrawer';
+import { FindingGroupWalk } from '../components/FindingGroupWalk';
 import { FindingsList } from '../components/Findings';
 import { FreshnessLine } from '../components/FreshnessLine';
 import { Rich, Term } from '../components/Hint';
@@ -29,7 +30,7 @@ export function FindingsQueuePage() {
   const view = params.get('view') ?? '';
   // «Søk eller gå til» opens one check across all customers (?check=M365-002).
   const check = params.get('check');
-  // The link in an Atera ticket opens that finding's panel over the queue.
+  // The link in an Atera ticket opens that finding over the queue: its deviation while open, its panel once closed.
   const linked = findingFromLink(params.get('finding'));
   const organizations = useOrganizations();
   const now = useNow();
@@ -61,7 +62,7 @@ export function FindingsQueuePage() {
       <FindingsList key={check ? `check:${check}` : view} organizationId={null} organizationNames={names}
         initialFilters={check ? { technicalState: ['open'], checkId: [check] } : views[view]} />
       {linked && (
-        <FindingDrawer organizationId={linked.organizationId} findingId={linked.findingId} organizationName={names.get(linked.organizationId)}
+        <LinkedFinding organizationId={linked.organizationId} findingId={linked.findingId} names={names}
           onClose={() => {
             setParams((current) => { current.delete('finding'); return current; }, { replace: true });
             void client.invalidateQueries({ queryKey: ['findings'] });
@@ -69,4 +70,23 @@ export function FindingsQueuePage() {
       )}
     </>
   );
+}
+
+/**
+ * One finding by its link. An open one shows the deviation dialog of its check at its customer, with every PC or account;
+ * a closed one shows its panel: how it was closed and its history.
+ */
+function LinkedFinding({ organizationId, findingId, names, onClose }: {
+  organizationId: string;
+  findingId: string;
+  names: Map<string, string>;
+  onClose: () => void;
+}) {
+  const { language } = useI18n();
+  const detail = useFinding(organizationId, findingId, language);
+  const finding = detail.data?.finding;
+  const listed = useMemo(() => (finding ? [finding] : []), [finding]);
+  if (detail.isPending) return null;
+  if (finding?.technicalState === 'open') return <FindingGroupWalk findings={listed} start={finding} organizationNames={names} onClose={onClose} />;
+  return <FindingDrawer organizationId={organizationId} findingId={findingId} organizationName={names.get(organizationId)} onClose={onClose} />;
 }

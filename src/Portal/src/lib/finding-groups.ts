@@ -1,5 +1,7 @@
 import type { Finding } from '../api/types';
 
+const decided = (finding: Pick<Finding, 'workflowState'>) => finding.workflowState === 'risk_accepted' || finding.workflowState === 'suppressed';
+
 /** Where a deviation lives: on PCs, in Microsoft 365, or in what the service can see at all (coverage and sources). */
 export type FindingArea = 'pc' | 'm365' | 'cov';
 
@@ -30,8 +32,9 @@ const severityRank: Record<string, number> = { critical: 0, warning: 1 };
 const groupKey = (finding: Pick<Finding, 'organizationId' | 'checkId'>) => `${finding.organizationId}:${finding.checkId}`;
 
 /**
- * Groups findings by customer and check. Order: the worst severity first, then the oldest deviation, then the most subjects;
- * inside a group the subjects are sorted by name so the facts table reads like an inventory.
+ * Groups findings by customer and check. Order: deviations someone has to fix before those where the risk is accepted for
+ * every PC or account, then the worst severity first, then the oldest deviation, then the most subjects; inside a group
+ * the subjects are sorted by name so the facts table reads like an inventory.
  */
 export function groupFindings(findings: readonly Finding[], name: (finding: Finding) => string): FindingGroup[] {
   const groups = new Map<string, FindingGroup>();
@@ -52,19 +55,21 @@ export function groupFindings(findings: readonly Finding[], name: (finding: Find
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const result = [...groups.values()];
   for (const group of result) group.findings.sort((a, b) => collator.compare(name(a), name(b)));
+  const settled = new Map(result.map((group) => [group, group.findings.every(decided) ? 1 : 0]));
   return result.sort((a, b) =>
-    (severityRank[a.severity] ?? 9) - (severityRank[b.severity] ?? 9)
+    settled.get(a)! - settled.get(b)!
+    || (severityRank[a.severity] ?? 9) - (severityRank[b.severity] ?? 9)
     || Date.parse(a.openedAt) - Date.parse(b.openedAt)
     || b.findings.length - a.findings.length
     || a.checkId.localeCompare(b.checkId));
 }
 
-/** Whole days between an opening and now, never negative. */
 /** The findings that belong to one PC: its own and those of its volumes (subject.deviceId). */
 export function findingsOfDevice<T extends Pick<Finding, 'subject'>>(findings: readonly T[], deviceId: string): T[] {
   return findings.filter((finding) => finding.subject.deviceId === deviceId);
 }
 
+/** Whole days between an opening and now, never negative. */
 export function ageInDays(openedAt: string, now = Date.now()): number {
   return Math.max(0, Math.floor((now - Date.parse(openedAt)) / 86_400_000));
 }

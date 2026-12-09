@@ -3,8 +3,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router';
 import { idempotencyKey, patch, post } from '../../api/client';
 import { org, useDevices, useEnrollmentKeys, useOpenFindings, usePolicyRevisions } from '../../api/hooks';
-import type { Device, DeviceDecision, EnrollmentKey, EnrollmentKeySummary, Finding, Organization, ScanRequest } from '../../api/types';
-import { FindingDrawer, subjectText } from '../../components/FindingDrawer';
+import type { Device, DeviceDecision, EnrollmentKey, EnrollmentKeySummary, Organization, ScanRequest } from '../../api/types';
+import { subjectText } from '../../components/FindingDrawer';
 import { FindingGroupDialog } from '../../components/FindingGroupDialog';
 import { FindingGroupRow } from '../../components/FindingGroups';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
@@ -51,7 +51,6 @@ function DevicesCard({ organization }: { organization: Organization }) {
   const { t, locale, language } = useI18n();
   const id = useOrganizationId();
   const { isAdmin } = useAuth();
-  const client = useQueryClient();
   const open = useOpenFindings(id, language);
   const counts = countsByDevice(open.data ?? []);
   const keys = useEnrollmentKeys(id, isAdmin);
@@ -61,7 +60,6 @@ function DevicesCard({ organization }: { organization: Organization }) {
   const [params, setParams] = useSearchParams();
   const selected = params.get('device');
   const [check, setCheck] = useState<string | null>(null);
-  const [finding, setFinding] = useState<Finding | null>(null);
   function select(deviceId: string | null) {
     setCheck(null);
     setParams((before) => {
@@ -187,14 +185,7 @@ function DevicesCard({ organization }: { organization: Organization }) {
           drawn meanwhile, so one dialog is on screen at a time and closing the deviation returns to the row it was opened from. */}
       {current && shown >= 0 && (
         <FindingGroupDialog groups={deviations} index={shown} organizationName={organization.name}
-          onIndex={(next) => setCheck(deviations[next]?.checkId ?? null)} onClose={closeCheck} onOpenFinding={setFinding} />
-      )}
-      {finding && (
-        <FindingDrawer organizationId={finding.organizationId} findingId={finding.id} organizationName={organization.name}
-          onClose={() => {
-            setFinding(null);
-            void client.invalidateQueries({ queryKey: ['findings'] });
-          }} />
+          onIndex={(next) => setCheck(deviations[next]?.checkId ?? null)} onClose={closeCheck} />
       )}
     </Section>
   );
@@ -306,7 +297,7 @@ function DeviceDialog({ device, organization, onClose, deviations, deviationsPen
           <p className="muted">{t('devices.scanLead')}</p>
           <div className="actions-row">
             <Button busy={scan.isPending} onClick={() => scan.mutate()}>
-              {t('devices.requestScan')}
+              {t('verify.request')}
             </Button>
           </div>
           <ErrorMessage error={scan.error} />

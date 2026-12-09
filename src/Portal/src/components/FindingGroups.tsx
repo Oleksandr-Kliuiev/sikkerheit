@@ -1,14 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useOpenFindings } from '../api/hooks';
-import type { Finding } from '../api/types';
 import { useI18n } from '../i18n/i18n';
 import { ageInDays, findingAreas, groupFindings, type FindingArea, type FindingGroup } from '../lib/finding-groups';
-import { FindingDrawer, subjectText } from './FindingDrawer';
+import { allDecided } from '../lib/group-follow-up';
+import { subjectText } from './FindingDrawer';
 import { FindingGroupDialog, scopeText } from './FindingGroupDialog';
 import { Icon } from './Icon';
-import { ErrorMessage, Loading, SeverityBadge } from './ui';
+import { Badge, ErrorMessage, Loading, SeverityBadge } from './ui';
 
 type AreaFilter = 'all' | FindingArea;
 
@@ -26,7 +25,11 @@ export function FindingGroupRow({ group, scope, id, onOpen }: { group: FindingGr
       <span className="finding-row-bar" aria-hidden="true" />
       <span className="finding-row-main">
         <span className="finding-row-title">{group.title}</span>
-        <span className="finding-row-scope">{scope}</span>
+        <span className="finding-row-scope">
+          {/* Accepted for every PC or account: nobody is going to fix it before the review date. */}
+          {allDecided(group.findings) && <><Badge tone="info">{t('workflow.risk_accepted')}</Badge>{' '}</>}
+          {scope}
+        </span>
       </span>
       <span className="finding-row-severity"><SeverityBadge severity={group.severity} /></span>
       <span className="finding-row-age" title={new Date(group.openedAt).toLocaleString(locale)}>
@@ -44,11 +47,9 @@ export function FindingGroupRow({ group, scope, id, onOpen }: { group: FindingGr
  */
 export function FindingGroups({ organizationId, organizationName }: { organizationId: string; organizationName?: string }) {
   const { t, language } = useI18n();
-  const client = useQueryClient();
   const open = useOpenFindings(organizationId, language);
   const [area, setArea] = useState<AreaFilter>('all');
   const [params, setParams] = useSearchParams();
-  const [finding, setFinding] = useState<Finding | null>(null);
   const filterLabel = useId();
   const groups = useMemo(() => groupFindings(open.data ?? [], (item) => subjectText(item, t)), [open.data, t]);
   const visible = area === 'all' ? groups : groups.filter((group) => group.area === area);
@@ -81,6 +82,17 @@ export function FindingGroups({ organizationId, organizationName }: { organizati
     returnTo.current = check;
     show(null, true);
   }
+
+  // A deviation that is not in the list (closed by a fresh collection while it was shown, or an old link) leaves the address too.
+  const absent = Boolean(check) && open.data !== undefined && index < 0;
+  useEffect(() => {
+    if (!absent) return;
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('check');
+      return next;
+    }, { replace: true });
+  }, [absent, setParams]);
 
   return (
     <div className="finding-groups">
@@ -115,14 +127,7 @@ export function FindingGroups({ organizationId, organizationName }: { organizati
       )}
       {index >= 0 && (
         <FindingGroupDialog groups={walk} index={index} organizationName={organizationName}
-          onIndex={(next) => show(walk[next]?.checkId ?? null, true)} onClose={close} onOpenFinding={setFinding} />
-      )}
-      {finding && (
-        <FindingDrawer organizationId={finding.organizationId} findingId={finding.id} organizationName={organizationName}
-          onClose={() => {
-            setFinding(null);
-            void client.invalidateQueries({ queryKey: ['findings'] });
-          }} />
+          onIndex={(next) => show(walk[next]?.checkId ?? null, true)} onClose={close} />
       )}
     </div>
   );

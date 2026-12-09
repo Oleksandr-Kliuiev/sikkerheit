@@ -112,7 +112,7 @@ try {
     // Scoped CSS must leave another page usable. Includes the extended organization navigation.
     if (language === 'en') {
       await page.goto(`${base}/organizations/${organizationId}`);
-      await page.getByRole('button', { name: 'Collect now', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Request a new collection', exact: true }).waitFor();
       await audit(page, `overview-${label}`);
     }
     await context.close();

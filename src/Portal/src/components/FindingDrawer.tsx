@@ -12,6 +12,7 @@ import { formatDateTime, fromLocalInput, toLocalInput } from '../lib/format';
 import { historyText } from '../lib/history';
 import { runFinished, verificationOutcome, verificationRoute, type VerificationOutcome } from '../lib/verification';
 import { Icon } from './Icon';
+import { RunTrail } from './RunTrail';
 import { AteraTicketDialog, FindingAteraLink } from './FindingAteraLink';
 import { useToast } from './Toasts';
 import { Badge, Button, Dialog, ErrorMessage, Facts, Field, Loading, Notice, SeverityBadge } from './ui';
@@ -221,39 +222,7 @@ function VerifyCard({ organizationId, finding, outcome, requested, organizationN
         </div>
       );
     }
-    // The run's own progress (05 «Подключение M365 и сбор»): the module read now, then «Vurdering» once all are read.
-    const progress = run?.state === 'running' ? run.progress : null;
-    const step = !run || run.state === 'queued' ? 0 : progress?.phase === 'assessing' ? 2 : 1;
-    const done = run?.capabilities.length ?? 0;
-    const phase = step === 0 ? t('runState.queued') : progress ? t(`runPhase.${progress.phase}`) : t('runState.running');
-    return (
-      <div className="verify-card verify-running">
-        <p>{t('verify.running', { name: organizationName ?? t('verify.theCustomer') })}</p>
-        {/* Only a new phase is announced; the modules change every few seconds and stay in the trail. */}
-        <p className="visually-hidden" role="status">{t('verify.phase', { phase })}</p>
-        <ol className="trail" aria-label={t('verify.progress')}>
-          {(['verify.stepQueued', 'verify.stepRunning', 'verify.stepAssess'] as const).map((key, index) => (
-            <li key={key} className={index < step ? 'trail-done' : index === step ? 'trail-active' : undefined}>
-              <span className="trail-stone" aria-hidden="true"><Icon name="check" /></span>
-              <span className="trail-text">
-                <span>{t(key)}</span>
-                {index === 1 && step === 1 && progress?.module && (
-                  <span className="trail-detail">
-                    {t('verify.module', { module: t(`module.${progress.module}`), done, total: progress.modulesTotal })}
-                  </span>
-                )}
-                {index === 2 && step === 2 && <span className="trail-detail">{t('verify.assessing')}</span>}
-              </span>
-            </li>
-          ))}
-        </ol>
-        {progress && (
-          <progress className="trail-progress" max={progress.modulesTotal} value={progress.phase === 'assessing' ? progress.modulesTotal : done}
-            aria-label={t('verify.progress')} />
-        )}
-        <p className="help">{t('verify.runningHelp')}</p>
-      </div>
-    );
+    return <RunTrail run={run} name={organizationName ?? t('verify.theCustomer')} />;
   }
   return null;
 }

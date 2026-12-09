@@ -377,7 +377,7 @@ function ConnectionCard() {
             )}
             {canWork && data.status === 'active' && (
               <Button variant="primary" busy={collect.isPending} onClick={() => collect.mutate(id)}>
-                {t('connection.collectNow')}
+                {t('verify.request')}
               </Button>
             )}
             {isAdmin && (data.status === 'active' || data.status === 'consent_pending') && (

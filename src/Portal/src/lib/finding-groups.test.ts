@@ -27,6 +27,15 @@ it('orders critical first, then the oldest deviation', () => {
   expect(groups.map((group) => group.checkId)).toEqual(['M365-001', 'WIN-020', 'WIN-007']);
 });
 
+it('puts a deviation with the risk accepted on every PC after those someone has to fix', () => {
+  const accepted = { workflowState: 'risk_accepted' } as const;
+  const groups = groupFindings([
+    finding('a', 'WIN-020', { severity: 'critical', ...accepted }), finding('b', 'WIN-020', { severity: 'critical', ...accepted }),
+    finding('c', 'WIN-007', accepted), finding('d', 'WIN-007'), finding('e', 'WIN-018'),
+  ], () => '');
+  expect(groups.map((group) => group.checkId)).toEqual(['WIN-007', 'WIN-018', 'WIN-020']);
+});
+
 it('puts a deviation in the area where it is fixed', () => {
   expect(areaOf(finding('a', 'WIN-018'))).toBe('pc');
   expect(areaOf(finding('a', 'SYS-003'))).toBe('pc');

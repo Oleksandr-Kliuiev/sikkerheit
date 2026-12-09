@@ -59,7 +59,7 @@ try {
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(`${base}/organizations/${organizationId}`);
-    await page.getByRole('button', { name: 'Collect now', exact: true }).click();
+    await page.getByRole('button', { name: 'Request a new collection', exact: true }).click();
     await page.getByText('Collection is queued.', { exact: true }).waitFor();
     await page.getByText('Collection is queued.', { exact: true }).waitFor({ state: 'hidden', timeout: 6000 });
     const fact = page.locator('.fact').filter({ has: page.getByText('Last collection', { exact: true }) });
