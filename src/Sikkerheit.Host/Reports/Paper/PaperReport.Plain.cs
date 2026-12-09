@@ -112,7 +112,7 @@ internal sealed partial class PaperReport
     {
         if (!ReportTexts.Has("paper.g.do." + group.CheckId)) return Recommendation(group.CheckId);
         var hosts = Hosts(group.Subjects);
-        var total = _s.Monitoring?.Devices.Count ?? 0;
+        var total = OneNumber ? PcTotal(group.CheckId) : _s.Monitoring?.Devices.Count ?? 0;
         var who = hosts.Count > 1 && hosts.Count == total ? T("paper.v15.p.all", ("n", total))
             : hosts.Count > 0 ? Names(hosts)
             : Names(Accounts(group.Subjects).Select(SubjectName).Order(StringComparer.OrdinalIgnoreCase).ToList());
@@ -137,7 +137,8 @@ internal sealed partial class PaperReport
             }
             var lead = critical == 0 ? T("paper.v15.s.critical.none") : Count("paper.v15.s.critical", critical);
             var rest = new List<string>();
-            if (_f.OpenedByChange.Count > 0) rest.Add(T("paper.v15.s.byChange", ("dates", ChangeDates())));
+            // From v16 a short date that ends the sentence brings its own full stop: «30. nov.», never «30. nov..».
+            if (_f.OpenedByChange.Count > 0) rest.Add(T("paper.v15.s.byChange", ("dates", OneNumber ? ChangeDates().TrimEnd('.') : ChangeDates())));
             var opened = _f.New.Count == 0 ? T("paper.v15.s.new.none") : Count("paper.v15.s.new", _f.New.Count);
             var closed = _f.Improved.Count == 0 ? T("paper.v15.s.closed.none") : Count("paper.v15.s.closed", _f.Improved.Count);
             rest.Add(T("paper.v15.s.changes", ("new", opened), ("closed", closed)));
@@ -155,7 +156,8 @@ internal sealed partial class PaperReport
                 _html.Append("<ol class=\"prio\">");
                 foreach (var group in groups.Take(3))
                     _html.Append("<li><div><b>").Append(E(Action(group))).Append("</b><small>")
-                        .Append(E(Small(Scope(group.Subjects), T("paper.v15.p.since", ("date", DayMonth(group.Since)))))).Append("</small></div></li>");
+                        .Append(E(Small(OneNumber ? OpenScope(group.CheckId) : Scope(group.Subjects), T("paper.v15.p.since", ("date", DayMonth(group.Since))))))
+                        .Append("</small></div></li>");
                 _html.Append("</ol>");
             });
         }
@@ -176,6 +178,7 @@ internal sealed partial class PaperReport
     private string ClosedFigure()
     {
         var text = _f.Improved.Count == 0 ? T("paper.v15.fig.closed.none")
+            : OneNumber ? T("paper.v15.fig.closed.sub", ("what", Mainly(_f.Improved, f => f.Event.CheckId, id => ClosedName(id, confirmed: true))))
             : T("paper.v15.fig.closed.sub", ("what", And(_f.Improved.GroupBy(f => f.Event.CheckId, StringComparer.Ordinal)
                 .OrderByDescending(g => g.Count()).ThenBy(g => PriorityRank(g.Key)).Take(2)
                 .Select(g => FixedTitle(g.Key) + " (" + Scope(g.Select(f => f.Event.Subject).ToList()) + ")").ToList())));
@@ -184,6 +187,7 @@ internal sealed partial class PaperReport
 
     /// <summary>What was found, by the checks with the most subjects: «Hovedsakelig: Utdatert programvare (6 av 7 PC-er).»</summary>
     private string NewFigure() => _f.New.Count == 0 ? T("paper.v15.fig.new.none")
+        : OneNumber ? T("paper.v15.fig.new.sub", ("what", Mainly(_f.New, e => e.CheckId, Issue)))
         : T("paper.v15.fig.new.sub", ("what", And(_f.New.GroupBy(e => e.CheckId, StringComparer.Ordinal)
             .OrderByDescending(g => g.Count()).ThenBy(g => PriorityRank(g.Key)).Take(2)
             .Select(g => RowTitle(g.Key, g.Select(e => e.Subject).ToList(), accountNames: true) is var title && Hosts(g.Select(e => e.Subject)).Count == 1
@@ -207,11 +211,13 @@ internal sealed partial class PaperReport
                 .Append(E(issue)).Append("</th><th scope=\"col\">").Append(E(risk)).Append("</th><th scope=\"col\">").Append(E(scope)).Append("</th></tr></thead><tbody>");
             foreach (var group in shown)
             {
-                _html.Append("<tr><td><b>").Append(E(RowTitle(group.CheckId, group.Subjects, accountNames: Weekly))).Append("</b>");
+                _html.Append("<tr><td><b>").Append(E(OneNumber ? OpenTitle(group.CheckId, accountNames: Weekly) : RowTitle(group.CheckId, group.Subjects, accountNames: Weekly)))
+                    .Append("</b>");
                 if (group.Severity == "critical") _html.Append(SeverityTag("critical"));
                 if (Weekly && group.New) _html.Append("<span class=\"state st-plain\">").Append(E(T("paper.v15.new"))).Append("</span>");
                 _html.Append("</td><td data-label=\"").Append(E(risk)).Append("\">").Append(E(Risk(group.CheckId))).Append("</td><td data-label=\"").Append(E(scope)).Append("\">")
-                    .Append(E(Scope(group.Subjects))).Append("<small>").Append(E(Small(OpenStatus(group), T("paper.since", ("date", DayMonth(group.Since)))))).Append("</small></td></tr>");
+                    .Append(E(OneNumber ? OpenScope(group.CheckId) : Scope(group.Subjects))).Append("<small>")
+                    .Append(E(Small(OpenStatus(group), T("paper.since", ("date", DayMonth(group.Since)))))).Append("</small></td></tr>");
             }
             _html.Append("</tbody></table>");
             var hidden = groups.Sum(g => g.Findings.Count) - shown.Sum(g => g.Findings.Count);
@@ -235,14 +241,17 @@ internal sealed partial class PaperReport
             var (issue, scope, note) = (T("paper.v15.col.issue"), T("paper.v15.col.scope"), T("paper.v15.col.note"));
             _html.Append("<table class=\"pt plain\"><colgroup><col class=\"c-issue\"><col class=\"c-scope\"><col></colgroup><thead><tr><th scope=\"col\">")
                 .Append(E(issue)).Append("</th><th scope=\"col\">").Append(E(scope)).Append("</th><th scope=\"col\">").Append(E(note)).Append("</th></tr></thead><tbody>");
-            void Row(string title, IReadOnlyList<ReportSubject> subjects, string remark, string? cls) =>
-                _html.Append("<tr><td><b>").Append(E(title)).Append("</b></td><td data-label=\"").Append(E(scope)).Append("\">").Append(E(Scope(subjects)))
+            void Row(string title, string checkId, IReadOnlyList<ReportSubject> subjects, string remark, string? cls) =>
+                _html.Append("<tr><td><b>").Append(E(title)).Append("</b></td><td data-label=\"").Append(E(scope)).Append("\">")
+                    .Append(E(OneNumber ? ScopeOf(checkId, subjects) : Scope(subjects)))
                     .Append("</td><td data-label=\"").Append(E(note)).Append("\">").Append(cls is null ? E(remark) : $"<span class=\"state {cls}\">{E(remark)}</span>").Append("</td></tr>");
             foreach (var group in _f.Improved.GroupBy(f => (f.Event.CheckId, Self: f.Attribution == "automatic")).OrderBy(g => g.Min(f => f.Event.OccurredAt)))
-                Row(Named(FixedTitle(group.Key.CheckId), group.Select(f => f.Event.Subject).ToList()), group.Select(f => f.Event.Subject).ToList(),
+                Row(OneNumber ? ClosedTitle(group.Key.CheckId, group.Select(f => f.Event.Subject).ToList(), confirmed: true)
+                        : Named(FixedTitle(group.Key.CheckId), group.Select(f => f.Event.Subject).ToList()), group.Key.CheckId, group.Select(f => f.Event.Subject).ToList(),
                     T(group.Key.Self ? "paper.v15.closed.self" : "paper.v15.closed.verified"), "st-ok");
             foreach (var group in _f.Closed.GroupBy(e => (e.CheckId, Reason: ClosedReason(e))).OrderBy(g => g.Min(e => e.OccurredAt)))
-                Row(Named(CheckName(group.Key.CheckId), group.Select(e => e.Subject).ToList()), group.Select(e => e.Subject).ToList(), group.Key.Reason, null);
+                Row(OneNumber ? ClosedTitle(group.Key.CheckId, group.Select(e => e.Subject).ToList(), confirmed: false)
+                    : Named(CheckName(group.Key.CheckId), group.Select(e => e.Subject).ToList()), group.Key.CheckId, group.Select(e => e.Subject).ToList(), group.Key.Reason, null);
             _html.Append("</tbody></table>");
         });
     }
@@ -298,7 +307,7 @@ internal sealed partial class PaperReport
             foreach (var o in rows)
             {
                 var decided = o.WorkflowState switch { "risk_accepted" => T("paper.m.open.accepted"), "suppressed" => T("paper.m.open.suppressed"), _ => null };
-                _html.Append("<tr><td><b>").Append(E(SubjectShort(o.Subject))).Append("</b></td><td>").Append(E(Title(o.CheckId)));
+                _html.Append("<tr><td><b>").Append(E(SubjectShort(o.Subject))).Append("</b></td><td>").Append(E(OneNumber ? Issue(o.CheckId) : Title(o.CheckId)));
                 if (decided is not null) _html.Append("<span class=\"sub\">").Append(E(decided)).Append("</span>");
                 _html.Append("</td><td class=\"id\">").Append(E(o.CheckId)).Append("</td><td>").Append(SeverityTag(o.Severity)).Append("</td><td class=\"num\">")
                     .Append(E(DayMonth(_f.FirstSeen(o)))).Append("</td></tr>");

@@ -45,6 +45,41 @@ public sealed class PublishedLayoutTests
     public void A_weekly_report_delivered_as_v9_keeps_its_bytes(string language, string digest) =>
         Assert.Equal(digest, Sha256(ReportHtml.Render(DeliveredAsV9(language))));
 
+    /// <summary>
+    /// Reports delivered as v15, before a check got one number and one name (v16). The digests were taken from the renderer before
+    /// v16: a week and a month where one check reads differently per block and two issues carry a decision, and the busy week and
+    /// the month of the other tests. en was taken on macOS; these periods have no «Sept», which is where ICU versions differ.
+    /// </summary>
+    public static TheoryData<string, string, string> V15Digests => new()
+    {
+        { "one-week", "nb", "35cbff450a1bf66dfb3650bde43ce58171b315a92660cf5a4eeab1dcb881195f" },
+        { "one-month", "nb", "edaa788b01d4d8b74be702e0b581400ca01e2745c306fdb9d751a9b0863dbd41" },
+        { "busy-week", "nb", "3dbc17640b409f27c605c5266a182aedcdacb7c99468c17cc694682c640fcaa0" },
+        { "month", "nb", "80001949a66dc972e9d3f467a27cd87a2bc6cf1dc8438d666260757d63a2e6f0" },
+        { "one-week", "nn", "1f96e348c750e314520b944bfec647277ee2610291c5cd1acb74af8e3521f738" },
+        { "one-month", "nn", "254b392a6ce0dcf5531b265e144c5dbf254c9c59b511cceac40f38beabc3ac58" },
+        { "busy-week", "nn", "83a369aa39049936354e0d23966af51c139062cd6546bbbe54287cc449fe8e73" },
+        { "month", "nn", "13a82ebc8ad33f3f0187ac51b8369c7293aaa73113b0d83c9817f632040f3aac" },
+        { "one-week", "en", "ab6bca7b5ffc6addf268ee4c2c29d66507e80f8cb5b2fc20c24c1f7b6b1ebd4d" },
+        { "one-month", "en", "bba8d6f8c2f9df3a4c2d7202a1bfa9b04c596d8da67783d4bb4e2394c31ee376" },
+        { "busy-week", "en", "42b732a0ea19a5138ca9e8bf22ee6b7c7baeaa37320b4079405e45eda9da3151" },
+        { "month", "en", "3b3f4de57d125d4f4d54d106b0e6b985415ed0c28fedd1a57d32041daffbdc07" },
+    };
+
+    [Theory]
+    [MemberData(nameof(V15Digests))]
+    public void A_report_delivered_as_v15_keeps_its_bytes(string sample, string language, string digest)
+    {
+        var snapshot = sample switch
+        {
+            "one-week" => OneNumberReportFixture.Week(language, 15),
+            "one-month" => OneNumberReportFixture.Month(language, 15),
+            "busy-week" => PaperReportFixture.BusyWeek(language) with { SnapshotVersion = 15, Composition = null },
+            _ => PaperReportFixture.Month(language) with { SnapshotVersion = 15, Composition = null },
+        };
+        Assert.Equal(digest, Sha256(ReportHtml.Render(snapshot)));
+    }
+
     public static TheoryData<string, int, string> WeekDigests => new()
     {
         { "nb", 7, "459891e8f5962d8201678e4f070c47a087f0960b95caab09cf38276eeed83576" },

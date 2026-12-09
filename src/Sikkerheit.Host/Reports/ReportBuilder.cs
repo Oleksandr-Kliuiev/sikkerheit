@@ -61,8 +61,9 @@ public sealed record ReportSnapshot(
     /// «Hva vi sjekker» lists every check switched on with its state (ReportChecklist, INV-349). v13: there an informational check without
     /// data says so, and an informational check of the core stays in its area (INV-350). v14: under the standard policy the list holds
     /// the assessed checks only (INV-352). v15: the reports in plain language (05 «Снимок v15», INV-355): open issues one row per check with
-    /// risk and scope, priority actions, the PCs in Atera without the agent (AgentCoverage) and the details per PC in the weekly appendix.</summary>
-    public const int CurrentVersion = 15;
+    /// risk and scope, priority actions, the PCs in Atera without the agent (AgentCoverage) and the details per PC in the weekly appendix.
+    /// v16: one number and one name per check in a report, a partly answered check is not unknown as a whole (05 «Снимок v16», INV-357).</summary>
+    public const int CurrentVersion = 16;
 
     public string PeriodKey => IsoWeek;
 

@@ -237,7 +237,8 @@ internal sealed partial class PaperReport
             foreach (var group in fixes.GroupBy(f => f.Event.CheckId).OrderBy(g => g.Min(f => f.Event.OccurredAt)))
             {
                 var dates = group.Select(f => f.Event.OccurredAt).ToList();
-                Tick("check", "t-done", FixedTitle(group.Key) + (group.Count() > 1 ? " (" + group.Count() + ")" : ""), null,
+                // From v16 a fix without wording of its own carries the name of the issue, as the rest of the report does, not the control's.
+                Tick("check", "t-done", (OneNumber ? ClosedName(group.Key, confirmed: true) : FixedTitle(group.Key)) + (group.Count() > 1 ? " (" + group.Count() + ")" : ""), null,
                     ClientSubjects(group.Select(f => f.Event.Subject)), T("paper.confirmed", ("dates", DayRange(dates))));
             }
         });

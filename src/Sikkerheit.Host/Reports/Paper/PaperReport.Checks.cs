@@ -29,7 +29,10 @@ internal sealed partial class PaperReport
                 var rows = lines.Where(l => l.Group == group).ToList();
                 if (rows.Count == 0) continue;
                 _html.Append("<h3>").Append(E(T("paper.checks.group." + group))).Append("</h3>")
-                    .Append("<table class=\"pt checks\"><colgroup><col style=\"width:38%\"><col style=\"width:18%\"><col></colgroup><thead><tr><th scope=\"col\">")
+                    // From v16 the status column also holds «Delvis kontrollert», which ran into the next column at 18 %.
+                    .Append("<table class=\"pt checks\"><colgroup>").Append(OneNumber
+                        ? "<col style=\"width:35%\"><col style=\"width:23%\">" : "<col style=\"width:38%\"><col style=\"width:18%\">")
+                    .Append("<col></colgroup><thead><tr><th scope=\"col\">")
                     .Append(E(T("paper.checks.col.check"))).Append("</th><th scope=\"col\">").Append(E(T("col.status"))).Append("</th><th scope=\"col\">")
                     .Append(E(T("paper.checks.col.found"))).Append("</th></tr></thead><tbody>");
                 foreach (var line in rows)
@@ -46,6 +49,7 @@ internal sealed partial class PaperReport
     {
         "critical" or "warning" => SeverityTag(state),
         "unknown" => $"<span class=\"state st-unknown\">{E(T("paper.term.unknown"))}</span>",
+        "partial" => $"<span class=\"state st-unknown\">{E(T("paper.v16.checks.state.partial"))}</span>",
         "ok" => $"<span class=\"state st-ok\">{E(T("paper.term.ok"))}</span>",
         "info" => $"<span class=\"state st-plain\">{E(T(ChecklistData ? "paper.checks.state.notAssessed" : "paper.checks.state.info"))}</span>",
         "nodata" => $"<span class=\"state st-unknown\">{E(T("paper.checks.state.nodata"))}</span>",
@@ -72,7 +76,10 @@ internal sealed partial class PaperReport
             case "ok": return whole ? T("paper.checks.ok.whole") : T("paper.checks.ok", ("what", What(line.Total)));
         }
         var parts = new List<string>();
-        if (line.Fail > 0)
+        // From v16 a check where some PCs are in order and the others did not answer says both, and is not unknown as a whole.
+        if (line.State == "partial") parts.Add(T("paper.v16.checks.okSome", ("n", line.Total - line.Unknown), ("what", What(line.Total))));
+        if (line.Fail > 0 && OneNumber) parts.Add(ChecklistIssue(line));
+        else if (line.Fail > 0)
         {
             var fail = whole ? T("paper.checks.fail.whole") : line.Fail == line.Total ? T("paper.checks.fail.all", ("what", What(line.Total)))
                 : T("paper.checks.fail", ("n", line.Fail), ("what", What(line.Total)));

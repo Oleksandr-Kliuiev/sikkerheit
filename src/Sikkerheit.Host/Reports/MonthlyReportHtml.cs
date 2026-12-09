@@ -35,6 +35,8 @@ public sealed partial class MonthlyReportHtml
     internal static string FixedTitle(string checkId, string language) => Copy[language].TryGetValue("fix." + checkId, out var title)
         ? title : CheckNames.Name(checkId, language);
 
+    internal static bool HasFixedTitle(string checkId, string language) => Copy[language].ContainsKey("fix." + checkId);
+
     public static bool HasLanguage(string language) => Copy.TryGetValue(language, out var texts)
         && Copy.Values.SelectMany(v => v.Keys).All(texts.ContainsKey);
     public static string Render(ReportSnapshot snapshot) => new MonthlyReportHtml(snapshot).Build();
