@@ -38,7 +38,7 @@ it('opens on the word a dotted word linked to', () => {
   view('/help#ord-undertrykt');
   const entry = document.getElementById('ord-undertrykt')!;
   expect(document.activeElement).toBe(entry);
-  expect(entry.textContent).toContain('Problemet stemmer ikke eller gjelder ikke for denne kunden.');
+  expect(entry.textContent).toContain('Avviket stemmer ikke eller gjelder ikke for denne kunden.');
 });
 
 it('explains each of the 18 controls and what its answers mean', () => {
@@ -47,7 +47,7 @@ it('explains each of the 18 controls and what its answers mean', () => {
   expect(coreControls).toHaveLength(18);
   expect(coreControls.flatMap((control) => control.checks)).toHaveLength(21);
   const disk = screen.getByRole('heading', { level: 4, name: 'Diskkryptering' }).closest('article')!;
-  for (const label of ['I orden', 'Problem', 'Ukjent', 'Slik retter du', 'Slik bekrefter vi']) expect(within(disk as HTMLElement).getByText(label)).toBeTruthy();
+  for (const label of ['I orden', 'Avvik', 'Ukjent', 'Slik retter du', 'Slik bekrefter vi']) expect(within(disk as HTMLElement).getByText(label)).toBeTruthy();
   expect(disk.textContent).toContain('BitLocker på systemdisken (WIN-002), FileVault (MAC-002)');
 });
 

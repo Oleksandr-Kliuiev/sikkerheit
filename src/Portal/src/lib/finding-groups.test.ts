@@ -12,19 +12,22 @@ it('groups by check, keeps the worst severity and the earliest opening, and sort
     finding('PC-10', 'WIN-018'), finding('PC-2', 'WIN-018', { openedAt: '2026-11-01T10:00:00Z' }),
     finding('PC-3', 'WIN-008', { severity: 'critical' }), finding('PC-1', 'WIN-018', { severity: 'critical' }),
   ], (item) => item.subject.displayName ?? '');
-  expect(groups.map((group) => group.checkId)).toEqual(['WIN-018', 'WIN-008']);
-  const login = groups[0]!;
+  // Both critical: the rights of local administrators (WIN-008) come before the sign-in settings, as in the reports.
+  expect(groups.map((group) => group.checkId)).toEqual(['WIN-008', 'WIN-018']);
+  const login = groups[1]!;
   expect(login.severity).toBe('critical');
   expect(login.openedAt).toBe('2026-11-01T10:00:00Z');
   expect(login.findings.map((item) => item.id)).toEqual(['PC-1', 'PC-2', 'PC-10']);
 });
 
-it('orders critical first, then the oldest deviation', () => {
+it('orders critical first, then the priority of the reports, then the oldest deviation', () => {
   const groups = groupFindings([
     finding('a', 'WIN-007', { openedAt: '2026-12-01T00:00:00Z' }), finding('b', 'WIN-020', { openedAt: '2026-11-01T00:00:00Z' }),
     finding('c', 'M365-001', { severity: 'critical', subject: { type: 'user', key: 'u', displayName: 'u', deviceId: null } }),
+    // Outside the priority list: after the named checks, the oldest first.
+    finding('d', 'LIN-002', { openedAt: '2026-10-01T00:00:00Z' }), finding('e', 'LIN-001', { openedAt: '2026-09-01T00:00:00Z' }),
   ], () => '');
-  expect(groups.map((group) => group.checkId)).toEqual(['M365-001', 'WIN-020', 'WIN-007']);
+  expect(groups.map((group) => group.checkId)).toEqual(['M365-001', 'WIN-007', 'WIN-020', 'LIN-001', 'LIN-002']);
 });
 
 it('puts a deviation with the risk accepted on every PC after those someone has to fix', () => {

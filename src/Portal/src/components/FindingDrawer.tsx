@@ -1,21 +1,18 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router';
-import { idempotencyKey, post } from '../api/client';
-import { org, useFinding, useFindingEvents, usePolicyRevisions, useRuns, useStaff } from '../api/hooks';
-import type { CollectionRun, Finding, ScanRequest } from '../api/types';
+import { post } from '../api/client';
+import { org, useFinding, useFindingEvents, usePolicyRevisions, useStaff } from '../api/hooks';
+import type { Finding } from '../api/types';
 import { useI18n } from '../i18n/i18n';
-import { needsTicket } from '../lib/atera-ticket';
 import { frequencyOf, sourceOf } from '../lib/check-sources';
 import { useAuth } from '../lib/auth';
-import { formatDateTime, fromLocalInput, toLocalInput } from '../lib/format';
+import { formatDateTime } from '../lib/format';
 import { historyText } from '../lib/history';
-import { runFinished, verificationOutcome, verificationRoute, type VerificationOutcome } from '../lib/verification';
+import { verificationOutcome, type VerificationOutcome } from '../lib/verification';
 import { Icon } from './Icon';
-import { RunTrail } from './RunTrail';
 import { AteraTicketDialog, FindingAteraLink } from './FindingAteraLink';
-import { useToast } from './Toasts';
-import { Badge, Button, Dialog, ErrorMessage, Facts, Field, Loading, Notice, SeverityBadge } from './ui';
+import { Badge, Button, Dialog, ErrorMessage, Facts, Loading, Notice, SeverityBadge } from './ui';
 
 const INTERNAL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -28,21 +25,21 @@ export function subjectText(finding: Pick<Finding, 'subject'>, t: (key: string) 
   return displayName ?? (INTERNAL_ID.test(key) ? t('subject.unnamed') : key);
 }
 
-type Request = { kind: 'collection'; runId: string } | { kind: 'device'; expiresAt: string } | null;
-
 function useFindingRefresh(organizationId: string, findingId: string) {
   const client = useQueryClient();
-  return async (list = true) => {
+  return async () => {
     await client.invalidateQueries({ queryKey: ['finding', organizationId, findingId] });
     await client.invalidateQueries({ queryKey: ['finding-events', organizationId, findingId] });
-    if (list) await client.invalidateQueries({ queryKey: ['findings'] });
+    await client.invalidateQueries({ queryKey: ['findings'] });
   };
 }
 
 /**
- * A finding in a side panel (a sheet on phones). «Be om ny innsamling» asks the source that can prove the fix;
- * the panel shows the run and closes the case only when the fresh result is «Bestått» (cause source_change).
- * onClose tells whether the finding left the open queue, so the list can play the row out before it re-reads.
+ * A closed finding in a side panel (a sheet on phones): how it was closed, its ticket, the decision of the team and
+ * its history. An open finding has the deviation dialog (FindingGroupDialog) with the work on it; the lists and the
+ * persistent link choose between the two. A finding that came back after its row was read shows here without actions:
+ * the list re-reads when the panel closes, and the row then opens the dialog.
+ * onClose tells whether the finding is closed, so the list can play the row out before it re-reads.
  */
 export function FindingDrawer({ organizationId, findingId, organizationName, onClose }: {
   organizationId: string;
@@ -51,15 +48,11 @@ export function FindingDrawer({ organizationId, findingId, organizationName, onC
   onClose: (result: { resolved: boolean }) => void;
 }) {
   const { t, locale, language } = useI18n();
-  const { canWork } = useAuth();
-  const toast = useToast();
-  const [requested, setRequested] = useState<Request>(null);
   const [ticketDialog, setTicketDialog] = useState(false);
   const ticketOpener = useRef<HTMLElement | null>(null);
   const ticketHeading = useRef<HTMLHeadingElement>(null);
-  const poll = requested?.kind === 'device' ? 30_000 : undefined;
-  const detail = useFinding(organizationId, findingId, language, poll);
-  const events = useFindingEvents(organizationId, findingId, poll);
+  const detail = useFinding(organizationId, findingId, language);
+  const events = useFindingEvents(organizationId, findingId);
   // Who made a change, by name; a former colleague or an unknown id reads «en ansatt».
   const staff = useStaff();
   const staffNames = new Map((staff.data ?? []).flatMap((member) => (member.displayName ? [[member.entraUserId, member.displayName] as const] : [])));
@@ -69,16 +62,6 @@ export function FindingDrawer({ organizationId, findingId, organizationName, onC
   const outcome: VerificationOutcome = finding ? verificationOutcome(finding, events.data ?? []) : { kind: 'open' };
   const translated = detail.data?.contentLanguage === null || detail.data?.contentLanguage === language;
 
-  // A fix confirmed while the panel is open is announced once.
-  const announced = useRef<string | null>(null);
-  useEffect(() => {
-    if (!finding || !requested) return;
-    if (outcome.kind === 'verified' && announced.current !== 'verified') {
-      announced.current = 'verified';
-      toast({ tone: 'good', text: t('verify.toastVerified', { title: finding.title }) });
-    }
-  }, [finding, outcome.kind, requested, t, toast]);
-
   function openTicketDialog(event: MouseEvent<HTMLElement>) {
     ticketOpener.current = event.currentTarget;
     setTicketDialog(true);
@@ -86,7 +69,7 @@ export function FindingDrawer({ organizationId, findingId, organizationName, onC
 
   function closeTicketDialog() {
     setTicketDialog(false);
-    // The panel can take focus once the dialog above it is gone. Its button may be gone too: a saved link replaces «Lag sak i Atera».
+    // The panel can take focus once the dialog above it is gone. Its button may be gone too: a removed link has no «Endre».
     window.requestAnimationFrame(() => (ticketOpener.current?.isConnected ? ticketOpener.current : ticketHeading.current)?.focus());
   }
 
@@ -105,12 +88,7 @@ export function FindingDrawer({ organizationId, findingId, organizationName, onC
             <SeverityBadge severity={finding.severity} resolved={finding.technicalState === 'resolved'} />
             <span className="mono muted">{finding.checkId}</span>
           </div>
-        )}
-        // Without actions (a reader, or a closed finding) there is no footer bar at all.
-        footer={finding && detail.data && canWork && outcome.kind === 'open' ? (
-          <DrawerActions organizationId={organizationId} finding={finding} requested={requested} onRequested={setRequested}
-            onCreateTicket={needsTicket(finding) ? openTicketDialog : undefined} />
-        ) : undefined}>
+        )}>
         {detail.isPending && <Loading />}
         <ErrorMessage error={detail.error} />
         {finding && detail.data && (
@@ -121,9 +99,7 @@ export function FindingDrawer({ organizationId, findingId, organizationName, onC
                 : <span className="muted">{subjectText(finding, t)}</span>}
             </p>
             {!translated && <Notice>{t('common.translationMissing')}</Notice>}
-            <VerifyCard organizationId={organizationId} finding={finding} outcome={outcome} requested={requested}
-              organizationName={organizationName} />
-            {finding.technicalState === 'open' && finding.freshness === 'stale' && <Notice tone="warn">{t('finding.staleWarning')}</Notice>}
+            <ClosedCard outcome={outcome} />
             <Facts items={[
               [t('findings.subject'), subjectText(finding, t)],
               [t('findings.opened'), formatDateTime(finding.openedAt, locale)],
@@ -159,27 +135,9 @@ export function FindingDrawer({ organizationId, findingId, organizationName, onC
   );
 }
 
-function VerifyCard({ organizationId, finding, outcome, requested, organizationName }: {
-  organizationId: string;
-  finding: Finding;
-  outcome: VerificationOutcome;
-  requested: Request;
-  organizationName?: string;
-}) {
+/** How the finding was closed: by a new collection that shows the fix, or for another reason, named. */
+function ClosedCard({ outcome }: { outcome: VerificationOutcome }) {
   const { t, locale } = useI18n();
-  const runs = useRuns(organizationId, requested?.kind === 'collection');
-  const refresh = useFindingRefresh(organizationId, finding.id);
-  const run: CollectionRun | undefined = requested?.kind === 'collection' ? runs.data?.items.find((item) => item.id === requested.runId) : undefined;
-  const finished = runFinished(run);
-  const refreshed = useRef<string | null>(null);
-  useEffect(() => {
-    if (run && finished && refreshed.current !== run.id) {
-      refreshed.current = run.id;
-      // The queue re-reads when the panel closes, so its row can leave visibly.
-      void refresh(false);
-    }
-  }, [run, finished, refresh]);
-
   if (outcome.kind === 'verified') {
     return (
       <div className="verify-card verify-good" role="status">
@@ -197,149 +155,34 @@ function VerifyCard({ organizationId, finding, outcome, requested, organizationN
       </div>
     );
   }
-  if (requested?.kind === 'device') {
-    return (
-      <div className="verify-card verify-running" role="status">
-        <Icon name="clock" />
-        <p>{t('devices.scanRequested', { time: formatDateTime(requested.expiresAt, locale) })} {t('verify.deviceHelp')}</p>
-      </div>
-    );
-  }
-  if (requested?.kind === 'collection') {
-    if (run && finished && run.state === 'failed') {
-      return (
-        <div className="verify-card verify-warn" role="status">
-          <Icon name="warning" />
-          <p>{t('verify.failed', { reason: run.failureCode ? t(`runFailure.${run.failureCode}`) : t('runState.failed') })}</p>
-        </div>
-      );
-    }
-    if (run && finished) {
-      return (
-        <div className="verify-card verify-warn" role="status">
-          <Icon name="warning" />
-          <p><strong>{t('verify.still')}</strong> {t('verify.stillHelp', { time: formatDateTime(run.completedAt, locale) })}</p>
-        </div>
-      );
-    }
-    return <RunTrail run={run} name={organizationName ?? t('verify.theCustomer')} />;
-  }
   return null;
 }
 
-function DrawerActions({ organizationId, finding, requested, onRequested, onCreateTicket }: {
-  organizationId: string;
-  finding: Finding;
-  requested: Request;
-  onRequested: (request: Request) => void;
-  /** Set while someone has to fix this and no ticket follows the work: «Lag sak i Atera» is then the main step. */
-  onCreateTicket?: (event: MouseEvent<HTMLElement>) => void;
-}) {
-  const { t } = useI18n();
-  const client = useQueryClient();
-  const route = verificationRoute(finding);
-  const runs = useRuns(organizationId, requested?.kind === 'collection');
-  const run = requested?.kind === 'collection' ? runs.data?.items.find((item) => item.id === requested.runId) : undefined;
-  const collecting = requested?.kind === 'collection' && !runFinished(run);
-  const externalHelp = finding.subject.type === 'service' ? 'service.verify' : 'domain.verify';
-
-  const verify = useMutation({
-    mutationFn: async (): Promise<Request> => {
-      if (route.kind === 'external' || route.kind === 'scheduled') throw new Error(t(route.kind === 'external' ? externalHelp : 'verify.scheduled'));
-      if (route.kind === 'device') {
-        const scan = await post<ScanRequest>(`${org(organizationId)}/devices/${encodeURIComponent(route.deviceId)}/scan-requests`,
-          { idempotencyKey: idempotencyKey(), reason: 'verify_remediation' });
-        return { kind: 'device', expiresAt: scan.expiresAt };
-      }
-      // A second request while a run is open joins that run (05 «Подключение M365 и сбор»).
-      const created = await post<CollectionRun>(`${org(organizationId)}/collection-runs`, { idempotencyKey: idempotencyKey() });
-      return { kind: 'collection', runId: created.id };
-    },
-    onSuccess: async (next) => {
-      onRequested(next);
-      await client.invalidateQueries({ queryKey: ['runs', organizationId] });
-    },
-  });
-
-  return (
-    <div className="drawer-actions">
-      <ErrorMessage error={verify.error} />
-      {route.kind === 'scheduled' && <p className="help">{t('verify.scheduled')}</p>}
-      {route.kind === 'external' && <p className="help">{t(externalHelp)}{' '}
-        <Link to={`/organizations/${finding.organizationId}/external-checks?view=runs`}>{t('external.open')}</Link></p>}
-      <div className="button-row">
-        {route.kind !== 'scheduled' && route.kind !== 'external' && (
-          <Button variant={onCreateTicket ? 'secondary' : 'primary'} busy={verify.isPending} disabled={collecting || requested?.kind === 'device'} onClick={() => verify.mutate()}>
-            <Icon name="refresh" className={collecting ? 'spin' : undefined} />
-            {collecting ? t('verify.collecting') : requested?.kind === 'device' ? t('verify.waiting') : t('verify.request')}
-          </Button>
-        )}
-        {onCreateTicket && (
-          <Button variant="primary" onClick={onCreateTicket}><Icon name="copy" />{t('ateraLink.create')}</Button>
-        )}
-      </div>
-    </div>
-  );
-}
-
+/** The decision of the team that the finding carried when it closed. An administrator can withdraw it. */
 function DecisionPanel({ organizationId, finding, etag }: { organizationId: string; finding: Finding; etag: string | null }) {
   const { t, locale } = useI18n();
-  const { isAdmin, canWork } = useAuth();
+  const { isAdmin } = useAuth();
   const refresh = useFindingRefresh(organizationId, finding.id);
-  const [reason, setReason] = useState('');
-  // One decision, accepted risk, reviewed in half a year unless the admin picks another date (owner decision 2026-12-01).
-  const [reviewAt, setReviewAt] = useState(() => toLocalInput(new Date(Date.now() + 182 * 86_400_000).toISOString()));
   const decide = useMutation({
     mutationFn: (body: Record<string, unknown>) => post<Finding>(`${org(organizationId)}/findings/${finding.id}/risk-decisions`, body, etag),
-    onSuccess: async () => {
-      setReason('');
-      setReviewAt('');
-      await refresh();
-    },
+    onSuccess: () => refresh(),
   });
-  const decided = finding.workflowState === 'risk_accepted' || finding.workflowState === 'suppressed';
-  if (!decided && (!isAdmin || finding.technicalState !== 'open')) {
-    // A technician sees why the risk decision is missing instead of a silent gap; readers see no work controls.
-    return canWork && !isAdmin && finding.technicalState === 'open'
-      ? <p className="hint"><Icon name="info" />{t('finding.decisionAdminOnly')}</p>
-      : null;
-  }
+  if (finding.workflowState !== 'risk_accepted' && finding.workflowState !== 'suppressed') return null;
   return (
     <section className="panel">
       <h3>{t('finding.decision')}</h3>
-      {decided && (
-        <p>
-          <Badge tone="info">{t(`workflow.${finding.workflowState}`)}</Badge>{' '}
-          {finding.workflowReason && t('finding.decidedReason', { reason: finding.workflowReason })}{' '}
-          {finding.reviewAt && <span className="muted">{t('finding.reviewUntil', { time: formatDateTime(finding.reviewAt, locale) })}</span>}
-        </p>
-      )}
+      <p>
+        <Badge tone="info">{t(`workflow.${finding.workflowState}`)}</Badge>{' '}
+        {finding.workflowReason && t('finding.decidedReason', { reason: finding.workflowReason })}{' '}
+        {finding.reviewAt && <span className="muted">{t('finding.reviewUntil', { time: formatDateTime(finding.reviewAt, locale) })}</span>}
+      </p>
       {isAdmin && (
         <>
           <ErrorMessage error={decide.error} />
-          {finding.technicalState === 'open' && (
-            <>
-              <p className="help">{t('finding.decisionHelp')}</p>
-              <Field label={t('finding.reason')}>
-                {(id) => <textarea id={id} value={reason} maxLength={1000} rows={3} onChange={(event) => setReason(event.target.value)} />}
-              </Field>
-              <Field label={t('finding.reviewAt')}>
-                {(id) => <input id={id} type="datetime-local" value={reviewAt} onChange={(event) => setReviewAt(event.target.value)} />}
-              </Field>
-            </>
-          )}
           <div className="button-row">
-            {finding.technicalState === 'open' && (
-              <Button busy={decide.isPending} disabled={!reason.trim() || !reviewAt}
-                onClick={() => decide.mutate({ decision: 'risk_accepted', reason: reason.trim(), reviewAt: fromLocalInput(reviewAt) })}>
-                {t('finding.accept')}
-              </Button>
-            )}
-            {decided && (
-              <Button variant="danger" busy={decide.isPending} onClick={() => decide.mutate({ decision: 'withdrawn' })}>
-                {t('finding.withdraw')}
-              </Button>
-            )}
+            <Button variant="danger" busy={decide.isPending} onClick={() => decide.mutate({ decision: 'withdrawn' })}>
+              {t('finding.withdraw')}
+            </Button>
           </div>
         </>
       )}

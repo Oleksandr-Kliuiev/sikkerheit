@@ -62,7 +62,7 @@ it('shows one row per check with its scope and the action hidden from assistive 
   expect(row.getAttribute('aria-label')).toBeNull();
 });
 
-it('opens the dialog with the facts per PC, walks to the next deviation and returns focus to its row', async () => {
+it('opens the dialog with the facts per PC, walks to the other deviation and returns focus to its row', async () => {
   view();
   await userEvent.click(await screen.findByRole('button', { name: /Login policy/ }));
   const dialog = await screen.findByRole('dialog', { name: 'Login policy does not meet the standard' });
@@ -73,9 +73,10 @@ it('opens the dialog with the facts per PC, walks to the next deviation and retu
   expect(within(table).getAllByText('7 characters')[0]!.className).toContain('fact-bad');
   expect(within(dialog).getByText('Risk')).toBeTruthy();
   expect(within(dialog).getByText('net accounts').tagName).toBe('CODE');
-  expect(within(dialog).getByText('1 of 2')).toBeTruthy();
+  // A pending restart comes before the sign-in settings, as in the reports, although it is younger.
+  expect(within(dialog).getByText('2 of 2')).toBeTruthy();
 
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Previous' }));
   await screen.findByRole('dialog', { name: 'Pending restart' });
   expect(screen.getByLabelText('address').textContent).toBe('?check=WIN-007');
 
@@ -205,6 +206,36 @@ it('marks a deviation whose risk is accepted on every PC in the list', async () 
   expect(rows.map((row) => row.id)).toEqual(['finding-group-WIN-007', 'finding-group-WIN-018']);
   expect(within(rows[1]!).getByText('Risk accepted')).toBeTruthy();
   expect(within(rows[0]!).queryByText('Risk accepted')).toBeNull();
+});
+
+it('gives a PC that came after the decision the same risk acceptance with one action', async () => {
+  const accepted = { workflowState: 'risk_accepted', workflowReason: 'Agreed with the customer', reviewAt: '2027-06-01T21:59:00Z' };
+  const calls = service([finding('f1', 'WIN-018', 'NILS2022', accepted), finding('f2', 'WIN-018', 'GLENN', accepted), finding('f3', 'WIN-018', 'NYPC')]);
+  view('/', ['Admin']);
+  // The list says the acceptance does not cover every PC.
+  const row = await screen.findByRole('button', { name: /Login policy/ });
+  expect(within(row).getByText('Risk accepted for 2 of 3')).toBeTruthy();
+  await userEvent.click(row);
+  const work = within(await screen.findByRole('dialog', { name: /Login policy/ })).getByRole('region', { name: 'Work' });
+  expect(within(work).getByText('No decision: 1 PC: NYPC')).toBeTruthy();
+  await userEvent.click(within(work).getByRole('button', { name: 'Apply the same decision to NYPC' }));
+  await within(work).findByText(/3 PCs: GLENN, NILS2022, NYPC/);
+  const saved = calls.filter((call) => call.url.endsWith('/risk-decisions'));
+  expect(saved.map((call) => [call.url, call.ifMatch, call.body])).toEqual([[
+    `/api/v1/organizations/${org}/findings/f3/risk-decisions`, '"rev-f3"',
+    { decision: 'risk_accepted', reason: 'Agreed with the customer', reviewAt: '2027-06-01T21:59:00Z' },
+  ]]);
+  expect(within(work).queryByRole('button', { name: /Apply the same decision/ })).toBeNull();
+});
+
+it('does not offer to extend a risk acceptance whose review date has passed, nor to a technician', async () => {
+  const past = { workflowState: 'risk_accepted', workflowReason: 'Agreed', reviewAt: '2026-01-01T00:00:00Z' };
+  service([finding('f1', 'WIN-018', 'NILS2022', past), finding('f2', 'WIN-018', 'NYPC')]);
+  view('/?check=WIN-018', ['Admin']);
+  const work = within(await screen.findByRole('dialog', { name: /Login policy/ })).getByRole('region', { name: 'Work' });
+  expect(within(work).getByText('No decision: 1 PC: NYPC')).toBeTruthy();
+  expect(within(work).queryByRole('button', { name: /Apply the same decision/ })).toBeNull();
+  expect(within(work).getByRole('button', { name: 'Record risk acceptance' })).toBeTruthy();
 });
 
 it('changes the link of a ticket on every PC it follows', async () => {

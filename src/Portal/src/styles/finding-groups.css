@@ -147,6 +147,44 @@
   margin-top: 8px;
 }
 
+/* The queue of all customers: the customer stands before the PCs or accounts, in the colour of the text. */
+.finding-row-customer {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.finding-row-scope .badge {
+  margin-right: 0.15rem;
+  vertical-align: 1px;
+}
+
+.queue-groups .queue-scope {
+  margin: 0 0 0.75rem;
+}
+
+.queue-count {
+  margin: 0 0 0.75rem;
+}
+
+/* «Kunde» as the order: the deviations stand under the name of their customer. */
+.queue-customer + .queue-customer {
+  margin-top: 1.5rem;
+}
+
+.queue-customer h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.queue-customer h2 a {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
 /* Inside the dialog of a PC the second line is what to do: two lines at most, the rest is in the deviation itself. */
 .device-deviations .finding-row-scope {
   display: -webkit-box;
@@ -543,6 +581,18 @@
 
 .group-follow-decision .badge {
   margin-right: 0.25rem;
+}
+
+/* «Bruk samme beslutning for …» and «Trekk tilbake beslutningen»: two actions of one decision, side by side. */
+.group-follow-decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-left: 6px;
+}
+
+.group-follow-decision-actions .button-link {
+  text-align: left;
 }
 
 .group-follow-form {

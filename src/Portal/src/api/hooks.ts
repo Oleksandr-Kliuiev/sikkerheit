@@ -144,6 +144,15 @@ export function useOpenFindings(organizationId: string, language: string, enable
   });
 }
 
+/** Every open finding of every customer, one paged list: the queue by check. «Søk eller gå til» reads the same list. */
+export function useAllOpenFindings(language: string, enabled = true) {
+  return useQuery({
+    queryKey: ['findings', 'all', 'open-all', language],
+    queryFn: () => all<Finding>(`/api/v1/findings${query({ technicalState: ['open'] })}`),
+    enabled,
+  });
+}
+
 /**
  * PCs and accounts for «Søk eller gå til». There is no search endpoint: the open findings of every customer are one paged
  * list, the PCs are read customer by customer. Both start when the user types and are kept for five minutes.

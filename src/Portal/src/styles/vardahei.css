@@ -1075,8 +1075,13 @@ input[type='radio'] {
   transition: background-color var(--t-2);
 }
 
-.queue-table .row-customer {
+.queue-table .row-customer,
+.queue-table .row-subject {
   display: none;
+}
+
+.queue-table .row-subject {
+  overflow-wrap: anywhere;
 }
 
 .row-leaving {
@@ -2102,7 +2107,8 @@ input[type='radio'] {
     display: none;
   }
 
-  .queue-table .row-customer {
+  .queue-table .row-customer,
+  .queue-table .row-subject {
     display: inline;
   }
 
@@ -2605,6 +2611,69 @@ button.download-option {
   }
 }
 
+/* Enrollment keys on a tablet and a phone: one card per key. The table has seven columns, and «Tilbakekall» in the last
+   one started past the edge of the screen. */
+@media (max-width: 1179px) {
+  .key-table {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .key-table table,
+  .key-table tbody {
+    display: block;
+  }
+
+  .key-table thead {
+    display: none;
+  }
+
+  .key-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 10px 12px;
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  .key-table tbody tr > * {
+    padding: 0;
+    border: 0;
+  }
+
+  .key-table tbody th,
+  .key-table td.actions {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+
+  .key-table td::before {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+    content: attr(data-label);
+  }
+
+  .key-table td.num {
+    text-align: left;
+  }
+
+  /* A revoked key has no action and no empty row for one. */
+  .key-table td.actions::before {
+    content: none;
+  }
+
+  .key-table td.actions:empty {
+    display: none;
+  }
+}
+
 /* The row clips its children (sideways scroll): the focus ring of a tab is drawn inside it. */
 .tabs-row .tabs a:focus-visible {
   outline-offset: -3px;
@@ -2625,4 +2694,18 @@ button.download-option {
 
 .rep-period > .segmented-control .segment {
   min-height: 42px;
+}
+
+/* A finger needs more than a mouse pointer: 44 px for buttons and fields, 40 px for the segments of a choice.
+   Actions written as links inside a line of text keep the height of the line. */
+@media (pointer: coarse) {
+  .button:not(.button-link),
+  input:not([type='checkbox']):not([type='radio']),
+  select {
+    min-height: 44px;
+  }
+
+  .segment {
+    min-height: 40px;
+  }
 }
