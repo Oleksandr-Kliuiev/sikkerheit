@@ -29,15 +29,18 @@ internal sealed record ExternalTransportReply(IReadOnlyList<JsonElement> Checks,
                 ExternalFacts.Closed(check,"checkId","status","reasonCode","facts");
                 var id=ExternalFacts.Text(check,"checkId");
                 if(!remaining.Remove(id)) throw Invalid();
+                // Managed Nuclei: a match is content; matched=false only as the measured answer without a match.
                 if(binding.Adapter=="nuclei" && ExternalFacts.Text(check,"status")=="observed"
-                    && (check.GetProperty("facts").GetProperty("matched").ValueKind!=JsonValueKind.True
-                        || check.GetProperty("facts").GetProperty("evidenceKind").GetString()!="content")) throw Invalid();
+                    && (check.GetProperty("facts").GetProperty("matched").ValueKind,
+                        check.GetProperty("facts").GetProperty("evidenceKind").ValueKind==JsonValueKind.String
+                            ? check.GetProperty("facts").GetProperty("evidenceKind").GetString() : null)
+                        is not ((JsonValueKind.True,"content") or (JsonValueKind.False,"response"))) throw Invalid();
                 checks.Add(check.Clone());
             }
             var unsupported=root.GetProperty("unsupportedCapabilities").EnumerateArray().Select(v=>v.GetString()).ToArray();
+            // The former positive-only image cannot report matched=false; it is refused instead of read as negative evidence.
             if(remaining.Count!=0 || unsupported.Length>1 || unsupported.Any(v=>binding.Adapter switch
-                { "testssl" => v!="gost_engine", "nuclei" => v!="positive_only", _ => true })
-                || binding.Adapter=="nuclei" && !unsupported.Contains("positive_only",StringComparer.Ordinal)) throw Invalid();
+                { "testssl" => v!="gost_engine", _ => true })) throw Invalid();
             return new(checks.AsReadOnly(),Array.AsReadOnly(unsupported.Select(v=>v!).ToArray()));
         }
         catch(Exception error) when(error is JsonException or InvalidOperationException or KeyNotFoundException)

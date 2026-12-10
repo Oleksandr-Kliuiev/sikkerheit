@@ -113,7 +113,8 @@ public sealed class SyntheticWindowsDatasetTests(PostgresFixture postgres)
         await host.RunJobsAsync();
         var file = await host.Admin.DownloadAsync(prefix + "/reports/" + report.Body.GetProperty("id").GetString() + "/download");
         Assert.Equal(HttpStatusCode.OK, file.Status);
-        Assert.Contains("WIN-013", file.Text, StringComparison.Ordinal);
+        // From v15 the customer pages name the check, not its id.
+        Assert.Contains(Sikkerheit.Host.Assessment.CheckNames.Name("WIN-013", "nb"), System.Net.WebUtility.HtmlDecode(file.Text), StringComparison.Ordinal);
         Assert.DoesNotContain("<script", file.Text, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(host.Factory.Graph.Requests);
     }

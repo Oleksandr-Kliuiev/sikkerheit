@@ -41,10 +41,20 @@ class OneCommandReleaseTests(unittest.TestCase):
         self.assertEqual(value['reviewedDependencyChanges'], [{'path': 'src/Portal/package.json', 'change': 'react-router 8.5.1 -> 8.5.2'}])
         self.assertFalse(value['dependenciesUnchanged'])
 
-    def test_a_new_migration_stops_until_the_pins_are_updated(self):
-        migration = 'src/Sikkerheit.Host/Data/Migrations/0029_new.sql'
-        with self.assertRaisesRegex(SystemExit, 'integration_release_pins'):
-            self.review([migration], added=[migration])
+    def test_a_new_migration_stops_until_the_pins_name_it_with_its_hash(self):
+        migration = 'src/Sikkerheit.Host/Data/Migrations/0099_new.sql'
+        with mock.patch.object(release, 'git_bytes', return_value=b'create table x ();'):
+            with self.assertRaisesRegex(SystemExit, 'integration_release_pins'):
+                self.review([migration], added=[migration])
+        # A pinned migration whose committed bytes match its pin passes and is named in the review.
+        pins = json.loads((release.REPO / 'tools/pilot/integration_release_pins.json').read_text())['migrationInventory']
+        pinned = 'src/Sikkerheit.Host/Data/Migrations/' + pins[-1]['name']
+        committed = (release.REPO / pinned).read_bytes()
+        with mock.patch.object(release, 'git_bytes', return_value=committed):
+            self.assertEqual(self.review([pinned], added=[pinned])['migrationsAdded'], [pins[-1]['name']])
+        with mock.patch.object(release, 'git_bytes', return_value=committed + b'\n'):
+            with self.assertRaisesRegex(SystemExit, 'integration_release_pins'):
+                self.review([pinned], added=[pinned])
 
     def test_a_stale_database_is_fetched_into_a_new_cache_and_replaces_the_old_one(self):
         cache = self.work / 'security-ci-db'

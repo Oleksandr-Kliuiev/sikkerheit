@@ -8066,6 +8066,10 @@ export interface components {
                     dkim: "pass" | "fail" | "unknown";
                     /** @enum {string} */
                     dmarc: "pass" | "fail" | "unknown";
+                    /** @enum {string|null} */
+                    mtaSts?: "enforce" | "testing" | "none" | "missing" | "invalid" | "unknown" | null;
+                    /** @enum {string|null} */
+                    tlsRpt?: "present" | "missing" | "unknown" | null;
                 }[];
             } | null;
         };
@@ -8110,6 +8114,7 @@ export interface components {
                 intune: "present" | "missing" | "stale" | "unmapped" | "conflict" | null;
                 /** @enum {string|null} */
                 defender: "present" | "missing" | "stale" | "unmapped" | "conflict" | null;
+                name?: string | null;
             }[];
         };
         SYS005Evidence: {
@@ -8175,6 +8180,10 @@ export interface components {
                 dkim: "pass" | "fail" | "unknown";
                 /** @enum {string} */
                 dmarc: "pass" | "fail" | "unknown";
+                /** @enum {string|null} */
+                mtaSts?: "enforce" | "testing" | "none" | "missing" | "invalid" | "unknown" | null;
+                /** @enum {string|null} */
+                tlsRpt?: "present" | "missing" | "unknown" | null;
             }[];
         };
         SYS008Evidence: {
@@ -8198,6 +8207,10 @@ export interface components {
                 dkim: "pass" | "fail" | "unknown";
                 /** @enum {string} */
                 dmarc: "pass" | "fail" | "unknown";
+                /** @enum {string|null} */
+                mtaSts?: "enforce" | "testing" | "none" | "missing" | "invalid" | "unknown" | null;
+                /** @enum {string|null} */
+                tlsRpt?: "present" | "missing" | "unknown" | null;
             }[];
         };
         SYS009Evidence: {
@@ -8221,6 +8234,10 @@ export interface components {
                 dkim: "pass" | "fail" | "unknown";
                 /** @enum {string} */
                 dmarc: "pass" | "fail" | "unknown";
+                /** @enum {string|null} */
+                mtaSts?: "enforce" | "testing" | "none" | "missing" | "invalid" | "unknown" | null;
+                /** @enum {string|null} */
+                tlsRpt?: "present" | "missing" | "unknown" | null;
             }[];
         };
         M365011Evidence: {
@@ -8800,7 +8817,7 @@ export interface components {
             facts: {
                 matched: boolean | null;
                 /** @enum {string|null} */
-                evidenceKind: "content" | "protocol" | "version" | null;
+                evidenceKind: "content" | "protocol" | "version" | "response" | null;
             } | null;
         };
         WEB002Evidence: {
@@ -8837,7 +8854,7 @@ export interface components {
             facts: {
                 matched: boolean | null;
                 /** @enum {string|null} */
-                evidenceKind: "content" | "protocol" | "version" | null;
+                evidenceKind: "content" | "protocol" | "version" | "response" | null;
             } | null;
         };
         WEB003Evidence: {
@@ -8874,7 +8891,7 @@ export interface components {
             facts: {
                 matched: boolean | null;
                 /** @enum {string|null} */
-                evidenceKind: "content" | "protocol" | "version" | null;
+                evidenceKind: "content" | "protocol" | "version" | "response" | null;
             } | null;
         };
         OrganizationOverviewPage: {
@@ -9942,7 +9959,7 @@ export interface components {
                 facts: {
                     matched: boolean | null;
                     /** @enum {string|null} */
-                    evidenceKind: "content" | "protocol" | "version" | null;
+                    evidenceKind: "content" | "protocol" | "version" | "response" | null;
                 };
             } | {
                 checkId: string;

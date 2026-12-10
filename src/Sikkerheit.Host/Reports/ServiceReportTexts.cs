@@ -8,9 +8,9 @@ internal static class ServiceReportTexts
         {
             ["serviceChecks"] = ("Eksterne tjenestekontroller", "Eksterne tenestekontrollar", "External service checks"),
             ["service.assessments"] = ("Vurderte tjenestekontroller", "Vurderte tenestekontrollar", "Assessed service checks"),
-            ["service.boundary"] = ("Resultatene gjelder godkjente endepunkter og det målte utvalget. Nuclei bekrefter bare positive eksponeringer; fravær av treff bekrefter ikke retting.",
-                "Resultata gjeld godkjende endepunkt og det målte utvalet. Nuclei stadfestar berre positive eksponeringar; fråvær av treff stadfestar ikkje retting.",
-                "Results cover approved endpoints and the measured set. Nuclei confirms only positive exposures; no match does not confirm a fix."),
+            ["service.boundary"] = ("Resultatene gjelder godkjente endepunkter og det målte utvalget. En HTTP-kontroll uten treff gjelder bare når tjenesten svarte; uten svar er resultatet ukjent.",
+                "Resultata gjeld godkjende endepunkt og det målte utvalet. Ein HTTP-kontroll utan treff gjeld berre når tenesta svarte; utan svar er resultatet ukjent.",
+                "Results cover approved endpoints and the measured set. An HTTP check without a match counts only when the service answered; without an answer the result is unknown."),
             ["source.service"] = ("Eksterne TLS-, SSH- og HTTP-fakta", "Eksterne TLS-, SSH- og HTTP-fakta", "External TLS, SSH and HTTP facts"),
             ["service.limitations"] = ("Avgrensning", "Avgrensing", "Limitation"),
             ["service.limit.positive_only"] = ("Bare positive innholdsfunn; ingen negativ sikkerhetsbekreftelse.", "Berre positive innhaldsfunn; inga negativ tryggleiksstadfesting.", "Positive content findings only; no negative safety confirmation."),
@@ -30,6 +30,7 @@ internal static class ServiceReportTexts
             ["service.fact.evidenceKind"] = ("Type grunnlag", "Type grunnlag", "Evidence kind"),
             ["service.value.content"] = ("Innhold", "Innhald", "Content"),
             ["service.value.protocol"] = ("Protokoll", "Protokoll", "Protocol"),
+            ["service.value.response"] = ("Svar uten treff", "Svar utan treff", "Answer without a match"),
             ["service.value.version"] = ("Bare versjon, ubekreftet", "Berre versjon, ustadfesta", "Version only, unverified"),
         };
         foreach (var pair in Assessment.ServiceTexts.Titles) labels.Add("information." + pair.Key, pair.Value);

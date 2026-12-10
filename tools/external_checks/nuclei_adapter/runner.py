@@ -39,7 +39,7 @@ def run(request, socket_path='/broker.sock', *, execute=bounded):
                                 'facts': None})
     return {'schemaVersion': 'sikkerheit-nuclei-output-v1', 'adapter': 'nuclei',
             'toolVersion': registry['engine']['version'], 'toolSha256': registry['engine']['sha256'],
-            'rulesRevision': 'sha256:' + registry['rulesRevision'], 'coverage': 'positive_only',
+            'rulesRevision': 'sha256:' + registry['rulesRevision'], 'coverage': 'answered_negative',
             'checks': results}
 
 

@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { useFindings, useOrganizations, useWeeklySummary, type FindingFilters } from '../api/hooks';
 import type { Finding } from '../api/types';
 import { FindingDrawer, subjectText } from '../components/FindingDrawer';
+import { FindingGroupWalk } from '../components/FindingGroupWalk';
 import { FreshnessLine } from '../components/FreshnessLine';
 import { Rich, Term } from '../components/Hint';
 import { Icon, severityIcon, type IconName } from '../components/Icon';
@@ -36,6 +37,7 @@ export function DashboardPage() {
   const weekly = useWeeklySummary();
   const thisWeek = weekly.data?.weeks.at(-1);
   const [selected, setSelected] = useState<Finding | null>(null);
+  const [walking, setWalking] = useState<Finding | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
   const [settled, setSettled] = useState(0);
   const [hero, setHero] = useState(heroCustomerId);
@@ -67,7 +69,9 @@ export function DashboardPage() {
     <li key={`${finding.organizationId}/${finding.id}`}>
       <button type="button" className="attention-item" onClick={(event) => {
         neighbours.current = neighboursOf(event.currentTarget.closest('li'));
-        setSelected(finding);
+        // An open deviation opens its dialog with every PC or account; a resolved one its own panel.
+        if (finding.technicalState === 'open') setWalking(finding);
+        else setSelected(finding);
       }}>
         <span className={`attention-icon tone-${finding.severity === 'critical' ? 'bad' : 'warn'}`}><Icon name={severityIcon(finding.severity)} /></span>
         <span className="attention-body">
@@ -197,6 +201,14 @@ export function DashboardPage() {
       </div>
       <ErrorMessage error={weekly.error} onRetry={() => void weekly.refetch()} />
       {weekly.data && <WeeklyChart weeks={weekly.data.weeks} />}
+      {walking && (
+        <FindingGroupWalk findings={critical} start={walking} organizationNames={names}
+          onClose={() => {
+            setWalking(null);
+            void client.invalidateQueries({ queryKey: ['findings'] });
+            void client.invalidateQueries({ queryKey: ['organizations'] });
+          }} />
+      )}
       {selected && (
         <FindingDrawer organizationId={selected.organizationId} findingId={selected.id}
           organizationName={names.get(selected.organizationId)} onClose={closed} />

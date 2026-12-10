@@ -965,6 +965,15 @@
                     "conflict",
                     null
                   ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "^[^\\u0000-\\u001F<>]+$"
                 }
               },
               "required": [
@@ -1357,6 +1366,33 @@
                     "fail",
                     "unknown"
                   ]
+                },
+                "mtaSts": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "enforce",
+                    "testing",
+                    "none",
+                    "missing",
+                    "invalid",
+                    "unknown",
+                    null
+                  ]
+                },
+                "tlsRpt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "present",
+                    "missing",
+                    "unknown",
+                    null
+                  ]
                 }
               },
               "required": [
@@ -1498,6 +1534,33 @@
                     "fail",
                     "unknown"
                   ]
+                },
+                "mtaSts": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "enforce",
+                    "testing",
+                    "none",
+                    "missing",
+                    "invalid",
+                    "unknown",
+                    null
+                  ]
+                },
+                "tlsRpt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "present",
+                    "missing",
+                    "unknown",
+                    null
+                  ]
                 }
               },
               "required": [
@@ -1638,6 +1701,33 @@
                     "pass",
                     "fail",
                     "unknown"
+                  ]
+                },
+                "mtaSts": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "enforce",
+                    "testing",
+                    "none",
+                    "missing",
+                    "invalid",
+                    "unknown",
+                    null
+                  ]
+                },
+                "tlsRpt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "present",
+                    "missing",
+                    "unknown",
+                    null
                   ]
                 }
               },
@@ -4415,6 +4505,7 @@
                   "content",
                   "protocol",
                   "version",
+                  "response",
                   null
                 ]
               }
@@ -4631,6 +4722,7 @@
                   "content",
                   "protocol",
                   "version",
+                  "response",
                   null
                 ]
               }
@@ -4847,6 +4939,7 @@
                   "content",
                   "protocol",
                   "version",
+                  "response",
                   null
                 ]
               }

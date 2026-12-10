@@ -39,17 +39,20 @@ Fixed CLI: explicit single template, empty config, no updates/OAST/redirects/htt
 
 Runner допускает максимум3 templates,20секунд,3connections,concurrent1,128KiB/connection,384KiB total и idle4секунды. Каждый child bounded6секунд/256KiB combined output; outer image timeout25секунд. Ни stdout/stderr инструмента, ни исключения не передаются наружу. Внешний controller обязан управлять контейнером и удалять его при cancel/lease loss/restart.
 
-## Результат и отсутствие ложного pass
+## Результат: экспозиция, ответ без признака, нет ответа
 
-`output.normalize` проверяет expected template ID/severity, HTTP type, exact numeric loopback scheme/port/path и `matcher-status=true`. Duplicate/nonfinite/overlarge/truncated JSON, лишние результаты и foreign endpoint отвергаются. Наружу выходит только:
+Решение владельца 2026-12-08: отклонение WEB закрывает свежая managed-проверка того же сервиса, на которую сервер ответил без признака. Fixed CLI запускается с `-matcher-status`, поэтому nuclei выдаёт ровно одну JSONL-строку и при отсутствии совпадения.
 
-```json
-{"checkId":"sikkerheit-git-head","status":"observed","reasonCode":null,"facts":{"matched":true,"evidenceKind":"content"}}
-```
+`output.normalize` проверяет expected template ID/severity, HTTP type, exact numeric loopback host/scheme/port и булев `matcher-status`. Duplicate/nonfinite/overlarge/truncated JSON, лишние результаты и foreign endpoint отвергаются. Исходы:
 
-Отсутствие JSONL finding при exit0 не подтверждает исполнение каждого matcher и не даёт negative evidence. Такой результат — `unsupported/unsupported/facts:null`. Ошибка процесса/parser — `error/tool_error/facts:null`. Отсутствующий finding не закрывает прежнюю находку. Все эти строки совместимы с действующим `ExternalReport`; adapter не выставляет `matched:false`.
+- `matcher-status:true` с exact `matched-at` → `observed`, `{"matched":true,"evidenceKind":"content"}`;
+- `matcher-status:false`, адрес собеседника `ip:127.0.0.1` и нет `error` → `observed`, `{"matched":false,"evidenceKind":"response"}`: сервис ответил на единственный запрос шаблона (200 с другим содержимым, 30x без перехода, 404, 503), matchers не совпали;
+- `matcher-status:false` с `error` или без `ip` (закрытый порт, обрыв, таймаут, ошибка TLS, недоступный broker) и пустой вывод → `unsupported/unsupported/facts:null`;
+- `matcher-status:false` вместе с `matched-at` и ошибка процесса/parser → отказ, `error/tool_error/facts:null`.
 
-Никакие extracted results, response/request, repository names, credentials, authors, descriptions, URLs, timestamps или raw templates не копируются в facts. Synthetic secret canary в положительных ответах не появился в минимизированном результате.
+Проверено 2026-12-08 закреплённым ELF (`c4958814…`) с аргументами `nuclei_adapter.arguments.argv` в контейнере без сети: совпадение на `/.git/HEAD`, 404, 503 и обычная страница дали ожидаемые `true/content` и `false/response`; закрытый порт (`port closed or filtered`), сброс (`EOF`), зависание (`got err while executing`) и HTTPS к открытому HTTP-порту (`tls: first record does not look like a TLS handshake`) — `unsupported`. Полный `nuclei_native_probe.py` в собранном образе с broker/relay после этого изменения не запускался.
+
+Ограничение: любой ответ без признака, включая временный 503, означает «не открыто в момент проверки». Если экспозиция вернётся, следующая проверка откроет отклонение снова. Никакие extracted results, response/request, repository names, credentials, authors, descriptions, URLs, timestamps или raw templates не копируются в facts.
 
 ## Внутренний adapter interface
 
@@ -66,13 +69,13 @@ stdin worker:
 {"schemaVersion":"sikkerheit-nuclei-request-v1","target":{"host":"service.example.invalid","service":"https","port":443},"checks":["sikkerheit-git-head"]}
 ```
 
-stdout имеет `schemaVersion:sikkerheit-nuclei-output-v1`, `adapter:nuclei`, exact tool version/SHA/rules revision, `coverage:positive_only` и `checks`. Поля scope/run/organization и авторитетный provenance добавляет authenticated controller по своей persisted execution binding. Worker не может объявить собственный managed provenance или выбрать другой scope.
+stdout имеет `schemaVersion:sikkerheit-nuclei-output-v1`, `adapter:nuclei`, exact tool version/SHA/rules revision, `coverage:answered_negative` и `checks`. Поля scope/run/organization и авторитетный provenance добавляет authenticated controller по своей persisted execution binding. Worker не может объявить собственный managed provenance или выбрать другой scope.
 
 ## Управляемое подключение
 
 Entrypoint образа — `nuclei_adapter/managed_worker.py`. Он принимает закрытый `sikkerheit-transport-worker-v1` с `adapter:nuclei`, `host`, `service:http|https`, обязательным целым `port` и выбранным подмножеством трёх reviewed `checks`. Перед запуском требуются Linux UID65532, нулевые effective capabilities, no-new-privileges и seccomp. CLI не принимает путь broker socket: установленный worker использует только `/broker.sock`.
 
-Наружу выходит общий `sikkerheit-transport-output-v1` с `checks` и обязательным `unsupportedCapabilities:["positive_only"]`. Host отвергает observed `matched:false`, version-only evidence и отсутствующее ограничение coverage. Отсутствующие matches остаются unsupported, весь такой report имеет `state:partial`. Служба подписывает exact request bytes вместе с port; изменение port, подмена image/profile, непроверенный template или чужой broker path отвергаются до исполнения. Старые SSH/TLS requests не получают нового port-поля.
+Наружу выходит общий `sikkerheit-transport-output-v1` с `checks` и пустым `unsupportedCapabilities`. Host принимает observed только `matched:true/content` либо `matched:false/response` (INV-356) и отвергает version-only evidence, другие сочетания и прежнее ограничение `positive_only`: образ до 2026-12-08 не умеет сообщать ответ без признака и должен быть пересобран. Запрос без ответа остаётся unsupported, весь такой report имеет `state:partial`. Служба подписывает exact request bytes вместе с port; изменение port, подмена image/profile, непроверенный template или чужой broker path отвергаются до исполнения. Старые SSH/TLS requests не получают нового port-поля.
 
 `ExternalNucleiProfile` закрепляет CLI version/SHA и rules revision независимо от настроенного image. Registry принимает лишь явно настроенный immutable image с exact metadata и reviewed subset1…3; наличие metadata в operator profile само по себе не разрешает запуск. HTTP/HTTPS asset, scope, run/lease, DNS pin и бюджеты остаются авторитетными серверными данными. Политики WEB-001…003 по умолчанию informational и не добавляются в `activeCheckIds` существующих политик.
 

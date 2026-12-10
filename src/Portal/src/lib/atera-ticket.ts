@@ -127,3 +127,39 @@ export function ticketText({ finding, customer, subject, explanation, origin }: 
     `${t('ateraLink.text.link')}: ${findingLink(origin, finding)}`,
   ].join('\n');
 }
+
+export interface GroupTicketInput {
+  organizationId: string;
+  checkId: Finding['checkId'];
+  title: string;
+  customer?: string;
+  /** The PCs or accounts in words, in the order of the facts table. */
+  subjects: string[];
+  /** Why the deviation matters (the risk of the dialog). */
+  risk: string | null;
+  steps: string[];
+  route: Finding;
+  origin: string;
+}
+
+/** The deviation of a check at a customer, as one row in the list and one dialog; the way back from a group ticket. */
+export function groupLink(origin: string, organizationId: string, checkId: string): string {
+  return `${origin}/organizations/${encodeURIComponent(organizationId)}/findings?check=${encodeURIComponent(checkId)}`;
+}
+
+/** One ticket for a check on several PCs or accounts: the scope, the risk, the numbered steps and the way back. */
+export function groupTicketText({ organizationId, checkId, title, customer, subjects, risk, steps, route, origin }: GroupTicketInput, t: Translate): string {
+  const heading = plain(customer ? `${customer}: ${title}` : title, t);
+  return [
+    heading,
+    '',
+    `${t('ateraLink.text.scope')}: ${subjects.join(', ')}`,
+    ...(risk ? [`${t('ateraLink.text.why')}: ${plain(risk, t)}`] : []),
+    `${t('ateraLink.text.fix')}:`,
+    ...steps.map((step, index) => `${index + 1}. ${plain(step.replaceAll('`', ''), t)}`),
+    `${t('ateraLink.text.confirm')}: ${t(`ateraLink.confirmBy.${verificationRoute(route).kind}`)}`,
+    t('ateraLink.text.close'),
+    '',
+    `${t('ateraLink.text.link')}: ${groupLink(origin, organizationId, checkId)}`,
+  ].join('\n');
+}

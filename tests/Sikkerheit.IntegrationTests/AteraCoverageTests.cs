@@ -61,6 +61,15 @@ public sealed class AteraCoverageTests(PostgresFixture postgres)
             var gap = (await host.AssessmentsAsync("SYS-004", "current"))[0];
             Assert.Equal("fail", gap.Result);
             Assert.Contains(atera.Requests, uri => uri.AbsolutePath == "/api/v3/agents/customer/20");
+            // The gap is named as Atera names the PC, so the technician can find it.
+            var observed = await host.ReadAsync(s => s.Db.Observations.AsNoTracking().Where(o => o.CheckId == "SYS-004")
+                .OrderByDescending(o => o.ObservedAt).FirstAsync(Ct));
+            using (var evidence = JsonDocument.Parse(observed.Evidence!))
+            {
+                var rows = evidence.RootElement.GetProperty("devices").EnumerateArray()
+                    .Select(d => (d.GetProperty("name").GetString(), d.GetProperty("agent").GetString())).ToArray();
+                Assert.Equal([("pc-anne", "present"), ("PC-BJORN", "unmapped")], rows);
+            }
 
             // Once the PC is no longer in Atera, every Atera PC in use has our agent.
             agents.RemoveAt(1);

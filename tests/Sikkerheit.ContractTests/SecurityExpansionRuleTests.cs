@@ -148,6 +148,27 @@ public sealed class SecurityExpansionRuleTests
         Assert.Equal("fail", Software("1.0", "2.0", complete: false).Result);
     }
 
+    [Fact]
+    public void Software_failure_names_the_program_with_installed_and_current_version()
+    {
+        // The technician acts on a name and two versions, not on a count of «outdated products».
+        var outdated = Software("1.9", "1.10");
+        Assert.Equal("software.outdated_named", outdated.Explanation);
+        Assert.Equal("Browser 1.9 \u2192 1.10", outdated.Arguments!["products"]);
+        const string cve = """{"id":"CVE-2026-12345","exactVersion":null,"startIncluding":"1.0","startExcluding":null,"endIncluding":null,"endExcluding":"2.0"}""";
+        var vulnerable = Software("1.5", "1.5", advisory: cve);
+        Assert.Equal("software.fail_named", vulnerable.Explanation);
+        Assert.Equal("Browser 1.5", vulnerable.Arguments!["products"]);
+        foreach (var outcome in new[] { outdated, vulnerable })
+        foreach (var language in new[] { "nb", "nn", "en" })
+        {
+            var text = Texts.Explanation(JsonSerializer.Serialize(new { explanation = outcome.Explanation, arguments = outcome.Arguments }), language);
+            Assert.Contains("Browser 1.", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("{", text, StringComparison.Ordinal);
+            Assert.DoesNotContain(": .", text, StringComparison.Ordinal);
+        }
+    }
+
     [Theory]
     [InlineData("1.0", "fail")]
     [InlineData("1.9.9", "fail")]

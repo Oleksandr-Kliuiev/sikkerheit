@@ -62,6 +62,11 @@ def git(*args):
     return run(['git', *args], check=True).stdout.strip()
 
 
+def git_bytes(commit, path):
+    """A file exactly as committed, so the pin check reads the release's source and not the worktree."""
+    return subprocess.run(['git', 'show', f'{commit}:{path}'], cwd=REPO, capture_output=True, check=True).stdout
+
+
 def remote(command, data=None, timeout=300, check=True):
     done = subprocess.run([*SSH, command], input=data, capture_output=True, timeout=timeout)
     if check and done.returncode:
@@ -149,8 +154,12 @@ def source_review(work, previous, manifest, dependency_notes):
         stop('dependency files changed, name each with --dependency-change "path: what changed": ' + ', '.join(missing))
     added = [p for p in git('diff', '--name-only', '--diff-filter=A', previous['commit'], head).splitlines()
              if p.startswith(MIGRATIONS) and p.endswith('.sql')]
-    if added:
-        stop('new migrations need updated pins in tools/pilot/integration_release_pins.json: ' + ', '.join(added))
+    # A new migration passes only when the pins name it with the SHA-256 of the committed file: the controller replays
+    # exactly the pinned SQL on the copy and on the live database, so an unpinned or changed file must stop here.
+    pins = {row['name']: row['sha256'] for row in json.loads((REPO / 'tools/pilot/integration_release_pins.json').read_text())['migrationInventory']}
+    unpinned = [p for p in added if pins.get(Path(p).name) != hashlib.sha256(git_bytes(head, p)).hexdigest()]
+    if unpinned:
+        stop('new migrations need updated pins in tools/pilot/integration_release_pins.json: ' + ', '.join(unpinned))
     review = {
         'schemaVersion': 'sikkerheit-reviewed-source-delta-v1', 'approved': True, 'rootApprovalPending': False,
         'scope': 'git diff of the committed release sources; no deployment authority',
@@ -161,7 +170,7 @@ def source_review(work, previous, manifest, dependency_notes):
         'changedPaths': changed, 'concurrentChangesPreserved': True,
         'dependenciesUnchanged': not deps, 'dependencyFilesChanged': deps,
         'reviewedDependencyChanges': [{'path': p, 'change': notes[p].strip()[:200]} for p in deps],
-        'migrationsAdded': [], 'openApiChanged': 'development-package/specs/openapi.json' in changed,
+        'migrationsAdded': [Path(p).name for p in added], 'openApiChanged': 'development-package/specs/openapi.json' in changed,
     }
     (work / 'source-delta-review.json').write_text(json.dumps(review, indent=2, ensure_ascii=False) + '\n')
     return review

@@ -294,7 +294,7 @@ REPORT_GRID['external_service'] = SERVICE_IDS
 
 # Report composition: blocks of each report kind in catalog order. The half-year revision keeps its fixed layout (05 «Состав отчёта»).
 REPORT_BLOCKS = {
-    'weekly': ['guide', 'wsummary', 'wnew', 'wfixed', 'wopen', 'wunknown', 'wdecisions', 'checks', 'limits'],
+    'weekly': ['guide', 'wsummary', 'wnew', 'wfixed', 'wopen', 'wunknown', 'wdecisions', 'checks', 'limits', 'appendix'],
     'monthly': ['guide', 'glance', 'asks', 'comment', 'trend', 'done', 'open', 'held', 'coverage', 'daily', 'evidence',
                 'checks', 'limits', 'appendix'],
 }
@@ -307,8 +307,10 @@ REPORT_TAIL_BLOCKS = ['limits', 'appendix']
 REPORT_BLOCK_OPTIONS = {'trend': {'weeks': ['12', '8']}, 'done': {'groups': ['all', 'tech']},
                         'open': {'which': ['all', 'critical']}, 'appendix': {'size': ['full', 'short']}}
 # Snapshot v12: «checks», every check switched on with its state at the end of the period, is in both reports by default.
+# Snapshot v15: the weekly report ends with the technical appendix, the details per PC with the check ids; older weekly snapshots
+# do not print it.
 REPORT_DEFAULT_BLOCKS = {
-    'weekly': ['guide', 'wsummary', 'wnew', 'wfixed', 'wopen', 'wunknown', 'wdecisions', 'checks', 'limits'],
+    'weekly': ['guide', 'wsummary', 'wnew', 'wfixed', 'wopen', 'wunknown', 'wdecisions', 'checks', 'limits', 'appendix'],
     'monthly': ['guide', 'glance', 'asks', 'comment', 'done', 'open', 'held', 'evidence', 'checks', 'limits', 'appendix'],
 }
 # Built-in templates live in code: slug, stable id, kind, blocks and options.

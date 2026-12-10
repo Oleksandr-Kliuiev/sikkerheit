@@ -28,7 +28,7 @@ public sealed class ServiceReportFactsTests
             sourceKind = "managed_runner", checkStatus = "observed", toolVersion = "synthetic-1",
             toolSha256 = Private, sourceBinding = Private, subject = Private, request = Private,
             limitations = id == "TLS-005" ? new[] { "gost_engine_unsupported", "client_simulation_not_run" }
-                : id.StartsWith("WEB-", StringComparison.Ordinal) ? ["positive_only"] : [], facts,
+                : [], facts,
         });
     }
 

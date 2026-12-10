@@ -184,6 +184,23 @@ public sealed class AssuranceRuleTests
     public void Missing_domain_does_not_pass() => Assert.Equal("unknown",
         Run("SYS-009", Mail(), p => p["expectedDomains"] = new JsonArray("example.invalid")).Result);
 
+    /// <summary>MTA-STS and TLS reporting are facts only (owner decision 2026-12-09): with or without them SYS-009 is the same.</summary>
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("missing", "missing")]
+    [InlineData("invalid", "unknown")]
+    [InlineData("enforce", "present")]
+    public void Mta_sts_and_tls_reporting_do_not_change_the_domain_result(string? mtaSts, string? tlsRpt)
+    {
+        var e = Mail();
+        var domain = new JsonObject { ["name"] = "example.no", ["spf"] = "pass", ["dkim"] = "pass", ["dmarc"] = "pass" };
+        if (mtaSts is not null) { domain["mtaSts"] = mtaSts; domain["tlsRpt"] = tlsRpt; }
+        e["domains"] = new JsonArray(domain);
+        Assert.Equal("pass", Run("SYS-009", e, _ => { }).Result);
+        domain["dmarc"] = "fail";
+        Assert.Equal("fail", Run("SYS-009", e, _ => { }).Result);
+    }
+
     [Theory]
     [InlineData("SYS-005")]
     [InlineData("SYS-006")]

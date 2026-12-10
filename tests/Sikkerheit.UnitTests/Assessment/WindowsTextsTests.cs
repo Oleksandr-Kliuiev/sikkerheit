@@ -26,6 +26,18 @@ public sealed partial class WindowsTextsTests
     }
 
     [Fact]
+    public void Join_title_does_not_claim_another_tenant_and_the_join_type_is_readable()
+    {
+        Assert.DoesNotContain("riktig tenant", Texts.Title("WIN-010", "nb"), StringComparison.Ordinal);
+        const string basis = """{"explanation":"win-010.fail.not_joined","arguments":{"joinType":"not_joined"}}""";
+        var nb = Texts.Explanation(basis, "nb");
+        Assert.Contains("ikke koblet til domene eller Entra ID", nb, StringComparison.Ordinal);
+        Assert.DoesNotContain("not_joined", nb, StringComparison.Ordinal);
+        Assert.Contains("joined to a local domain only",
+            Texts.Explanation("""{"explanation":"win-010.fail.not_joined","arguments":{"joinType":"domain_joined"}}""", "en"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Every_explanation_key_of_the_rules_has_a_text_in_every_language()
     {
         var keys = new SortedSet<string>(StringComparer.Ordinal);

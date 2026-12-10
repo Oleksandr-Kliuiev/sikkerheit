@@ -23,6 +23,8 @@ internal static class SoftwareVersionRules
         var incomplete = !evidence.GetProperty("complete").GetBoolean() || products.Length == 0;
         var updates = 0;
         var cves = new HashSet<string>(StringComparer.Ordinal);
+        // The programs the technician has to update, by name: «Google Chrome 141.0.1 → 142.0.3».
+        var named = new List<string>();
         foreach (var match in SoftwareProductMatching.Analyze(evidence.GetProperty("products"), catalog.GetProperty("products")))
         {
             // Only known programs are checked (owner decision 2026-12-01): one outside the catalog is not a gap; two catalog
@@ -34,27 +36,42 @@ internal static class SoftwareVersionRules
             if (match.VersionStatus == "unknown") incomplete = true;
             else if (match.VersionStatus == "outdated") updates++;
             if (!mapping.GetProperty("advisoriesComplete").GetBoolean()) incomplete = true;
+            var vulnerable = false;
             foreach (var advisory in mapping.GetProperty("advisories").EnumerateArray())
             {
                 var affected = Affected(version, advisory);
                 if (affected is null) incomplete = true;
-                else if (affected == true) cves.Add(advisory.GetProperty("id").GetString()!);
+                else if (affected == true) { cves.Add(advisory.GetProperty("id").GetString()!); vulnerable = true; }
             }
+            if (match.VersionStatus == "outdated")
+                named.Add($"{product.GetProperty("name").GetString()} {version} \u2192 {mapping.GetProperty("latestVersion").GetString()}");
+            else if (vulnerable) named.Add($"{product.GetProperty("name").GetString()} {version}");
         }
         var args = new Dictionary<string, string>
         {
             ["revision"] = catalog.GetProperty("revision").GetString()!,
             ["updates"] = updates.ToString(CultureInfo.InvariantCulture),
             ["cves"] = string.Join(", ", cves.Order(StringComparer.Ordinal).Take(20)),
+            ["products"] = Named(named),
         };
         var knownExploited = SoftwareKevFacts.Add(catalog, cves, observed, p.GetProperty("maxCatalogAgeDays").GetInt32(), args);
+        // The «named» texts list the programs; rows stored before them keep the older keys and their own arguments.
         if (cves.Count > 0 || updates > 0)
             return RuleOutcome.Fail(cves.Count > 0 ? "critical" : "warning", knownExploited
-                ? args["kevStatus"] == "fresh" ? "software.kev_fail" : "software.kev_stale_fail" : "software.fail", args);
+                ? args["kevStatus"] == "fresh" ? "software.kev_fail_named" : "software.kev_stale_fail_named"
+                : cves.Count > 0 ? "software.fail_named" : "software.outdated_named", args);
         return incomplete ? RuleOutcome.Unknown("partial_data", "software.unknown", args) : RuleOutcome.Pass("software.pass", args);
     }
 
     private static RuleOutcome Unknown() => RuleOutcome.Unknown("partial_data", "software.unknown");
+
+    /// <summary>At most ten programs by name, in a stable order; the rest as a count.</summary>
+    private static string Named(List<string> named)
+    {
+        var distinct = named.Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        var shown = string.Join("; ", distinct.Take(10));
+        return distinct.Count > 10 ? $"{shown}; +{distinct.Count - 10}" : shown;
+    }
     internal static int? Compare(string? left, string? right) => SoftwareProductMatching.Compare(left, right);
 
     internal static bool ValidAdvisory(JsonElement advisory)

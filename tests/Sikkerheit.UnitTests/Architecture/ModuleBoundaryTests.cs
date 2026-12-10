@@ -44,6 +44,7 @@ public sealed partial class ModuleBoundaryTests
         ["external_scope"] = "ExternalChecks", ["external_run"] = "ExternalChecks",
         ["external_execution"] = "ExternalChecks", ["external_budget"] = "ExternalChecks",
         ["external_schedule"] = "ExternalChecks",
+        ["install_invitation"] = "Installation", ["install_campaign_agent"] = "Installation",
     };
 
     /// <summary>The schema and its access layer belong to no module; the composition root wires the modules.</summary>

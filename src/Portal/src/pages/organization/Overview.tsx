@@ -4,7 +4,8 @@ import { Link } from 'react-router';
 import { idempotencyKey, post } from '../../api/client';
 import { org, useConnection, useDevices, useOpenFindings, useOrganizationCheck, useOrganizations, usePolicyRevisions, useReports, useRuns } from '../../api/hooks';
 import type { CollectionRun, ConsentStart, Finding, OrganizationOverview, Page, TenantConnection } from '../../api/types';
-import { FindingDrawer, subjectText } from '../../components/FindingDrawer';
+import { subjectText } from '../../components/FindingDrawer';
+import { FindingGroupWalk } from '../../components/FindingGroupWalk';
 import { Term } from '../../components/Hint';
 import { Icon, severityIcon } from '../../components/Icon';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
@@ -111,14 +112,15 @@ function SummaryCard({ item }: { item: OrganizationOverview }) {
           </ul>
         </>
       )}
-      {selected && <FindingDrawer organizationId={id} findingId={selected.id} onClose={() => setSelected(null)} />}
+      {selected && <FindingGroupWalk findings={top} start={selected} organizationNames={new Map([[id, item.organization.name]])}
+        onClose={() => setSelected(null)} />}
     </Section>
   );
 }
 
 type SourceRow = { key: string; name: string; text: ReactNode; detail?: ReactNode; badge: { tone: 'good' | 'warn' | 'neutral'; mark: string; label: string } };
 type CoverageEvidence = { devices?: { agent: string | null }[]; unmatchedAgentCount?: number };
-type DomainEvidence = { domains?: { name: string; spf: string; dkim: string; dmarc: string }[] };
+type DomainEvidence = { domains?: { name: string; spf: string; dkim: string; dmarc: string; mtaSts?: string | null; tlsRpt?: string | null }[] };
 type BackupEvidence = { observedAt?: string };
 
 /**
@@ -149,6 +151,11 @@ function SourcesCard({ item }: { item: OrganizationOverview }) {
   const domains = (mail?.evidence as DomainEvidence | null | undefined)?.domains ?? [];
   const domainsOk = domains.length > 0 && domains.every((domain) => domain.spf === 'pass' && domain.dkim === 'pass' && domain.dmarc === 'pass');
   const domainNames = domains.map((domain) => domain.name).join(', ');
+  // MTA-STS and TLS reporting of the mail domains: facts only, they do not change the badge (owner decision 2026-12-09).
+  const mailDomains = domains.filter((domain) => typeof domain.mtaSts === 'string' && typeof domain.tlsRpt === 'string');
+  const transport = mailDomains.length > 0 ? t('sources.domains.transport', { total: mailDomains.length,
+    mtaSts: mailDomains.filter((domain) => domain.mtaSts === 'enforce').length,
+    tlsRpt: mailDomains.filter((domain) => domain.tlsRpt === 'present').length }) : null;
   const backupAt = (backup?.evidence as BackupEvidence | null | undefined)?.observedAt ?? null;
 
   const rows: SourceRow[] = [
@@ -161,7 +168,7 @@ function SourcesCard({ item }: { item: OrganizationOverview }) {
     { key: 'domains', name: t('how.often.domains'),
       text: !m365 ? t('sources.domains.waiting') : domains.length === 0 ? t('sources.domains.none')
         : t(domainsOk ? 'sources.domains.ok' : 'sources.domains.problem', { domains: domainNames }),
-      detail: m365 ? t('sources.domains.note') : undefined,
+      detail: m365 ? [t('sources.domains.note'), transport].filter(Boolean).join(' ') : undefined,
       badge: !m365 || domains.length === 0 ? notConnected
         : domainsOk ? { tone: 'good', mark: '\u2713', label: t('sources.badge.ok') } : { tone: 'warn', mark: '\u25b2', label: t('sources.badge.fix') } },
     { key: 'backup', name: t('how.source.backup.name'),

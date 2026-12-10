@@ -128,7 +128,8 @@ public sealed class IntegratedReportFlowTests(PostgresFixture postgres)
         var unknown = Plain(Block(weekHtml, "wunknown"));
         Assert.DoesNotContain("Microsoft 365", unknown, StringComparison.Ordinal);
         Assert.Contains("3 av 4 PC-er sendte data siste 3 døgn. KONTOR-MAC2 mangler.", unknown, StringComparison.Ordinal);
-        Assert.Contains("KONTOR-MAC2", unknown.Split("mangler.", StringSplitOptions.None)[1], StringComparison.Ordinal);
+        // From v15 the named unknowns come first, then the data basis.
+        Assert.Contains("KONTOR-MAC2", unknown.Split("Datagrunnlag", StringSplitOptions.None)[0], StringComparison.Ordinal);
         Assert.Contains("Ingen data siden 14. okt. 2026", unknown, StringComparison.Ordinal);
         var limits = Block(weekHtml, "limits");
         Assert.DoesNotContain("Microsoft 365", Between(limits, "Vi følger med på", "</ul>"), StringComparison.Ordinal);

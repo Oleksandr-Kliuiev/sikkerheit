@@ -95,7 +95,7 @@ public sealed class ExternalServiceAssessmentTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Managed_nuclei_content_matches_open_web_findings_and_no_match_keeps_them_unknown_and_open()
+    public async Task Managed_nuclei_matches_open_web_findings_no_answer_keeps_them_open_and_an_answer_without_match_closes_them()
     {
         await using var f = await ExternalManagedFixture.CreateAsync(postgres, "nuclei", Web, "http");
         await PolicyAsync(f); await ManagedAsync(f);
@@ -111,9 +111,20 @@ public sealed class ExternalServiceAssessmentTests(PostgresFixture postgres)
         var unknown = await StateAsync(f);
         Assert.All(unknown.Rows.Values, row => Assert.Equal("unknown", row.Result));
         Assert.Equal(3, unknown.Findings.Count); Assert.All(unknown.Findings, row => Assert.Equal("open", row.TechnicalState));
+        // A fresh managed scan of the same scope: the service answered each single request and no marker matched.
+        f.Clock.Freeze(f.Clock.GetUtcNow().AddSeconds(1)); run = Guid.NewGuid();
+        await f.QueueAsync(run); lease = await f.ClaimAsync(run); await f.BeginAsync(lease, run: run);
+        rows = Web.Select(id => JsonSerializer.SerializeToElement(new { checkId=id,status="observed",reasonCode=(string?)null,
+            facts=new { matched=false,evidenceKind="response" } })).ToArray();
+        evidence = await f.TransportEvidenceAsync(lease, typedChecks: rows, run: run);
+        await f.CompleteAsync(lease, evidence, run: run);
+        var closed = await StateAsync(f);
+        Assert.All(closed.Rows.Values, row => Assert.Equal("pass", row.Result));
+        Assert.Equal(3, closed.Findings.Count); Assert.All(closed.Findings, row => Assert.Equal("resolved", row.TechnicalState));
         await using var db = await f.Scopes.OrganizationAsync(f.Org, Ct);
         var facts = await ExternalServiceInputs.ReadAsync(db, f.Asset, Ct);
-        Assert.All(facts.Values, row => Assert.Contains(row.Evidence.GetProperty("limitations").EnumerateArray(), value => value.GetString()=="positive_only"));
+        Assert.All(facts.Values, row => Assert.Empty(row.Evidence.GetProperty("limitations").EnumerateArray()));
+        Assert.All(facts.Values, row => Assert.Equal("response", row.Evidence.GetProperty("facts").GetProperty("evidenceKind").GetString()));
     }
 
     [Fact]

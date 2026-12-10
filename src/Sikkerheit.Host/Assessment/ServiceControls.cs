@@ -23,7 +23,6 @@ public static class ServiceControls
 
     internal static string[] Limitations(string control, string version, string toolSha256) => control switch
     {
-        "WEB-001" or "WEB-002" or "WEB-003" => ["positive_only"],
         "TLS-005" when version is "3.2.4" or "3.2.4+sikkerheit.1" &&
             toolSha256 == "96033ee5ad7e0fa3fdb65962b67dd222c1f8c5dfb58ef92f7d5afc22c58c6f7b"
             => ["gost_engine_unsupported", "client_simulation_not_run"],

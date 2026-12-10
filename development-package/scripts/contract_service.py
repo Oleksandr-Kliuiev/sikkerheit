@@ -23,7 +23,7 @@ def evidence(obj, string, integer, boolean, nullable, enum, time, uuid, array):
                         'hostKeyMinimumBits': nullable(integer(0, maximum=32768))}),
     }
     shapes.update({cid: obj({'matched': nullable(boolean),
-                            'evidenceKind': nullable(enum('content', 'protocol', 'version'))})
+                            'evidenceKind': nullable(enum('content', 'protocol', 'version', 'response'))})
                    for cid in IDS if cid.startswith('WEB-')})
     return {cid: obj({
         'assetId': uuid, 'assetRevision': integer(1), 'runId': uuid, 'scopeId': uuid,

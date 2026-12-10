@@ -1,0 +1,424 @@
+/* Deviations by check: one clickable row per check, a dark overlay with the action on hover or focus, and the dialog. */
+:root {
+  --row-overlay: rgb(19 75 97 / 90%);
+  --row-overlay-ink: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --row-overlay: rgb(6 28 40 / 88%);
+  }
+}
+
+:root[data-theme='dark'] {
+  --row-overlay: rgb(6 28 40 / 88%);
+}
+
+.findings-view-switch {
+  margin-bottom: 1rem;
+}
+
+.finding-groups .list-tools {
+  margin-bottom: 0.75rem;
+}
+
+.finding-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.finding-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 6px minmax(0, 1fr) auto 11rem 1.5rem;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 4.25rem;
+  padding: 0.75rem 1rem 0.75rem 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+
+.finding-row:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.finding-row-bar {
+  align-self: stretch;
+  margin: -0.75rem 0;
+  background: var(--warn-mark);
+}
+
+.finding-row-critical .finding-row-bar {
+  background: var(--bad-mark);
+}
+
+.finding-row-main {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.finding-row-title {
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.finding-row-scope {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.finding-row-age {
+  color: var(--muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.finding-row-chevron {
+  justify-self: end;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--muted);
+}
+
+/* The action is written on the darkened row: no button per row, the whole row is the target. */
+.finding-row-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--row-overlay);
+  color: var(--row-overlay-ink);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-1) var(--e-std);
+}
+
+.finding-row-overlay .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.finding-row:hover .finding-row-overlay,
+.finding-row:focus-visible .finding-row-overlay {
+  opacity: 1;
+}
+
+/* Touch screens have no hover: the chevron carries the hint and a tap opens the dialog at once. */
+@media (hover: none) {
+  .finding-row-overlay {
+    display: none;
+  }
+
+  .finding-row-chevron {
+    color: var(--accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finding-row-overlay {
+    transition: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .finding-row {
+    grid-template-columns: 6px minmax(0, 1fr) 1.25rem;
+    grid-template-areas:
+      'bar main chevron'
+      'bar meta chevron';
+    row-gap: 0.4rem;
+  }
+
+  .finding-row-bar {
+    grid-area: bar;
+    grid-row: 1 / span 2;
+  }
+
+  .finding-row-main {
+    grid-area: main;
+  }
+
+  .finding-row-severity {
+    grid-area: meta;
+  }
+
+  .finding-row-age {
+    grid-area: meta;
+    justify-self: end;
+    align-self: center;
+  }
+
+  .finding-row-chevron {
+    grid-area: chevron;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* The dialog: the header and the actions stay, the body between them scrolls. */
+.group-dialog.dialog-wide {
+  width: min(960px, calc(100vw - 2rem));
+}
+
+.group-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.group-dialog .dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.group-dialog .dialog-footer {
+  flex: none;
+}
+
+.group-dialog-footer .button-row {
+  margin-top: 0;
+}
+
+.group-dialog .dialog-header .icon-button {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.group-dialog-content {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.group-dialog-scope {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.group-section h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.group-section p {
+  margin: 0 0 0.5rem;
+}
+
+.group-section code {
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+  background: var(--sunken);
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+/* A long command: a block of its own, wrapped inside the dialog, selected whole with one click. */
+.group-section code.code-command {
+  display: block;
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  user-select: all;
+}
+
+.group-steps {
+  margin: 0 0 0.5rem;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.facts-table-wrap {
+  margin: 0.25rem 0 0.5rem;
+}
+
+/* Column headings wrap (.table thead th keeps them on one line): a dialog at tablet width has no room for five of them. */
+.facts-table th,
+.facts-table thead th {
+  white-space: normal;
+}
+
+.facts-table th[scope='row'] {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.facts-table td {
+  white-space: pre-line;
+  vertical-align: top;
+}
+
+.facts-table .fact-mono {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.facts-table .fact-bad {
+  color: var(--bad);
+  font-weight: 650;
+}
+
+.facts-table .fact-open {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.group-note {
+  margin: 0;
+}
+
+.group-technical summary {
+  cursor: pointer;
+  color: var(--accent-text);
+  font-weight: 600;
+  min-height: 24px;
+}
+
+.group-technical-item p {
+  margin: 0.75rem 0 0.25rem;
+}
+
+.group-technical pre {
+  margin: 0;
+  max-height: 16rem;
+  overflow: auto;
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: var(--sunken);
+  font-size: 0.75rem;
+}
+
+.group-dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.group-dialog-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.icon-flip {
+  transform: scaleX(-1);
+}
+
+/* Phones: each PC or account is a card with the column names beside the values, nothing scrolls sideways. */
+/* As a table, a long text beside the PC, account or domain must not squeeze the name into pieces: it keeps room for a
+   computer name and breaks only between words. */
+@media (min-width: 721px) {
+  .facts-table th[scope='row'] {
+    min-width: 9.5rem;
+    overflow-wrap: break-word;
+  }
+}
+
+@media (max-width: 720px) {
+  .facts-table-wrap {
+    overflow: visible;
+    border: 0;
+  }
+
+  .facts-table,
+  .facts-table tbody,
+  .facts-table tr,
+  .facts-table th,
+  .facts-table td {
+    display: block;
+    width: auto;
+  }
+
+  .facts-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .facts-table tr {
+    margin-bottom: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+
+  .facts-table th[scope='row'],
+  .facts-table td {
+    padding: 0.25rem 0;
+    border: 0;
+  }
+
+  .facts-table td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(7rem, 40%) minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .facts-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-family: var(--font-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .facts-table .fact-open {
+    text-align: left;
+  }
+}
+
+@media (max-width: 720px) {
+  .group-dialog-footer,
+  .group-dialog-footer .button-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .group-dialog-nav {
+    justify-content: space-between;
+  }
+}
+
+/* The shared queue keeps one row per finding; the row is the target there too. */
+.table tr.clickable {
+  position: relative;
+}
+
+.table tr.clickable:hover .finding-row-overlay,
+.table tr.clickable:has(.link-button:focus-visible) .finding-row-overlay {
+  opacity: 1;
+}

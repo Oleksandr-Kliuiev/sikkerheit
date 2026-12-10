@@ -54,23 +54,37 @@ public sealed class ExternalNucleiProfileTests
 
     [Theory]
     [InlineData("positive",true)]
-    [InlineData("no_match",true)]
-    [InlineData("false",false)]
+    [InlineData("answered",true)]
+    [InlineData("no_answer",true)]
+    [InlineData("false_content",false)]
+    [InlineData("true_response",false)]
+    [InlineData("false_null",false)]
     [InlineData("version",false)]
-    [InlineData("missing_limit",false)]
+    [InlineData("former_limit",false)]
     [InlineData("foreign_limit",false)]
-    public void Positive_only_is_required_and_neither_no_match_nor_version_metadata_become_clean(string mode,bool accepted)
+    public void A_match_or_an_answer_without_match_is_observed_and_nothing_else_becomes_negative_evidence(string mode,bool accepted)
     {
+        var noAnswer=mode=="no_answer";
         var rows=Checks.Select(id=>JsonSerializer.SerializeToElement(new { checkId=id,
-            status=mode=="no_match" ? "unsupported" : "observed",reasonCode=mode=="no_match" ? "unsupported" : null,
-            facts=mode=="no_match" ? (object?)null : new { matched=mode!="false",evidenceKind=mode=="version" ? "version" : "content" } })).ToArray();
+            status=noAnswer ? "unsupported" : "observed",reasonCode=noAnswer ? "unsupported" : null,
+            facts=noAnswer ? null : NucleiFacts(mode) })).ToArray();
         var output=JsonSerializer.SerializeToUtf8Bytes(new { schemaVersion="sikkerheit-transport-output-v1",checks=rows,
-            unsupportedCapabilities=mode=="missing_limit" ? Array.Empty<string>() : new[] { mode=="foreign_limit" ? "gost_engine" : "positive_only" } },ApiJson.Options);
+            unsupportedCapabilities=mode switch { "former_limit"=>new[] { "positive_only" },"foreign_limit"=>new[] { "gost_engine" },_=>Array.Empty<string>() } },ApiJson.Options);
         if(!accepted) { Assert.Throws<ExternalValidationException>(()=>ExternalTransportReply.Parse(output,Binding()));return; }
         var binding=Binding();var reply=ExternalTransportReply.Parse(output,binding);
         var report=ExternalReports.Validate(reply.Report(binding,Now,Now),binding,Now);
-        Assert.Equal(mode=="no_match" ? "partial" : "completed",report.State);Assert.Equal(3,reply.Checks.Count);
-        Assert.All(reply.Checks,row=>Assert.Equal(mode=="no_match" ? "unsupported" : "observed",row.GetProperty("status").GetString()));
-        Assert.Equal(["positive_only"],reply.UnsupportedCapabilities);
+        Assert.Equal(noAnswer ? "partial" : "completed",report.State);Assert.Equal(3,reply.Checks.Count);
+        Assert.All(reply.Checks,row=>Assert.Equal(noAnswer ? "unsupported" : "observed",row.GetProperty("status").GetString()));
+        Assert.Empty(reply.UnsupportedCapabilities);
     }
+
+    internal static object NucleiFacts(string mode)=>mode switch
+    {
+        "answered" or "former_limit" => (object)new { matched=false,evidenceKind="response" },
+        "false_content" => (object)new { matched=false,evidenceKind="content" },
+        "true_response" => (object)new { matched=true,evidenceKind="response" },
+        "false_null" => (object)new { matched=false,evidenceKind=(string?)null },
+        "version" => (object)new { matched=true,evidenceKind="version" },
+        _ => (object)new { matched=true,evidenceKind="content" },
+    };
 }

@@ -10,6 +10,7 @@ import { prefersReducedMotion, useFlip } from '../lib/motion';
 import { queueSorts, sortFindings, type QueueSort } from '../lib/queue-sort';
 import { FindingWork } from './FindingAteraLink';
 import { FindingDrawer, subjectText } from './FindingDrawer';
+import { FindingGroupWalk } from './FindingGroupWalk';
 import { FindingViews } from './FindingViews';
 import { Term } from './Hint';
 import { Icon } from './Icon';
@@ -51,6 +52,8 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
   const client = useQueryClient();
   const [filters, setFilters] = useState<FindingFilters>(initialFilters ?? { technicalState: ['open'] });
   const [selected, setSelected] = useState<Finding | null>(null);
+  // An open finding opens the deviation dialog of its check at its customer; a resolved one its own panel.
+  const [walking, setWalking] = useState<Finding | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const findings = useFindings(organizationId, filters, language);
   const [sort, setSort] = useState<QueueSort>('severity');
@@ -75,7 +78,8 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
 
   function open(finding: Finding, row: Element | null) {
     neighbours.current = neighboursOf(row);
-    setSelected(finding);
+    if (finding.technicalState === 'open') setWalking(finding);
+    else setSelected(finding);
   }
 
   /** A verified finding plays out of the open queue before the list is read again. */
@@ -170,6 +174,10 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
                     }}>
                     <td>
                       <SeverityBadge severity={finding.severity} resolved={finding.technicalState === 'resolved'} />
+                      {/* The whole row opens the deviation dialog (a resolved one its panel): hovering or focusing it darkens it and says so. */}
+                      <span className="finding-row-overlay" aria-hidden="true">
+                        {t(finding.technicalState === 'open' ? 'groups.action' : 'groups.actionDetails')}<Icon name="chevron" />
+                      </span>
                     </td>
                     <th scope="row">
                       <button type="button" className="link-button" onClick={(event) => { event.stopPropagation(); open(finding, event.currentTarget.closest('tr')); }}>
@@ -204,6 +212,14 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
         <Button busy={findings.isFetchingNextPage} onClick={() => void findings.fetchNextPage()}>
           {t('common.loadMore')}
         </Button>
+      )}
+      {walking && (
+        <FindingGroupWalk findings={items} start={walking} organizationNames={organizationNames}
+          onClose={() => {
+            setWalking(null);
+            void client.invalidateQueries({ queryKey: ['findings'] });
+            void client.invalidateQueries({ queryKey: ['organizations'] });
+          }} />
       )}
       {selected && (
         <FindingDrawer organizationId={selected.organizationId} findingId={selected.id}

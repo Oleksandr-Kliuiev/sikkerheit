@@ -140,6 +140,15 @@ builder.Services.AddSingleton(ateraInventory);
 builder.Services.AddHttpClient<AteraInventoryClient>(client => client.Timeout = TimeSpan.FromSeconds(15))
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 if (ateraInventory.Enabled) builder.Services.AddHostedService<AteraInventoryWorker>();
+var installInvitations = configuration.GetSection("InstallInvitations").Get<Sikkerheit.Host.Installation.InstallInvitationOptions>()
+    ?? new Sikkerheit.Host.Installation.InstallInvitationOptions();
+builder.Services.AddSingleton(installInvitations);
+builder.Services.AddSingleton<Sikkerheit.Host.Installation.InstallCampaigns>();
+builder.Services.AddSingleton<Sikkerheit.Host.Installation.InstallCheckStatus>();
+builder.Services.AddSingleton<Sikkerheit.Host.Installation.InstallCodeLimits>();
+// Install invitations read Atera with the inventory's own key; without a key the links still work and binding is manual.
+if (!string.IsNullOrWhiteSpace(ateraInventory.ApiKeyFile))
+    builder.Services.AddHostedService<Sikkerheit.Host.Installation.InstallInvitationWorker>();
 builder.Services.AddHttpClient(nameof(BrowserVersionCatalog), client => client.Timeout = TimeSpan.FromSeconds(15))
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddSingleton<BrowserVersionCatalog>();
@@ -316,6 +325,8 @@ ReportEndpoints.Map(app);
 ReportTemplates.Map(app);
 PortfolioEndpoints.Map(app);
 Sikkerheit.Host.Exports.OrganizationExports.Map(app);
+Sikkerheit.Host.Installation.InstallInvitationEndpoints.Map(app);
+Sikkerheit.Host.Installation.InvitePublic.Map(app);
 app.MapFallback("/api/{**path}", (HttpContext http) => Problems.Result(http, ProblemCodes.NotFound));
 app.MapFallback("/auth/{**path}", (HttpContext http) => Problems.Result(http, ProblemCodes.NotFound));
 PortalFiles.MapFallback(app);

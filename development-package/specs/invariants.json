@@ -4766,14 +4766,14 @@
     },
     {
       "id": "INV-299",
-      "rule": "Отсутствие Nuclei finding и version-only совпадение не доказывают безопасность или подтверждённую экспозицию; WEB не даёт pass.",
+      "rule": "WEB даёт pass только по свежему managed-результату matched=false/evidenceKind=response (сервер ответил, признака нет); отсутствие ответа, Nuclei без результата, matched=false без response и version-only совпадение не доказывают ни безопасность, ни экспозицию.",
       "sourceDoc": {
         "file": "03-check-catalog.md",
         "section": "Внешние сервисы TLS, SSH и HTTP"
       },
       "phase": "P2",
       "enforcement": "evaluator",
-      "negativeExample": "WEB-002 managed result matched=false либо matched=true/evidenceKind=version.",
+      "negativeExample": "WEB-002 managed result unsupported без facts, matched=false/evidenceKind=content либо matched=true/evidenceKind=version.",
       "expectedError": {
         "assessmentMode": "assessed",
         "result": "unknown",
@@ -5643,6 +5643,36 @@
         "code": "validation_failed"
       },
       "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-355",
+      "rule": "Со снимка v15 отчёты написаны простым языком: открытые отклонения — одна строка на проверку с риском и охватом («N av M PC-er», число учётных записей, Microsoft 365) без идентификатора проверки; в недельном отчёте не больше трёх приоритетных мер — сначала критические, затем постоянный порядок проверок; отклонения, открытые изменением проверок, показаны отдельно от новых; ПК клиента в Atera без агента (данные SYS-004 в снимке) и резервное копирование без источника названы «Ikke kontrollert»; идентификаторы проверок — только в техническом приложении. Снимки v9–v14 сохраняют байты.",
+      "sourceDoc": {
+        "file": "05-data-and-api.md",
+        "section": "Состав, шаблоны и версии отчёта"
+      },
+      "phase": "P1",
+      "enforcement": "worker",
+      "negativeExample": "Недельный отчёт v15 печатает «(WIN-008)» на страницах клиента, ставит местных администраторов выше BitLocker или считает отклонения от новых проверок новыми.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-07"
+    },
+    {
+      "id": "INV-356",
+      "rule": "Managed Nuclei сообщает observed matched=false только с evidenceKind=response, когда сервер ответил на единственный запрос шаблона; ошибка соединения, TLS или таймаут остаются unsupported без facts. Observed matched=true допускается только с content.",
+      "sourceDoc": {
+        "file": "03-check-catalog.md",
+        "section": "Внешние сервисы TLS, SSH и HTTP"
+      },
+      "phase": "P2",
+      "enforcement": "worker",
+      "negativeExample": "Ответ транспорта nuclei: observed matched=false/evidenceKind=content, matched=true/evidenceKind=response либо прежнее ограничение positive_only рядом с matched=false.",
+      "expectedError": {
+        "effect": "none"
+      },
+      "acceptance": "AT-13"
     }
   ]
 }

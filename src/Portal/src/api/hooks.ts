@@ -136,10 +136,11 @@ export function useFindingEvents(organizationId: string, findingId: string, poll
 }
 
 /** Every open finding of a customer (up to 2 000): counts per PC and the summary on the customer overview. */
-export function useOpenFindings(organizationId: string, language: string) {
+export function useOpenFindings(organizationId: string, language: string, enabled = true) {
   return useQuery({
     queryKey: ['findings', organizationId, 'open-all', language],
     queryFn: () => all<Finding>(`${org(organizationId)}/findings${query({ technicalState: ['open'] })}`),
+    enabled,
   });
 }
 
@@ -157,6 +158,15 @@ export function useCurrentAssessment(finding: Pick<Finding, 'organizationId' | '
       const page = await get<Page<Assessment>>(`${org(organizationId)}/assessments${query({ scope: 'current', checkId, subjectType: subject.type, subjectKey: subject.key, limit: 1 })}`);
       return page.items[0] ?? null;
     },
+  });
+}
+
+/** The current results of one check on every subject of a customer: the facts table of a deviation dialog. */
+export function useCheckAssessments(organizationId: string, checkId: string, language: string, enabled = true) {
+  return useQuery({
+    queryKey: ['assessments-check', organizationId, checkId, language],
+    enabled,
+    queryFn: () => all<Assessment>(`${org(organizationId)}/assessments${query({ scope: 'current', checkId })}`, 5),
   });
 }
 

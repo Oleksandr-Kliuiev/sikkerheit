@@ -16,9 +16,9 @@
 | TLS-004 | testssl/tls_protocols | TLS1.0/1.1=false и TLS1.2 либо1.3=true; неизвестный обязательный legacy flag не даёт pass |
 | TLS-005 | testssl/tls_ciphers | weakCipherCount0 в квалифицированном tested set → pass; positive count → warning fail; null → unknown |
 | SSH-001 | ssh-audit/ssh_algorithms | weakAlgorithmCount0 → pass; positive count → warning fail; неизвестная классификация → unknown |
-| WEB-001 | Nuclei/sikkerheit-directory-index | managed matched=true/content или protocol → warning fail; остальное unknown |
-| WEB-002 | Nuclei/sikkerheit-git-head | Та же positive-only семантика, один GET /.git/HEAD |
-| WEB-003 | Nuclei/sikkerheit-docker-catalog | Та же positive-only семантика, без сохранения имён repositories |
+| WEB-001 | Nuclei/sikkerheit-directory-index | managed matched=true/content или protocol → warning fail; managed matched=false/response (сервер ответил, признака нет) → pass; без ответа, version-only и прочее → unknown |
+| WEB-002 | Nuclei/sikkerheit-git-head | Та же семантика, один GET /.git/HEAD |
+| WEB-003 | Nuclei/sikkerheit-docker-catalog | Та же семантика, без сохранения имён repositories |
 
 WEB в этой версии не выдаёт pass, в том числе при matched=false. Version-only совпадение не считается подтверждённой экспозицией. No-match не закрывает прежний finding. Данные operator_provided отображаются с происхождением, но не становятся managed при смене assessmentMode. Stale/future/missing/failed/cancelled/non-observed и недостающие обязательные факты остаются unknown.
 

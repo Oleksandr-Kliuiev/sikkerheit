@@ -17,6 +17,8 @@ import './styles/revisions.css';
 import './styles/directory.css';
 import './styles/explain.css';
 import './styles/report-builder.css';
+import './styles/installation.css';
+import './styles/finding-groups.css';
 import { AppBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/Toasts';
 import { bootPreferences, PreferencesProvider } from './lib/preferences';
