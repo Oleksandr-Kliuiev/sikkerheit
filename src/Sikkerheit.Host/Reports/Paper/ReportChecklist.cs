@@ -68,6 +68,10 @@ public static class ReportChecklist
                         Critical: found.Any(o => o.Severity == "critical") || g.Any(r => r is { Fresh: true, Result: "fail", Severity: "critical" }),
                         Unknown: g.Any(r => !(r.Fresh && r.Result is "pass" or "fail")));
                 }).ToList();
+                // An open issue that no pair covers any more (a PC taken out of use) is still a deviation, as «Åpne avvik» counts it.
+                subjects.AddRange(issues.Where(o => !required.Any(r => SameSubject(r, o.Subject, unit)))
+                    .GroupBy(o => IssueKey(o.Subject, unit), StringComparer.Ordinal)
+                    .Select(g => (Name: g.Key, Fail: true, Critical: g.Any(o => o.Severity == "critical"), Unknown: false)));
                 var fail = subjects.Where(x => x.Fail).ToList();
                 var unknown = subjects.Count(x => !x.Fail && x.Unknown);
                 var state = fail.Any(x => x.Critical) ? "critical" : fail.Count > 0 ? "warning" : unknown == 0 ? "ok"
@@ -112,6 +116,9 @@ public static class ReportChecklist
     private static bool SameSubject(CoveragePair row, ReportSubject subject, string unit) => row.SubjectKey == subject.Key
         || (unit == "pc" && subject.Type is "device" or "volume" && ReportFacts.HostName(row.SubjectName) is { Length: > 0 } host
             && host == ReportFacts.HostName(subject.Name));
+
+    private static string IssueKey(ReportSubject subject, string unit) => unit == "pc" && ReportFacts.HostName(subject.Name) is { Length: > 0 } host
+        ? host : !string.IsNullOrWhiteSpace(subject.Name) && unit is "domain" or "service" ? subject.Name : subject.Key;
 
     private static string Key(CoveragePair row, string unit) => unit == "pc" && ReportFacts.HostName(row.SubjectName) is { Length: > 0 } host
         ? host : !string.IsNullOrWhiteSpace(row.SubjectName) && unit is "domain" or "service" ? row.SubjectName! : row.SubjectKey;

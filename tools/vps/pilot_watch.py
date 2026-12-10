@@ -12,6 +12,7 @@ from backup import Operations
 from check_backup import healthy
 from pilot_common import heartbeat, is_permanent, private_json
 from pilot_guard import check
+import service_health
 
 BACKUP_SERVICE = 'sikkerheit-company-pilot-backup.service'
 
@@ -68,6 +69,12 @@ def observe(operations, report):
     report['appRunning'] = app_running(operations)
     if report['appRunning'] is False:
         problems.append('app_not_running')
+    # Failures of the service itself (reports, jobs, collection, agents): the database answers even when the app is down.
+    try:
+        report['service'] = service_health.read(operations)
+        problems.extend(service_health.problems(report['service']))
+    except Exception:
+        problems.append('service_health_unreadable')
     report['warnings'] = report.get('guard', {}).get('warnings', [])
     report['problems'] = problems
     report['healthy'] = not problems

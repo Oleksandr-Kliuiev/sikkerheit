@@ -1,20 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { get, post } from '../../api/client';
-import { org } from '../../api/hooks';
+import { post } from '../../api/client';
+import { org, usePendingRegistrations, type PendingRegistration } from '../../api/hooks';
 import type { Organization } from '../../api/types';
 import { Button, Empty, ErrorMessage, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { formatDateTime } from '../../lib/format';
 import { useOrganizationId } from './OrganizationLayout';
-
-interface PendingRegistration {
-  requestId: string;
-  displayName: string;
-  keyProtection: string;
-  createdAt: string;
-  expiresAt: string;
-}
 
 /** Admin assigns only a verified Atera computer to this organization. */
 export function PendingRegistrationsCard({ organization }: { organization: Organization }) {
@@ -24,11 +16,7 @@ export function PendingRegistrationsCard({ organization }: { organization: Organ
   const [selected, setSelected] = useState<PendingRegistration | null>(null);
   const [proof, setProof] = useState('');
   const [approved, setApproved] = useState<string | null>(null);
-  const pending = useQuery({
-    queryKey: ['pending-registrations'],
-    queryFn: () => get<{ items: PendingRegistration[] }>('/api/v1/pending-registrations'),
-    refetchInterval: 60_000,
-  });
+  const pending = usePendingRegistrations();
   const items = Array.isArray(pending.data?.items) ? pending.data.items : [];
   const approve = useMutation({
     mutationFn: (item: PendingRegistration) => post<void>(`${org(id)}/pending-registrations/${item.requestId}/approve`, { verificationCode: proof }),

@@ -51,7 +51,13 @@
   flex: none;
 }
 
+/* The page under an open modal dialog stays still: the wheel and a finger move only the dialog, and after closing the
+   list is where it was. The scrollbar keeps its place, so the page does not shift sideways when it disappears. */
+html { scrollbar-gutter: stable; }
+html:has(dialog.dialog:modal) { overflow: hidden; }
+
 .dialog > .dialog-body {
+  overscroll-behavior: contain;
   flex: 1 1 auto;
   min-height: 0;
 }

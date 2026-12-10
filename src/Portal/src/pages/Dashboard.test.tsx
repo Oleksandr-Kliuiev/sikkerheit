@@ -44,7 +44,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); delete document.documentElement.dataset.motion; });
 
-function view(role: 'Technician' | 'Reader') {
+function view(role: 'Technician' | 'Reader' | 'Admin') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<I18nProvider initial="en"><QueryClientProvider client={client}><MemoryRouter>
     <AuthProvider staff={{ entraUserId: 'worker', displayName: 'Kari Nordmann', roles: [role], csrfToken: 'synthetic' } as CurrentStaff}>
@@ -69,13 +69,34 @@ it('puts the work that needs a person first and never calls missing data «in or
   expect(within(attention).getByText('1 of 3 PCs without fresh data')).toBeTruthy();
   expect(screen.getByText(/2 of 4 monitored customers lack fresh data/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Fjell Legekontor: No fresh data' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Fjord AS: Critical' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: /^Fjord AS: Critical, 1 critical/ })).toBeTruthy();
+  // Every tile names its customer; the most urgent come first.
+  const tiles = [...document.querySelectorAll('.tile .tile-name')].map((name) => name.textContent);
+  expect(tiles[0]).toBe('Fjord AS');
+  expect(tiles).toEqual(['Fjord AS', 'Breheim Bygg', 'Fjell Legekontor']);
   expect(screen.getByRole('link', { name: 'Breheim Bygg: No fresh data' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Lysvik Regnskap: No open issues' })).toBeTruthy();
-  // The legend names the colours of the squares; a state no square has would only contradict the line about fresh data.
+  // A customer without open issues and with fresh data is counted in one line, not drawn as a tile.
+  expect(screen.queryByRole('link', { name: /^Lysvik Regnskap/ })).toBeNull();
+  expect(screen.getByRole('link', { name: '1 customer without open issues' }).getAttribute('href')).toBe('/organizations');
+  // The legend names the colours of the marks; a state no tile has would only contradict the line about fresh data.
   expect(document.querySelector('.legend')?.textContent).toBe('Critical 1No fresh data 2No open issues 1');
   // No dictionary keys, ids, contract codes or empty values in what the reader sees.
   expect(unreadable(document.body.textContent ?? '')).toEqual([]);
+});
+
+it('shows an admin the PCs that wait for approval, and asks nothing of a technician', async () => {
+  const fallback = vi.mocked(fetch).getMockImplementation() as unknown as (url: string) => Promise<Response>;
+  vi.mocked(fetch).mockImplementation(async (input) => (String(input) === '/api/v1/pending-registrations'
+    ? Response.json({ items: [{ requestId: 'r-1', displayName: 'KONTOR-07', keyProtection: 'tpm', createdAt: hoursAgo(20), expiresAt: hoursAgo(-4) }] })
+    : fallback(String(input))));
+  view('Admin');
+  const attention = screen.getByRole('region', { name: 'Needs attention' });
+  expect(await within(attention).findByRole('heading', { name: 'New PCs waiting for approval' })).toBeTruthy();
+  expect(within(attention).getByRole('link', { name: /KONTOR-07 is waiting for approval.*Expires/ })).toBeTruthy();
+  cleanup();
+  view('Technician');
+  await screen.findByRole('link', { name: /^Fjord AS: Critical/ });
+  expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url) === '/api/v1/pending-registrations')).toHaveLength(1);
 });
 
 it('lists a check at a customer once, with its accounts, and leaves out what an Atera ticket already follows', async () => {
