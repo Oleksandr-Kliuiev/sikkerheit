@@ -20,8 +20,8 @@ from archive import copy_payload, extract, manifest, private_directory
 COMPOSE = Path(__file__).resolve().parents[2] / 'infra/vps/compose.yml'
 
 
-def run(command, *, env=None, stdout=subprocess.PIPE, cwd=None):
-    return subprocess.run(command, env=env, stdout=stdout, stderr=subprocess.PIPE, cwd=cwd, check=True)
+def run(command, *, env=None, stdout=subprocess.PIPE, cwd=None, timeout=None):
+    return subprocess.run(command, env=env, stdout=stdout, stderr=subprocess.PIPE, cwd=cwd, check=True, timeout=timeout)
 
 
 class Operations:
@@ -84,12 +84,12 @@ class Operations:
         if upper > private_json(self.root / 'backup-credentials/pilot-plan.json')['maxPayloadBytes']:
             raise ValueError('Pilot archive exceeds the reviewed upload reserve')
 
-    def compose(self, *args, stdout=subprocess.PIPE):
+    def compose(self, *args, stdout=subprocess.PIPE, timeout=None):
         files = ['--file', str(COMPOSE)]
         if self.environment.get('SIKKERHEIT_COMPOSE_OVERRIDE'):
             files += ['--file', str(Path(self.environment['SIKKERHEIT_COMPOSE_OVERRIDE']).resolve(strict=True))]
         return run(['docker', 'compose', '--project-name', self.project, *files, *args],
-                   env=self.environment, stdout=stdout)
+                   env=self.environment, stdout=stdout, timeout=timeout)
 
     def restic(self, *args, stdout=subprocess.PIPE):
         return run([self.restic_command, *args], env=self.restic_environment, stdout=stdout)

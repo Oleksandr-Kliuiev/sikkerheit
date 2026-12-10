@@ -214,6 +214,10 @@ class GuardTests(Temporary):
             self.check(closed)
 
 
+HEALTHY_SERVICE = {'report_failed': 0, 'report_stuck': 0, 'job_failed': 0, 'job_backlog': 0, 'tenants_active': 1,
+                   'tenants_fresh': 1, 'devices_recent': 4, 'devices_live': 2, 'weekly_missing': 0, 'monthly_missing': 0}
+
+
 class WatchTests(Temporary):
     def operations(self, running=True):
         self.calls = []
@@ -222,14 +226,16 @@ class WatchTests(Temporary):
             return SimpleNamespace(stdout=b'x' * 64 if running else b'')
         return SimpleNamespace(root=self.root, lock=lambda: nullcontext(), compose=compose)
 
-    def run_watch(self, plan, *, guard=None, guard_error=None, backup_ok=True, service='success', running=True, end=False):
+    def run_watch(self, plan, *, guard=None, guard_error=None, backup_ok=True, service='success', running=True, end=False,
+                  counts=None):
         private(self.root / 'backup-credentials/pilot-plan.json', plan)
         (self.root / 'backups').mkdir(exist_ok=True)
         ops = self.operations(running)
         with patch.object(pilot_watch, 'Operations', return_value=ops), \
              patch.object(pilot_watch, 'check', return_value=guard or {'warnings': []}, side_effect=guard_error), \
              patch.object(pilot_watch, 'healthy', return_value=backup_ok), \
-             patch.object(pilot_watch, 'backup_service_result', return_value=service):
+             patch.object(pilot_watch, 'backup_service_result', return_value=service), \
+             patch.object(pilot_watch.service_health, 'read', return_value=counts or HEALTHY_SERVICE):
             return pilot_watch.watch(self.root, end)
 
     def assert_never_stopped(self):
@@ -257,6 +263,27 @@ class WatchTests(Temporary):
         self.assertEqual(report['problems'], ['TimeoutError', 'backup_missing_failed_or_older_than_26h',
                                               'backup_service_failed', 'app_not_running'])
         self.assertFalse(report['appRunning'])
+        self.assert_never_stopped()
+
+    def test_service_failures_are_problems_and_the_app_keeps_running(self):
+        report = self.run_watch(permanent_plan(), counts={**HEALTHY_SERVICE, 'report_failed': 1, 'devices_live': 0})
+        self.assertFalse(report['healthy'])
+        self.assertEqual(report['problems'], ['service_report_failed', 'service_agents_silent'])
+        self.assertEqual(report['reason'], 'service_report_failed')
+        self.assertEqual(report['service']['report_failed'], 1)
+        self.assert_never_stopped()
+
+    def test_an_unreadable_database_is_a_problem_not_a_crash(self):
+        private(self.root / 'backup-credentials/pilot-plan.json', permanent_plan())
+        (self.root / 'backups').mkdir(exist_ok=True)
+        with patch.object(pilot_watch, 'Operations', return_value=self.operations()), \
+             patch.object(pilot_watch, 'check', return_value={'warnings': []}), \
+             patch.object(pilot_watch, 'healthy', return_value=True), \
+             patch.object(pilot_watch, 'backup_service_result', return_value='success'), \
+             patch.object(pilot_watch.service_health, 'read', side_effect=RuntimeError('private')):
+            report = pilot_watch.watch(self.root)
+        self.assertEqual(report['problems'], ['service_health_unreadable'])
+        self.assertNotIn('private', json.dumps(report))
         self.assert_never_stopped()
 
     def test_end_mode_is_refused_on_a_permanent_plan(self):
