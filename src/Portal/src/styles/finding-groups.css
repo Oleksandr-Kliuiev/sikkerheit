@@ -125,6 +125,41 @@
 }
 
 /* Touch screens have no hover: the chevron carries the hint and a tap opens the dialog at once. */
+/* A dialog with another one opened from it: kept for its state and for the focus to return to, not drawn, its dimming
+   included, so there is one dialog on screen at a time. */
+.dialog-covered,
+.dialog-covered::backdrop {
+  visibility: hidden;
+}
+
+/* The deviations of a PC open its dialog: the heading sits close to its list, the facts of the PC follow after a gap. */
+.device-deviations {
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.device-deviations h3,
+.device-deviations p {
+  margin: 0;
+}
+
+.device-deviations h3 {
+  margin-top: 8px;
+}
+
+/* Inside the dialog of a PC the second line is what to do: two lines at most, the rest is in the deviation itself. */
+.device-deviations .finding-row-scope {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.device-deviations .finding-row {
+  box-shadow: none;
+}
+
 @media (hover: none) {
   .finding-row-overlay {
     display: none;

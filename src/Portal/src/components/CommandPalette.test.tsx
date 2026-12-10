@@ -32,11 +32,27 @@ function palette(onClose = vi.fn()) {
   return onClose;
 }
 
+let requests: string[] = [];
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json({
-    items: [customer('org-a', 'Fjord Regnskap AS', 0, 2), customer('org-b', 'Nordlys Tannklinikk AS', 1), customer('org-c', 'Vestland Bygg AS', 0)],
-    nextCursor: null,
-  })));
+  requests = [];
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    requests.push(path);
+    if (path.startsWith('/api/v1/findings')) {
+      return Response.json({ items: [
+        { organizationId: 'org-a', checkId: 'M365-001', severity: 'critical', openedAt: '2026-12-01T10:00:00Z',
+          subject: { type: 'user', key: 'glenn@fjord.example', displayName: 'glenn@fjord.example', deviceId: null } },
+        { organizationId: 'org-b', checkId: 'WIN-007', severity: 'warning', openedAt: '2026-12-01T10:00:00Z',
+          subject: { type: 'device', key: 'd1', displayName: 'GLENN', deviceId: 'd1' } },
+      ], nextCursor: null });
+    }
+    if (path.includes('/devices')) {
+      return Response.json({ items: path.includes('/org-b/') ? [{ id: 'd1', displayName: 'GLENN' }] : [], nextCursor: null });
+    }
+    return Response.json({
+      items: [customer('org-a', 'Fjord Regnskap AS', 0, 2), customer('org-b', 'Nordlys Tannklinikk AS', 1), customer('org-c', 'Vestland Bygg AS', 0)],
+      nextCursor: null,
+    });
+  }));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -79,4 +95,27 @@ it('says when nothing matches', async () => {
   await user.type(await screen.findByRole('combobox'), 'zzz');
   expect(screen.getByText('No results for “zzz”.')).toBeTruthy();
   expect(screen.getByRole('status').textContent).toBe('Results: 0');
+});
+
+it('finds a PC and an account of any customer, says whose they are, and opens the PC', async () => {
+  const user = userEvent.setup();
+  palette();
+  const input = await screen.findByRole('combobox');
+  // Nothing about PCs is fetched for a palette that is only opened.
+  expect(requests.some((path) => path.includes('/devices') || path.startsWith('/api/v1/findings'))).toBe(false);
+  await user.type(input, 'glenn');
+  const pc = await screen.findByRole('option', { name: /^GLENN/ });
+  expect(pc.textContent).toBe('GLENNNordlys Tannklinikk AS · 1 open deviationDevice');
+  expect(screen.getByRole('option', { name: /^glenn@fjord/ }).textContent).toBe('glenn@fjord.exampleFjord Regnskap AS · 1 open deviationAccount');
+  expect(requests.filter((path) => path.includes('/devices'))).toHaveLength(3);
+  await user.click(pc);
+  expect(screen.getByTestId('where').textContent).toBe('/organizations/org-b/devices?device=d1');
+});
+
+it('opens the most serious deviation of an account', async () => {
+  const user = userEvent.setup();
+  palette();
+  await user.type(await screen.findByRole('combobox'), 'glenn@');
+  await user.click(await screen.findByRole('option', { name: /^glenn@fjord/ }));
+  expect(screen.getByTestId('where').textContent).toBe('/organizations/org-a/findings?check=M365-001');
 });

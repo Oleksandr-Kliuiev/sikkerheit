@@ -60,6 +60,11 @@ export function groupFindings(findings: readonly Finding[], name: (finding: Find
 }
 
 /** Whole days between an opening and now, never negative. */
+/** The findings that belong to one PC: its own and those of its volumes (subject.deviceId). */
+export function findingsOfDevice<T extends Pick<Finding, 'subject'>>(findings: readonly T[], deviceId: string): T[] {
+  return findings.filter((finding) => finding.subject.deviceId === deviceId);
+}
+
 export function ageInDays(openedAt: string, now = Date.now()): number {
   return Math.max(0, Math.floor((now - Date.parse(openedAt)) / 86_400_000));
 }
