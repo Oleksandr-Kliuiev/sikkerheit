@@ -300,7 +300,10 @@ internal sealed partial class PaperReport
         if (rows.Count == 0) Note(T("paper.v15.ap.none"));
         else
         {
-            _html.Append("<table class=\"pt\"><thead><tr>");
+            // From v16 the columns follow their content: five equal columns broke the name of the issue and an account inside a word.
+            _html.Append("<table class=\"pt\">").Append(OneNumber
+                ? "<colgroup><col style=\"width:27%\"><col style=\"width:38%\"><col style=\"width:12%\"><col style=\"width:13%\"><col style=\"width:10%\"></colgroup>" : "")
+                .Append("<thead><tr>");
             foreach (var header in new[] { T("paper.v15.ap.col.subject"), T("paper.v15.col.issue"), T("col.check"), T("col.severity"), T("paper.ap.col.found") })
                 _html.Append("<th scope=\"col\">").Append(E(header)).Append("</th>");
             _html.Append("</tr></thead><tbody>");

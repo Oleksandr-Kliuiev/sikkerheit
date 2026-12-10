@@ -38,6 +38,10 @@ public sealed class OneNumberReportTests
         var month = Month(language);
         Assert.Contains("data-block=\"checks\"", week, StringComparison.Ordinal);
         Assert.Contains("data-block=\"checks\"", month, StringComparison.Ordinal);
+        // The appendix gives the name of the issue the widest column; the same report as v15 keeps its five equal columns.
+        Assert.Contains("data-block=\"appendix\"", week, StringComparison.Ordinal);
+        Assert.Contains("<col style=\"width:27%\">", week[week.IndexOf("data-block=\"appendix\"", StringComparison.Ordinal)..], StringComparison.Ordinal);
+        Assert.DoesNotContain("<col style=\"width:27%\">", Week(language, 15), StringComparison.Ordinal);
         // What was fixed in the month carries the name of the issue, not the name of the control.
         Assert.DoesNotContain(CheckNames.Name("WIN-016", language), Block(month, "done"), StringComparison.Ordinal);
         if (Environment.GetEnvironmentVariable("SIKKERHEIT_ONE_NUMBER_REPORT_ROOT") is not { Length: > 0 } output) return;
