@@ -78,6 +78,22 @@ public sealed class OneNumberReportTests
     }
 
     [Fact]
+    public void An_open_issue_without_a_coverage_pair_counts_the_same_in_the_open_issues_and_the_list_of_checks()
+    {
+        // KV-PC08 left the coverage (taken out of use) while its outdated software is still open: it is one more PC in both places.
+        var week = OneNumberReportFixture.Week("nb", Current);
+        var pc8 = new ReportSubject("device", Guid.Parse("00000000-0000-4000-8000-000000000108").ToString(), "KV-PC08");
+        week = week with { OpenAtEnd = [.. week.OpenAtEnd, new(Guid.Parse("00000000-0000-4000-8000-000000000318"), "WIN-016", pc8, "warning", "new",
+            OneNumberReportFixture.WeekStart.AddDays(1), true)] };
+        var html = ReportHtml.Render(week);
+        Assert.Contains("Utdatert programvare Ny Kjente sårbarheter er rettet i nyere versjon. 7 av 8 PC-er", Block(html, "wopen"), StringComparison.Ordinal);
+        Assert.Contains("Utdatert programvare: 7 av 8 PC-er", Block(html, "checks"), StringComparison.Ordinal);
+        var line = ReportChecklist.Build(week).Single(l => l.CheckId == "WIN-016");
+        Assert.Equal(("warning", 8, 7), (line.State, line.Total, line.Fail));
+        Assert.Contains("KV-PC08", line.Failing);
+    }
+
+    [Fact]
     public void What_was_found_and_closed_in_the_period_is_a_count_of_issues_not_a_second_scope()
     {
         var changes = Block(Week(), "wsummary");

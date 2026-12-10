@@ -320,6 +320,8 @@ function ConnectionCard() {
   const requestedRun = collect.variables === id && collect.data
     ? runs.data?.items.find((run) => run.id === collect.data.id) ?? collect.data : null;
   const data = connection.data;
+  // «Delvis» says which areas of the last collection were not read in full (05: partial, permission_missing, temporary_error).
+  const gaps = (data?.capabilities ?? []).filter((capability) => ['partial', 'permission_missing', 'temporary_error'].includes(capability.status));
   return (
     <Section title={t('connection.title')} id="connection-title"
       actions={data && (
@@ -340,6 +342,11 @@ function ConnectionCard() {
                 : t('common.never')],
               [t('connection.entraP1'), data.entraP1 === null ? t('common.unknown') : data.entraP1 ? t('common.yes') : t('common.no')],
             ]} />
+          )}
+          {data.lastCollectionState === 'partial' && gaps.length > 0 && (
+            <p className="help connection-gaps">
+              {t('connection.partialWhy', { modules: gaps.map((capability) => `${t(`module.${capability.module}`)} (${t(`capability.${capability.status}`).toLowerCase()})`).join(', ') })}
+            </p>
           )}
           {data.entraP1 === false && <Notice>{t('connection.entraP1Help')}</Notice>}
           {data.status === 'consent_pending' && data.pendingTenantId && (
@@ -381,7 +388,8 @@ function ConnectionCard() {
               </Button>
             )}
             {isAdmin && (data.status === 'active' || data.status === 'consent_pending') && (
-              <Button variant="danger" onClick={() => setConfirmDisconnect(true)}>
+              // Kept apart from the everyday «Be om ny innsamling»: a disconnect stops all Microsoft 365 checks of the customer.
+              <Button variant="danger" className="button-apart" onClick={() => setConfirmDisconnect(true)}>
                 {t('connection.disconnect')}
               </Button>
             )}

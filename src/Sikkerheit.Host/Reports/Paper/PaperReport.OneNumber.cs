@@ -40,12 +40,16 @@ internal sealed partial class PaperReport
     /// <summary>«KV-PC02: Maskinen venter på omstart», or «Utdatert programvare: KV-PC06» under a plural name.</summary>
     private string IssueOn(string checkId, string subject) => PluralName(checkId) ? Issue(checkId) + ": " + subject : subject + ": " + Issue(checkId);
 
-    /// <summary>The PCs and accounts a check applies to at the end of the period: the subjects of its required coverage pairs.</summary>
+    /// <summary>The PCs and accounts a check applies to at the end of the period: the subjects of its required coverage pairs, and those
+    /// with an open issue of the check that no pair covers any more (a PC taken out of use), as the list of checks counts them.</summary>
     private (int Pcs, int Accounts) Applies(string checkId)
     {
-        _applies ??= _s.Coverage.Rows.Where(r => r is { ActiveAtEnd: true, Category: "required" }).GroupBy(r => r.CheckId, StringComparer.Ordinal)
+        _applies ??= _s.Coverage.Rows.Where(r => r is { ActiveAtEnd: true, Category: "required" })
+            .Select(r => (r.CheckId, r.SubjectType, r.SubjectKey, Name: r.SubjectName))
+            .Concat(_s.OpenAtEnd.Select(o => (o.CheckId, SubjectType: o.Subject.Type, SubjectKey: o.Subject.Key, Name: (string?)o.Subject.Name)))
+            .GroupBy(r => r.CheckId, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => (
-                g.Where(r => r.SubjectType is "device" or "volume").Select(r => ReportFacts.HostName(r.SubjectName) is { Length: > 0 } host ? host : r.SubjectKey)
+                g.Where(r => r.SubjectType is "device" or "volume").Select(r => ReportFacts.HostName(r.Name) is { Length: > 0 } host ? host : r.SubjectKey)
                     .Distinct(StringComparer.Ordinal).Count(),
                 g.Where(r => r.SubjectType == "user").Select(r => r.SubjectKey).Distinct(StringComparer.Ordinal).Count()), StringComparer.Ordinal);
         return _applies.GetValueOrDefault(checkId);

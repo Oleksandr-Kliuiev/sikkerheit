@@ -10,3 +10,7 @@
 .customer-archive-toggle input {
   flex-shrink: 0;
 }
+
+/* A destructive action next to everyday ones stands apart at the end of the row (Fitts: no neighbour to slip onto). */
+.button-row > .button-apart { margin-inline-start: auto; }
+.connection-gaps { margin-top: 4px; }

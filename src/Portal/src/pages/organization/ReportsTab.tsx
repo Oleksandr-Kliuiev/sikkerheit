@@ -20,7 +20,8 @@ function BuilderLink({ to, open, variant = 'secondary', label, children }: { to:
 
 /**
  * The reports of one customer. A new report is made in the builder, where the technician chooses what goes in and reads the
- * draft; a ready report never changes, a correction is a new version and the old one stays listed and downloadable.
+ * draft; a ready report never changes, a correction is a new version and the old one stays downloadable. Replaced versions are
+ * folded away by default: the list shows what is valid for each period, the old ones open with one click.
  */
 export function ReportsTab() {
   const { t, locale } = useI18n();
@@ -37,6 +38,9 @@ export function ReportsTab() {
   const all = useMemo(() => reports.data?.items ?? [], [reports.data]);
   const items = useMemo(() => inVersionOrder(all), [all]);
   const newest = useMemo(() => newestVersions(all), [all]);
+  const [showReplaced, setShowReplaced] = useState(false);
+  const replacedCount = items.filter((report) => report.replacedByReportId !== null).length;
+  const shown = showReplaced ? items : items.filter((report) => report.replacedByReportId === null);
   const canCreate = canWork && organization.status === 'active';
   const builder = (kind: ReportKind, period: string) => `/organizations/${encodeURIComponent(id)}/reports/new?kind=${kind}&period=${encodeURIComponent(period)}`;
   const newVersion = (report: Report) => `/organizations/${encodeURIComponent(id)}/reports/new?kind=${report.kind}&replaces=${encodeURIComponent(report.id)}`;
@@ -121,7 +125,7 @@ export function ReportsTab() {
               </tr>
             </thead>
             <tbody>
-              {items.map((report) => {
+              {shown.map((report) => {
                 const period = reportPeriodText(report, locale);
                 const kindName = t(report.kind === 'monthly' ? 'reports.monthly' : 'reports.weekly');
                 const replaced = report.replacedByReportId !== null;
@@ -164,6 +168,11 @@ export function ReportsTab() {
             </tbody>
           </table>
         </div>
+      )}
+      {replacedCount > 0 && (
+        <Button variant="link" aria-expanded={showReplaced} onClick={() => setShowReplaced((value) => !value)}>
+          {showReplaced ? t('reports.hideReplaced') : t('reports.showReplaced', { count: replacedCount })}
+        </Button>
       )}
     </Section>
   );

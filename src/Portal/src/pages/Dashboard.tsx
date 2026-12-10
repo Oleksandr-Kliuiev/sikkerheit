@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
-import { useFindings, useOrganizations, useWeeklySummary, type FindingFilters } from '../api/hooks';
+import { useFindings, useOrganizations, usePendingRegistrations, useWeeklySummary, type FindingFilters, type PendingRegistration } from '../api/hooks';
 import type { Finding } from '../api/types';
 import { subjectText } from '../components/FindingDrawer';
 import { scopeText } from '../components/FindingGroupDialog';
@@ -17,6 +17,7 @@ import { useI18n } from '../i18n/i18n';
 import { formatDateTime, isoWeek } from '../lib/format';
 import { heroCustomerId, rememberHeroCustomer, useCountUp } from '../lib/motion';
 import { needsTicket } from '../lib/atera-ticket';
+import { useAuth } from '../lib/auth';
 import { groupFindings, type FindingGroup } from '../lib/finding-groups';
 import { customerState, isNew, newestFirst, summarize, type CollectionIssue, type CollectionIssueKind, type CustomerState } from '../lib/overview';
 import { useNow } from '../lib/use-now';
@@ -37,9 +38,12 @@ export function DashboardPage() {
   const names = useMemo(() => new Map((organizations.data ?? []).map((item) => [item.organization.id, item.organization.name])), [organizations.data]);
   const newCritical = useFindings(null, newCriticalFilters, language);
   const weekly = useWeeklySummary();
+  const { isAdmin } = useAuth();
+  // A PC that waits for approval expires unseen if only the «Enheter» tab of some customer shows it.
+  const pending = usePendingRegistrations(isAdmin);
+  const waiting = isAdmin ? (pending.data?.items ?? []) : [];
   const thisWeek = weekly.data?.weeks.at(-1);
   const [walking, setWalking] = useState<Finding | null>(null);
-  const [pointed, setPointed] = useState<string | null>(null);
   const [hero, setHero] = useState(heroCustomerId);
 
   const critical = newestFirst(newCritical.data?.pages[0]?.items ?? []);
@@ -52,8 +56,8 @@ export function DashboardPage() {
     return groups.map((group, index) => ({ group, index })).sort((a, b) => older(a.group) - older(b.group) || a.index - b.index).map((item) => item.group);
   }, [newCritical.data, now, t]);
   const walked = useMemo(() => untracked.flatMap((group) => group.findings), [untracked]);
-  const active =(organizations.data ?? []).filter((item) => item.organization.status === 'active');
-  const pointedCustomer = active.find((item) => item.organization.id === pointed);
+  const active = (organizations.data ?? []).filter((item) => item.organization.status === 'active');
+  const calm = active.filter((item) => customerState(item, now) === 'ok').length;
   const today = new Date(now);
   const day = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(today);
   // Norwegian weekdays are lower case; the line starts a sentence.
@@ -75,6 +79,18 @@ export function DashboardPage() {
         </span>
         <Icon name="chevron" className="attention-chevron" />
       </button>
+    </li>
+  );
+  const registrationRow = (item: PendingRegistration) => (
+    <li key={item.requestId}>
+      <Link className="attention-item" to="/organizations">
+        <span className="attention-icon tone-info"><Icon name="laptop" /></span>
+        <span className="attention-body">
+          <span className="attention-title">{t('overview.registration.title', { name: item.displayName })}</span>
+          <span className="attention-meta">{t('overview.registration.meta', { time: formatDateTime(item.expiresAt, locale) })}</span>
+        </span>
+        <Icon name="chevron" className="attention-chevron" />
+      </Link>
     </li>
   );
   const issueRow = (issue: CollectionIssue) => {
@@ -104,6 +120,7 @@ export function DashboardPage() {
       more: untracked.length > 5 || newCritical.hasNextPage ? <Link className="inline-link" to="/findings?view=new">{t('overview.showAll')}</Link> : undefined,
     },
     { key: 'collection', label: t('overview.groupCollection'), items: (summary?.issues ?? []).slice(0, 6).map(issueRow) },
+    { key: 'registration', label: t('overview.groupRegistration'), items: waiting.map(registrationRow) },
   ].filter((group) => group.items.length > 0);
   const readingFindings = newCritical.isPending;
   const attentionCount = groups.reduce((sum, group) => sum + group.items.length, 0);
@@ -163,27 +180,39 @@ export function DashboardPage() {
             <Link className="inline-link" to="/organizations">{t('overview.allCustomers', { count: active.length })}</Link>
           </header>
           {organizations.isPending && <Loading />}
-          <div className="tiles" onMouseLeave={() => setPointed(null)}>
-            {active.map((item) => {
+          {/* The customers that need a look, by name and the most urgent first (a square of colour alone did not say whose it
+              was); those without open issues and with fresh data are one line, so forty customers do not make a long column. */}
+          <div className="tiles">
+            {active.filter((item) => customerState(item, now) !== 'ok').sort((a, b) => states.indexOf(customerState(a, now)) - states.indexOf(customerState(b, now))
+              || b.openCritical - a.openCritical || b.openWarning - a.openWarning
+              || a.organization.name.localeCompare(b.organization.name, locale)).map((item) => {
               const state = customerState(item, now);
+              const open = [
+                item.openCritical > 0 ? t(`overview.tileCritical.${item.openCritical === 1 ? 'one' : 'other'}`, { count: item.openCritical }) : null,
+                item.openWarning > 0 ? t(`overview.tileWarning.${item.openWarning === 1 ? 'one' : 'other'}`, { count: item.openWarning }) : null,
+              ].filter(Boolean).join(' · ');
+              const counts = open || t(`overview.state.${state}`);
               return (
                 <Link key={item.organization.id} className={`tile tile-${state}`} to={`/organizations/${encodeURIComponent(item.organization.id)}`}
                   viewTransition data-hero={hero === item.organization.id ? '' : undefined}
                   // The tile opens into the customer page header (the shared View Transition name).
                   onClick={() => { rememberHeroCustomer(item.organization.id); flushSync(() => setHero(item.organization.id)); }}
-                  aria-label={`${item.organization.name}: ${t(`overview.state.${state}`)}`}
-                  onMouseEnter={() => setPointed(item.organization.id)} onFocus={() => setPointed(item.organization.id)}
-                  onBlur={() => setPointed(null)} />
+                  aria-label={`${item.organization.name}: ${t(`overview.state.${state}`)}${open ? `, ${open}` : ''}`}>
+                  <span className="tile-mark" aria-hidden="true" />
+                  <span className="tile-text" aria-hidden="true">
+                    <span className="tile-name">{item.organization.name}</span>
+                    <span className="tile-counts">{counts}</span>
+                  </span>
+                </Link>
               );
             })}
           </div>
-          <p className="tile-info" aria-hidden="true">
-            {pointedCustomer
-              ? <><strong>{pointedCustomer.organization.name}</strong> · {t(`overview.state.${customerState(pointedCustomer, now)}`)}
-                {pointedCustomer.openCritical + pointedCustomer.openWarning > 0
-                  && <> · {t('overview.tileCounts', { critical: pointedCustomer.openCritical, warning: pointedCustomer.openWarning })}</>}</>
-              : t('overview.tileHint')}
-          </p>
+          {calm > 0 && (
+            <p className="tiles-ok">
+              <span className="swatch tile-ok" aria-hidden="true" />
+              <Link className="inline-link" to="/organizations">{t(`overview.calmCustomers.${calm === 1 ? 'one' : 'other'}`, { count: calm })}</Link>
+            </p>
+          )}
           {summary && (
             <ul className="legend">
               {states.filter((state) => summary.byState[state] > 0).map((state) => (

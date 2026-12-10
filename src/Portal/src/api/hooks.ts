@@ -232,6 +232,24 @@ export function useReportBlocks() {
 }
 
 /** Opened and verified fixes per week across all customers, each week in the customer's own time zone (05). */
+/** A Windows agent that registered and waits for an admin to tie it to a customer; the list is the admin's only (05). */
+export interface PendingRegistration {
+  requestId: string;
+  displayName: string;
+  keyProtection: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export function usePendingRegistrations(enabled = true) {
+  return useQuery({
+    queryKey: ['pending-registrations'],
+    queryFn: () => get<{ items: PendingRegistration[] }>('/api/v1/pending-registrations'),
+    refetchInterval: 60_000,
+    enabled,
+  });
+}
+
 export function useWeeklySummary(weeks = 8) {
   return useQuery({
     queryKey: ['weekly-summary', weeks],

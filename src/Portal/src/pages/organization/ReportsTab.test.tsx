@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -54,11 +54,16 @@ it('says when the chosen month already has a report and what the new one becomes
   await screen.findByText(/There is already a report for|Version 2/);
 });
 
-it('lists the current version first, keeps a replaced one downloadable and offers a new version only on the current one', async () => {
+it('lists the current version first, folds a replaced one away but keeps it downloadable, and offers a new version only on the current one', async () => {
   const v1 = { ...monthly, id: 'v1', replacedByReportId: 'v2' };
   const v2 = { ...monthly, id: 'v2', version: 2, replacesReportId: 'v1', createdAt: '2026-10-20T06:00:00Z' };
   view({ items: [v1, v2, weekly] });
   await screen.findByRole('table');
+  // What is valid for each period first; the replaced version opens with one click.
+  expect(rows()).toHaveLength(2);
+  expect(screen.queryByText('Replaced by version 2')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show replaced versions (1)' }));
+  expect(screen.getByRole('button', { name: 'Hide replaced versions' }).getAttribute('aria-expanded')).toBe('true');
   expect(within(rows()[0]!).getByText('Version 2')).toBeTruthy();
   expect(within(rows()[0]!).getByText('Replaces version 1')).toBeTruthy();
   expect(within(rows()[0]!).getByText('Ready')).toBeTruthy();

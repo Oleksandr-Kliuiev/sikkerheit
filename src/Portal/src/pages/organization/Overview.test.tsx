@@ -24,12 +24,12 @@ const overview: OrganizationOverview = {
   lastDeviceDataAt: null, devicePlatforms: [],
 };
 
-function setup(initial: CollectionRun[] = [], finishOnFirstRead = false, answers: Record<string, unknown> = {}) {
+function setup(initial: CollectionRun[] = [], finishOnFirstRead = false, answers: Record<string, unknown> = {}, start: TenantConnection = connection) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(['organizations'], [overview]);
   client.setQueryData(['connection', 'other'], connection);
   const invalidate = vi.spyOn(client, 'invalidateQueries');
-  let currentConnection = connection;
+  let currentConnection = start;
   let runs = initial;
   let reads = 0;
   function finish(state: 'completed' | 'partial' | 'failed') {
@@ -74,6 +74,15 @@ it.each(['completed', 'partial', 'failed'] as const)('refreshes connection and o
   const reads = test.reads();
   await test.client.refetchQueries({ queryKey: ['runs', 'org-1'] });
   expect(test.reads()).toBe(reads);
+});
+
+it('says which areas a partial collection did not read, and nothing about the areas a licence leaves out', async () => {
+  const partial = { ...connection, lastCollectionState: 'partial', capabilities: [
+    { module: 'users', status: 'available' }, { module: 'sign_in_activity', status: 'permission_missing' },
+    { module: 'intune_devices', status: 'license_missing' }, { module: 'roles', status: 'temporary_error' },
+  ] } as TenantConnection;
+  setup([], false, {}, partial);
+  expect(await screen.findByText(/^Partial means these areas were not read in full: Sign-in activity \(permission missing\), Administrator roles \(temporary error\)\./)).toBeTruthy();
 });
 
 it('refreshes an automatically polled running collection without a manual request', async () => {
