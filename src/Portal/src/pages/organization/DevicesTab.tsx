@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router';
-import { idempotencyKey, patch, post } from '../../api/client';
+import { patch, post } from '../../api/client';
 import { org, useDevices, useEnrollmentKeys, useOpenFindings, usePolicyRevisions } from '../../api/hooks';
-import type { Device, DeviceDecision, EnrollmentKey, EnrollmentKeySummary, Finding, Organization, ScanRequest } from '../../api/types';
-import { FindingDrawer, subjectText } from '../../components/FindingDrawer';
+import type { Device, DeviceDecision, EnrollmentKey, EnrollmentKeySummary, Organization } from '../../api/types';
+import { DeviceRecheckStatus, useDeviceRechecks } from '../../components/DeviceRechecks';
+import { subjectText } from '../../components/FindingDrawer';
 import { FindingGroupDialog } from '../../components/FindingGroupDialog';
 import { FindingGroupRow } from '../../components/FindingGroups';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
@@ -51,7 +52,6 @@ function DevicesCard({ organization }: { organization: Organization }) {
   const { t, locale, language } = useI18n();
   const id = useOrganizationId();
   const { isAdmin } = useAuth();
-  const client = useQueryClient();
   const open = useOpenFindings(id, language);
   const counts = countsByDevice(open.data ?? []);
   const keys = useEnrollmentKeys(id, isAdmin);
@@ -61,7 +61,6 @@ function DevicesCard({ organization }: { organization: Organization }) {
   const [params, setParams] = useSearchParams();
   const selected = params.get('device');
   const [check, setCheck] = useState<string | null>(null);
-  const [finding, setFinding] = useState<Finding | null>(null);
   function select(deviceId: string | null) {
     setCheck(null);
     setParams((before) => {
@@ -187,14 +186,7 @@ function DevicesCard({ organization }: { organization: Organization }) {
           drawn meanwhile, so one dialog is on screen at a time and closing the deviation returns to the row it was opened from. */}
       {current && shown >= 0 && (
         <FindingGroupDialog groups={deviations} index={shown} organizationName={organization.name}
-          onIndex={(next) => setCheck(deviations[next]?.checkId ?? null)} onClose={closeCheck} onOpenFinding={setFinding} />
-      )}
-      {finding && (
-        <FindingDrawer organizationId={finding.organizationId} findingId={finding.id} organizationName={organization.name}
-          onClose={() => {
-            setFinding(null);
-            void client.invalidateQueries({ queryKey: ['findings'] });
-          }} />
+          onIndex={(next) => setCheck(deviations[next]?.checkId ?? null)} onClose={closeCheck} />
       )}
     </Section>
   );
@@ -226,7 +218,7 @@ function DeviceDialog({ device, organization, onClose, deviations, deviationsPen
   const refresh = () => client.invalidateQueries({ queryKey: ['devices', id] });
   const [name, setName] = useState(device.displayName);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
-  const [requested, setRequested] = useState<ScanRequest | null>(null);
+  const scans = useDeviceRechecks(id, [device.id]);
   const rename = useMutation({
     mutationFn: () => patch<Device>(`${org(id)}/devices/${device.id}`, { displayName: name.trim() }),
     onSuccess: refresh,
@@ -238,10 +230,7 @@ function DeviceDialog({ device, organization, onClose, deviations, deviationsPen
       await refresh();
     },
   });
-  const scan = useMutation({
-    mutationFn: () => post<ScanRequest>(`${org(id)}/devices/${device.id}/scan-requests`, { idempotencyKey: idempotencyKey(), reason: 'verify_remediation' }),
-    onSuccess: (request) => setRequested(request),
-  });
+  const scan = scans.request;
   const resolve = useMutation({
     mutationFn: (decision: DeviceDecision) => post<Device>(`${org(id)}/devices/${device.id}/identity-resolutions`, { decision }),
     onSuccess: refresh,
@@ -305,12 +294,12 @@ function DeviceDialog({ device, organization, onClose, deviations, deviationsPen
         <div className="stack">
           <p className="muted">{t('devices.scanLead')}</p>
           <div className="actions-row">
-            <Button busy={scan.isPending} onClick={() => scan.mutate()}>
-              {t('devices.requestScan')}
+            <Button busy={scan.isPending} disabled={!scans.query.data || scans.waiting} onClick={() => scan.mutate()}>
+              {t(scans.waiting ? 'verify.waiting' : 'verify.request')}
             </Button>
           </div>
           <ErrorMessage error={scan.error} />
-          {requested && <Notice tone="good">{t('devices.scanRequested', { time: formatDateTime(requested.expiresAt, locale) })}</Notice>}
+          <DeviceRecheckStatus status={scans} />
         </div>
       )}
       {isAdmin && organization.status === 'active' && (

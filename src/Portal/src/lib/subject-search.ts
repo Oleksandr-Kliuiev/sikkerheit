@@ -11,13 +11,11 @@ export interface SubjectHit {
   to: string;
 }
 
-const severityRank: Record<string, number> = { critical: 0, warning: 1 };
-
 const customer = (organizationId: string) => `/organizations/${encodeURIComponent(organizationId)}`;
 
 /**
  * PCs and accounts whose name contains the query. A PC opens its dialog on the customer's «Enheter»; an account opens its
- * most serious open deviation (critical first, then the oldest). Accounts are known only through their open deviations:
+ * own list of open deviations at that customer. Accounts are known only through their open deviations:
  * the service keeps no list of the accounts that are fine.
  */
 export function searchSubjects(
@@ -50,11 +48,9 @@ export function searchSubjects(
   }
   for (const [key, account] of accounts) {
     if (!account.title.toLowerCase().includes(q)) continue;
-    const worst = [...account.findings].sort((a, b) =>
-      (severityRank[a.severity] ?? 9) - (severityRank[b.severity] ?? 9) || Date.parse(a.openedAt) - Date.parse(b.openedAt))[0]!;
     hits.push({
       kind: 'account', key: `account:${key}`, title: account.title, organizationId: account.organizationId, open: account.findings.length,
-      to: `${customer(account.organizationId)}/findings?check=${encodeURIComponent(worst.checkId)}`,
+      to: `${customer(account.organizationId)}/findings?account=${encodeURIComponent(account.findings[0]!.subject.key)}`,
     });
   }
   // A name that starts with the query comes before one that only contains it; then by name.

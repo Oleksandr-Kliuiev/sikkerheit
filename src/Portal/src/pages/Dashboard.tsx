@@ -135,7 +135,7 @@ export function DashboardPage() {
         <Stat to="/findings?view=warning" tone="warn" icon="warning" label={t('overview.statWarning')} value={summary?.warning}
           foot={summary ? t('overview.atCustomers', { count: summary.withFindings }) : ''} />
         {/* Fixed by the source and confirmed by a new collection; other closings are not counted as fixes (05). */}
-        <Stat to="/reports" tone="good" icon="ok" label={t('overview.statVerified')} value={thisWeek?.verified}
+        <Stat to={thisWeek ? `/findings?verifiedWeek=${thisWeek.week}` : undefined} tone="good" icon="ok" label={t('overview.statVerified')} value={thisWeek?.verified}
           foot={thisWeek ? t('overview.verifiedFoot', { count: thisWeek.closedOther }) : ''} />
         {/* «7 av 8» says what is counted; a share would hide that a single silent customer is the gap. */}
         <Stat to="/organizations" tone={summary && summary.missingData === 0 ? 'good' : 'warn'} icon="clock" label={t('overview.statFresh')}
@@ -218,7 +218,7 @@ export function DashboardPage() {
 }
 
 function Stat({ to, tone, icon, label, value, suffix = '', foot, beacon = false, empty = false }: {
-  to: string;
+  to?: string;
   tone: 'bad' | 'warn' | 'good' | 'info';
   icon: IconName;
   label: string;
@@ -231,12 +231,14 @@ function Stat({ to, tone, icon, label, value, suffix = '', foot, beacon = false,
   const shown = useCountUp(value ?? 0);
   // The figure counts up for the eye; the accessible name carries the final value at once.
   const spoken = `${label}: ${value === undefined || empty ? '—' : `${value}${suffix}`}. ${foot}`;
-  return (
-    <Link to={to} className={`stat stat-${tone}`} aria-label={spoken}>
+  const contents = (
+    <>
       <span className="stat-top"><span className="stat-icon" aria-hidden="true"><Icon name={icon} /></span>{label}</span>
       <span className="stat-value">{value === undefined || empty ? '—' : <>{shown}<span className="stat-suffix">{suffix}</span></>}</span>
       <span className="stat-foot">{foot}</span>
       {beacon && <span className="beacon" aria-hidden="true" />}
-    </Link>
+    </>
   );
+  return to ? <Link to={to} className={`stat stat-${tone}`} aria-label={spoken}>{contents}</Link>
+    : <div className={`stat stat-${tone}`}>{contents}</div>;
 }

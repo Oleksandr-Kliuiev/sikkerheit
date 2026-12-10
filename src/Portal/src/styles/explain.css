@@ -32,8 +32,9 @@
   border-radius: 3px;
 }
 
-/* A closed popover keeps the browser's display: none; only an open one is laid out. */
-.hint {
+/* A closed popover keeps the browser's display: none; only an open one is laid out. A plain line of advice
+   (p.hint, vardahei.css) is not a popover and takes none of this. */
+.hint[popover] {
   position: fixed;
   inset: auto;
   margin: 0;
@@ -53,12 +54,12 @@
   white-space: normal;
 }
 
-.hint:popover-open {
+.hint[popover]:popover-open {
   display: grid;
   gap: 8px;
 }
 
-.hint:not([data-placed]) {
+.hint[popover]:not([data-placed]) {
   visibility: hidden;
 }
 
@@ -97,7 +98,7 @@
 }
 
 @media (max-width: 759px) {
-  .hint {
+  .hint[popover] {
     left: max(12px, env(safe-area-inset-left, 0px));
     right: max(12px, env(safe-area-inset-right, 0px));
     top: auto;

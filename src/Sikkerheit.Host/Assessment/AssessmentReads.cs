@@ -23,6 +23,8 @@ public sealed record LatestDecision(Guid FindingId, string CheckId, FindingSubje
 /// <summary>Open findings of an organization by severity.</summary>
 public sealed record OpenCounts(int Critical, int Warning);
 
+public sealed record VerifiedFindingEvent(Guid Id, Guid OrganizationId, Guid FindingId, string CheckId, string Subject, DateTimeOffset OccurredAt);
+
 /// <summary>One week [Start, End) of an organization, named by its ISO week key.</summary>
 public sealed record OrganizationWeek(Guid OrganizationId, string Week, DateTimeOffset Start, DateTimeOffset End);
 
@@ -190,6 +192,37 @@ public static class FindingHistory
             counts.Add(new WeekEventCount(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3)));
         }
         return counts;
+    }
+
+    public static async Task<List<VerifiedFindingEvent>> VerifiedEventsAsync(DbScope all, IReadOnlyList<OrganizationWeek> weeks,
+        DateTimeOffset? before, Guid beforeId, Guid beforeOrganization, int take, CancellationToken ct)
+    {
+        if (weeks.Count == 0) return [];
+        await using var command = new NpgsqlCommand("""
+            select e.id, e.organization_id, f.id, f.check_id, coalesce(s.display_name, s.key), e.occurred_at
+            from unnest(@org, @start, @end) as w(organization_id, period_start, period_end)
+            join finding_event e on e.organization_id = w.organization_id
+             and e.occurred_at >= w.period_start and e.occurred_at < w.period_end
+            join finding f on f.organization_id = e.organization_id and f.id = e.finding_id
+            join subject s on s.organization_id = f.organization_id and s.id = f.subject_id
+            where e.event_type = 'resolved' and e.cause = 'source_change'
+              and (@first_page or (e.occurred_at, e.id, e.organization_id) < (@before, @id, @organization))
+            order by e.occurred_at desc, e.id desc, e.organization_id desc limit @take
+            """, all.Connection, all.Transaction);
+        command.Parameters.AddWithValue("org", weeks.Select(w => w.OrganizationId).ToArray());
+        command.Parameters.AddWithValue("start", weeks.Select(w => w.Start.ToUniversalTime()).ToArray());
+        command.Parameters.AddWithValue("end", weeks.Select(w => w.End.ToUniversalTime()).ToArray());
+        command.Parameters.AddWithValue("first_page", before is null);
+        command.Parameters.AddWithValue("before", before ?? DateTimeOffset.UnixEpoch);
+        command.Parameters.AddWithValue("id", beforeId);
+        command.Parameters.AddWithValue("organization", beforeOrganization);
+        command.Parameters.AddWithValue("take", take);
+        var items = new List<VerifiedFindingEvent>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            items.Add(new(reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2), reader.GetString(3), reader.GetString(4),
+                reader.GetFieldValue<DateTimeOffset>(5)));
+        return items;
     }
 
     /// <summary>Open findings by severity of every organization that has one; only for the read-all scope.</summary>

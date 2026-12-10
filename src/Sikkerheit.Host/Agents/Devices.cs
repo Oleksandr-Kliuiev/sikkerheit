@@ -10,7 +10,8 @@ public sealed record IdentityConflictDto(DateTimeOffset At, string Kind, string?
 public sealed record DeviceDto(
     Guid Id, string DisplayName, string Status, bool Dormant, string IdentityState, IdentityConflictDto? IdentityConflict,
     string ClockStatus, string KeyProtection, string? AgentVersion, DateTimeOffset EnrolledAt, DateTimeOffset? LastSeenAt,
-    DateTimeOffset? LastFullScanAt, Guid? EnrollmentKeyId, string Platform = "windows", AteraInventoryDevice? Atera = null)
+    DateTimeOffset? LastFullScanAt, Guid? EnrollmentKeyId, string Platform = "windows", AteraInventoryDevice? Atera = null,
+    ScanRequestDto? LatestScanRequest = null)
 {
     public static DeviceDto From(Device d, DateTimeOffset now) => new(d.Id, d.DisplayName, d.Status, Devices.IsDormant(d, now),
         d.IdentityState,

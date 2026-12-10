@@ -48,7 +48,7 @@ it('opens the deviation dialog of the check at the customer, not the side panel,
   await userEvent.click(rows[1]!);
   const dialog = await screen.findByRole('dialog', { name: 'RDP does not require network authentication' });
   expect(dialog.classList.contains('group-dialog')).toBe(true);
-  expect(document.querySelector('dialog.drawer')).toBeNull();
+  expect(document.querySelector('dialog.dialog-drawer')).toBeNull();
   // All open PCs of the check at that customer, also the one the queue did not hold.
   await waitFor(() => expect(within(dialog).getByText(/3 PCs: SKVA-DE, THOV-HP, VEGARD · Byggmeister Tore Hovland/)).toBeTruthy());
   expect(within(dialog).getByRole('rowheader', { name: 'SKVA-DE' })).toBeTruthy();

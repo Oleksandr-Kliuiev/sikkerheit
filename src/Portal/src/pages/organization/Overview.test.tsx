@@ -61,7 +61,7 @@ function setup(initial: CollectionRun[] = [], finishOnFirstRead = false, answers
 
 it.each(['completed', 'partial', 'failed'] as const)('refreshes connection and overview and clears the queued notice on %s', async (state) => {
   const test = setup();
-  await userEvent.click(await screen.findByRole('button', { name: 'Collect now' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Request a new collection' }));
   expect(await screen.findByText('Collection is queued.')).toBeTruthy();
   test.finish(state);
   await test.client.refetchQueries({ queryKey: ['runs', 'org-1'] });
@@ -91,7 +91,7 @@ it('refreshes an automatically polled running collection without a manual reques
 
 it('refreshes a collection that finishes before the first list response after enqueue', async () => {
   const test = setup([], true);
-  await userEvent.click(await screen.findByRole('button', { name: 'Collect now' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Request a new collection' }));
   await waitFor(() => expect(test.client.getQueryData<TenantConnection>(['connection', 'org-1'])?.lastCollectedAt).toBe(newAt));
   expect(screen.queryByText('Collection is queued.')).toBeNull();
 });

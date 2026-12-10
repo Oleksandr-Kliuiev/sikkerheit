@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useOrganizations, type FindingFilters } from '../api/hooks';
+import { useFinding, useOrganizations, useWeeklySummary, type FindingFilters } from '../api/hooks';
 import { FindingDrawer } from '../components/FindingDrawer';
+import { FindingGroupWalk } from '../components/FindingGroupWalk';
 import { FindingsList } from '../components/Findings';
 import { FreshnessLine } from '../components/FreshnessLine';
 import { Rich, Term } from '../components/Hint';
@@ -10,6 +11,8 @@ import { PageIntro } from '../components/PageIntro';
 import { useI18n } from '../i18n/i18n';
 import { findingFromLink } from '../lib/atera-ticket';
 import { summarize } from '../lib/overview';
+import { parseWeekKey } from '../lib/weekly';
+import { VerifiedWeek } from './VerifiedWeek';
 import { useNow } from '../lib/use-now';
 
 /** Entry points from the overview figures (?view=…); unknown values open the default «all open». */
@@ -29,15 +32,17 @@ export function FindingsQueuePage() {
   const view = params.get('view') ?? '';
   // «Søk eller gå til» opens one check across all customers (?check=M365-002).
   const check = params.get('check');
-  // The link in an Atera ticket opens that finding's panel over the queue.
+  // The link in an Atera ticket opens that finding over the queue: its deviation while open, its panel once closed.
   const linked = findingFromLink(params.get('finding'));
   const organizations = useOrganizations();
+  const week = params.get('verifiedWeek');
   const now = useNow();
   const summary = useMemo(() => (organizations.data ? summarize(organizations.data, now) : null), [organizations.data, now]);
   const names = useMemo(
     () => new Map((organizations.data ?? []).map((item) => [item.organization.id, item.organization.name])),
     [organizations.data],
   );
+  if (week && parseWeekKey(week)) return <VerifiedWeekPage week={week} names={names} />;
   return (
     <>
       <div className="page-header">
@@ -61,7 +66,7 @@ export function FindingsQueuePage() {
       <FindingsList key={check ? `check:${check}` : view} organizationId={null} organizationNames={names}
         initialFilters={check ? { technicalState: ['open'], checkId: [check] } : views[view]} />
       {linked && (
-        <FindingDrawer organizationId={linked.organizationId} findingId={linked.findingId} organizationName={names.get(linked.organizationId)}
+        <LinkedFinding organizationId={linked.organizationId} findingId={linked.findingId} names={names}
           onClose={() => {
             setParams((current) => { current.delete('finding'); return current; }, { replace: true });
             void client.invalidateQueries({ queryKey: ['findings'] });
@@ -69,4 +74,29 @@ export function FindingsQueuePage() {
       )}
     </>
   );
+}
+
+function VerifiedWeekPage({ week, names }: { week: string; names: Map<string, string> }) {
+  const weeks = useWeeklySummary();
+  const reportWeek = weeks.data?.weeks.filter(w => w.complete).at(-1)?.week;
+  return <VerifiedWeek week={week} names={names} reportWeek={reportWeek} />;
+}
+
+/**
+ * A persistent link names a single finding. An open one shows the deviation for that subject;
+ * a closed one shows its panel: how it was closed and its history.
+ */
+function LinkedFinding({ organizationId, findingId, names, onClose }: {
+  organizationId: string;
+  findingId: string;
+  names: Map<string, string>;
+  onClose: () => void;
+}) {
+  const { language } = useI18n();
+  const detail = useFinding(organizationId, findingId, language);
+  const finding = detail.data?.finding;
+  const listed = useMemo(() => (finding ? [finding] : []), [finding]);
+  if (detail.isPending) return null;
+  if (finding?.technicalState === 'open') return <FindingGroupWalk expand={false} findings={listed} start={finding} organizationNames={names} onClose={onClose} />;
+  return <FindingDrawer organizationId={organizationId} findingId={findingId} organizationName={names.get(organizationId)} onClose={onClose} />;
 }

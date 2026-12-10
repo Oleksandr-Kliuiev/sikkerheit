@@ -112,10 +112,10 @@ it('finds a PC and an account of any customer, says whose they are, and opens th
   expect(screen.getByTestId('where').textContent).toBe('/organizations/org-b/devices?device=d1');
 });
 
-it('opens the most serious deviation of an account', async () => {
+it('opens the account’s complete list of deviations', async () => {
   const user = userEvent.setup();
   palette();
   await user.type(await screen.findByRole('combobox'), 'glenn@');
   await user.click(await screen.findByRole('option', { name: /^glenn@fjord/ }));
-  expect(screen.getByTestId('where').textContent).toBe('/organizations/org-a/findings?check=M365-001');
+  expect(screen.getByTestId('where').textContent).toBe('/organizations/org-a/findings?account=glenn%40fjord.example');
 });

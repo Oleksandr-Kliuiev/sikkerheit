@@ -38,12 +38,25 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); delete document.documentElement.dataset.motion; });
 
-it('opens the finding from the link in an Atera ticket and cleans the address when the panel closes', async () => {
+it('opens the deviation of an open finding from the link in an Atera ticket and cleans the address when it closes', async () => {
   view(`/findings?finding=${linkId}`);
   expect(await screen.findByRole('heading', { name: 'Inactive user account' })).toBeTruthy();
+  // An open finding shows the dialog of its check, never the side panel.
+  expect(screen.getByRole('dialog').classList.contains('group-dialog')).toBe(true);
+  expect(document.querySelector('dialog.dialog-drawer')).toBeNull();
   await userEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]!);
   await waitFor(() => expect(screen.getByRole('status', { name: 'address' }).textContent).toBe(''));
   expect(screen.queryByRole('heading', { name: 'Inactive user account' })).toBeNull();
+});
+
+it('opens the panel of a closed finding from its link', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith(`/findings/${findingId}`)) return Response.json({ ...finding, technicalState: 'resolved' }, { headers: { ETag: '"5"' } });
+    return Response.json({ items: [], nextCursor: null });
+  }));
+  view(`/findings?finding=${linkId}`);
+  expect(await screen.findByRole('heading', { name: 'Inactive user account' })).toBeTruthy();
+  expect(screen.getByRole('dialog').classList.contains('dialog-drawer')).toBe(true);
 });
 
 it('ignores an address that is not a finding link', async () => {

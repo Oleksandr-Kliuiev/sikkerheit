@@ -602,6 +602,7 @@ Check-in сравнивает `CheckIn.observedAt` со временем сер�
 | listCollectionRuns | GET `{org}/collection-runs` | A, T, R | cursor; у `running` — `progress` и уже завершённые модули | 200 CollectionRunPage |
 | requestCollection | POST `{org}/collection-runs` | A, T | `idempotencyKey`; незавершённый запуск объединяет запросы | 202 CollectionRun |
 | listFindingsAcrossOrganizations | GET `/api/v1/findings` | A, T, R | cursor; область чтения всех организаций; фильтры как у listFindings; `Accept-Language` | 200 FindingPage |
+| listVerifiedFindingEvents | GET `/api/v1/findings/verified` | A, T, R | обязательная ISO-неделя `week` не позже текущей, иначе 422 `validation_failed`; cursor связан с неделей; события `resolved/source_change` из показателя `verified` по убыванию времени и ID | 200 VerifiedFindingEventPage |
 | getFindingWeeklySummary | GET `/api/v1/findings/weekly-summary` | A, T, R | `weeks` от 1 до 26, по умолчанию 8, иначе 422 `validation_failed`; область чтения всех организаций; только числа, подраздел «Сводка недель по всем клиентам» | 200 FindingWeeklySummary |
 | listAssessments | GET `{org}/assessments` | A, T, R | cursor; фильтры `subjectType`, `subjectKey`, `checkId`, `scope` (current или all); `Accept-Language` | 200 AssessmentPage |
 | listFindings | GET `{org}/findings` | A, T, R | Фильтры `technicalState`, `freshness`, `severity`, `checkId`, `workflowState` (несколько значений через запятую); `Accept-Language` | 200 FindingPage |
@@ -642,7 +643,7 @@ Check-in сравнивает `CheckIn.observedAt` со временем сер�
 | listPendingRegistrations | GET `/api/v1/pending-registrations` | A | Только ожидающие заявки за последние 24 часа; до 100 | 200 PendingRegistrationList |
 | approvePendingRegistration | POST `{org}/pending-registrations/{requestId}/approve` | A | `verificationCode` из read-only вывода Atera сверяется на сервере с ключом заявки; полный код в списке портала не раскрывается; аудит; одно решение | 204 |
 | getDeviceCheckReview | GET `{org}/devices/{deviceId}/check-review` | A, T, R | Полная принятая agent projection, текущие timestamps, отдельные vendor/Atera источники | 200 DeviceCheckReview |
-| listDevices | GET `{org}/devices` | A, T, R | cursor; фильтры `enrollmentKeyId`, `status` | 200 DevicePage |
+| listDevices | GET `{org}/devices` | A, T, R | cursor; фильтры `enrollmentKeyId`, `status`. Поле `latestScanRequest` показывает состояние последнего запроса к агенту и время его создания и истечения | 200 DevicePage |
 | updateDevice | PATCH `{org}/devices/{deviceId}` | A | Только `displayName`; аудит | 200 Device |
 | revokeDevice | POST `{org}/devices/{deviceId}/revoke` | A | Идемпотентно; сначала журнал безопасности, затем `revoked_installation` | 204 |
 | resolveDeviceIdentity | POST `{org}/devices/{deviceId}/identity-resolutions` | A | `accept_new_fingerprint`, `accept_new_key` или `keep`; без конфликта этого вида — устройство без изменений; аудит | 200 Device |
@@ -787,6 +788,8 @@ Informational, not_applicable и принятые риски не скрываю
 Язык отчёта фиксирован; отсутствующий перевод → failed/translation_missing, без fallback (INV-274). CSV — прежние10колонок/OpenAtEnd, ключ периода YYYY-MM, UTF-8 BOM/CRLF и защита от формул; новые live-события/закрытые строки не добавляются (INV-275). Файл `<organizationId>/<YYYY-MM>/<reportId>.html`; restore различает месяц/неделю и отмечает месячный orphan отдельно, не создавая weekly_report (INV-272). Расписание месячной генерации и отправка клиенту в текущий объём не входят.
 
 ### Сводка недель по всем клиентам
+
+`listVerifiedFindingEvents` возвращает по одной записи на каждое подтверждённое исправление за выбранную неделю, включая повторные закрытия одного отклонения. Границы периода и набор клиентов совпадают со сводкой.
 
 `getFindingWeeklySummary` складывает недели клиентов в статусе `active`. Неделя клиента — ISO-неделя в его timezone с границами его недельного отчёта, поэтому числа завершённой недели равны сумме отчётов клиентов. Для каждой недели:
 

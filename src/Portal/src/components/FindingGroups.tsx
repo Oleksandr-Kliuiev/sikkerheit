@@ -1,14 +1,14 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useOpenFindings } from '../api/hooks';
-import type { Finding } from '../api/types';
 import { useI18n } from '../i18n/i18n';
 import { ageInDays, findingAreas, groupFindings, type FindingArea, type FindingGroup } from '../lib/finding-groups';
-import { FindingDrawer, subjectText } from './FindingDrawer';
+import { allDecided } from '../lib/group-follow-up';
+import { subjectText } from './FindingDrawer';
 import { FindingGroupDialog, scopeText } from './FindingGroupDialog';
+import { ClosedCheckHistory } from './ClosedCheckHistory';
 import { Icon } from './Icon';
-import { ErrorMessage, Loading, SeverityBadge } from './ui';
+import { Badge, ErrorMessage, Loading, SeverityBadge } from './ui';
 
 type AreaFilter = 'all' | FindingArea;
 
@@ -26,7 +26,11 @@ export function FindingGroupRow({ group, scope, id, onOpen }: { group: FindingGr
       <span className="finding-row-bar" aria-hidden="true" />
       <span className="finding-row-main">
         <span className="finding-row-title">{group.title}</span>
-        <span className="finding-row-scope">{scope}</span>
+        <span className="finding-row-scope">
+          {/* Accepted for every PC or account: nobody is going to fix it before the review date. */}
+          {allDecided(group.findings) && <><Badge tone="info">{t('workflow.risk_accepted')}</Badge>{' '}</>}
+          {scope}
+        </span>
       </span>
       <span className="finding-row-severity"><SeverityBadge severity={group.severity} /></span>
       <span className="finding-row-age" title={new Date(group.openedAt).toLocaleString(locale)}>
@@ -42,15 +46,14 @@ export function FindingGroupRow({ group, scope, id, onOpen }: { group: FindingGr
  * The open deviations of one customer, one row per check (owner review 2026-12-07): what is wrong, where, and since when.
  * The whole row is the button; hovering or focusing it darkens it and says what it does. The dialog has the facts and steps.
  */
-export function FindingGroups({ organizationId, organizationName }: { organizationId: string; organizationName?: string }) {
+export function FindingGroups({ organizationId, organizationName, account }: { organizationId: string; organizationName?: string; account?: string }) {
   const { t, language } = useI18n();
-  const client = useQueryClient();
   const open = useOpenFindings(organizationId, language);
   const [area, setArea] = useState<AreaFilter>('all');
   const [params, setParams] = useSearchParams();
-  const [finding, setFinding] = useState<Finding | null>(null);
   const filterLabel = useId();
-  const groups = useMemo(() => groupFindings(open.data ?? [], (item) => subjectText(item, t)), [open.data, t]);
+  const scoped = useMemo(() => (open.data ?? []).filter(f => !account || (f.subject.type === 'user' && f.subject.key === account)), [open.data, account]);
+  const groups = useMemo(() => groupFindings(scoped, item => subjectText(item, t)), [scoped, t]);
   const visible = area === 'all' ? groups : groups.filter((group) => group.area === area);
   const counts = new Map<AreaFilter, number>([['all', groups.length], ...findingAreas.map((value) => [value, groups.filter((group) => group.area === value).length] as const)]);
 
@@ -62,6 +65,7 @@ export function FindingGroups({ organizationId, organizationName }: { organizati
   function show(checkId: string | null, replace: boolean) {
     setParams((current) => {
       const next = new URLSearchParams(current);
+      next.delete('history');
       if (checkId) next.set('check', checkId);
       else next.delete('check');
       return next;
@@ -82,8 +86,18 @@ export function FindingGroups({ organizationId, organizationName }: { organizati
     show(null, true);
   }
 
+  // Older check links still lead to the outcome once every finding has left the open list.
+  const closed = params.get('history') === 'closed';
+  const historyAddress = new URLSearchParams(params);
+  historyAddress.set('history', 'closed');
+  const showHistory = closed || (open.data !== undefined && index < 0);
+
   return (
     <div className="finding-groups">
+      {account && <header><h2>{t('account.findings', { name: scoped[0]?.subject.displayName ?? account })}</h2>
+        <Link to={'/organizations/' + encodeURIComponent(organizationId) + '/findings'}>{t('account.all')}</Link></header>}
+      {showHistory && check && <ClosedCheckHistory organizationId={organizationId} checkId={check} account={account}
+        onClose={() => closed && index >= 0 ? show(check, true) : close()} />}
       <div className="list-tools">
         <span className="visually-hidden" id={filterLabel}>{t('groups.filterLabel')}</span>
         <div className="filter-scroll">
@@ -113,16 +127,9 @@ export function FindingGroups({ organizationId, organizationName }: { organizati
           ))}
         </ul>
       )}
-      {index >= 0 && (
-        <FindingGroupDialog groups={walk} index={index} organizationName={organizationName}
-          onIndex={(next) => show(walk[next]?.checkId ?? null, true)} onClose={close} onOpenFinding={setFinding} />
-      )}
-      {finding && (
-        <FindingDrawer organizationId={finding.organizationId} findingId={finding.id} organizationName={organizationName}
-          onClose={() => {
-            setFinding(null);
-            void client.invalidateQueries({ queryKey: ['findings'] });
-          }} />
+      {index >= 0 && !closed && (
+        <FindingGroupDialog closedHistoryHref={'?' + historyAddress} groups={walk} index={index} organizationName={organizationName}
+          onIndex={(next) => show(walk[next]?.checkId ?? null, true)} onClose={close} />
       )}
     </div>
   );

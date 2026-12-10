@@ -241,6 +241,7 @@
 
 .group-dialog-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 
@@ -299,6 +300,7 @@
 .facts-table th,
 .facts-table thead th {
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .facts-table th[scope='row'] {
@@ -322,8 +324,9 @@
   font-weight: 650;
 }
 
-.facts-table .fact-open {
-  text-align: right;
+/* «Arbeid» per PC or account: the ticket or the decision, never wider than it needs. */
+.facts-table .fact-work {
+  width: 1%;
   white-space: nowrap;
 }
 
@@ -374,14 +377,14 @@
 /* Phones: each PC or account is a card with the column names beside the values, nothing scrolls sideways. */
 /* As a table, a long text beside the PC, account or domain must not squeeze the name into pieces: it keeps room for a
    computer name and breaks only between words. */
-@media (min-width: 721px) {
+@media (min-width: 901px) {
   .facts-table th[scope='row'] {
     min-width: 9.5rem;
     overflow-wrap: break-word;
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .facts-table-wrap {
     overflow: visible;
     border: 0;
@@ -419,20 +422,36 @@
 
   .facts-table td[data-label] {
     display: grid;
-    grid-template-columns: minmax(7rem, 40%) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
     gap: 0.75rem;
   }
 
   .facts-table td[data-label]::before {
     content: attr(data-label);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
     color: var(--muted);
     font-family: var(--font-ui);
     font-size: 0.8125rem;
     font-weight: 500;
   }
 
-  .facts-table .fact-open {
-    text-align: left;
+  .facts-table .fact-work {
+    width: auto;
+    white-space: normal;
+  }
+
+  @media (max-width: 480px) {
+    .facts-table td[data-label] {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.125rem;
+    }
+  }
+
+  /* A further row of the same finding repeats nothing. */
+  .facts-table .fact-work-same {
+    display: none;
   }
 }
 
@@ -456,4 +475,152 @@
 .table tr.clickable:hover .finding-row-overlay,
 .table tr.clickable:has(.link-button:focus-visible) .finding-row-overlay {
   opacity: 1;
+}
+
+/* «Arbeid» of a deviation: the tickets and the risk decisions, each a block under its own small heading. */
+.group-follow {
+  display: grid;
+  gap: 1rem;
+}
+
+.group-follow > h3 {
+  margin: 0;
+}
+
+.group-follow-block {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.group-follow-block h4 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.group-follow-block p,
+.group-follow-block .actions-row,
+.group-follow-block .button-row {
+  margin: 0;
+}
+
+.group-follow-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.group-follow-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+/* An action in a line of text («Endre eller fjern lenken», «Trekk tilbake»): beside what it acts on, not a button row.
+   Its text starts where the lines above it start. */
+.group-follow-block .button-link {
+  justify-self: start;
+  min-height: 24px;
+  margin-inline: -6px;
+}
+
+.group-follow-block .hint {
+  margin: 0;
+}
+
+.group-follow-open {
+  margin-top: 0.25rem;
+}
+
+.group-follow-decision {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.group-follow-decision .badge {
+  margin-right: 0.25rem;
+}
+
+.group-follow-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.group-follow-form .field {
+  margin: 0;
+}
+
+.group-follow-subjects legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.group-follow-subjects .check {
+  min-height: 24px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.group-follow-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  align-items: start;
+  gap: 0.5rem 1rem;
+  margin-top: 0.5rem;
+  padding-left: 1.5rem;
+}
+
+.group-follow-form .button-row {
+  justify-content: flex-end;
+}
+
+/* Focus lands on the block when the button that was pressed is gone; it is a place, not a control. */
+.group-follow-anchor:focus,
+.group-follow-block:focus {
+  outline: none;
+}
+
+.group-dialog-content > .verify-card {
+  margin: 0;
+}
+
+.group-history .timeline,
+.group-history .actions-row {
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 720px) {
+  .group-history .timeline li {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .group-follow-form .button-row {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+/* A notice in the deviation dialog stands inside it, just above its actions (Dialog measures the bar): at the corner of
+   the page it would lie on «Lag sak i Atera». */
+.group-dialog .toasts {
+  position: absolute;
+  inset: auto 16px calc(var(--footer-height, 0px) + 12px) auto;
+  width: min(472px, calc(100% - 32px));
+}
+
+@media (max-width: 720px) {
+  .group-dialog .toasts {
+    inset: auto 12px calc(var(--footer-height, 0px) + 12px);
+    width: auto;
+  }
 }
