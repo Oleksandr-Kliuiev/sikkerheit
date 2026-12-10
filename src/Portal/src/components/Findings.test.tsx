@@ -41,7 +41,7 @@ it('has no bulk assignment, deadlines or personal views: the work is followed in
   expect(screen.queryByText('Overdue')).toBeNull();
   expect(screen.getByRole('group', { name: 'Preset views' })).toBeTruthy();
   expect(within(screen.getByRole('group', { name: 'Preset views' })).getAllByRole('button').map((button) => button.textContent))
-    .toEqual(['All open issues', 'New critical issues']);
+    .toEqual(['All open issues', 'Critical to be fixed']);
   expect(fetch.mock.calls.some(([url]) => url.includes('assignedTo') || url.includes('overdue'))).toBe(false);
   await userEvent.click(screen.getByText('More filters'));
   expect(screen.queryByRole('checkbox', { name: 'In progress' })).toBeNull();
@@ -88,8 +88,8 @@ it('opens a view saved with «My tasks» and «Overdue» without those filters',
 it('resets cursor pagination when changing views', async () => {
   const fetch = view('Technician');
   await screen.findByText('Missing MFA 1');
-  await userEvent.click(screen.getByRole('button', { name: 'New critical issues' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Critical to be fixed' }));
   await screen.findByText('Missing MFA 1');
   expect(fetch.mock.calls.some(([url]) => url.includes('severity=critical') && url.includes('workflowState=new') && !url.includes('cursor='))).toBe(true);
-  expect(screen.getByRole('button', { name: 'New critical issues' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Critical to be fixed' }).getAttribute('aria-pressed')).toBe('true');
 });

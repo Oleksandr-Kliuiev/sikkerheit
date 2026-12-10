@@ -384,7 +384,7 @@ function KeysCard({ organization }: { organization: Organization }) {
       <ErrorMessage error={keys.error} onRetry={() => void keys.refetch()} />
       {keys.data && items.length === 0 && <Empty>{t('keys.empty')}</Empty>}
       {items.length > 0 && (
-        <div className="table-wrap">
+        <div className="table-wrap key-table">
           <table className="table">
             <thead>
               <tr>
@@ -405,11 +405,11 @@ function KeysCard({ organization }: { organization: Organization }) {
                   <th scope="row" className="wrap">
                     {key.label}
                   </th>
-                  <td><span className="id">{key.keyPrefix}…</span></td>
-                  <td>{formatDateTime(key.createdAt, locale)}</td>
-                  <td>{formatDateTime(key.lastUsedAt, locale)}</td>
-                  <td className="num">{key.enrolledDevices}</td>
-                  <td>
+                  <td data-label={t('keys.prefix')}><span className="id">{key.keyPrefix}…</span></td>
+                  <td data-label={t('keys.createdAt')}>{formatDateTime(key.createdAt, locale)}</td>
+                  <td data-label={t('keys.lastUsed')}>{formatDateTime(key.lastUsedAt, locale)}</td>
+                  <td data-label={t('keys.devices')} className="num">{key.enrolledDevices}</td>
+                  <td data-label={t('devices.status')}>
                     <Badge tone={key.revokedAt ? 'neutral' : 'good'}>{t(key.revokedAt ? 'keys.revoked' : 'keys.active')}</Badge>
                   </td>
                   <td className="actions">

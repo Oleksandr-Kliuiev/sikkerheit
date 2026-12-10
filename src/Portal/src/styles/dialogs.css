@@ -39,6 +39,23 @@
   border-top: 1px solid var(--line);
 }
 
+/* The title with its close button and the actions stay in view; only the content between them scrolls. Without this a
+   long dialog scrolled as a whole and took its header and its buttons with it (a PC on a phone). */
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog > .dialog-header,
+.dialog > .dialog-footer {
+  flex: none;
+}
+
+.dialog > .dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .panel {
   border-top: 1px solid var(--line);
   margin-top: 1rem;

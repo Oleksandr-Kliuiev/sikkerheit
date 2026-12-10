@@ -31,12 +31,12 @@ describe('plain history and reasons', () => {
 
   it('writes a fixed finding as a sentence and keeps the short form for an unexpected pair', () => {
     const t = (key: string, values?: Record<string, string | number>) => translate('nb', key, values);
-    expect(historyText('resolved', 'source_change', t)).toBe('Verifisert løst: ny innsamling viser at problemet er borte');
+    expect(historyText('resolved', 'source_change', t)).toBe('Verifisert løst: ny innsamling viser at avviket er borte');
     // Who set which work state, and a reopened finding's work in words instead of an arrow.
     expect(historyText('workflow_changed', 'manual_action', t, { state: 'risk_accepted', actor: 'Kari Nordmann' }))
       .toBe(`Arbeid satt til «${t('workflow.risk_accepted')}» av Kari Nordmann`);
     expect(historyText('workflow_changed', 'manual_action', t, { state: 'in_progress' })).toContain('av en ansatt');
-    expect(historyText('reopened', 'source_change', t, { state: 'new' })).toBe(`Gjenåpnet: problemet kom tilbake ved ny innsamling (arbeid: «${t('workflow.new')}»)`);
+    expect(historyText('reopened', 'source_change', t, { state: 'new' })).toBe(`Gjenåpnet: avviket kom tilbake ved ny innsamling (arbeid: «${t('workflow.new')}»)`);
     expect(historyText('resolved', 'unknown_cause', t)).toBe('Løst (cause.unknown_cause)');
   });
 });

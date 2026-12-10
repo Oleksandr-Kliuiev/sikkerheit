@@ -3,7 +3,9 @@ import { Link, useSearchParams } from 'react-router';
 import { useOpenFindings } from '../api/hooks';
 import { useI18n } from '../i18n/i18n';
 import { ageInDays, findingAreas, groupFindings, type FindingArea, type FindingGroup } from '../lib/finding-groups';
+import { ateraTicketNumber, isDecided } from '../lib/atera-ticket';
 import { allDecided } from '../lib/group-follow-up';
+import { ticketCoverage } from '../lib/queue-groups';
 import { subjectText } from './FindingDrawer';
 import { FindingGroupDialog, scopeText } from './FindingGroupDialog';
 import { ClosedCheckHistory } from './ClosedCheckHistory';
@@ -18,9 +20,19 @@ const rowId = (checkId: string) => `finding-group-${checkId}`;
  * One deviation as a row: what is wrong, a second line (where, or what to do), severity and age. The whole row is the
  * button; hovering or focusing it darkens it and says what it does.
  */
-export function FindingGroupRow({ group, scope, id, onOpen }: { group: FindingGroup; scope: string; id?: string; onOpen: () => void }) {
+export function FindingGroupRow({ group, scope, customer, id, onOpen }: {
+  group: FindingGroup;
+  scope: string;
+  /** The queue of all customers names the customer before the PCs or accounts. */
+  customer?: string;
+  id?: string;
+  onOpen: () => void;
+}) {
   const { t, locale } = useI18n();
+  const tickets = ticketCoverage(group.findings);
+  const number = tickets.url ? ateraTicketNumber(tickets.url) : null;
   const days = ageInDays(group.openedAt);
+  const decided = group.findings.filter(isDecided).length;
   return (
     <button type="button" id={id} className={`finding-row finding-row-${group.severity}`} onClick={onOpen}>
       <span className="finding-row-bar" aria-hidden="true" />
@@ -29,6 +41,16 @@ export function FindingGroupRow({ group, scope, id, onOpen }: { group: FindingGr
         <span className="finding-row-scope">
           {/* Accepted for every PC or account: nobody is going to fix it before the review date. */}
           {allDecided(group.findings) && <><Badge tone="info">{t('workflow.risk_accepted')}</Badge>{' '}</>}
+          {/* Accepted for some: the rest came later or were left out, and still wait for a fix or a decision. */}
+          {decided > 0 && decided < group.findings.length && (
+            <><Badge tone="info">{t('groups.partlyAccepted', { decided, total: group.findings.length })}</Badge>{' '}</>
+          )}
+          {/* Someone follows the work already: the ticket, or how many of the PCs to fix have one. */}
+          {tickets.linked > 0 && (
+            <><Badge>{tickets.linked < tickets.total ? t('groups.ticketSome', { linked: tickets.linked, total: tickets.total })
+              : number ? t('ateraLink.ticket', { number }) : t('groups.ticketAll')}</Badge>{' '}</>
+          )}
+          {customer && <><strong className="finding-row-customer">{customer}</strong>{' · '}</>}
           {scope}
         </span>
       </span>

@@ -128,8 +128,8 @@ for (const mode of ['pass','fail','partial','inapplicable','mixed']) {
 for (const cloud of [false,true]) {
   await scenario(cloud?'defender-pua':'defender-cloud',async s=>{
     await s.visit('/overview');
-    await s.page.getByRole('link',{name:/^Kritiske problemer/}).click();
-    await s.page.getByRole('button',{name:'Defender-beskyttelsen trenger gjennomgang',exact:true}).click();
+    await s.page.getByRole('link',{name:/^Kritiske avvik/}).click();
+    await s.page.locator('.finding-row').filter({hasText:'Defender-beskyttelsen trenger gjennomgang'}).first().click();
     const d=s.dialog(), action=section(d,'Tiltak').locator('li').first();
     await action.filter({hasText:cloud?/PUA/:/skybasert/i}).waitFor();
     assert.doesNotMatch(await action.innerText(),cloud?/skybasert/i:/PUA/i);
@@ -160,7 +160,7 @@ for (const strict of [true,false]) {
 }
 await scenario('software-ticket',async s=>{
   const p=s.page,d=s.dialog();
-  await s.visit('/findings');
+  await s.visit('/findings?list=rows');
   await p.getByRole('row').filter({hasText:'KONTOR-01'}).filter({hasText:'WIN-016'}).getByRole('button').click();
   await d.getByText(/156.0.8078.48/).first().waitFor();
   const risk=await section(d,'Risiko').innerText();
@@ -270,8 +270,8 @@ for (const [width,height] of [[320,640],[390,844],[768,1024]]) {
   await scenario('mobile-'+width,async s=>{
     const p=s.page; await s.visit('/overview');
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
-    await p.getByRole('link',{name:/^Kritiske problemer/}).click();
-    await p.getByRole('button',{name:'Defender-beskyttelsen trenger gjennomgang',exact:true}).click();
+    await p.getByRole('link',{name:/^Kritiske avvik/}).click();
+    await p.locator('.finding-row').filter({hasText:'Defender-beskyttelsen trenger gjennomgang'}).first().click();
     const cell=s.dialog().locator('td[data-label="Manipuleringsbeskyttelse"]');
     await cell.waitFor(); assert.equal(await cell.textContent(),'På'); await cell.scrollIntoViewIfNeeded();
     const layout=await cell.evaluate(td=>{

@@ -66,6 +66,14 @@ export function decisionLines(findings: readonly Finding[]): DecisionLine[] {
   return [...lines.values()];
 }
 
+/**
+ * A risk acceptance that still holds and can be given to the PCs or accounts that have no decision yet, with the same
+ * reason and review date: a PC that joined the customer after the decision opens the same deviation without one.
+ */
+export function extendable(line: Pick<DecisionLine, 'state' | 'reason' | 'reviewAt'>, now: number): boolean {
+  return line.state === 'risk_accepted' && Boolean(line.reason?.trim()) && line.reviewAt !== null && Date.parse(line.reviewAt) > now;
+}
+
 /** Every PC or account of the deviation carries a risk decision: nobody is going to fix it before the review date. */
 export const allDecided = (findings: readonly Pick<Finding, 'workflowState'>[]) => findings.length > 0 && findings.every(isDecided);
 

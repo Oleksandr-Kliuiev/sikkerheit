@@ -283,7 +283,7 @@ internal sealed partial class PaperReport
         Section("wdecisions", T("block.wdecisions.name"), T("paper.w.decisions.sub"), () => Ticks(() =>
         {
             foreach (var d in _f.Decisions)
-                Tick("info", "t-unknown", SubjectShort(d.Subject) + ": " + CheckName(d.CheckId),
+                Tick("info", "t-unknown", OneNumber ? IssueOn(d.CheckId, SubjectShort(d.Subject)) : SubjectShort(d.Subject) + ": " + CheckName(d.CheckId),
                     d.Decision == "suppressed" ? $"<span class=\"state st-plain\">{E(T("paper.w.suppressed"))}</span>" : null,
                     Small(d.Reason, d.DecidedBy is { Length: > 0 } by ? T("paper.w.decidedBy", ("by", by)) : null),
                     d.ReviewAt is { } review ? T("paper.w.review", ("date", DateLong(review))) : null);

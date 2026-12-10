@@ -696,5 +696,5 @@ for module in ('invariants_mfa_expansion', 'invariants_pilot_expansion', 'invari
                'invariants_report_delivery', 'invariants_monthly_report', 'invariants_atera_inventory',
                'invariants_external_checks', 'invariants_windows_hardening', 'invariants_service', 'invariants_backup_upload',
                'invariants_revision', 'invariants_unwanted_software', 'invariants_directory', 'invariants_portal_fields',
-               'invariants_report_composition', 'invariants_monthly_schedule', 'invariants_web_closure'):
+               'invariants_report_composition', 'invariants_monthly_schedule', 'invariants_web_closure', 'invariants_report_numbers'):
     BLOCKS.extend(import_module(module).BLOCKS)

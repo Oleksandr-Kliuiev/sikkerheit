@@ -78,6 +78,28 @@ it('puts the work that needs a person first and never calls missing data «in or
   expect(unreadable(document.body.textContent ?? '')).toEqual([]);
 });
 
+it('lists a check at a customer once, with its accounts, and leaves out what an Atera ticket already follows', async () => {
+  const account = (id: string, name: string, patch: object = {}) => ({
+    ...critical, id, title: 'Account without MFA', subject: { type: 'user', key: id, displayName: name, deviceId: null }, ...patch,
+  });
+  const ticket = { url: 'https://app.atera.com/new/ticket/48213', linkedAt: hoursAgo(2), linkedBy: 'worker' };
+  const fallback = vi.mocked(fetch).getMockImplementation() as unknown as (url: string) => Promise<Response>;
+  vi.mocked(fetch).mockImplementation(async (input) => (String(input).includes('severity=critical')
+    ? Response.json({ items: [
+      account('a', 'anders', { openedAt: hoursAgo(200) }), account('b', 'berit', { openedAt: hoursAgo(190) }), account('c', 'carl', { openedAt: hoursAgo(180) }),
+      account('d', 'dina', { checkId: 'M365-003', title: 'Legacy sign-in is allowed', organizationId: 'org-c', ateraTicket: ticket }),
+    ], nextCursor: null })
+    : fallback(String(input))));
+  view('Technician');
+  const attention = screen.getByRole('region', { name: 'Needs attention' });
+  const item = await within(attention).findByRole('button', { name: /Account without MFA/ });
+  expect(within(attention).getAllByRole('button', { name: /Account without MFA/ })).toHaveLength(1);
+  expect(item.textContent).toContain('3 accounts: anders, berit, carl');
+  expect(item.textContent).toContain('Fjord AS');
+  expect(within(attention).getByRole('heading', { name: 'Critical without an Atera ticket' })).toBeTruthy();
+  expect(within(attention).queryByText('Legacy sign-in is allowed')).toBeNull();
+});
+
 it('shows the verified fixes of the week and no personal queue or deadlines: the work is followed in Atera', async () => {
   view('Technician');
   expect(await screen.findByRole('link', { name: /^Verified fixed: 3/ })).toBeTruthy();

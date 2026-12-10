@@ -8,6 +8,7 @@ import { FindingsList } from '../components/Findings';
 import { FreshnessLine } from '../components/FreshnessLine';
 import { Rich, Term } from '../components/Hint';
 import { PageIntro } from '../components/PageIntro';
+import { QueueGroups } from '../components/QueueGroups';
 import { useI18n } from '../i18n/i18n';
 import { findingFromLink } from '../lib/atera-ticket';
 import { summarize } from '../lib/overview';
@@ -36,6 +37,16 @@ export function FindingsQueuePage() {
   const linked = findingFromLink(params.get('finding'));
   const organizations = useOrganizations();
   const week = params.get('verifiedWeek');
+  // «Per kontroll» is the default; «Alle rader» keeps the list of single findings with its filters and saved views.
+  const rows = params.get('list') === 'rows';
+  function chooseList(next: boolean) {
+    setParams((current) => {
+      const updated = new URLSearchParams(current);
+      if (next) updated.set('list', 'rows');
+      else updated.delete('list');
+      return updated;
+    }, { replace: true });
+  }
   const now = useNow();
   const summary = useMemo(() => (organizations.data ? summarize(organizations.data, now) : null), [organizations.data, now]);
   const names = useMemo(
@@ -59,12 +70,19 @@ export function FindingsQueuePage() {
         <FreshnessLine summary={summary} updatedAt={organizations.dataUpdatedAt} />
       </div>
       <PageIntro page="findings" title={t('intro.findings.title')} lines={[
-        <Rich key="1" text={t('intro.findings.1')} parts={{ tenant: <Term word="tenant" inline /> }} />,
+        t('intro.findings.1'),
+        t('intro.findings.order'),
         <Rich key="2" text={t('intro.findings.2')} parts={{ status: <Term word="status" />, work: <Term word="arbeid" /> }} />,
         <Rich key="3" text={t('intro.findings.3')} parts={{ collection: <Term word="innsamling" inline /> }} />,
       ]} />
-      <FindingsList key={check ? `check:${check}` : view} organizationId={null} organizationNames={names}
-        initialFilters={check ? { technicalState: ['open'], checkId: [check] } : views[view]} />
+      <div className="findings-view-switch segmented-control segmented-auto" role="group" aria-label={t('groups.viewLabel')}>
+        <button type="button" className="segment" aria-pressed={!rows} onClick={() => chooseList(false)}>{t('groups.viewGroups')}</button>
+        <button type="button" className="segment" aria-pressed={rows} onClick={() => chooseList(true)}>{t('groups.viewRows')}</button>
+      </div>
+      {rows
+        ? <FindingsList key={check ? `check:${check}` : view} organizationId={null} organizationNames={names}
+          initialFilters={check ? { technicalState: ['open'], checkId: [check] } : views[view]} />
+        : <QueueGroups key={check ?? ''} names={names} check={check} />}
       {linked && (
         <LinkedFinding organizationId={linked.organizationId} findingId={linked.findingId} names={names}
           onClose={() => {

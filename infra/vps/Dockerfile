@@ -18,8 +18,9 @@ RUN dotnet restore src/Sikkerheit.Host --locked-mode
 COPY --from=portal /source/src/Sikkerheit.Host/wwwroot/ src/Sikkerheit.Host/wwwroot/
 RUN dotnet publish src/Sikkerheit.Host --no-restore -c Release -p:UseAppHost=false -o /publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble
-# 10.0.15 fixes CVE-2026-114146/114147/114149 (high) of the 10.0.14 runtime. The 10.0.14 base carried apt 2.8.3
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble
+# 10.0.16 fixes CVE-2026-128145/133285/133298/136568 (high) of the 10.0.15 runtime; 10.0.15 fixed
+# CVE-2026-114146/114147/114149 (high) of the 10.0.14 runtime. The 10.0.14 base carried apt 2.8.3
 # (CVE-2026-109518, high). The 10.0.15 and 10.0.16 bases carry glibc 2.39-0ubuntu8.12 (CVE-2026-136270, high; owner
 # decision 2026-12-09). Only the named security updates of Ubuntu are taken here, each a no-op once the base brings it.
 RUN apt-get update && apt-get install --yes --only-upgrade --no-install-recommends apt libapt-pkg6.0t64 \

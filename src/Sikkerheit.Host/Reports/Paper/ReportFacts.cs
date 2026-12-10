@@ -47,8 +47,10 @@ public sealed class ReportFacts
             ?? s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Verified).Select(e => new MonthlyFix(e, "unattributed")).ToList();
         StillOpen = s.OpenAtEnd.Where(o => !o.NewInPeriod && o.WorkflowState is not ("risk_accepted" or "suppressed")).ToList();
         var everyIssue = s.SnapshotVersion >= PaperReport.EveryOpenIssueVersion;
+        // From v16 an issue opened by a change of checks is counted whether or not a decision followed: the report gives one number per check.
+        var decidedToo = s.SnapshotVersion >= ReportChecklist.OneNumberVersion;
         OpenedByChange = everyIssue
-            ? s.OpenAtEnd.Where(o => o.NewInPeriod && o.WorkflowState is not ("risk_accepted" or "suppressed") && opened.All(e => e.FindingId != o.FindingId)).ToList()
+            ? s.OpenAtEnd.Where(o => o.NewInPeriod && (decidedToo || o.WorkflowState is not ("risk_accepted" or "suppressed")) && opened.All(e => e.FindingId != o.FindingId)).ToList()
             : [];
         BackupsNotInOrder = everyIssue ? (s.Backups?.Jobs ?? []).Where(j => j.State == "fail").ToList() : [];
         Decisions = s.Decisions;

@@ -186,6 +186,8 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
                       <span className="id">
                         <span className="mono">{finding.checkId}</span>
                         {organizationNames && <span className="row-customer"> · {organizationNames.get(finding.organizationId) ?? '—'}</span>}
+                        {/* The PC or account has its own column on a wide screen; without it the rows of one check look the same. */}
+                        <span className="row-subject"> · {subjectText(finding, t)}</span>
                       </span>
                     </th>
                     {organizationNames && <td className="col-wide">{organizationNames.get(finding.organizationId) ?? '—'}</td>}

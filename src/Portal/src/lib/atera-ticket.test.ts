@@ -24,7 +24,7 @@ describe('ticket text', () => {
     expect(text).toContain('Gjelder: RESEPSJON-02 C:');
     expect(text).toContain('Hva er galt: Systemdisken er ikke kryptert.');
     expect(text).toContain('Slik retter du det: Slå på BitLocker på systemdisken og lagre gjenopprettingsnøkkelen.');
-    expect(text).toContain('Slik bekreftes rettingen: Problemet lukkes først når en ny innsamling fra PC-en viser at det er rettet.');
+    expect(text).toContain('Slik bekreftes rettingen: Avviket lukkes først når en ny innsamling fra PC-en viser at det er rettet.');
     expect(text).not.toMatch(/skanning/);
     expect(text).toContain('Bruk «Verifisert løst» for bekreftede rettinger');
     expect(text).toContain('årsaken fra historikken når kontrollen ikke lenger gjelder');

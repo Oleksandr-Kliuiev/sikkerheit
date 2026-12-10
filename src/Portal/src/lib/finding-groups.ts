@@ -1,4 +1,5 @@
 import type { Finding } from '../api/types';
+import { priorityRank } from './check-priority';
 
 const decided = (finding: Pick<Finding, 'workflowState'>) => finding.workflowState === 'risk_accepted' || finding.workflowState === 'suppressed';
 
@@ -33,8 +34,9 @@ const groupKey = (finding: Pick<Finding, 'organizationId' | 'checkId'>) => `${fi
 
 /**
  * Groups findings by customer and check. Order: deviations someone has to fix before those where the risk is accepted for
- * every PC or account, then the worst severity first, then the oldest deviation, then the most subjects; inside a group
- * the subjects are sorted by name so the facts table reads like an inventory.
+ * every PC or account, then the worst severity first, then the priority of the check as in the reports, then the oldest
+ * deviation, then the most subjects; inside a group the subjects are sorted by name so the facts table reads like an
+ * inventory.
  */
 export function groupFindings(findings: readonly Finding[], name: (finding: Finding) => string): FindingGroup[] {
   const groups = new Map<string, FindingGroup>();
@@ -59,6 +61,7 @@ export function groupFindings(findings: readonly Finding[], name: (finding: Find
   return result.sort((a, b) =>
     settled.get(a)! - settled.get(b)!
     || (severityRank[a.severity] ?? 9) - (severityRank[b.severity] ?? 9)
+    || priorityRank(a.checkId) - priorityRank(b.checkId)
     || Date.parse(a.openedAt) - Date.parse(b.openedAt)
     || b.findings.length - a.findings.length
     || a.checkId.localeCompare(b.checkId));

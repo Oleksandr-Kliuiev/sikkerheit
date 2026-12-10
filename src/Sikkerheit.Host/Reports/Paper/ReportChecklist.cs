@@ -8,6 +8,7 @@ namespace Sikkerheit.Host.Reports;
 /// <param name="Unit">pc, account, domain, service or whole (a check of the tenant or the organization).</param>
 /// <param name="Failing">Names of what has a fresh deviation; accounts are never named.</param>
 /// <param name="Reason">From v13, for an informational check: the reason code of the subjects without data, the most common one.</param>
+/// <remarks>From v16 the state can also be partial: no deviation, some subjects in order and some without a fresh answer.</remarks>
 public sealed record ReportChecklistLine(string CheckId, string Group, string State, string Unit, int Total, int Fail, int Unknown,
     IReadOnlyList<string> Failing, string? Reason = null);
 
@@ -17,6 +18,9 @@ public sealed record ReportChecklistLine(string CheckId, string Group, string St
 /// unknown, never in order, and a fresh deviation outweighs both.
 /// From snapshot v13 (INV-350) an informational check tells whether data came: a subject whose last answer carries a reason code has no
 /// data, a check without data from any subject is «nodata», and a check of the core stays in its area even when it is not assessed.
+/// From snapshot v16 (INV-357) the list counts as the rest of the report does: a subject with an open issue at the end of the period has
+/// a deviation also when its last answer is no longer fresh, and a check where some subjects are in order and the others have no fresh
+/// answer is «partial», neither unknown as a whole nor in order.
 /// </summary>
 public static class ReportChecklist
 {
@@ -30,6 +34,9 @@ public static class ReportChecklist
     /// not checks of the customer.</summary>
     public const int StandardVersion = 14;
 
+    /// <summary>From v16 the deviations of a line are the open issues of the report, and a partly answered check says so.</summary>
+    public const int OneNumberVersion = 16;
+
     private static readonly Dictionary<string, int> Order = Catalog.Checks.Select((c, i) => (c.CheckId, i)).ToDictionary(x => x.CheckId, x => x.i, StringComparer.Ordinal);
 
     private static readonly Dictionary<string, (string Area, int Index)> Core = Catalog.CoreControls
@@ -39,6 +46,10 @@ public static class ReportChecklist
     public static IReadOnlyList<ReportChecklistLine> Build(ReportSnapshot s)
     {
         var lines = new List<ReportChecklistLine>();
+        var oneNumber = s.SnapshotVersion >= OneNumberVersion;
+        // From v16: the subjects with an open issue at the end of the period, by check, under the key their coverage pairs have.
+        var open = (oneNumber ? s.OpenAtEnd : []).GroupBy(o => o.CheckId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
         foreach (var check in s.Coverage.Rows.Where(r => r.ActiveAtEnd).GroupBy(r => r.CheckId, StringComparer.Ordinal))
         {
             var rows = check.ToList();
@@ -47,14 +58,20 @@ public static class ReportChecklist
             if (required.Count > 0)
             {
                 // A PC with several volumes is one PC: it deviates when any of its volumes does, and is unknown when any has no fresh answer.
-                var subjects = required.GroupBy(r => Key(r, unit), StringComparer.Ordinal).Select(g => (
-                    Name: g.Key,
-                    Fail: g.Any(r => r is { Fresh: true, Result: "fail" }),
-                    Critical: g.Any(r => r is { Fresh: true, Result: "fail", Severity: "critical" }),
-                    Unknown: g.Any(r => !(r.Fresh && r.Result is "pass" or "fail")))).ToList();
+                var issues = open.GetValueOrDefault(check.Key, []);
+                var subjects = required.GroupBy(r => Key(r, unit), StringComparer.Ordinal).Select(g =>
+                {
+                    var found = issues.Where(o => g.Any(r => SameSubject(r, o.Subject, unit))).ToList();
+                    return (
+                        Name: g.Key,
+                        Fail: found.Count > 0 || g.Any(r => r is { Fresh: true, Result: "fail" }),
+                        Critical: found.Any(o => o.Severity == "critical") || g.Any(r => r is { Fresh: true, Result: "fail", Severity: "critical" }),
+                        Unknown: g.Any(r => !(r.Fresh && r.Result is "pass" or "fail")));
+                }).ToList();
                 var fail = subjects.Where(x => x.Fail).ToList();
                 var unknown = subjects.Count(x => !x.Fail && x.Unknown);
-                var state = fail.Any(x => x.Critical) ? "critical" : fail.Count > 0 ? "warning" : unknown > 0 ? "unknown" : "ok";
+                var state = fail.Any(x => x.Critical) ? "critical" : fail.Count > 0 ? "warning" : unknown == 0 ? "ok"
+                    : oneNumber && unknown < subjects.Count ? "partial" : "unknown";
                 var failing = unit is "account" or "whole" ? [] : fail.Select(x => x.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
                 lines.Add(new(check.Key, Core.TryGetValue(check.Key, out var core) ? core.Area : "other", state, unit, subjects.Count, fail.Count, unknown, failing));
             }
@@ -90,6 +107,11 @@ public static class ReportChecklist
     {
         "device" or "volume" => "pc", "user" => "account", "domain" => "domain", "service" => "service", _ => "whole",
     };
+
+    /// <summary>An open issue belongs to a pair of the same subject; a PC with several volumes is one PC by its name.</summary>
+    private static bool SameSubject(CoveragePair row, ReportSubject subject, string unit) => row.SubjectKey == subject.Key
+        || (unit == "pc" && subject.Type is "device" or "volume" && ReportFacts.HostName(row.SubjectName) is { Length: > 0 } host
+            && host == ReportFacts.HostName(subject.Name));
 
     private static string Key(CoveragePair row, string unit) => unit == "pc" && ReportFacts.HostName(row.SubjectName) is { Length: > 0 } host
         ? host : !string.IsNullOrWhiteSpace(row.SubjectName) && unit is "domain" or "service" ? row.SubjectName! : row.SubjectKey;

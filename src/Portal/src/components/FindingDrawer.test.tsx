@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -18,37 +18,29 @@ const finding = (patch: Partial<Finding> = {}) => ({
   workflowReason: null, reviewAt: null, workflowDecidedBy: null, ...patch,
 } as Finding);
 
-/** A synthetic service: the run completes on its first read and decides whether the fresh result passes. */
-function service({ passes, device = false, patch = {} }: { passes: boolean; device?: boolean; patch?: Partial<Finding> }) {
-  const state = { resolved: false, posts: [] as { url: string; body: unknown }[], ticket: patch.ateraTicket ?? null };
-  const base = device ? finding({ checkId: 'WIN-002', subject: { type: 'volume', key: 'C:', displayName: 'C:', deviceId: 'dev-9' } }) : finding(patch);
-  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+/** A synthetic service for one finding: closed by a fresh collection, or for another reason. */
+function service(patch: Partial<Finding> = {}, closedBy: 'source_change' | 'subject_removed' | null = 'source_change') {
+  const state = { posts: [] as { url: string; body: unknown }[], finding: finding({ technicalState: 'resolved', ...patch }) };
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
-      state.posts.push({ url, body: JSON.parse(String(init.body)) });
+      const body = JSON.parse(String(init.body)) as { url?: string | null; decision?: string };
+      state.posts.push({ url, body });
       if (url.endsWith('/atera-link')) {
-        const { url: link } = JSON.parse(String(init.body)) as { url: string | null };
-        state.ticket = link ? { url: link, linkedAt: '2026-10-23T09:00:00Z', linkedBy: 'worker' } : null;
+        state.finding = { ...state.finding, ateraTicket: body.url ? { url: body.url, linkedAt: '2026-10-23T09:00:00Z', linkedBy: 'worker' } : null } as Finding;
         return new Response(null, { status: 204 });
       }
-      if (url.endsWith('/scan-requests')) return Response.json({ id: 'scan-1', state: 'requested', expiresAt: '2026-10-24T08:30:00Z' }, { status: 202 });
-      return Response.json({ id: 'run-1', trigger: 'manual', state: 'queued', queuedAt: '2026-10-23T08:31:00Z', startedAt: null,
-        completedAt: null, failureCode: null, capabilities: [] }, { status: 202 });
-    }
-    if (url.includes('/collection-runs')) {
-      if (passes) state.resolved = true;
-      return Response.json({ items: [{ id: 'run-1', trigger: 'manual', state: 'completed', queuedAt: '2026-10-23T08:31:00Z',
-        startedAt: '2026-10-23T08:31:05Z', completedAt: '2026-10-23T08:32:00Z', failureCode: null, capabilities: [] }], nextCursor: null });
+      state.finding = { ...state.finding, workflowState: 'new', workflowReason: null, reviewAt: null } as Finding;
+      return Response.json(state.finding, { headers: { ETag: '"4"' } });
     }
     if (url.includes('/events')) {
       const events = [{ id: 'e-1', occurredAt: '2026-10-23T02:10:00Z', eventType: 'opened', cause: 'source_change' }];
-      if (state.resolved) events.push({ id: 'e-2', occurredAt: '2026-10-23T08:32:00Z', eventType: 'resolved', cause: 'source_change' });
+      if (closedBy) events.push({ id: 'e-2', occurredAt: '2026-10-23T08:32:00Z', eventType: 'resolved', cause: closedBy });
       return Response.json({ items: events, nextCursor: null });
     }
     if (url.includes('/staff')) return Response.json({ items: [], nextCursor: null });
     if (url.includes('/assessments?')) return Response.json({ items: [{ explanation: 'No MFA method is registered.' }], nextCursor: null });
-    return Response.json({ ...base, ateraTicket: state.ticket, ...(state.resolved ? { technicalState: 'resolved' } : {}) }, { headers: { ETag: '"3"' } });
-  });
-  vi.stubGlobal('fetch', fetch);
+    return Response.json(state.finding, { headers: { ETag: '"3"' } });
+  }));
   return state;
 }
 
@@ -63,123 +55,72 @@ function open(role: 'Admin' | 'Technician' | 'Reader' = 'Technician') {
   return onClose;
 }
 
+const ticket = { url: 'https://app.atera.com/new/ticket/123', linkedAt: '2026-10-23T09:00:00Z', linkedBy: 'worker' };
+
 beforeEach(() => { document.documentElement.dataset.motion = 'reduced'; });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); delete document.documentElement.dataset.motion; });
 
-it('closes a finding only after a new collection shows that the check passes', async () => {
-  const state = service({ passes: true });
+it('says that a new collection confirmed the fix, in the card and in the history', async () => {
+  service();
   open();
   await screen.findByRole('heading', { name: 'Two admins without MFA' });
-  await userEvent.click(screen.getByRole('button', { name: /Request a new collection/ }));
   // The card says when; the history line says the same words.
   expect(await screen.findByText(/^Verified fixed \d/)).toBeTruthy();
   expect(screen.getByText(/^Verified fixed: a new collection/)).toBeTruthy();
-  expect(state.posts[0]?.url).toBe('/api/v1/organizations/org-a/collection-runs');
-  expect(typeof (state.posts[0]?.body as { idempotencyKey: string }).idempotencyKey).toBe('string');
-  expect(screen.queryByRole('button', { name: /Request a new collection/ })).toBeNull();
   // No dictionary keys, ids, contract codes or empty values in what the reader sees.
   expect(unreadable(document.body.textContent ?? '')).toEqual([]);
 });
 
-it('says plainly when the fresh result still fails', async () => {
-  service({ passes: false });
+it('names another reason for the closure and does not call it verified', async () => {
+  service({}, 'subject_removed');
   open();
   await screen.findByRole('heading', { name: 'Two admins without MFA' });
-  await userEvent.click(screen.getByRole('button', { name: /Request a new collection/ }));
-  expect(await screen.findByText('Still not passed.')).toBeTruthy();
+  expect(await screen.findByText(/^Not counted as fixed\./)).toBeTruthy();
   expect(screen.queryByText(/^Verified fixed \d/)).toBeNull();
+  expect(unreadable(document.body.textContent ?? '')).toEqual([]);
 });
 
-it('asks the device for a scan when an agent check is to be confirmed', async () => {
-  const state = service({ passes: false, device: true });
-  open();
+it('has no work on a closed finding: no collection, no new ticket, no new risk decision', async () => {
+  service();
+  open('Admin');
   await screen.findByRole('heading', { name: 'Two admins without MFA' });
-  await userEvent.click(screen.getByRole('button', { name: /Request a new collection/ }));
-  expect(await screen.findByText(/delivered at the next check-in/)).toBeTruthy();
-  expect(state.posts[0]).toEqual({ url: '/api/v1/organizations/org-a/devices/dev-9/scan-requests',
-    body: expect.objectContaining({ reason: 'verify_remediation' }) });
-});
-
-it('offers readers no work controls', async () => {
-  service({ passes: true });
-  open('Reader');
-  await screen.findByRole('heading', { name: 'Two admins without MFA' });
-  await screen.findByText('No Atera ticket yet.');
-  expect(screen.queryByRole('button', { name: /Request a new collection/ })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Create ticket in Atera' })).toBeNull();
-  expect(screen.queryByRole('button', { name: /Change or remove/ })).toBeNull();
+  await screen.findByText(/^Verified fixed \d/);
+  for (const name of [/Request a new collection/, 'Create ticket in Atera', 'Accept risk', /^Take/, /Start work/]) {
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  }
+  expect(document.querySelector('.dialog-footer')).toBeNull();
+  expect(document.querySelector('input, textarea, select')).toBeNull();
 });
 
 it('shows readers the ticket and no way to change it', async () => {
-  service({ passes: true, patch: { ateraTicket: { url: 'https://app.atera.com/new/ticket/123', linkedAt: '2026-10-23T09:00:00Z', linkedBy: 'worker' } } });
+  service({ ateraTicket: ticket });
   open('Reader');
   expect(await screen.findByRole('link', { name: 'Open Atera ticket #123 in Atera (new tab)' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Change or remove/ })).toBeNull();
   expect(unreadable(document.body.textContent ?? '')).toEqual([]);
 });
 
-it('has no assignee, deadline, start or take controls: the work is done in Atera', async () => {
-  service({ passes: false, patch: { assigneeId: 'worker', dueAt: '2026-10-30T09:00:00Z', workflowState: 'in_progress' } });
-  open();
-  await screen.findByRole('heading', { name: 'Two admins without MFA' });
-  await screen.findByRole('button', { name: 'Create ticket in Atera' });
-  for (const name of [/^Take/, /Start work/, /Back to new/, /Save follow-up/]) expect(screen.queryByRole('button', { name })).toBeNull();
-  for (const label of [/Assignee/, /Responsible/, /^Deadline/, /^Due/]) expect(screen.queryByLabelText(label)).toBeNull();
-  expect(document.querySelector('input[type="datetime-local"]')).toBeNull();
-  expect(document.querySelector('select')).toBeNull();
-});
-
-it('offers one risk decision, with a review date half a year ahead', async () => {
-  service({ passes: false });
-  open('Admin');
-  await screen.findByRole('heading', { name: 'Two admins without MFA' });
-  expect(await screen.findByRole('button', { name: 'Accept risk' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Suppress issue' })).toBeNull();
-  const review = screen.getByLabelText('Review by') as HTMLInputElement;
-  const days = (Date.parse(review.value) - Date.now()) / 86_400_000;
-  expect(days).toBeGreaterThan(170);
-  expect(days).toBeLessThan(190);
-});
-
-it('makes creating the ticket the main step, and asking for a new collection the main step after that', async () => {
-  const state = service({ passes: false });
+it('lets a technician change the ticket link without closing the panel', async () => {
+  service({ ateraTicket: ticket });
   const user = userEvent.setup();
   open();
-  await screen.findByRole('heading', { name: 'Two admins without MFA' });
-  const create = await screen.findByRole('button', { name: 'Create ticket in Atera' });
-  expect(create.className).toContain('button-primary');
-  expect(screen.getByRole('button', { name: /Request a new collection/ }).className).toContain('button-secondary');
-  await user.click(create);
-  expect(screen.getByRole('heading', { name: 'Create ticket in Atera' })).toBeTruthy();
-  await waitFor(() => expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Ticket text' }).value).toContain('No MFA method is registered.'));
-  const text = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Ticket text' }).value;
-  expect(text.split('\n')[0]).toBe('Fjord AS: Two admins without MFA (Anders Berg)');
-  expect(text).toContain('What to do: Register an MFA method.');
-  expect(unreadable(document.body.textContent ?? '')).toEqual([]);
-  await user.type(screen.getByRole('textbox', { name: 'Link or ticket number from Atera' }), '48213');
-  await user.click(screen.getByRole('button', { name: 'Link the ticket' }));
-  expect(await screen.findByRole('link', { name: 'Open Atera ticket #48213 in Atera (new tab)' })).toBeTruthy();
-  expect(state.posts[0]).toEqual({ url: '/api/v1/organizations/org-a/findings/f-1/atera-link',
-    body: { url: 'https://app.atera.com/new/ticket/48213', customerAndFindingConfirmed: true } });
-  expect(await screen.findByText('Atera ticket #48213 is linked.')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Create ticket in Atera' })).toBeNull();
-  expect(screen.getByRole('button', { name: /Request a new collection/ }).className).toContain('button-primary');
-  // The dialog closed without taking the panel with it.
+  await user.click(await screen.findByRole('button', { name: /Change or remove/ }));
+  expect(screen.getAllByRole('dialog').length).toBe(2);
+  await user.keyboard('{Escape}');
   expect(screen.getByRole('heading', { name: 'Two admins without MFA' })).toBeTruthy();
-  expect(screen.queryByRole('heading', { name: 'Create ticket in Atera' })).toBeNull();
 });
 
-it('does not offer a ticket for an accepted risk or a closed finding', async () => {
-  service({ passes: false, patch: { workflowState: 'risk_accepted' } });
+it('shows the decision the finding carried and lets only an administrator withdraw it', async () => {
+  const patch = { workflowState: 'risk_accepted', workflowReason: 'The customer accepts the risk until March.', reviewAt: '2027-03-01T09:00:00Z' } as Partial<Finding>;
+  service(patch);
   open();
-  await screen.findByRole('button', { name: /Request a new collection/ });
-  expect(screen.queryByRole('button', { name: 'Create ticket in Atera' })).toBeNull();
-  expect(screen.getByRole('button', { name: /Request a new collection/ }).className).toContain('button-primary');
+  expect(await screen.findByText(/The customer accepts the risk until March\./)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Withdraw the decision' })).toBeNull();
   cleanup();
-  service({ passes: false, patch: { technicalState: 'resolved' } });
-  open();
-  await screen.findByRole('heading', { name: 'Two admins without MFA' });
-  expect(screen.queryByRole('button', { name: 'Create ticket in Atera' })).toBeNull();
+  const state = service(patch);
+  open('Admin');
+  await userEvent.click(await screen.findByRole('button', { name: 'Withdraw the decision' }));
+  expect(state.posts[0]).toEqual({ url: '/api/v1/organizations/org-a/findings/f-1/risk-decisions', body: { decision: 'withdrawn' } });
 });
 
 it('reads an internal id as «no name», never as the id', () => {
@@ -188,45 +129,4 @@ it('reads an internal id as «no name», never as the id', () => {
   expect(subject('KONTOR-01', '11111111-2222-4333-8444-555555555555')).toBe('KONTOR-01');
   expect(subject(null, '11111111-2222-4333-8444-555555555555')).toBe('subject.unnamed');
   expect(subject(null, 'booking@')).toBe('booking@');
-});
-
-/** A run that is still running, as listCollectionRuns shows it while the modules are read. */
-function running(progress: { phase: 'collecting' | 'assessing'; module: string | null }, capabilities: { module: string; status: string }[]) {
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    if (init?.method === 'POST') {
-      return Response.json({ id: 'run-1', trigger: 'manual', state: 'queued', queuedAt: '2026-10-23T08:31:00Z', startedAt: null,
-        completedAt: null, failureCode: null, capabilities: [], progress: null }, { status: 202 });
-    }
-    if (url.includes('/collection-runs')) {
-      return Response.json({ items: [{ id: 'run-1', trigger: 'manual', state: 'running', queuedAt: '2026-10-23T08:31:00Z',
-        startedAt: '2026-10-23T08:31:05Z', completedAt: null, failureCode: null, capabilities, progress: { ...progress, modulesTotal: 14 } }],
-      nextCursor: null });
-    }
-    if (url.includes('/events')) return Response.json({ items: [], nextCursor: null });
-    if (url.includes('/staff')) return Response.json({ items: [], nextCursor: null });
-    return Response.json(finding({ ateraTicket: null }), { headers: { ETag: '"3"' } });
-  }));
-}
-
-it('shows the module that is read now and announces only the phase', async () => {
-  running({ phase: 'collecting', module: 'users' }, [{ module: 'tenant', status: 'available' }]);
-  open();
-  await screen.findByRole('heading', { name: 'Two admins without MFA' });
-  await userEvent.click(screen.getByRole('button', { name: /Request a new collection/ }));
-  expect(await screen.findByText('Reading Users · 1 of 14 modules')).toBeTruthy();
-  expect(screen.getByText('Collection: Collecting.').getAttribute('role')).toBe('status');
-  // The module line is not in a live region: it changes every few seconds.
-  expect(screen.getByText('Reading Users · 1 of 14 modules').closest('[role="status"]')).toBeNull();
-  const bar = screen.getByRole('progressbar', { name: 'Collection progress' });
-  expect([bar.getAttribute('value'), bar.getAttribute('max')]).toEqual(['1', '14']);
-});
-
-it('moves to the assessment once every module is read', async () => {
-  running({ phase: 'assessing', module: null }, [{ module: 'tenant', status: 'available' }, { module: 'users', status: 'available' }]);
-  open();
-  await screen.findByRole('heading', { name: 'Two admins without MFA' });
-  await userEvent.click(screen.getByRole('button', { name: /Request a new collection/ }));
-  expect(await screen.findByText('All modules read · assessing results')).toBeTruthy();
-  expect(screen.getByText('Collection: Assessing results.').getAttribute('role')).toBe('status');
-  expect(screen.getByRole('progressbar').getAttribute('value')).toBe('14');
 });

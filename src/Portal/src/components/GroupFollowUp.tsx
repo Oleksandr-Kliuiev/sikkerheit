@@ -9,8 +9,9 @@ import { isDecided, needsTicket } from '../lib/atera-ticket';
 import { useAuth } from '../lib/auth';
 import type { FindingGroup } from '../lib/finding-groups';
 import { formatDate, formatDateTime, toLocalInput } from '../lib/format';
-import { decisionLines, mergeHistory, subjectsLine, subjectsShort, ticketLines, type TicketLine } from '../lib/group-follow-up';
+import { decisionLines, extendable, mergeHistory, subjectsLine, subjectsShort, ticketLines, type TicketLine } from '../lib/group-follow-up';
 import { historyText } from '../lib/history';
+import { useNow } from '../lib/use-now';
 import { subjectText } from './FindingDrawer';
 import { AteraTicketLink } from './FindingAteraLink';
 import { Icon } from './Icon';
@@ -79,6 +80,7 @@ function GroupDecision({ group }: { group: FindingGroup }) {
   const several = group.findings.length > 1;
   const decisions = decisionLines(group.findings);
   const undecided = group.findings.filter((finding) => !isDecided(finding));
+  const now = useNow();
 
   const [form, setForm] = useState(false);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
@@ -166,13 +168,25 @@ function GroupDecision({ group }: { group: FindingGroup }) {
             {line.reviewAt && t('finding.reviewUntil', { time: formatDate(line.reviewAt, locale) })}
           </p>
           {isAdmin && (
-            <Button variant="link" busy={decide.isPending && decide.variables?.findings === line.findings} disabled={decide.isPending}
-              onClick={() => decide.mutate({ findings: line.findings, body: { decision: 'withdrawn' } })}>
-              {t('finding.withdraw')}
-            </Button>
+            <span className="group-follow-decision-actions">
+              {/* A PC or account that came after the decision: the same decision for it, not a new form. */}
+              {undecided.length > 0 && extendable(line, now) && (
+                <Button variant="link" busy={decide.isPending && decide.variables?.findings === undecided} disabled={decide.isPending}
+                  onClick={() => decide.mutate({ findings: undecided, body: { decision: 'risk_accepted', reason: line.reason!, reviewAt: line.reviewAt! } })}>
+                  {t('groupFollow.extend', { scope: subjectsShort(group.area, undecided, group.findings.length, name, t) })}
+                </Button>
+              )}
+              <Button variant="link" busy={decide.isPending && decide.variables?.findings === line.findings} disabled={decide.isPending}
+                onClick={() => decide.mutate({ findings: line.findings, body: { decision: 'withdrawn' } })}>
+                {t('finding.withdraw')}
+              </Button>
+            </span>
           )}
         </div>
       ))}
+      {decisions.length > 0 && undecided.length > 0 && (
+        <p className="group-follow-undecided">{t('groupFollow.undecided', { scope: subjectsLine(group.area, undecided, name, t) })}</p>
+      )}
       {!form && <ErrorMessage error={decide.error} />}
       {!isAdmin && canWork && undecided.length > 0 && <p className="hint"><Icon name="info" />{t('finding.decisionAdminOnly')}</p>}
       {isAdmin && undecided.length > 0 && !form && (

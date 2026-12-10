@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import { useFindings, useOrganizations, useWeeklySummary, type FindingFilters } from '../api/hooks';
 import type { Finding } from '../api/types';
-import { FindingDrawer, subjectText } from '../components/FindingDrawer';
+import { subjectText } from '../components/FindingDrawer';
+import { scopeText } from '../components/FindingGroupDialog';
 import { FindingGroupWalk } from '../components/FindingGroupWalk';
 import { FreshnessLine } from '../components/FreshnessLine';
 import { Rich, Term } from '../components/Hint';
@@ -13,9 +14,10 @@ import { PageIntro } from '../components/PageIntro';
 import { ErrorMessage, Loading } from '../components/ui';
 import { WeeklyChart } from '../components/WeeklyChart';
 import { useI18n } from '../i18n/i18n';
-import { focusNeighbour, neighboursOf } from '../lib/focus';
 import { formatDateTime, isoWeek } from '../lib/format';
 import { heroCustomerId, rememberHeroCustomer, useCountUp } from '../lib/motion';
+import { needsTicket } from '../lib/atera-ticket';
+import { groupFindings, type FindingGroup } from '../lib/finding-groups';
 import { customerState, isNew, newestFirst, summarize, type CollectionIssue, type CollectionIssueKind, type CustomerState } from '../lib/overview';
 import { useNow } from '../lib/use-now';
 
@@ -36,16 +38,20 @@ export function DashboardPage() {
   const newCritical = useFindings(null, newCriticalFilters, language);
   const weekly = useWeeklySummary();
   const thisWeek = weekly.data?.weeks.at(-1);
-  const [selected, setSelected] = useState<Finding | null>(null);
   const [walking, setWalking] = useState<Finding | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
-  const [settled, setSettled] = useState(0);
   const [hero, setHero] = useState(heroCustomerId);
-  const attentionHeading = useRef<HTMLHeadingElement>(null);
-  const neighbours = useRef<Element[]>([]);
 
   const critical = newestFirst(newCritical.data?.pages[0]?.items ?? []);
   const newToday = critical.filter((finding) => isNew(finding, now)).length;
+  // What nobody follows yet, one item per check at a customer (three accounts without MFA are one item, not three).
+  // Those that came with the last collection first, then the order of the queue.
+  const untracked = useMemo(() => {
+    const groups = groupFindings((newCritical.data?.pages[0]?.items ?? []).filter(needsTicket), (item) => subjectText(item, t));
+    const older = (group: FindingGroup) => (group.findings.some((finding) => isNew(finding, now)) ? 0 : 1);
+    return groups.map((group, index) => ({ group, index })).sort((a, b) => older(a.group) - older(b.group) || a.index - b.index).map((item) => item.group);
+  }, [newCritical.data, now, t]);
+  const walked = useMemo(() => untracked.flatMap((group) => group.findings), [untracked]);
   const active =(organizations.data ?? []).filter((item) => item.organization.status === 'active');
   const pointedCustomer = active.find((item) => item.organization.id === pointed);
   const today = new Date(now);
@@ -53,30 +59,19 @@ export function DashboardPage() {
   // Norwegian weekdays are lower case; the line starts a sentence.
   const dateLine = t('overview.dateLine', { date: day.charAt(0).toUpperCase() + day.slice(1), week: isoWeek(today).week });
 
-  function closed({ resolved }: { resolved: boolean }) {
-    setSelected(null);
-    if (resolved) setSettled((count) => count + 1);
-    void client.invalidateQueries({ queryKey: ['findings'] });
-    void client.invalidateQueries({ queryKey: ['organizations'] });
-  }
-
-  // Runs after the drawer has given focus back to the item it was opened from; a resolved finding leaves the list.
-  useEffect(() => {
-    if (settled > 0) focusNeighbour(neighbours.current, '.attention-item', attentionHeading.current);
-  }, [settled]);
-
-  const findingRow = (finding: Finding, meta: string) => (
-    <li key={`${finding.organizationId}/${finding.id}`}>
-      <button type="button" className="attention-item" onClick={(event) => {
-        neighbours.current = neighboursOf(event.currentTarget.closest('li'));
-        // An open deviation opens its dialog with every PC or account; a resolved one its own panel.
-        if (finding.technicalState === 'open') setWalking(finding);
-        else setSelected(finding);
-      }}>
-        <span className={`attention-icon tone-${finding.severity === 'critical' ? 'bad' : 'warn'}`}><Icon name={severityIcon(finding.severity)} /></span>
+  // An item opens the deviation dialog with every PC or account of the check at that customer.
+  const groupRow = (group: FindingGroup) => (
+    <li key={group.key}>
+      <button type="button" className="attention-item" onClick={() => setWalking(group.findings[0]!)}>
+        <span className={`attention-icon tone-${group.severity === 'critical' ? 'bad' : 'warn'}`}><Icon name={severityIcon(group.severity)} /></span>
         <span className="attention-body">
-          <span className="attention-title">{finding.title}{isNew(finding, now) && <span className="badge badge-bad badge-new">{t('overview.new')}</span>}</span>
-          <span className="attention-meta">{meta}</span>
+          <span className="attention-title">
+            {group.title}
+            {group.findings.some((finding) => isNew(finding, now)) && <span className="badge badge-bad badge-new">{t('overview.new')}</span>}
+          </span>
+          <span className="attention-meta">
+            {`${names.get(group.organizationId) ?? '—'}\u00a0· ${scopeText(group, t)}\u00a0· ${t('overview.opened', { time: formatDateTime(group.openedAt, locale) })}`}
+          </span>
         </span>
         <Icon name="chevron" className="attention-chevron" />
       </button>
@@ -105,9 +100,8 @@ export function DashboardPage() {
   const groups: { key: string; label: string; items: ReactNode[]; more?: ReactNode }[] = [
     {
       key: 'critical', label: t('overview.groupCritical'),
-      items: critical.slice(0, 5).map((finding) => findingRow(finding,
-        `${names.get(finding.organizationId) ?? '—'}\u00a0· ${subjectText(finding, t)}\u00a0· ${t('overview.opened', { time: formatDateTime(finding.openedAt, locale) })}`)),
-      more: critical.length > 5 ? <Link className="inline-link" to="/findings?view=new">{t('overview.showAll')}</Link> : undefined,
+      items: untracked.slice(0, 5).map(groupRow),
+      more: untracked.length > 5 || newCritical.hasNextPage ? <Link className="inline-link" to="/findings?view=new">{t('overview.showAll')}</Link> : undefined,
     },
     { key: 'collection', label: t('overview.groupCollection'), items: (summary?.issues ?? []).slice(0, 6).map(issueRow) },
   ].filter((group) => group.items.length > 0);
@@ -145,7 +139,7 @@ export function DashboardPage() {
       <div className="overview-grid">
         <section className="card attention" aria-labelledby="attention-heading">
           <header className="card-header">
-            <h2 id="attention-heading" tabIndex={-1} ref={attentionHeading}>{t('overview.attention')}</h2>
+            <h2 id="attention-heading">{t('overview.attention')}</h2>
             <span className="attention-tools">
               {!readingFindings && <span className="muted small">{t('overview.attentionCount', { count: attentionCount })}</span>}
             </span>
@@ -202,16 +196,12 @@ export function DashboardPage() {
       <ErrorMessage error={weekly.error} onRetry={() => void weekly.refetch()} />
       {weekly.data && <WeeklyChart weeks={weekly.data.weeks} />}
       {walking && (
-        <FindingGroupWalk findings={critical} start={walking} organizationNames={names}
+        <FindingGroupWalk findings={walked} start={walking} organizationNames={names}
           onClose={() => {
             setWalking(null);
             void client.invalidateQueries({ queryKey: ['findings'] });
             void client.invalidateQueries({ queryKey: ['organizations'] });
           }} />
-      )}
-      {selected && (
-        <FindingDrawer organizationId={selected.organizationId} findingId={selected.id}
-          organizationName={names.get(selected.organizationId)} onClose={closed} />
       )}
     </>
   );
