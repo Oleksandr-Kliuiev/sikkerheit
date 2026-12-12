@@ -236,6 +236,6 @@
 
 .report-search { margin: 12px 18px 16px; }
 @media (min-width: 760px) and (max-width: 1179px) {
-  .rep-open .rep-preview { border-radius: 0; border-inline: 0; box-shadow: none; }
+  .rep-open .rep-preview { margin: 8px 12px 12px; border-radius: 12px; box-shadow: none; }
   .rep-open .rep-actions { justify-content: center; }
 }

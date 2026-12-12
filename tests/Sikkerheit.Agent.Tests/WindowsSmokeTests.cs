@@ -81,7 +81,7 @@ public sealed class WindowsSmokeTests
         Assert.Matches(@"^\\\\\?\\Volume\{[0-9a-fA-F-]{36}\}\\$", volume!.VolumeId);
 
         var items = await new CollectorRunner().RunAsync(
-            CollectorSet.Create(readers), new CollectionContext(DateTimeOffset.UtcNow, volume, CancellationToken.None), CollectorLimits.Default);
+            CollectorSet.Create(readers, WindowsEventFacts.Read), new CollectionContext(DateTimeOffset.UtcNow, volume, CancellationToken.None), CollectorLimits.Default);
 
         Assert.Equal(StubCollectors.CheckIds.Length, items.Count);
         foreach (var item in items)

@@ -21,16 +21,18 @@ internal static class OneNumberReportFixture
 
     private static ReportSubject Account(int n) => new("user", Id(200 + n).ToString(), $"bruker{n}@kvist.example");
 
-    private static CoveragePair Row(int pc, string check, string result, string? severity = null)
+    private static CoveragePair Row(DateTimeOffset end, int pc, string check, string result, string? severity = null)
     {
         // KV-PC07 last answered three days before the end of the week: its answers are not fresh.
         var silent = pc == 7;
-        return new("device", Id(100 + pc).ToString(), Name(pc), check, "required", result, severity, null, silent ? WeekEnd.AddDays(-4) : WeekEnd.AddHours(-5), !silent, !silent, true);
+        return new("device", Id(100 + pc).ToString(), Name(pc), check, "required", result, severity, null, silent ? end.AddDays(-4) : end.AddHours(-5), !silent, !silent, true);
     }
 
-    public static ReportSnapshot Week(string language, int version = 15)
+    public static ReportSnapshot Week(string language, int version = 15) => Sample(language, version, WeekEnd);
+
+    private static ReportSnapshot Sample(string language, int version, DateTimeOffset end)
     {
-        var (start, end) = (WeekStart, WeekEnd);
+        var start = end.AddDays(-7);
         var events = new List<ReportEvent>();
         var open = new List<ReportOpenFinding>();
         var rows = new List<CoveragePair>();
@@ -39,17 +41,17 @@ internal static class OneNumberReportFixture
             // Outdated software: found on every PC during the week, closed by a new check on KV-PC06.
             events.Add(new(Id(300 + pc), "WIN-016", Pc(pc), "opened", "source_change", "warning", start.AddDays(1).AddHours(pc)));
             if (pc != 6) open.Add(new(Id(300 + pc), "WIN-016", Pc(pc), "warning", "new", start.AddDays(1).AddHours(pc), true));
-            rows.Add(Row(pc, "WIN-016", pc == 6 ? "pass" : "fail", pc == 6 ? null : "warning"));
+            rows.Add(Row(end, pc, "WIN-016", pc == 6 ? "pass" : "fail", pc == 6 ? null : "warning"));
             // Local administrators: opened on every PC by a change of the checks on the first day; the risk is accepted on two PCs.
             open.Add(new(Id(400 + pc), "WIN-008", Pc(pc), "warning", pc is 3 or 4 ? "risk_accepted" : "new", start.AddHours(10), true));
-            rows.Add(Row(pc, "WIN-008", "fail", "warning"));
+            rows.Add(Row(end, pc, "WIN-008", "fail", "warning"));
             // The firewall is in order wherever the PC answers.
-            rows.Add(Row(pc, "WIN-005", "pass"));
+            rows.Add(Row(end, pc, "WIN-005", "pass"));
         }
         events.Add(new(Id(306), "WIN-016", Pc(6), "resolved", "source_change", "warning", start.AddDays(4)));
         events.Add(new(Id(501), "WIN-004", Pc(1), "resolved", "source_change", "warning", start.AddDays(2)));
         open.Add(new(Id(502), "WIN-007", Pc(2), "warning", "new", start.AddDays(-12), false));
-        for (var pc = 1; pc <= 7; pc++) rows.Add(Row(pc, "WIN-007", pc == 2 ? "fail" : "pass", pc == 2 ? "warning" : null));
+        for (var pc = 1; pc <= 7; pc++) rows.Add(Row(end, pc, "WIN-007", pc == 2 ? "fail" : "pass", pc == 2 ? "warning" : null));
         for (var n = 1; n <= 13; n++)
         {
             if (n <= 2) open.Add(new(Id(600 + n), "M365-001", Account(n), "warning", "new", start.AddDays(-25), false));
@@ -76,7 +78,12 @@ internal static class OneNumberReportFixture
     /// <summary>The same facts as a monthly report: its open issues and its list of checks are built by the same code.</summary>
     public static ReportSnapshot Month(string language, int version = 15)
     {
-        var week = Week(language, version);
+        // Historic digests pin the original week-shaped sample. Show a whole calendar month in new examples.
+        var week = version < 18 ? Week(language, version) : Sample(language, version, DateTimeOffset.Parse("2026-11-30T23:00:00Z"));
+        if (version >= 18)
+        {
+            week = week with { PeriodStart = DateTimeOffset.Parse("2026-10-31T23:00:00Z"), IsoWeek = "2026-11" };
+        }
         return week with
         {
             Kind = "monthly", Weekly = null,

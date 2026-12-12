@@ -86,7 +86,7 @@ internal static class AgentHost
                 new AgentApiClient(CreateHttpClient(options), schemas),
                 new CngDeviceKeyStore(), new DpapiSecretProtector(),
                 readers.MachineIdentity, readers.OsVolume,
-                CollectorSet.Create(readers), new CollectorRunner(time), CollectorLimits.Default,
+                CollectorSet.Create(readers, WindowsEventFacts.Read), new CollectorRunner(time), CollectorLimits.Default,
                 new ScanBatchBuilder(schemas, sp.GetRequiredService<ILogger<ScanBatchBuilder>>()),
                 new ConfigurationParser(schemas), new ProcessProbe(time), time, Version()),
             sp.GetRequiredService<ILogger<AgentEngine>>()));

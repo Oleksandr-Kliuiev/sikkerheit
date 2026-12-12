@@ -6,7 +6,7 @@ export function weekKey(year: number, week: number): string {
 }
 
 /** The ISO week of a calendar day given as a UTC date. */
-function isoWeekOfDay(day: Date): { year: number; week: number } {
+export function isoWeekOfDay(day: Date): { year: number; week: number } {
   const thursday = new Date(day);
   thursday.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
   const yearStart = Date.UTC(thursday.getUTCFullYear(), 0, 1);
@@ -54,32 +54,70 @@ export function weekRange(key: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).formatRange(monday, sunday);
 }
 
-export type WeekReportStatus = 'ready' | 'reserved' | 'queued' | 'failed' | 'missing' | 'notYet';
+export type WeekReportStatus = 'ready' | 'reserved' | 'queued' | 'failed' | 'missing' | 'ongoing' | 'notYet';
 
 /** The report of the week in the customer's report language, otherwise the newest one (one report per language). */
 export function primaryReport(row: OrganizationWeekReports): Report | null {
   return row.reports.find((report) => report.language === row.organization.reportLanguage) ?? row.reports[0] ?? null;
 }
 
-/**
- * «Med forbehold»: the report itself says that data is missing — pairs in «Utilgjengelige data» or a Microsoft 365
- * collection that did not complete. A report without summary (made before it existed) has no such mark.
- */
+interface ReportGap {
+  key: string;
+  count?: number;
+  total?: number;
+  date?: string;
+}
+
+export function lacksResults({ period, requiredPairs, freshPairs, coverageAt }: ReportSummary): boolean {
+  if (period?.noAnswers || requiredPairs === 0) return true;
+  return requiredPairs != null && freshPairs != null ? freshPairs === 0 : coverageAt === 0;
+}
+
+/** One reason for every warning the list can show. Older reports may have only a share, or only unavailable pairs. */
+export function reportGaps(summary: ReportSummary): ReportGap[] {
+  const { period, requiredPairs, freshPairs, coverageAt, unavailable, lastRunState } = summary;
+  const gaps: ReportGap[] = [];
+  const counted = requiredPairs != null && freshPairs != null;
+  if (lacksResults(summary)) {
+    gaps.push({ key: 'weekly.noAnswers' });
+  } else if (counted && requiredPairs > freshPairs) {
+    const count = requiredPairs - freshPairs;
+    gaps.push({ key: count === 1 ? 'weekly.unavailableOne' : 'weekly.unavailable', count });
+  } else if (unavailable > 0) {
+    gaps.push({ key: 'weekly.missingData', count: unavailable });
+  } else if (!counted && coverageAt != null && coverageAt < 1) {
+    gaps.push({ key: 'weekly.incomplete' });
+  }
+  if (period) {
+    const silent = period.devices - period.freshDevices;
+    if (silent > 0) gaps.push({ key: silent === 1 ? 'weekly.silentPc' : 'weekly.silentPcs', count: silent });
+    if (period.missingAgents && period.ateraPcs) {
+      gaps.push({ key: 'weekly.missingAgents', count: period.missingAgents, total: period.ateraPcs });
+    }
+    if (period.partialFrom) gaps.push({ key: 'weekly.partialFrom', date: period.partialFrom });
+    if (period.unknownBackups) gaps.push({ key: 'weekly.unknownBackups', count: period.unknownBackups });
+    if (period.m365AssessmentDisabled) gaps.push({ key: 'weekly.cloudOff' });
+    else if (period.cloudMissing) gaps.push({ key: 'weekly.cloudMissing' });
+  }
+  if (lastRunState === 'partial' || lastRunState === 'failed') gaps.push({ key: 'weekly.lastRun' });
+  return gaps;
+}
+
 export function hasReservation(summary: ReportSummary | null | undefined): boolean {
-  return !!summary && (summary.unavailable > 0 || summary.lastRunState === 'partial' || summary.lastRunState === 'failed');
+  return !!summary && reportGaps(summary).length > 0;
 }
 
-/** «Ukjent» in the unit of «Dekning»: check points without a fresh answer. A report from before those were counted has only what had no data. */
-export function unknownPoints(summary: ReportSummary): number {
-  return summary.requiredPairs == null ? summary.unavailable : Math.max(0, summary.requiredPairs - (summary.freshPairs ?? 0));
-}
-
-export function weekReportStatus(row: OrganizationWeekReports): WeekReportStatus {
-  const report = primaryReport(row);
-  // A customer added after the week has no report to miss.
-  if (!report) return Date.parse(row.organization.createdAt) >= Date.parse(row.periodEnd) ? 'notYet' : 'missing';
+export function reportStatus(report: Report): WeekReportStatus {
   if (report.state !== 'ready') return report.state;
   return hasReservation(report.summary) ? 'reserved' : 'ready';
+}
+
+export function weekReportStatus(row: OrganizationWeekReports, now?: number): WeekReportStatus {
+  const report = primaryReport(row);
+  if (report) return reportStatus(report);
+  const end = Date.parse(row.periodEnd);
+  if (Date.parse(row.organization.createdAt) >= end) return 'notYet';
+  return now !== undefined && end > now ? 'ongoing' : 'missing';
 }
 
 export interface ChartPoint {

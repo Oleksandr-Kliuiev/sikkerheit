@@ -17,7 +17,7 @@ public static class SyntheticWindowsData
     {
         configuration["activeCheckIds"] = new JsonArray(AgentPlatforms.Checks("windows").Select(s => (JsonNode?)JsonValue.Create(s)).ToArray());
         foreach (var id in AgentPlatforms.Checks("windows"))
-            configuration["checks"]![id]!["assessmentMode"] = assessed && id is not ("WIN-011" or "WIN-015") ? "assessed" : "informational";
+            configuration["checks"]![id]!["assessmentMode"] = assessed && !Catalog.AlwaysInformational.Contains(id) ? "assessed" : "informational";
         configuration["checks"]!["WIN-003"]!["parameters"]!["defenderApproved"] = true;
         configuration["checks"]!["WIN-010"]!["parameters"]!["expectedTenantId"] = "22222222-2222-4222-8222-222222222222";
         configuration["checks"]!["WIN-016"]!["parameters"]!["catalog"] = Load()["softwareCatalog"]!.DeepClone();

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Sikkerheit.Agent.Collectors;
 using Sikkerheit.Agent.Collectors.Runtime;
 using Sikkerheit.Agent.Collectors.Windows;
+using Sikkerheit.Agent.Windows;
 using Sikkerheit.Agent.Config;
 using Sikkerheit.Agent.Scan;
 using Sikkerheit.Contracts;
@@ -31,7 +32,7 @@ public sealed class WindowsLabEvidenceTests
         Assert.NotNull(volume);
         var started = DateTimeOffset.UtcNow;
         var runner = new CollectorRunner();
-        var items = await runner.RunAsync(CollectorSet.Create(readers),
+        var items = await runner.RunAsync(CollectorSet.Create(readers, WindowsEventFacts.Read),
             new CollectionContext(started, volume, TestContext.Current.CancellationToken), CollectorLimits.Default);
         var completed = DateTimeOffset.UtcNow;
         var schemas = new ContractSchemas();

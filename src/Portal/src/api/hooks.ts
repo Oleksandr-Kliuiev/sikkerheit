@@ -18,6 +18,7 @@ import type {
   PolicyRevision,
   Report,
   ReportBlockCatalog,
+  RevisionSummary,
   StaffUser,
   TenantConnection,
   WindowsRelease,
@@ -197,12 +198,30 @@ export function useSubjectIndex(organizationIds: readonly string[], language: st
 // Keep capacity for the open-findings query and navigation while indexing many customers.
 let activeReads = 0;
 const waiting: Array<() => void> = [];
-async function readDevices(id: string, signal: AbortSignal) {
+function readDevices(id: string, signal: AbortSignal) {
+  return customerRead(signal, async () => ({
+    organizationId: id, devices: await all<Device>(`${org(id)}/devices${query({ status: 'active' })}`, signal),
+  }));
+}
+
+export function useRevisionLists(ids: readonly string[]) {
+  return useQueries({
+    queries: ids.map(id => ({
+      queryKey: ['revisions', id],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        customerRead(signal, () => all<RevisionSummary>(org(id) + '/revisions', signal)),
+      staleTime: 60_000,
+      retry: false,
+    })),
+  });
+}
+
+async function customerRead<T>(signal: AbortSignal, load: () => Promise<T>) {
   if (activeReads >= 4) await new Promise<void>((resolve) => waiting.push(resolve));
   else activeReads++;
   try {
     signal.throwIfAborted();
-    return { organizationId: id, devices: await all<Device>(`${org(id)}/devices${query({ status: 'active' })}`, signal) };
+    return await load();
   } finally {
     const next = waiting.shift();
     if (next) next();
@@ -251,7 +270,9 @@ export function useOrganizationCheck(organizationId: string, checkId: Assessment
 export function useReports(organizationId: string) {
   return useQuery({
     queryKey: ['reports', organizationId],
-    queryFn: () => get<Page<Report>>(`${org(organizationId)}/reports?limit=100`),
+    queryFn: async ({ signal }): Promise<Page<Report>> => ({
+      items: await all<Report>(org(organizationId) + '/reports', signal), nextCursor: null,
+    }),
     refetchInterval: (q) => (q.state.data?.items.some((r) => r.state === 'queued') ? 5000 : false),
   });
 }

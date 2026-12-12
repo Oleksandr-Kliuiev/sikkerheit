@@ -389,6 +389,88 @@
       },
       "notApplicableEditionIds": []
     },
+    "WIN-026": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {},
+      "notApplicableEditionIds": []
+    },
+    "WIN-027": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "minimumPercent": 70
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-028": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxDays": 30
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-029": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "threshold": 3
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-030": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "threshold": 3
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-031": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {},
+      "notApplicableEditionIds": []
+    },
+    "WIN-032": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "warnDays": 14
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-033": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxDays": 7
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-034": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxSeconds": 120
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-035": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "threshold": 10
+      },
+      "notApplicableEditionIds": []
+    },
+    "WIN-036": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {},
+      "notApplicableEditionIds": []
+    },
     "MAC-001": {
       "assessmentMode": "assessed",
       "freshnessWindowHours": 72,
@@ -449,6 +531,44 @@
       }
     },
     "MAC-010": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "MAC-011": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {}
+    },
+    "MAC-012": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "minimumPercent": 70
+      }
+    },
+    "MAC-013": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxDays": 7
+      }
+    },
+    "MAC-014": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "minimumVersions": []
+      }
+    },
+    "MAC-015": {
+      "assessmentMode": "informational",
+      "freshnessWindowHours": 72,
+      "parameters": {
+        "maxDays": 7
+      }
+    },
+    "MAC-016": {
       "assessmentMode": "informational",
       "freshnessWindowHours": 72,
       "parameters": {}

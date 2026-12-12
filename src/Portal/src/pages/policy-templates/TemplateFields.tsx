@@ -1,3 +1,4 @@
+import { MacVersionField } from './MacVersionField';
 import defaults from '../../lib/policy-defaults.g.json';
 import metadata from '../../lib/policy-template-fields.g.json';
 import type { PolicyConfiguration } from '../../api/types';
@@ -56,6 +57,8 @@ export function TemplateFields({ configuration, scope, onChange, only, onToggle,
         ...(portable.checks as Record<string, { parameters: Record<string, unknown> }>)[id]!.parameters } as Record<string, unknown>).map(([name, value]) => {
         const label = t(labels[name] ? `policy.${labels[name]}` : `policy.param.${name}`);
         function set(next: unknown) { update(id, (draft) => Object.assign(draft.checks[id]!.parameters, { [name]: next })); }
+        if (id === 'MAC-014' && name === 'minimumVersions') return <MacVersionField key={name}
+          targets={value as { bundleId: string; minimumVersion: string }[]} onChange={set} />;
         if (id === 'SYS-010' && name === 'rules') return <UnwantedSoftwareRules key={name} rules={value as UnwantedRule[]} onChange={set} />;
         if (typeof value === 'boolean') return <label className="check" key={name}><input type="checkbox" checked={value}
           onChange={(event) => set(event.target.checked)} />{label}</label>;

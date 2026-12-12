@@ -21,6 +21,7 @@ export const helpedChecks = [
   'TLS-002', 'TLS-003', 'TLS-004', 'TLS-005', 'WEB-001', 'WEB-002', 'WEB-003', 'WIN-001', 'WIN-002', 'WIN-003',
   'WIN-004', 'WIN-005', 'WIN-006', 'WIN-007', 'WIN-008', 'WIN-009', 'WIN-010', 'WIN-012', 'WIN-013', 'WIN-014',
   'WIN-016', 'WIN-017', 'WIN-018', 'WIN-019', 'WIN-020', 'WIN-021', 'WIN-022', 'WIN-023', 'WIN-024', 'WIN-025',
+  'WIN-026', 'MAC-011', 'WIN-027', 'MAC-012', 'WIN-028', 'WIN-029', 'WIN-030', 'WIN-031', 'WIN-032', 'WIN-033', 'MAC-013', 'WIN-034', 'WIN-035', 'MAC-006', 'MAC-014', 'MAC-015',
 ] as const;
 
 function text(t: Translate, key: string): string | null {

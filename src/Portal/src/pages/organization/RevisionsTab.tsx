@@ -4,6 +4,7 @@ import { Link, useNavigate, useOutletContext } from 'react-router';
 import { post } from '../../api/client';
 import { all, org, useStaff } from '../../api/hooks';
 import type { Organization, Revision, RevisionSummary } from '../../api/types';
+import { ReportCategories } from '../../components/ReportCategories';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Field, Loading, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
@@ -51,6 +52,7 @@ export function RevisionsTab() {
   const canCreate = canWork && organization.status === 'active' && revisions.isSuccess && !draft;
   return (
     <div className="stack">
+      <ReportCategories active="revision" organizationId={id} />
       <p className="muted">{t('revision.lead')}</p>
       <Section icon="history" title={t('revision.list.title')} id="revision-list-title"
         actions={canCreate && <Button variant="primary" onClick={() => setCreating(true)}>{t('revision.new')}</Button>}>

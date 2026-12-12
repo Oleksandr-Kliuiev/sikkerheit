@@ -28,3 +28,31 @@ def extend(schemas, obj, array, integer, string, enum, nullable, time, uuid, boo
         'currentProtectionConfirmed': {'type': 'boolean', 'const': False}})
     schemas['DeviceCheckReview'] = obj({'deviceId': uuid, 'informationalOnly': {'type': 'boolean', 'const': True},
         'software': nullable(software), 'updates': patches, 'xProtect': nullable(xprotect)})
+    change = obj({'at': time, 'kind': string(64), 'item': nullable(string(160)),
+                  'before': nullable(string(160)), 'after': nullable(string(160))})
+    disk = obj({'totalBytes': integer(1), 'freeBytes': integer(), 'changeBytes': nullable(integer(-2**63)),
+                'samples': integer(1, maximum=90), 'since': time, 'estimatedDays': nullable(integer(1, maximum=365))})
+    app = obj({'name': string(100), 'bundleId': string(160), 'installed': nullable(string(64)),
+               'minimum': nullable(string(64)), 'status': enum('unknown', 'unrated', 'meets', 'outdated')})
+    schemas['DeviceCheckReview']['properties']['diagnostics'] = nullable(obj({
+        'asOf': time, 'since': time, 'stale': boolean, 'scans': integer(1, maximum=90),
+        'totalChanges': integer(), 'changes': array(change, 60), 'disk': nullable(disk),
+        'readings': array(obj({'key': string(96), 'value': string(256)}), 64),
+        'applications': array(app, 250), 'applicationsComplete': nullable(boolean)}))
+
+    # Optional additions preserve old check-in payloads and historical device responses.
+    review = schemas['DeviceCheckReview']['properties']['diagnostics']['properties']
+    review['correlations'] = array(obj({'at': time, 'name': string(160), 'before': string(80),
+                                      'after': string(80), 'additionalCrashes': integer(1)}), 10)
+    count = integer()
+    signal = obj({'kind': enum('disk', 'battery', 'crashes', 'shutdowns'), 'since': time,
+                  'before': count, 'after': count, 'days': nullable(integer(1, maximum=365))})
+    schemas['Device']['properties']['health'] = nullable(obj({
+        'checkedInAt': nullable(time), 'version': nullable(string(64)), 'previousVersion': nullable(string(64)),
+        'versionSince': nullable(time), 'verifiedAt': nullable(time), 'supportedScanAt': nullable(time),
+        'queueDepth': nullable(count), 'memoryMiB': nullable(count), 'cpuSeconds': nullable(count),
+        'cpuPercent': nullable(integer(0, maximum=100)), 'resourceAlert': nullable(enum('memory', 'cpu', 'both')),
+        'starts': count, 'dropped': count, 'rejected': count, 'abandoned': count, 'configRejected': boolean,
+        'lastCrashAt': nullable(time), 'missingChecks': array(string(7), 100),
+        'timeouts': array(string(7), 100), 'measuredAt': nullable(time), 'signals': array(signal, 4),
+    }))

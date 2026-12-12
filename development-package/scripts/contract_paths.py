@@ -313,11 +313,13 @@ def _finding_paths():
             parameters=ORG + PAGE + [
                 {'name': 'subjectType', 'in': 'query', 'schema': enum(*SUBJECT_TYPES)},
                 {'name': 'subjectKey', 'in': 'query', 'schema': string(200)},
+                {'name': 'deviceId', 'in': 'query', 'schema': UUID,
+                 'description': 'Только оценки указанного устройства и его дисков (subject.deviceId).'},
                 {'name': 'checkId', 'in': 'query', 'schema': enum(*CHECK_IDS)},
                 {'name': 'scope', 'in': 'query', 'schema': enum('current', 'all'),
                  'description': 'current (по умолчанию) — текущие проекции; all — вся история.'}])},
         o + '/devices/{deviceId}/check-review': {'get': operation(
-            'getDeviceCheckReview', 'Информационные результаты ПО, обновлений и XProtect', 'P2', 'portal', 200,
+            'getDeviceCheckReview', 'Диагностика устройства, изменения, программы, обновления и XProtect', 'P2', 'portal', 200,
             'DeviceCheckReview', roles=READ_ROLES,
             parameters=ORG + [{'name': 'deviceId', 'in': 'path', 'required': True, 'schema': UUID}],
             description='Текущая подписанная проекция агента и отдельные сведения Atera/vendor. '

@@ -184,7 +184,9 @@ public static partial class ScanIntake
 
         device.LastAcceptedSequence = batch.Sequence;
         device.LastSeenAt = receivedAt;
-        device.AgentVersion = batch.AgentVersion;
+        // A buffered scan from the previous version must not undo a more recent check-in.
+        if (device.AgentVersion is null || (replaces && device.CapabilitiesObservedAt is null)) device.AgentVersion = batch.AgentVersion;
+        if (replaces) AgentJournal.Scan(device, batch.AgentVersion, batch.PolicyVersion, batch.CompletedAt, full, batch.Observations);
         device.ClockStatus = clockInconsistent ? "inconsistent" : "ok";
         if (full)
         {

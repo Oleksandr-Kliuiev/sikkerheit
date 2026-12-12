@@ -28,8 +28,8 @@ public sealed class StandardPolicy(PolicyRules rules, IConfiguration configurati
 
     /// <summary>The version of the standard: a new one brings every active organization's policy to it once (recalculate_policy
     /// with inputId standard:&lt;version&gt;, queued by the scheduler). 2: a full collection at least every 4 hours. 3: SYS-004
-    /// ateraCustomerId (2026-12-01) reaches every saved policy.</summary>
-    public const int Version = 3;
+    /// ateraCustomerId (2026-12-01) reaches every saved policy. 4: Windows and Mac health checks.</summary>
+    public const int Version = 4;
 
     /// <summary>The longest time between two full collections of an agent under the standard (owner decision 2026-11-30).</summary>
     public const int MaxScanIntervalHours = 4;

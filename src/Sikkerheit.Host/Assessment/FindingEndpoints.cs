@@ -455,15 +455,16 @@ public static class FindingEndpoints
 
     private static async Task<IResult> Assessments(Guid organizationId, HttpContext http, DbScopes scopes, Cursors cursors,
         TimeProvider clock, string? cursor, string? limit, string? subjectType, string? subjectKey, string? checkId,
-        string? scope, CancellationToken ct)
+        string? scope, string? deviceId, CancellationToken ct)
     {
-        if (subjectType is not null && !Catalog.Checks.Any(check => check.SubjectType == subjectType) || scope is not (null or "current" or "all")
+        if (deviceId is not null && !Guid.TryParseExact(deviceId, "D", out _)
+            || subjectType is not null && !Catalog.Checks.Any(check => check.SubjectType == subjectType) || scope is not (null or "current" or "all")
             || (checkId is not null && Catalog.Checks.All(c => c.CheckId != checkId)))
         {
             throw new ApiProblemException(ProblemCodes.SchemaViolation, "unknown filter value");
         }
         var size = OrganizationEndpoints.Limit(limit);
-        var filter = Cursors.Filter(("t", subjectType), ("k", subjectKey), ("c", checkId), ("s", scope));
+        var filter = Cursors.Filter(("t", subjectType), ("k", subjectKey), ("c", checkId), ("s", scope), ("d", deviceId));
         var position = cursors.Read(cursor, "listAssessments", organizationId, filter);
         var language = Texts.Language(http.Request.Headers.AcceptLanguage);
         await using var db = await scopes.OrganizationAsync(organizationId, ct);
@@ -472,7 +473,9 @@ public static class FindingEndpoints
         await using var command = new NpgsqlCommand("""
             with picked as (
                 select a.*, row_number() over (partition by a.subject_id, a.check_id order by a.evaluated_at desc, a.id desc) as n
-                from assessment a where a.organization_id = @org and (@all or a.assessment_scope = 'current'))
+                from assessment a where a.organization_id = @org and (@all or a.assessment_scope = 'current')
+                  and (@device::uuid is null or a.subject_id in (
+                      select id from subject where organization_id = @org and device_id = @device and type in ('device', 'volume'))))
             select a.id, s.type, s.key, s.display_name, s.device_id, a.check_id, a.rule_id, a.rule_version,
                    a.source_policy_version, a.evaluated_policy_version, a.assessment_scope, a.assessment_mode, a.result,
                    a.severity, a.reason_code, a.observed_at, a.received_at, o.evidence::text, a.evidence_availability,
@@ -494,6 +497,7 @@ public static class FindingEndpoints
         command.Parameters.AddWithValue("org", organizationId);
         command.Parameters.AddWithValue("now", clock.GetUtcNow());
         command.Parameters.AddWithValue("all", scope == "all");
+        command.Parameters.AddWithValue("device", NpgsqlDbType.Uuid, deviceId is null ? DBNull.Value : Guid.Parse(deviceId));
         command.Parameters.AddWithValue("type", NpgsqlDbType.Text, (object?)subjectType ?? DBNull.Value);
         command.Parameters.AddWithValue("key", NpgsqlDbType.Text, (object?)subjectKey ?? DBNull.Value);
         command.Parameters.AddWithValue("check", NpgsqlDbType.Text, (object?)checkId ?? DBNull.Value);

@@ -2,6 +2,7 @@
 from copy import deepcopy
 from contract_catalog import EXTENDED_WINDOWS_IDS, OPTIONAL_CHECK_IDS, CLOUD_IDS
 from contract_assurance import ORG_IDS
+from contract_device_health import MAC_IDS
 from contract_directory import IDS as DIRECTORY_IDS
 from contract_domain import IDS as DOMAIN_IDS
 from contract_service import IDS as SERVICE_IDS
@@ -9,7 +10,7 @@ from contract_service import IDS as SERVICE_IDS
 SCOPES = {
     'm365': [f'M365-{n:03}' for n in range(1, 7)] + CLOUD_IDS,
     'windows': [f'WIN-{n:03}' for n in list(range(1, 10)) + [11]] + EXTENDED_WINDOWS_IDS + [f'SYS-{n:03}' for n in range(1, 4)] + ['SYS-010'],
-    'macos': [f'MAC-{n:03}' for n in range(1, 11)],
+    'macos': [f'MAC-{n:03}' for n in range(1, 11)] + MAC_IDS,
     'linux': [f'LIN-{n:03}' for n in range(1, 13)],
     'external': DOMAIN_IDS + SERVICE_IDS,
 }

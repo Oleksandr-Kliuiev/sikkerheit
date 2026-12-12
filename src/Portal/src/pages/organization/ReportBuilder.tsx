@@ -2,7 +2,8 @@ import { DraftGuard } from '../../components/DraftGuard';
 import { Segments } from '../../components/Segments';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { reportReturn } from '../../lib/report-categories';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, post } from '../../api/client';
 import { org, useOrganization, useReportBlocks, useReports } from '../../api/hooks';
 import type { Organization, Report, ReportComposition, ReportKindBlocks, ReportPreview } from '../../api/types';
@@ -62,7 +63,8 @@ function BuilderData({ organization }: { organization: Organization }) {
     const week = parseWeekKey(item.key);
     return kind === 'monthly' ? monthLabel(item.periodStart, timeZone, locale) : t('reports.weekLabel', { week: week?.week ?? 0, year: week?.year ?? 0 });
   };
-  const backTo = `/organizations/${encodeURIComponent(organization.id)}/reports`;
+  const location = useLocation();
+  const backTo = reportReturn(organization.id, location.state);
 
   if (organization.status !== 'active') return <Notice tone="warn">{t('problem.organization_inactive')}</Notice>;
   if (catalog.isPending || reports.isPending) return <Loading />;
@@ -71,7 +73,7 @@ function BuilderData({ organization }: { organization: Organization }) {
     return <ErrorMessage error={catalog.error ?? reports.error} onRetry={() => { void catalog.refetch(); void reports.refetch(); }} />;
   }
   if (replaces && (!target || target.state !== 'ready' || target.language !== organization.reportLanguage)) {
-    return <Notice tone="warn">{t('builder.replaceMissing')} <Link to={backTo}>{t('builder.backToReports')}</Link></Notice>;
+    return <Notice tone="warn">{t('builder.replaceMissing')} <Link {...backTo}>{t('builder.backToReports')}</Link></Notice>;
   }
   const latest = versionsOf(reports.data.items, kind, period.periodStart, organization.reportLanguage)[0];
   const scope = [organization.id, kind, organization.reportLanguage, ''].join(':');
@@ -86,7 +88,7 @@ function BuilderData({ organization }: { organization: Organization }) {
         return next;
       })} organization={organization} catalog={blocks} reports={reports.data.items} target={target}
       period={period} periods={periods} periodName={target ? reportPeriodText(target, locale) : periodName(period)} nameOf={periodName} backTo={backTo}
-      onPeriod={(key) => setParams({ kind, period: key }, { replace: true })} />
+      onPeriod={(key) => setParams({ kind, period: key }, { replace: true, state: location.state })} />
   );
 }
 
@@ -107,7 +109,7 @@ interface BuilderProps {
   periods: BuilderPeriod[];
   periodName: string;
   nameOf: (period: BuilderPeriod) => string;
-  backTo: string;
+  backTo: ReturnType<typeof reportReturn>;
   onPeriod: (key: string) => void;
 }
 
@@ -210,7 +212,12 @@ function Builder({ initialText, previous, updateText, dirty, organization, catal
       await client.invalidateQueries({ queryKey: ['week-reports'] });
       await client.invalidateQueries({ queryKey: ['month-reports'] });
       toast({ tone: 'good', text: corrects ? t('builder.createdVersion', { version: corrects.version + 1, name: customer }) : t('builder.created', { name: customer }) });
-      void navigate(backTo);
+      const destination = new URL(backTo.to, window.location.origin);
+      destination.searchParams.delete('status');
+      if (period.key && (destination.searchParams.has('week') || destination.searchParams.has('month'))) {
+        destination.searchParams.set(kind === 'monthly' ? 'month' : 'week', period.key);
+      }
+      void navigate(destination.pathname + destination.search, { state: backTo.state });
     },
   });
 
@@ -239,7 +246,7 @@ function Builder({ initialText, previous, updateText, dirty, organization, catal
         <Icon name="chevron" />
         <Link to={customerPath} viewTransition>{customer}</Link>
         <Icon name="chevron" />
-        <Link to={backTo} viewTransition>{t('tabs.reports')}</Link>
+        <Link {...backTo} viewTransition>{t(backTo.state ? 'ux.allCustomers' : 'tabs.reports')}</Link>
         <Icon name="chevron" />
         <span aria-current="page">{heading}</span>
       </nav>

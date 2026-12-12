@@ -45,6 +45,18 @@ def extend(schemas, obj, array, integer, number, string, enum, nullable, ref, ti
         **obj({'generatedAt': time, 'weeks': array(ref('FindingWeek'), SUMMARY_WEEKS, 1)}),
         'description': 'Суммы недель по активным клиентам, по порядку, последняя — текущая; только числа '
                        '(05, «Сводка недель по всем клиентам»).'}
+    schemas['ReportPeriodSummary'] = {
+        **obj({'newFindings': {**count, 'description': 'Новые отклонения в документе. Месяц включает fromCheckChanges, неделя показывает их отдельно.'},
+               'fromCheckChanges': {**count, 'description': 'Открыты из-за изменения проверок в периоде и остались открыты.'},
+               'confirmedFixes': count, 'otherClosures': count,
+               'devices': {**count, 'description': 'Компьютеры с агентом в снимке, включая не ответившие.'},
+               'freshDevices': count,
+               'ateraPcs': {**nullable(count), 'description': 'Все ПК в инвентаризации Atera. null при отсутствии данных.'},
+               'missingAgents': {**nullable(count), 'description': 'ПК без подтверждённого агента из списка Atera.'},
+               'noAnswers': boolean, 'cloudMissing': boolean, 'm365AssessmentDisabled': boolean, 'unknownBackups': count,
+               'partialFrom': {**nullable(string(10, 10, pattern=r'^\d{4}-\d{2}-\d{2}$')), 'description': (
+                   'Первая дата наблюдений в часовом поясе клиента, если наблюдение началось в середине месяца.')}}),
+        'description': 'Сводка по правилам документа v18, включая ограничения данных на конец периода.'}
     schemas['ReportSummary'] = {
         **obj({'openCritical': count, 'openWarning': count, 'opened': count, 'verified': count,
                'coverageAt': nullable(number(0, 1)), 'compliance': nullable(number(0, 1)),
@@ -58,6 +70,7 @@ def extend(schemas, obj, array, integer, number, string, enum, nullable, ref, ti
                'lastRunState': {**nullable(enum(*RUN_RESULTS)), 'description': (
                    'Последний завершённый запуск сбора M365 до конца периода; null — запуска не было.')}}),
         'description': 'Числа сводки HTML-отчёта из его снимка (05, «Отчёт и покрытие»).'}
+    schemas['ReportSummary']['properties']['period'] = ref('ReportPeriodSummary')
     report = schemas['Report']
     report['properties']['summary'] = {
         'oneOf': [ref('ReportSummary'), {'type': 'null'}],

@@ -46,6 +46,9 @@ public static class DeviceCheckReviewEndpoints
         return Results.Json(new DeviceCheckReviewDto(deviceId, true,
             device.Platform == "windows" ? DeviceCheckReview.Software(Fact("WIN-015"), bound ? versions.Snapshot : null, now) : null,
             DeviceCheckReview.Patches(device.Platform, external, Fact("WIN-007"), now),
-            device.Platform == "macos" ? DeviceCheckReview.XProtect(Fact("MAC-010"), external, now) : null), ApiJson.Options);
+            device.Platform == "macos" ? DeviceCheckReview.XProtect(Fact("MAC-010"), external, now) : null,
+            usable && batch is { } currentId
+                ? await DeviceDiagnosticsReader.ReadAsync(scope, deviceId, currentId, config.RootElement, now, ct)
+                : null), ApiJson.Options);
     }
 }

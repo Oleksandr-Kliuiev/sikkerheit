@@ -389,7 +389,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Информационные результаты ПО, обновлений и XProtect
+         * Диагностика устройства, изменения, программы, обновления и XProtect
          * @description Текущая подписанная проекция агента и отдельные сведения Atera/vendor. Не меняет assessment, finding, policy или отчёт. Не является CVE-аудитом или подтверждением защиты.
          */
         get: operations["getDeviceCheckReview"];
@@ -1791,7 +1791,7 @@ export interface components {
          */
         Observation: ({
             /** @enum {string} */
-            checkId: "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012";
+            checkId: "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "WIN-026" | "WIN-027" | "WIN-028" | "WIN-029" | "WIN-030" | "WIN-031" | "WIN-032" | "WIN-033" | "WIN-034" | "WIN-035" | "WIN-036" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "MAC-011" | "MAC-012" | "MAC-013" | "MAC-014" | "MAC-015" | "MAC-016" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012";
             collectorVersion: string;
             /** @description Форма объекта задаётся по checkId (allOf). */
             subject: Record<string, never>;
@@ -1802,7 +1802,7 @@ export interface components {
             evidence?: Record<string, never>;
             /** @enum {string} */
             reasonCode?: "permission_denied" | "unsupported" | "collector_timeout" | "temporary_error";
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown)) & ({
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown)) & ({
             /** @constant */
             collectionStatus?: "collected";
         } | {
@@ -1961,7 +1961,7 @@ export interface components {
         Configuration: {
             configSchemaVersion: number;
             policyVersion: number;
-            activeCheckIds: ("WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012")[];
+            activeCheckIds: ("WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "WIN-026" | "WIN-027" | "WIN-028" | "WIN-029" | "WIN-030" | "WIN-031" | "WIN-032" | "WIN-033" | "WIN-034" | "WIN-035" | "WIN-036" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "MAC-011" | "MAC-012" | "MAC-013" | "MAC-014" | "MAC-015" | "MAC-016" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012")[];
             scanIntervalHours: number;
             checkInIntervalHours: number;
             scanJitterMinutes: number;
@@ -2181,7 +2181,7 @@ export interface components {
              *       "MAC-008"
              *     ]
              */
-            activeCheckIds: ("M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003")[];
+            activeCheckIds: ("M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "WIN-026" | "WIN-027" | "WIN-028" | "WIN-029" | "WIN-030" | "WIN-031" | "WIN-032" | "WIN-033" | "WIN-034" | "WIN-035" | "WIN-036" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "MAC-011" | "MAC-012" | "MAC-013" | "MAC-014" | "MAC-015" | "MAC-016" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003")[];
             m365: {
                 /** @default 3 */
                 collectionHourLocal: number;
@@ -3163,6 +3163,277 @@ export interface components {
                 };
                 /**
                  * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {},
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-026": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                    enabledReason?: string;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "minimumPercent": 70
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-027": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 70 */
+                        minimumPercent: number;
+                    };
+                    enabledReason?: string;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxDays": 30
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-028": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 30 */
+                        maxDays: number;
+                    };
+                    enabledReason?: string;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "threshold": 3
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-029": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 3 */
+                        threshold: number;
+                    };
+                    enabledReason?: string;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "threshold": 3
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-030": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 3 */
+                        threshold: number;
+                    };
+                    enabledReason?: string;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {},
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-031": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                    enabledReason?: string;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "warnDays": 14
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-032": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 14 */
+                        warnDays: number;
+                    };
+                    enabledReason?: string;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxDays": 7
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-033": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 7 */
+                        maxDays: number;
+                    };
+                    enabledReason?: string;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSeconds": 120
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-034": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 120 */
+                        maxSeconds: number;
+                    };
+                    enabledReason?: string;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "threshold": 10
+                 *       },
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-035": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 10 */
+                        threshold: number;
+                    };
+                    enabledReason?: string;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {},
+                 *       "notApplicableEditionIds": []
+                 *     }
+                 */
+                "WIN-036": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                    enabledReason?: string;
+                    /** @default [] */
+                    notApplicableEditionIds: string[];
+                };
+                /**
+                 * @default {
                  *       "assessmentMode": "assessed",
                  *       "freshnessWindowHours": 72,
                  *       "parameters": {
@@ -3289,9 +3560,9 @@ export interface components {
                 "MAC-006": {
                     /**
                      * @default informational
-                     * @constant
+                     * @enum {string}
                      */
-                    assessmentMode: "informational";
+                    assessmentMode: "assessed" | "informational";
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
@@ -3367,6 +3638,137 @@ export interface components {
                  *     }
                  */
                 "MAC-010": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                    enabledReason?: string;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-011": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                    enabledReason?: string;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "minimumPercent": 70
+                 *       }
+                 *     }
+                 */
+                "MAC-012": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 70 */
+                        minimumPercent: number;
+                    };
+                    enabledReason?: string;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxDays": 7
+                 *       }
+                 *     }
+                 */
+                "MAC-013": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 7 */
+                        maxDays: number;
+                    };
+                    enabledReason?: string;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "minimumVersions": []
+                 *       }
+                 *     }
+                 */
+                "MAC-014": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default [] */
+                        minimumVersions: {
+                            bundleId: string;
+                            minimumVersion: string;
+                        }[];
+                    };
+                    enabledReason?: string;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxDays": 7
+                 *       }
+                 *     }
+                 */
+                "MAC-015": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 7 */
+                        maxDays: number;
+                    };
+                    enabledReason?: string;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-016": {
                     /**
                      * @default informational
                      * @constant
@@ -4330,7 +4732,7 @@ export interface components {
             id: string;
             subject: components["schemas"]["Subject"];
             /** @enum {string} */
-            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
+            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "WIN-026" | "WIN-027" | "WIN-028" | "WIN-029" | "WIN-030" | "WIN-031" | "WIN-032" | "WIN-033" | "WIN-034" | "WIN-035" | "WIN-036" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "MAC-011" | "MAC-012" | "MAC-013" | "MAC-014" | "MAC-015" | "MAC-016" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
             ruleId: string;
             ruleVersion: string;
             sourcePolicyVersion: number;
@@ -4363,7 +4765,7 @@ export interface components {
             /** Format: uuid */
             organizationId: string;
             /** @enum {string} */
-            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
+            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "WIN-026" | "WIN-027" | "WIN-028" | "WIN-029" | "WIN-030" | "WIN-031" | "WIN-032" | "WIN-033" | "WIN-034" | "WIN-035" | "WIN-036" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "MAC-011" | "MAC-012" | "MAC-013" | "MAC-014" | "MAC-015" | "MAC-016" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
             subject: components["schemas"]["Subject"];
             /** @enum {string} */
             technicalState: "open" | "resolved";
@@ -4684,6 +5086,44 @@ export interface components {
                     }[] | null;
                     securityHistoryError?: string | null;
                 } | null;
+            } | null;
+            health?: {
+                /** Format: date-time */
+                checkedInAt: string | null;
+                version: string | null;
+                previousVersion: string | null;
+                /** Format: date-time */
+                versionSince: string | null;
+                /** Format: date-time */
+                verifiedAt: string | null;
+                /** Format: date-time */
+                supportedScanAt: string | null;
+                queueDepth: number | null;
+                memoryMiB: number | null;
+                cpuSeconds: number | null;
+                cpuPercent: number | null;
+                /** @enum {string|null} */
+                resourceAlert: "memory" | "cpu" | "both" | null;
+                starts: number;
+                dropped: number;
+                rejected: number;
+                abandoned: number;
+                configRejected: boolean;
+                /** Format: date-time */
+                lastCrashAt: string | null;
+                missingChecks: string[];
+                timeouts: string[];
+                /** Format: date-time */
+                measuredAt: string | null;
+                signals: {
+                    /** @enum {string} */
+                    kind: "disk" | "battery" | "crashes" | "shutdowns";
+                    /** Format: date-time */
+                    since: string;
+                    before: number;
+                    after: number;
+                    days: number | null;
+                }[];
             } | null;
         };
         DeviceIdentityResolution: {
@@ -5013,7 +5453,7 @@ export interface components {
         } | {
             /** @constant */
             scope: "windows";
-            activeCheckIds: ("WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025")[];
+            activeCheckIds: ("WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "WIN-026" | "WIN-027" | "WIN-028" | "WIN-029" | "WIN-030" | "WIN-031" | "WIN-032" | "WIN-033" | "WIN-034" | "WIN-035" | "WIN-036")[];
             checks: {
                 "WIN-001": {
                     /**
@@ -5505,6 +5945,233 @@ export interface components {
                         requireWdigestDisabled: boolean;
                     };
                 };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-026": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "minimumPercent": 70
+                 *       }
+                 *     }
+                 */
+                "WIN-027": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 70 */
+                        minimumPercent: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxDays": 30
+                 *       }
+                 *     }
+                 */
+                "WIN-028": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 30 */
+                        maxDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "threshold": 3
+                 *       }
+                 *     }
+                 */
+                "WIN-029": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 3 */
+                        threshold: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "threshold": 3
+                 *       }
+                 *     }
+                 */
+                "WIN-030": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 3 */
+                        threshold: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-031": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "warnDays": 14
+                 *       }
+                 *     }
+                 */
+                "WIN-032": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 14 */
+                        warnDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxDays": 7
+                 *       }
+                 *     }
+                 */
+                "WIN-033": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 7 */
+                        maxDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSeconds": 120
+                 *       }
+                 *     }
+                 */
+                "WIN-034": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 120 */
+                        maxSeconds: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "threshold": 10
+                 *       }
+                 *     }
+                 */
+                "WIN-035": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 10 */
+                        threshold: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-036": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
                 "SYS-001": {
                     /**
                      * @default informational
@@ -5572,7 +6239,7 @@ export interface components {
         } | {
             /** @constant */
             scope: "macos";
-            activeCheckIds: ("MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010")[];
+            activeCheckIds: ("MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "MAC-011" | "MAC-012" | "MAC-013" | "MAC-014" | "MAC-015" | "MAC-016")[];
             checks: {
                 /**
                  * @default {
@@ -5697,9 +6364,9 @@ export interface components {
                 "MAC-006": {
                     /**
                      * @default informational
-                     * @constant
+                     * @enum {string}
                      */
-                    assessmentMode: "informational";
+                    assessmentMode: "assessed" | "informational";
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
@@ -5771,6 +6438,131 @@ export interface components {
                  *     }
                  */
                 "MAC-010": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-011": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "minimumPercent": 70
+                 *       }
+                 *     }
+                 */
+                "MAC-012": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 70 */
+                        minimumPercent: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxDays": 7
+                 *       }
+                 *     }
+                 */
+                "MAC-013": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 7 */
+                        maxDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "minimumVersions": []
+                 *       }
+                 *     }
+                 */
+                "MAC-014": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default [] */
+                        minimumVersions: {
+                            bundleId: string;
+                            minimumVersion: string;
+                        }[];
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxDays": 7
+                 *       }
+                 *     }
+                 */
+                "MAC-015": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 7 */
+                        maxDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-016": {
                     /**
                      * @default informational
                      * @constant
@@ -6285,7 +7077,7 @@ export interface components {
         } | {
             /** @constant */
             scope: "all";
-            activeCheckIds: ("M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003")[];
+            activeCheckIds: ("M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "WIN-026" | "WIN-027" | "WIN-028" | "WIN-029" | "WIN-030" | "WIN-031" | "WIN-032" | "WIN-033" | "WIN-034" | "WIN-035" | "WIN-036" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "MAC-011" | "MAC-012" | "MAC-013" | "MAC-014" | "MAC-015" | "MAC-016" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003")[];
             checks: {
                 "M365-001": {
                     /**
@@ -7013,6 +7805,233 @@ export interface components {
                         requireWdigestDisabled: boolean;
                     };
                 };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-026": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "minimumPercent": 70
+                 *       }
+                 *     }
+                 */
+                "WIN-027": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 70 */
+                        minimumPercent: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxDays": 30
+                 *       }
+                 *     }
+                 */
+                "WIN-028": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 30 */
+                        maxDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "threshold": 3
+                 *       }
+                 *     }
+                 */
+                "WIN-029": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 3 */
+                        threshold: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "threshold": 3
+                 *       }
+                 *     }
+                 */
+                "WIN-030": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 3 */
+                        threshold: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-031": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "warnDays": 14
+                 *       }
+                 *     }
+                 */
+                "WIN-032": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 14 */
+                        warnDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxDays": 7
+                 *       }
+                 *     }
+                 */
+                "WIN-033": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 7 */
+                        maxDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxSeconds": 120
+                 *       }
+                 *     }
+                 */
+                "WIN-034": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 120 */
+                        maxSeconds: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "threshold": 10
+                 *       }
+                 *     }
+                 */
+                "WIN-035": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 10 */
+                        threshold: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "WIN-036": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
                 "SYS-001": {
                     /**
                      * @default informational
@@ -7199,9 +8218,9 @@ export interface components {
                 "MAC-006": {
                     /**
                      * @default informational
-                     * @constant
+                     * @enum {string}
                      */
-                    assessmentMode: "informational";
+                    assessmentMode: "assessed" | "informational";
                     /** @default 72 */
                     freshnessWindowHours: number;
                     parameters: Record<string, never>;
@@ -7273,6 +8292,131 @@ export interface components {
                  *     }
                  */
                 "MAC-010": {
+                    /**
+                     * @default informational
+                     * @constant
+                     */
+                    assessmentMode: "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-011": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: Record<string, never>;
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "minimumPercent": 70
+                 *       }
+                 *     }
+                 */
+                "MAC-012": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 70 */
+                        minimumPercent: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxDays": 7
+                 *       }
+                 *     }
+                 */
+                "MAC-013": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 7 */
+                        maxDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "minimumVersions": []
+                 *       }
+                 *     }
+                 */
+                "MAC-014": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default [] */
+                        minimumVersions: {
+                            bundleId: string;
+                            minimumVersion: string;
+                        }[];
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {
+                 *         "maxDays": 7
+                 *       }
+                 *     }
+                 */
+                "MAC-015": {
+                    /**
+                     * @default informational
+                     * @enum {string}
+                     */
+                    assessmentMode: "assessed" | "informational";
+                    /** @default 72 */
+                    freshnessWindowHours: number;
+                    parameters: {
+                        /** @default 7 */
+                        maxDays: number;
+                    };
+                };
+                /**
+                 * @default {
+                 *       "assessmentMode": "informational",
+                 *       "freshnessWindowHours": 72,
+                 *       "parameters": {}
+                 *     }
+                 */
+                "MAC-016": {
                     /**
                      * @default informational
                      * @constant
@@ -9047,7 +10191,7 @@ export interface components {
             /** Format: date-time */
             capabilitiesObservedAt: string | null;
             capabilitiesDeclared: boolean;
-            unsupportedCheckIds: ("WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012")[];
+            unsupportedCheckIds: ("WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "WIN-026" | "WIN-027" | "WIN-028" | "WIN-029" | "WIN-030" | "WIN-031" | "WIN-032" | "WIN-033" | "WIN-034" | "WIN-035" | "WIN-036" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "MAC-011" | "MAC-012" | "MAC-013" | "MAC-014" | "MAC-015" | "MAC-016" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012")[];
         };
         CheckQualification: {
             checkId: string;
@@ -9080,7 +10224,7 @@ export interface components {
             /** Format: uuid */
             findingId: string;
             /** @enum {string} */
-            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
+            checkId: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "WIN-026" | "WIN-027" | "WIN-028" | "WIN-029" | "WIN-030" | "WIN-031" | "WIN-032" | "WIN-033" | "WIN-034" | "WIN-035" | "WIN-036" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "MAC-011" | "MAC-012" | "MAC-013" | "MAC-014" | "MAC-015" | "MAC-016" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
             subject: string;
             /** Format: date-time */
             occurredAt: string;
@@ -9109,6 +10253,28 @@ export interface components {
             generatedAt: string;
             weeks: components["schemas"]["FindingWeek"][];
         };
+        /** @description Сводка по правилам документа v18, включая ограничения данных на конец периода. */
+        ReportPeriodSummary: {
+            /** @description Новые отклонения в документе. Месяц включает fromCheckChanges, неделя показывает их отдельно. */
+            newFindings: number;
+            /** @description Открыты из-за изменения проверок в периоде и остались открыты. */
+            fromCheckChanges: number;
+            confirmedFixes: number;
+            otherClosures: number;
+            /** @description Компьютеры с агентом в снимке, включая не ответившие. */
+            devices: number;
+            freshDevices: number;
+            /** @description Все ПК в инвентаризации Atera. null при отсутствии данных. */
+            ateraPcs: number | null;
+            /** @description ПК без подтверждённого агента из списка Atera. */
+            missingAgents: number | null;
+            noAnswers: boolean;
+            cloudMissing: boolean;
+            m365AssessmentDisabled: boolean;
+            unknownBackups: number;
+            /** @description Первая дата наблюдений в часовом поясе клиента, если наблюдение началось в середине месяца. */
+            partialFrom: string | null;
+        };
         /** @description Числа сводки HTML-отчёта из его снимка (05, «Отчёт и покрытие»). */
         ReportSummary: {
             openCritical: number;
@@ -9128,6 +10294,7 @@ export interface components {
              * @enum {string|null}
              */
             lastRunState: "completed" | "partial" | "failed" | null;
+            period?: components["schemas"]["ReportPeriodSummary"];
         };
         /** @description Границы недели в timezone клиента — те, что принимает createReport; reports — отчёты этой недели, по одному на язык, новые первыми. */
         OrganizationWeekReports: {
@@ -9278,6 +10445,53 @@ export interface components {
                 historyError: string | null;
                 /** @constant */
                 currentProtectionConfirmed: false;
+            } | null;
+            diagnostics?: {
+                /** Format: date-time */
+                asOf: string;
+                /** Format: date-time */
+                since: string;
+                stale: boolean;
+                scans: number;
+                totalChanges: number;
+                changes: {
+                    /** Format: date-time */
+                    at: string;
+                    kind: string;
+                    item: string | null;
+                    before: string | null;
+                    after: string | null;
+                }[];
+                disk: {
+                    totalBytes: number;
+                    freeBytes: number;
+                    changeBytes: number | null;
+                    samples: number;
+                    /** Format: date-time */
+                    since: string;
+                    estimatedDays: number | null;
+                } | null;
+                readings: {
+                    key: string;
+                    value: string;
+                }[];
+                applications: {
+                    name: string;
+                    bundleId: string;
+                    installed: string | null;
+                    minimum: string | null;
+                    /** @enum {string} */
+                    status: "unknown" | "unrated" | "meets" | "outdated";
+                }[];
+                applicationsComplete: boolean | null;
+                correlations?: {
+                    /** Format: date-time */
+                    at: string;
+                    name: string;
+                    before: string;
+                    after: string;
+                    additionalCrashes: number;
+                }[];
             } | null;
         };
         ExternalTarget: {
@@ -12404,7 +13618,7 @@ export interface operations {
                 technicalState?: "open" | "resolved";
                 freshness?: "fresh" | "stale";
                 severity?: "critical" | "warning";
-                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
+                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "WIN-026" | "WIN-027" | "WIN-028" | "WIN-029" | "WIN-030" | "WIN-031" | "WIN-032" | "WIN-033" | "WIN-034" | "WIN-035" | "WIN-036" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "MAC-011" | "MAC-012" | "MAC-013" | "MAC-014" | "MAC-015" | "MAC-016" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
                 /** @description Несколько значений через запятую, например workflowState=new,in_progress. Очередь по умолчанию — technicalState=open&workflowState=new,in_progress. */
                 workflowState?: ("new" | "in_progress" | "risk_accepted" | "suppressed")[];
                 /** @description Только задачи текущего сотрудника из серверной сессии. Включает только open, new/in_progress, действующие субъекты и активные организации; cursor связан с сотрудником. */
@@ -12777,7 +13991,9 @@ export interface operations {
                 limit?: number;
                 subjectType?: "tenant" | "user" | "device" | "volume" | "organization" | "domain" | "service";
                 subjectKey?: string;
-                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
+                /** @description Только оценки указанного устройства и его дисков (subject.deviceId). */
+                deviceId?: string;
+                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "WIN-026" | "WIN-027" | "WIN-028" | "WIN-029" | "WIN-030" | "WIN-031" | "WIN-032" | "WIN-033" | "WIN-034" | "WIN-035" | "WIN-036" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "MAC-011" | "MAC-012" | "MAC-013" | "MAC-014" | "MAC-015" | "MAC-016" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
                 /** @description current (по умолчанию) — текущие проекции; all — вся история. */
                 scope?: "current" | "all";
             };
@@ -12953,7 +14169,7 @@ export interface operations {
                 technicalState?: "open" | "resolved";
                 freshness?: "fresh" | "stale";
                 severity?: "critical" | "warning";
-                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
+                checkId?: "M365-001" | "M365-002" | "M365-003" | "M365-004" | "M365-005" | "M365-006" | "M365-007" | "M365-008" | "M365-009" | "M365-010" | "M365-011" | "M365-012" | "WIN-001" | "WIN-002" | "WIN-003" | "WIN-004" | "WIN-005" | "WIN-006" | "WIN-007" | "WIN-008" | "WIN-009" | "WIN-010" | "WIN-011" | "WIN-012" | "WIN-013" | "WIN-014" | "WIN-015" | "WIN-016" | "WIN-017" | "WIN-018" | "WIN-019" | "WIN-020" | "WIN-021" | "WIN-022" | "WIN-023" | "WIN-024" | "WIN-025" | "WIN-026" | "WIN-027" | "WIN-028" | "WIN-029" | "WIN-030" | "WIN-031" | "WIN-032" | "WIN-033" | "WIN-034" | "WIN-035" | "WIN-036" | "MAC-001" | "MAC-002" | "MAC-003" | "MAC-004" | "MAC-005" | "MAC-006" | "MAC-007" | "MAC-008" | "MAC-009" | "MAC-010" | "MAC-011" | "MAC-012" | "MAC-013" | "MAC-014" | "MAC-015" | "MAC-016" | "LIN-001" | "LIN-002" | "LIN-003" | "LIN-004" | "LIN-005" | "LIN-006" | "LIN-007" | "LIN-008" | "LIN-009" | "LIN-010" | "LIN-011" | "LIN-012" | "SYS-001" | "SYS-002" | "SYS-003" | "SYS-010" | "SYS-004" | "SYS-005" | "SYS-006" | "SYS-007" | "SYS-008" | "SYS-009" | "SYS-011" | "SYS-012" | "DNS-001" | "DNS-002" | "DNS-003" | "DNS-004" | "DNS-005" | "TLS-001" | "TLS-002" | "TLS-003" | "TLS-004" | "TLS-005" | "SSH-001" | "WEB-001" | "WEB-002" | "WEB-003";
                 /** @description Несколько значений через запятую, например workflowState=new,in_progress. Очередь по умолчанию — technicalState=open&workflowState=new,in_progress. */
                 workflowState?: ("new" | "in_progress" | "risk_accepted" | "suppressed")[];
                 /** @description Только задачи текущего сотрудника из серверной сессии. Включает только open, new/in_progress, действующие субъекты и активные организации; cursor связан с сотрудником. */

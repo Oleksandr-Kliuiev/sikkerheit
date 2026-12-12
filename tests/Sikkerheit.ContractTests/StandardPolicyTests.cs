@@ -21,13 +21,14 @@ internal static class StandardPolicyHost
     {
         var active = configuration["activeCheckIds"]!.AsArray().Select(n => n!.GetValue<string>()).ToHashSet();
         var checks = configuration["checks"]!.AsObject();
-        foreach (var id in new[] { "WIN-001", "WIN-009", "WIN-012", "WIN-016", "WIN-025", "MAC-001", "M365-004" })
+        foreach (var id in new[] { "WIN-001", "WIN-009", "WIN-012", "WIN-016", "WIN-025", "WIN-026", "WIN-035",
+            "MAC-001", "MAC-006", "MAC-011", "MAC-013", "MAC-014", "MAC-015", "M365-004" })
         {
             Assert.Contains(id, active);
             Assert.Equal("assessed", checks[id]!["assessmentMode"]!.GetValue<string>());
         }
         // Facts are on but not assessed; WIN-016 uses the catalog the service keeps (2026-12-01).
-        foreach (var id in new[] { "WIN-011", "WIN-015", "SYS-001" })
+        foreach (var id in new[] { "WIN-011", "WIN-015", "WIN-036", "MAC-016", "SYS-001" })
             Assert.Equal("informational", checks[id]!["assessmentMode"]!.GetValue<string>());
         foreach (var id in new[] { "SYS-005", "SYS-006", "SYS-007", "SYS-011" }) Assert.NotNull(checks[id]);
         Assert.Equal(tenant is null ? "informational" : "assessed", checks["WIN-010"]!["assessmentMode"]!.GetValue<string>());

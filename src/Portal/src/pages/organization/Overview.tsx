@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { idempotencyKey, post } from '../../api/client';
-import { org, useConnection, useDevices, useOpenFindings, useOrganizationCheck, useOrganizations, usePolicyRevisions, useReports, useRuns } from '../../api/hooks';
+import { org, useConnection, useDevices, useOpenFindings, useOrganizationCheck, useOrganizations, usePolicyRevisions, useRuns } from '../../api/hooks';
 import type { CollectionRun, ConsentStart, OrganizationOverview, Page, TenantConnection } from '../../api/types';
 import { CustomerSources } from '../../components/CustomerCard';
 import { subjectText } from '../../components/FindingDrawer';
@@ -16,7 +16,8 @@ import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Noti
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
 import { platformName, silentDevices } from '../../lib/device-freshness';
-import { formatDate, formatDateTime } from '../../lib/format';
+import { ReportsSummaryCard } from './ReportsSummaryCard';
+import { formatDateTime } from '../../lib/format';
 import { sourcesOf } from '../../lib/overview';
 import { useNow } from '../../lib/use-now';
 import { connectionTone } from '../Organizations';
@@ -49,7 +50,7 @@ export function OverviewTab() {
         {pcsFirst ? <><DevicesSummaryCard item={item} />{connection}</> : <>{connection}<DevicesSummaryCard item={item} /></>}
       </div>
       <div className="grid-2">
-        <ReportsSummaryCard />
+        <ReportsSummaryCard language={item?.organization.reportLanguage} />
         {sources.m365 && <RunsCard />}
       </div>
     </div>
@@ -249,29 +250,6 @@ function DevicesSummaryCard({ item }: { item: OrganizationOverview | undefined }
             </Notice>
           )}
         </>
-      )}
-    </Section>
-  );
-}
-
-/** The latest report of the customer, so the overview answers «what did the customer get from us last». */
-function ReportsSummaryCard() {
-  const { t, locale } = useI18n();
-  const id = useOrganizationId();
-  const reports = useReports(id);
-  const latest = reports.data?.items.find((report) => report.state === 'ready');
-  return (
-    <Section title={t('reports.title')} id="reports-summary-title"
-      actions={<Link className="inline-link" to={`/organizations/${encodeURIComponent(id)}/reports`}>{t('reportsCard.open')}</Link>}>
-      {reports.isPending && <Loading />}
-      <ErrorMessage error={reports.error} />
-      {reports.data && !latest && <p className="muted">{t('reportsCard.none')}</p>}
-      {latest && (
-        <Facts items={[
-          [t('reportsCard.last'), `${t(latest.kind === 'monthly' ? 'reports.monthly' : 'reports.weekly')}\u00a0· ${formatDate(latest.periodStart, locale)}–${formatDate(new Date(Date.parse(latest.periodEnd) - 60_000).toISOString(), locale)}`],
-          [t('reportsCard.summary'), latest.summary
-            ? t('orgs.counts', { critical: latest.summary.openCritical, warning: latest.summary.openWarning }) : t('common.noData')],
-        ]} />
       )}
     </Section>
   );

@@ -79,6 +79,9 @@ public static class WindowsRules
             _ when checkId is "WIN-015" or "WIN-016" or "WIN-017" or "WIN-018" or "WIN-019" or "WIN-020"
                 or "WIN-021" or "WIN-022" or "WIN-023" or "WIN-025" => SecurityExpansionRules.Evaluate(checkId, e, parameters, context,
                     observation.ObservedAt!.Value),
+            "WIN-026" or "WIN-027" or "WIN-028" or "WIN-029" or "WIN-030" or "WIN-031" or "WIN-032"
+                or "WIN-033" or "WIN-034" or "WIN-035" or "WIN-036" =>
+                DeviceHealthRules.Evaluate(checkId, e, parameters, observation.ObservedAt),
             _ => RuleOutcome.Unknown("missing_observation", "common.not_implemented"),
         };
     }

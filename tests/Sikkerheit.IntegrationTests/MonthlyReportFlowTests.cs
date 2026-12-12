@@ -62,6 +62,17 @@ public sealed class MonthlyReportFlowTests(PostgresFixture postgres)
         var row = await db.Db.Reports.AsNoTracking().SingleAsync(r => r.Id == reportId, Ct);
         Assert.Equal("ready", row.State);
         var snapshot = JsonSerializer.Deserialize<ReportSnapshot>(row.Snapshot!, ApiJson.Options)!;
+        Assert.Equal(19, snapshot.SnapshotVersion);
+        Assert.NotNull(snapshot.Insights);
+        Assert.Null(snapshot.Insights.Previous);
+        var following = snapshot with { PeriodStart = snapshot.PeriodEnd, PeriodEnd = DateTimeOffset.Parse("2026-11-30T23:00:00Z") };
+        var comparison = await ReportInsights.ReadAsync(db, following, Ct);
+        var saved = JsonSerializer.Deserialize<ReportSummary>(row.Summary!, ApiJson.Options)!;
+        Assert.Equal(new PreviousChanges(saved.Period!.NewFindings, saved.Period.ConfirmedFixes), comparison.Previous);
+        var other = await ReportInsights.ReadAsync(db, following with { OrganizationId = Guid.NewGuid() }, Ct);
+        Assert.Null(other.Previous);
+        var changedZone = await ReportInsights.ReadAsync(db, following with { Timezone = "UTC" }, Ct);
+        Assert.Null(changedZone.Previous);
         var monthly = snapshot.Monthly!;
         Assert.Equal("technician", Assert.Single(monthly.Fixes, f => f.Event.FindingId == findingId).Attribution);
         Assert.DoesNotContain(snapshot.OpenAtEnd, o => o.FindingId == findingId);

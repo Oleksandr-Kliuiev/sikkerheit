@@ -3056,6 +3056,17 @@
                 "WIN-023",
                 "WIN-024",
                 "WIN-025",
+                "WIN-026",
+                "WIN-027",
+                "WIN-028",
+                "WIN-029",
+                "WIN-030",
+                "WIN-031",
+                "WIN-032",
+                "WIN-033",
+                "WIN-034",
+                "WIN-035",
+                "WIN-036",
                 "MAC-001",
                 "MAC-002",
                 "MAC-003",
@@ -3066,6 +3077,12 @@
                 "MAC-008",
                 "MAC-009",
                 "MAC-010",
+                "MAC-011",
+                "MAC-012",
+                "MAC-013",
+                "MAC-014",
+                "MAC-015",
+                "MAC-016",
                 "LIN-001",
                 "LIN-002",
                 "LIN-003",
@@ -3786,6 +3803,18 @@
             }
           },
           {
+            "name": "deviceId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "description": "Только оценки указанного устройства и его дисков (subject.deviceId)."
+          },
+          {
             "name": "checkId",
             "in": "query",
             "schema": {
@@ -3828,6 +3857,17 @@
                 "WIN-023",
                 "WIN-024",
                 "WIN-025",
+                "WIN-026",
+                "WIN-027",
+                "WIN-028",
+                "WIN-029",
+                "WIN-030",
+                "WIN-031",
+                "WIN-032",
+                "WIN-033",
+                "WIN-034",
+                "WIN-035",
+                "WIN-036",
                 "MAC-001",
                 "MAC-002",
                 "MAC-003",
@@ -3838,6 +3878,12 @@
                 "MAC-008",
                 "MAC-009",
                 "MAC-010",
+                "MAC-011",
+                "MAC-012",
+                "MAC-013",
+                "MAC-014",
+                "MAC-015",
+                "MAC-016",
                 "LIN-001",
                 "LIN-002",
                 "LIN-003",
@@ -3908,7 +3954,7 @@
     "/api/v1/organizations/{organizationId}/devices/{deviceId}/check-review": {
       "get": {
         "operationId": "getDeviceCheckReview",
-        "summary": "Информационные результаты ПО, обновлений и XProtect",
+        "summary": "Диагностика устройства, изменения, программы, обновления и XProtect",
         "x-phase": "P2",
         "security": [
           {
@@ -4266,6 +4312,17 @@
                 "WIN-023",
                 "WIN-024",
                 "WIN-025",
+                "WIN-026",
+                "WIN-027",
+                "WIN-028",
+                "WIN-029",
+                "WIN-030",
+                "WIN-031",
+                "WIN-032",
+                "WIN-033",
+                "WIN-034",
+                "WIN-035",
+                "WIN-036",
                 "MAC-001",
                 "MAC-002",
                 "MAC-003",
@@ -4276,6 +4333,12 @@
                 "MAC-008",
                 "MAC-009",
                 "MAC-010",
+                "MAC-011",
+                "MAC-012",
+                "MAC-013",
+                "MAC-014",
+                "MAC-015",
+                "MAC-016",
                 "LIN-001",
                 "LIN-002",
                 "LIN-003",
@@ -19069,6 +19132,17 @@
               "WIN-023",
               "WIN-024",
               "WIN-025",
+              "WIN-026",
+              "WIN-027",
+              "WIN-028",
+              "WIN-029",
+              "WIN-030",
+              "WIN-031",
+              "WIN-032",
+              "WIN-033",
+              "WIN-034",
+              "WIN-035",
+              "WIN-036",
               "MAC-001",
               "MAC-002",
               "MAC-003",
@@ -19079,6 +19153,12 @@
               "MAC-008",
               "MAC-009",
               "MAC-010",
+              "MAC-011",
+              "MAC-012",
+              "MAC-013",
+              "MAC-014",
+              "MAC-015",
+              "MAC-016",
               "LIN-001",
               "LIN-002",
               "LIN-003",
@@ -19908,6 +19988,314 @@
             "if": {
               "properties": {
                 "checkId": {
+                  "const": "WIN-026"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-027"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-028"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-029"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-030"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-031"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-032"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-033"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-034"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-035"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-036"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
                   "const": "MAC-001"
                 }
               },
@@ -20161,6 +20549,174 @@
               "properties": {
                 "checkId": {
                   "const": "MAC-010"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "MAC-011"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "MAC-012"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "MAC-013"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "MAC-014"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "MAC-015"
+                }
+              },
+              "required": [
+                "checkId"
+              ]
+            },
+            "then": {
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "device"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "MAC-016"
                 }
               },
               "required": [
@@ -22066,6 +22622,534 @@
             "if": {
               "properties": {
                 "checkId": {
+                  "const": "WIN-026"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "healthy",
+                        "warning",
+                        "failed",
+                        "unknown"
+                      ]
+                    },
+                    "drives": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1024
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "drives"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-027"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "present": {
+                      "type": "boolean"
+                    },
+                    "capacityPercent": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "present",
+                    "capacityPercent"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-028"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "lastScanAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "format": "date-time",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "lastScanAt"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-029"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "consecutiveFailures": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "lastAttemptAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "format": "date-time",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                    },
+                    "lastFailedUpdate": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 12,
+                      "pattern": "^KB[0-9]{5,10}$"
+                    },
+                    "sameUpdateFailures": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    }
+                  },
+                  "required": [
+                    "consecutiveFailures",
+                    "lastAttemptAt"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-030"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    }
+                  },
+                  "required": [
+                    "count"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-031"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "checked": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "stopped": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "Winmgmt",
+                          "EventLog",
+                          "Schedule",
+                          "VeeamEndpointBackupSvc",
+                          "VeeamBackupSvc",
+                          "VSS",
+                          "W32Time"
+                        ]
+                      },
+                      "minItems": 0,
+                      "maxItems": 7,
+                      "uniqueItems": true
+                    }
+                  },
+                  "required": [
+                    "checked",
+                    "stopped"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-032"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "checked": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "earliestExpiry": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "format": "date-time",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                    },
+                    "boundCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "boundExpiry": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "format": "date-time",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                    }
+                  },
+                  "required": [
+                    "checked",
+                    "earliestExpiry"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-033"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "configured": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "lastSuccessAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "format": "date-time",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                    },
+                    "lastFailureAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "format": "date-time",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                    }
+                  },
+                  "required": [
+                    "configured",
+                    "lastSuccessAt",
+                    "lastFailureAt"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-034"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "offsetSeconds": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483647
+                    }
+                  },
+                  "required": [
+                    "offsetSeconds"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-035"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "topApplication": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                    },
+                    "topCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "topApplication",
+                    "topCount"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "WIN-036"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "logicalCpus": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4096
+                    },
+                    "memoryMiB": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1073741824
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 96,
+                      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                    }
+                  },
+                  "required": [
+                    "logicalCpus",
+                    "memoryMiB",
+                    "model"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
                   "const": "MAC-001"
                 },
                 "collectionStatus": {
@@ -22531,6 +23615,336 @@
                     "payloadVersion",
                     "payloadInstalledAt",
                     "automaticSecurityUpdatesEnabled"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "MAC-011"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "healthy",
+                        "warning",
+                        "failed",
+                        "unknown"
+                      ]
+                    },
+                    "drives": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1024
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "drives"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "MAC-012"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "present": {
+                      "type": "boolean"
+                    },
+                    "capacityPercent": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "present",
+                    "capacityPercent"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "MAC-013"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "configured": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "lastSuccessAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "format": "date-time",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                    },
+                    "lastFailureAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "format": "date-time",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                    },
+                    "destinations": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "withoutSnapshot": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "oldestSuccessAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "format": "date-time",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                    }
+                  },
+                  "required": [
+                    "configured",
+                    "lastSuccessAt",
+                    "lastFailureAt"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "MAC-014"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "complete": {
+                      "type": "boolean"
+                    },
+                    "products": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                          },
+                          "bundleId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[a-zA-Z0-9._-]+$"
+                          },
+                          "version": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "bundleId",
+                          "version"
+                        ]
+                      },
+                      "minItems": 0,
+                      "maxItems": 250
+                    }
+                  },
+                  "required": [
+                    "complete",
+                    "products"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "MAC-015"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "lastCheckedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "format": "date-time",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                    },
+                    "availableUpdates": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 1000000
+                    }
+                  },
+                  "required": [
+                    "lastCheckedAt",
+                    "availableUpdates"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "checkId": {
+                  "const": "MAC-016"
+                },
+                "collectionStatus": {
+                  "const": "collected"
+                }
+              },
+              "required": [
+                "checkId",
+                "collectionStatus"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "logicalCpus": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4096
+                    },
+                    "memoryMiB": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1073741824
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 96,
+                      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                    }
+                  },
+                  "required": [
+                    "logicalCpus",
+                    "memoryMiB",
+                    "model"
                   ]
                 }
               }
@@ -23984,6 +25398,17 @@
                 "WIN-023",
                 "WIN-024",
                 "WIN-025",
+                "WIN-026",
+                "WIN-027",
+                "WIN-028",
+                "WIN-029",
+                "WIN-030",
+                "WIN-031",
+                "WIN-032",
+                "WIN-033",
+                "WIN-034",
+                "WIN-035",
+                "WIN-036",
                 "MAC-001",
                 "MAC-002",
                 "MAC-003",
@@ -23994,6 +25419,12 @@
                 "MAC-008",
                 "MAC-009",
                 "MAC-010",
+                "MAC-011",
+                "MAC-012",
+                "MAC-013",
+                "MAC-014",
+                "MAC-015",
+                "MAC-016",
                 "LIN-001",
                 "LIN-002",
                 "LIN-003",
@@ -24009,7 +25440,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 47,
+            "maxItems": 64,
             "uniqueItems": true
           },
           "scanIntervalHours": {
@@ -25166,6 +26597,17 @@
                 "WIN-023",
                 "WIN-024",
                 "WIN-025",
+                "WIN-026",
+                "WIN-027",
+                "WIN-028",
+                "WIN-029",
+                "WIN-030",
+                "WIN-031",
+                "WIN-032",
+                "WIN-033",
+                "WIN-034",
+                "WIN-035",
+                "WIN-036",
                 "MAC-001",
                 "MAC-002",
                 "MAC-003",
@@ -25176,6 +26618,12 @@
                 "MAC-008",
                 "MAC-009",
                 "MAC-010",
+                "MAC-011",
+                "MAC-012",
+                "MAC-013",
+                "MAC-014",
+                "MAC-015",
+                "MAC-016",
                 "LIN-001",
                 "LIN-002",
                 "LIN-003",
@@ -25205,7 +26653,7 @@
               ]
             },
             "minItems": 1,
-            "maxItems": 73,
+            "maxItems": 90,
             "default": [
               "M365-001",
               "M365-002",
@@ -28031,6 +29479,706 @@
                   "notApplicableEditionIds": []
                 }
               },
+              "WIN-026": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {},
+                    "required": []
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {},
+                  "notApplicableEditionIds": []
+                }
+              },
+              "WIN-027": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "minimumPercent": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100,
+                        "default": 70
+                      }
+                    },
+                    "required": [
+                      "minimumPercent"
+                    ]
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "minimumPercent": 70
+                  },
+                  "notApplicableEditionIds": []
+                }
+              },
+              "WIN-028": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "maxDays": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 365,
+                        "default": 30
+                      }
+                    },
+                    "required": [
+                      "maxDays"
+                    ]
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "maxDays": 30
+                  },
+                  "notApplicableEditionIds": []
+                }
+              },
+              "WIN-029": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "threshold": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100,
+                        "default": 3
+                      }
+                    },
+                    "required": [
+                      "threshold"
+                    ]
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "threshold": 3
+                  },
+                  "notApplicableEditionIds": []
+                }
+              },
+              "WIN-030": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "threshold": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100,
+                        "default": 3
+                      }
+                    },
+                    "required": [
+                      "threshold"
+                    ]
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "threshold": 3
+                  },
+                  "notApplicableEditionIds": []
+                }
+              },
+              "WIN-031": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {},
+                    "required": []
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {},
+                  "notApplicableEditionIds": []
+                }
+              },
+              "WIN-032": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "warnDays": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 365,
+                        "default": 14
+                      }
+                    },
+                    "required": [
+                      "warnDays"
+                    ]
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "warnDays": 14
+                  },
+                  "notApplicableEditionIds": []
+                }
+              },
+              "WIN-033": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "maxDays": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 365,
+                        "default": 7
+                      }
+                    },
+                    "required": [
+                      "maxDays"
+                    ]
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "maxDays": 7
+                  },
+                  "notApplicableEditionIds": []
+                }
+              },
+              "WIN-034": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "maxSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 86400,
+                        "default": 120
+                      }
+                    },
+                    "required": [
+                      "maxSeconds"
+                    ]
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "maxSeconds": 120
+                  },
+                  "notApplicableEditionIds": []
+                }
+              },
+              "WIN-035": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "threshold": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000,
+                        "default": 10
+                      }
+                    },
+                    "required": [
+                      "threshold"
+                    ]
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "threshold": 10
+                  },
+                  "notApplicableEditionIds": []
+                }
+              },
+              "WIN-036": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "const": "informational",
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {},
+                    "required": []
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  },
+                  "notApplicableEditionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z]+$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64,
+                    "default": [],
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {},
+                  "notApplicableEditionIds": []
+                }
+              },
               "MAC-001": {
                 "type": "object",
                 "additionalProperties": false,
@@ -28299,7 +30447,11 @@
                 "additionalProperties": false,
                 "properties": {
                   "assessmentMode": {
-                    "const": "informational",
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
                     "default": "informational"
                   },
                   "freshnessWindowHours": {
@@ -28470,6 +30622,320 @@
                 }
               },
               "MAC-010": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "const": "informational",
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {},
+                    "required": []
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {}
+                }
+              },
+              "MAC-011": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {},
+                    "required": []
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {}
+                }
+              },
+              "MAC-012": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "minimumPercent": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100,
+                        "default": 70
+                      }
+                    },
+                    "required": [
+                      "minimumPercent"
+                    ]
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "minimumPercent": 70
+                  }
+                }
+              },
+              "MAC-013": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "maxDays": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 365,
+                        "default": 7
+                      }
+                    },
+                    "required": [
+                      "maxDays"
+                    ]
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "maxDays": 7
+                  }
+                }
+              },
+              "MAC-014": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "minimumVersions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "bundleId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160,
+                              "pattern": "^[a-zA-Z0-9._-]+$"
+                            },
+                            "minimumVersion": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "pattern": "^[0-9]+(?:\\.[0-9]+){0,7}$"
+                            }
+                          },
+                          "required": [
+                            "bundleId",
+                            "minimumVersion"
+                          ]
+                        },
+                        "minItems": 0,
+                        "maxItems": 100,
+                        "default": []
+                      }
+                    },
+                    "required": [
+                      "minimumVersions"
+                    ]
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "minimumVersions": []
+                  }
+                }
+              },
+              "MAC-015": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assessmentMode": {
+                    "type": "string",
+                    "enum": [
+                      "assessed",
+                      "informational"
+                    ],
+                    "default": "informational"
+                  },
+                  "freshnessWindowHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 72
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "maxDays": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 365,
+                        "default": 7
+                      }
+                    },
+                    "required": [
+                      "maxDays"
+                    ]
+                  },
+                  "enabledReason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F​-‏‪-‮⁦-⁩<>]+$"
+                  }
+                },
+                "required": [
+                  "assessmentMode",
+                  "freshnessWindowHours",
+                  "parameters"
+                ],
+                "default": {
+                  "assessmentMode": "informational",
+                  "freshnessWindowHours": 72,
+                  "parameters": {
+                    "maxDays": 7
+                  }
+                }
+              },
+              "MAC-016": {
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
@@ -31194,6 +33660,17 @@
               "WIN-023",
               "WIN-024",
               "WIN-025",
+              "WIN-026",
+              "WIN-027",
+              "WIN-028",
+              "WIN-029",
+              "WIN-030",
+              "WIN-031",
+              "WIN-032",
+              "WIN-033",
+              "WIN-034",
+              "WIN-035",
+              "WIN-036",
               "MAC-001",
               "MAC-002",
               "MAC-003",
@@ -31204,6 +33681,12 @@
               "MAC-008",
               "MAC-009",
               "MAC-010",
+              "MAC-011",
+              "MAC-012",
+              "MAC-013",
+              "MAC-014",
+              "MAC-015",
+              "MAC-016",
               "LIN-001",
               "LIN-002",
               "LIN-003",
@@ -31552,6 +34035,17 @@
               "WIN-023",
               "WIN-024",
               "WIN-025",
+              "WIN-026",
+              "WIN-027",
+              "WIN-028",
+              "WIN-029",
+              "WIN-030",
+              "WIN-031",
+              "WIN-032",
+              "WIN-033",
+              "WIN-034",
+              "WIN-035",
+              "WIN-036",
               "MAC-001",
               "MAC-002",
               "MAC-003",
@@ -31562,6 +34056,12 @@
               "MAC-008",
               "MAC-009",
               "MAC-010",
+              "MAC-011",
+              "MAC-012",
+              "MAC-013",
+              "MAC-014",
+              "MAC-015",
+              "MAC-016",
               "LIN-001",
               "LIN-002",
               "LIN-003",
@@ -33276,6 +35776,244 @@
               "patches"
             ],
             "description": "Необязательный read-only импорт по проверенной ID-связи. imported означает получение данных, не безопасность. null/старое время/ошибка не означают отсутствие обновлений. Внешние сведения не заменяют подписанные факты агента."
+          },
+          "health": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "checkedInAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "previousVersion": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "versionSince": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "verifiedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "supportedScanAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "queueDepth": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "memoryMiB": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "cpuSeconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "cpuPercent": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 100
+              },
+              "resourceAlert": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "memory",
+                  "cpu",
+                  "both",
+                  null
+                ]
+              },
+              "starts": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "dropped": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rejected": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "abandoned": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "configRejected": {
+                "type": "boolean"
+              },
+              "lastCrashAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "missingChecks": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 7
+                },
+                "minItems": 0,
+                "maxItems": 100
+              },
+              "timeouts": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 7
+                },
+                "minItems": 0,
+                "maxItems": 100
+              },
+              "measuredAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "signals": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "disk",
+                        "battery",
+                        "crashes",
+                        "shutdowns"
+                      ]
+                    },
+                    "since": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "format": "date-time",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                    },
+                    "before": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "after": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "days": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1,
+                      "maximum": 365
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "since",
+                    "before",
+                    "after",
+                    "days"
+                  ]
+                },
+                "minItems": 0,
+                "maxItems": 4
+              }
+            },
+            "required": [
+              "checkedInAt",
+              "version",
+              "previousVersion",
+              "versionSince",
+              "verifiedAt",
+              "supportedScanAt",
+              "queueDepth",
+              "memoryMiB",
+              "cpuSeconds",
+              "cpuPercent",
+              "resourceAlert",
+              "starts",
+              "dropped",
+              "rejected",
+              "abandoned",
+              "configRejected",
+              "lastCrashAt",
+              "missingChecks",
+              "timeouts",
+              "measuredAt",
+              "signals"
+            ]
           }
         },
         "required": [
@@ -34314,11 +37052,22 @@
                     "WIN-022",
                     "WIN-023",
                     "WIN-024",
-                    "WIN-025"
+                    "WIN-025",
+                    "WIN-026",
+                    "WIN-027",
+                    "WIN-028",
+                    "WIN-029",
+                    "WIN-030",
+                    "WIN-031",
+                    "WIN-032",
+                    "WIN-033",
+                    "WIN-034",
+                    "WIN-035",
+                    "WIN-036"
                   ]
                 },
                 "minItems": 0,
-                "maxItems": 24,
+                "maxItems": 35,
                 "uniqueItems": true
               },
               "checks": {
@@ -35478,6 +38227,486 @@
                       }
                     }
                   },
+                  "WIN-026": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {},
+                        "required": []
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {}
+                    }
+                  },
+                  "WIN-027": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "minimumPercent": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 70
+                          }
+                        },
+                        "required": [
+                          "minimumPercent"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "minimumPercent": 70
+                      }
+                    }
+                  },
+                  "WIN-028": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "maxDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 365,
+                            "default": 30
+                          }
+                        },
+                        "required": [
+                          "maxDays"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "maxDays": 30
+                      }
+                    }
+                  },
+                  "WIN-029": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "threshold": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 3
+                          }
+                        },
+                        "required": [
+                          "threshold"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "threshold": 3
+                      }
+                    }
+                  },
+                  "WIN-030": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "threshold": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 3
+                          }
+                        },
+                        "required": [
+                          "threshold"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "threshold": 3
+                      }
+                    }
+                  },
+                  "WIN-031": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {},
+                        "required": []
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {}
+                    }
+                  },
+                  "WIN-032": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "warnDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 365,
+                            "default": 14
+                          }
+                        },
+                        "required": [
+                          "warnDays"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "warnDays": 14
+                      }
+                    }
+                  },
+                  "WIN-033": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "maxDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 365,
+                            "default": 7
+                          }
+                        },
+                        "required": [
+                          "maxDays"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "maxDays": 7
+                      }
+                    }
+                  },
+                  "WIN-034": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "maxSeconds": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 86400,
+                            "default": 120
+                          }
+                        },
+                        "required": [
+                          "maxSeconds"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "maxSeconds": 120
+                      }
+                    }
+                  },
+                  "WIN-035": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "threshold": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "default": 10
+                          }
+                        },
+                        "required": [
+                          "threshold"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "threshold": 10
+                      }
+                    }
+                  },
+                  "WIN-036": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "const": "informational",
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {},
+                        "required": []
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {}
+                    }
+                  },
                   "SYS-001": {
                     "type": "object",
                     "additionalProperties": false,
@@ -35709,11 +38938,17 @@
                     "MAC-007",
                     "MAC-008",
                     "MAC-009",
-                    "MAC-010"
+                    "MAC-010",
+                    "MAC-011",
+                    "MAC-012",
+                    "MAC-013",
+                    "MAC-014",
+                    "MAC-015",
+                    "MAC-016"
                   ]
                 },
                 "minItems": 0,
-                "maxItems": 10,
+                "maxItems": 16,
                 "uniqueItems": true
               },
               "checks": {
@@ -35958,7 +39193,11 @@
                     "additionalProperties": false,
                     "properties": {
                       "assessmentMode": {
-                        "const": "informational",
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
                         "default": "informational"
                       },
                       "freshnessWindowHours": {
@@ -36105,6 +39344,284 @@
                     }
                   },
                   "MAC-010": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "const": "informational",
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {},
+                        "required": []
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {}
+                    }
+                  },
+                  "MAC-011": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {},
+                        "required": []
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {}
+                    }
+                  },
+                  "MAC-012": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "minimumPercent": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 70
+                          }
+                        },
+                        "required": [
+                          "minimumPercent"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "minimumPercent": 70
+                      }
+                    }
+                  },
+                  "MAC-013": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "maxDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 365,
+                            "default": 7
+                          }
+                        },
+                        "required": [
+                          "maxDays"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "maxDays": 7
+                      }
+                    }
+                  },
+                  "MAC-014": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "minimumVersions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "bundleId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[a-zA-Z0-9._-]+$"
+                                },
+                                "minimumVersion": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "pattern": "^[0-9]+(?:\\.[0-9]+){0,7}$"
+                                }
+                              },
+                              "required": [
+                                "bundleId",
+                                "minimumVersion"
+                              ]
+                            },
+                            "minItems": 0,
+                            "maxItems": 100,
+                            "default": []
+                          }
+                        },
+                        "required": [
+                          "minimumVersions"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "minimumVersions": []
+                      }
+                    }
+                  },
+                  "MAC-015": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "maxDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 365,
+                            "default": 7
+                          }
+                        },
+                        "required": [
+                          "maxDays"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "maxDays": 7
+                      }
+                    }
+                  },
+                  "MAC-016": {
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
@@ -37293,6 +40810,17 @@
                     "WIN-023",
                     "WIN-024",
                     "WIN-025",
+                    "WIN-026",
+                    "WIN-027",
+                    "WIN-028",
+                    "WIN-029",
+                    "WIN-030",
+                    "WIN-031",
+                    "WIN-032",
+                    "WIN-033",
+                    "WIN-034",
+                    "WIN-035",
+                    "WIN-036",
                     "MAC-001",
                     "MAC-002",
                     "MAC-003",
@@ -37303,6 +40831,12 @@
                     "MAC-008",
                     "MAC-009",
                     "MAC-010",
+                    "MAC-011",
+                    "MAC-012",
+                    "MAC-013",
+                    "MAC-014",
+                    "MAC-015",
+                    "MAC-016",
                     "LIN-001",
                     "LIN-002",
                     "LIN-003",
@@ -37332,7 +40866,7 @@
                   ]
                 },
                 "minItems": 0,
-                "maxItems": 71,
+                "maxItems": 88,
                 "uniqueItems": true
               },
               "checks": {
@@ -39027,6 +42561,486 @@
                       }
                     }
                   },
+                  "WIN-026": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {},
+                        "required": []
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {}
+                    }
+                  },
+                  "WIN-027": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "minimumPercent": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 70
+                          }
+                        },
+                        "required": [
+                          "minimumPercent"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "minimumPercent": 70
+                      }
+                    }
+                  },
+                  "WIN-028": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "maxDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 365,
+                            "default": 30
+                          }
+                        },
+                        "required": [
+                          "maxDays"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "maxDays": 30
+                      }
+                    }
+                  },
+                  "WIN-029": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "threshold": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 3
+                          }
+                        },
+                        "required": [
+                          "threshold"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "threshold": 3
+                      }
+                    }
+                  },
+                  "WIN-030": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "threshold": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 3
+                          }
+                        },
+                        "required": [
+                          "threshold"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "threshold": 3
+                      }
+                    }
+                  },
+                  "WIN-031": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {},
+                        "required": []
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {}
+                    }
+                  },
+                  "WIN-032": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "warnDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 365,
+                            "default": 14
+                          }
+                        },
+                        "required": [
+                          "warnDays"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "warnDays": 14
+                      }
+                    }
+                  },
+                  "WIN-033": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "maxDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 365,
+                            "default": 7
+                          }
+                        },
+                        "required": [
+                          "maxDays"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "maxDays": 7
+                      }
+                    }
+                  },
+                  "WIN-034": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "maxSeconds": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 86400,
+                            "default": 120
+                          }
+                        },
+                        "required": [
+                          "maxSeconds"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "maxSeconds": 120
+                      }
+                    }
+                  },
+                  "WIN-035": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "threshold": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "default": 10
+                          }
+                        },
+                        "required": [
+                          "threshold"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "threshold": 10
+                      }
+                    }
+                  },
+                  "WIN-036": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "const": "informational",
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {},
+                        "required": []
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {}
+                    }
+                  },
                   "SYS-001": {
                     "type": "object",
                     "additionalProperties": false,
@@ -39451,7 +43465,11 @@
                     "additionalProperties": false,
                     "properties": {
                       "assessmentMode": {
-                        "const": "informational",
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
                         "default": "informational"
                       },
                       "freshnessWindowHours": {
@@ -39598,6 +43616,284 @@
                     }
                   },
                   "MAC-010": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "const": "informational",
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {},
+                        "required": []
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {}
+                    }
+                  },
+                  "MAC-011": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {},
+                        "required": []
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {}
+                    }
+                  },
+                  "MAC-012": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "minimumPercent": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 70
+                          }
+                        },
+                        "required": [
+                          "minimumPercent"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "minimumPercent": 70
+                      }
+                    }
+                  },
+                  "MAC-013": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "maxDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 365,
+                            "default": 7
+                          }
+                        },
+                        "required": [
+                          "maxDays"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "maxDays": 7
+                      }
+                    }
+                  },
+                  "MAC-014": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "minimumVersions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "bundleId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[a-zA-Z0-9._-]+$"
+                                },
+                                "minimumVersion": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "pattern": "^[0-9]+(?:\\.[0-9]+){0,7}$"
+                                }
+                              },
+                              "required": [
+                                "bundleId",
+                                "minimumVersion"
+                              ]
+                            },
+                            "minItems": 0,
+                            "maxItems": 100,
+                            "default": []
+                          }
+                        },
+                        "required": [
+                          "minimumVersions"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "minimumVersions": []
+                      }
+                    }
+                  },
+                  "MAC-015": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assessmentMode": {
+                        "type": "string",
+                        "enum": [
+                          "assessed",
+                          "informational"
+                        ],
+                        "default": "informational"
+                      },
+                      "freshnessWindowHours": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 720,
+                        "default": 72
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "maxDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 365,
+                            "default": 7
+                          }
+                        },
+                        "required": [
+                          "maxDays"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assessmentMode",
+                      "freshnessWindowHours",
+                      "parameters"
+                    ],
+                    "default": {
+                      "assessmentMode": "informational",
+                      "freshnessWindowHours": 72,
+                      "parameters": {
+                        "maxDays": 7
+                      }
+                    }
+                  },
+                  "MAC-016": {
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
@@ -47135,6 +51431,17 @@
                 "WIN-023",
                 "WIN-024",
                 "WIN-025",
+                "WIN-026",
+                "WIN-027",
+                "WIN-028",
+                "WIN-029",
+                "WIN-030",
+                "WIN-031",
+                "WIN-032",
+                "WIN-033",
+                "WIN-034",
+                "WIN-035",
+                "WIN-036",
                 "MAC-001",
                 "MAC-002",
                 "MAC-003",
@@ -47145,6 +51452,12 @@
                 "MAC-008",
                 "MAC-009",
                 "MAC-010",
+                "MAC-011",
+                "MAC-012",
+                "MAC-013",
+                "MAC-014",
+                "MAC-015",
+                "MAC-016",
                 "LIN-001",
                 "LIN-002",
                 "LIN-003",
@@ -47160,7 +51473,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 47,
+            "maxItems": 64,
             "uniqueItems": true
           }
         },
@@ -47273,7 +51586,7 @@
               "$ref": "#/components/schemas/CheckQuality"
             },
             "minItems": 0,
-            "maxItems": 100
+            "maxItems": 102
           },
           "devices": {
             "type": "array",
@@ -47289,7 +51602,7 @@
               "$ref": "#/components/schemas/CheckQualification"
             },
             "minItems": 0,
-            "maxItems": 100
+            "maxItems": 102
           }
         },
         "required": [
@@ -47365,6 +51678,17 @@
               "WIN-023",
               "WIN-024",
               "WIN-025",
+              "WIN-026",
+              "WIN-027",
+              "WIN-028",
+              "WIN-029",
+              "WIN-030",
+              "WIN-031",
+              "WIN-032",
+              "WIN-033",
+              "WIN-034",
+              "WIN-035",
+              "WIN-036",
               "MAC-001",
               "MAC-002",
               "MAC-003",
@@ -47375,6 +51699,12 @@
               "MAC-008",
               "MAC-009",
               "MAC-010",
+              "MAC-011",
+              "MAC-012",
+              "MAC-013",
+              "MAC-014",
+              "MAC-015",
+              "MAC-016",
               "LIN-001",
               "LIN-002",
               "LIN-003",
@@ -47534,6 +51864,94 @@
         ],
         "description": "Суммы недель по активным клиентам, по порядку, последняя — текущая; только числа (05, «Сводка недель по всем клиентам»)."
       },
+      "ReportPeriodSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "newFindings": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Новые отклонения в документе. Месяц включает fromCheckChanges, неделя показывает их отдельно."
+          },
+          "fromCheckChanges": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Открыты из-за изменения проверок в периоде и остались открыты."
+          },
+          "confirmedFixes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "otherClosures": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "devices": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Компьютеры с агентом в снимке, включая не ответившие."
+          },
+          "freshDevices": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ateraPcs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Все ПК в инвентаризации Atera. null при отсутствии данных."
+          },
+          "missingAgents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "ПК без подтверждённого агента из списка Atera."
+          },
+          "noAnswers": {
+            "type": "boolean"
+          },
+          "cloudMissing": {
+            "type": "boolean"
+          },
+          "m365AssessmentDisabled": {
+            "type": "boolean"
+          },
+          "unknownBackups": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "partialFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 10,
+            "maxLength": 10,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Первая дата наблюдений в часовом поясе клиента, если наблюдение началось в середине месяца."
+          }
+        },
+        "required": [
+          "newFindings",
+          "fromCheckChanges",
+          "confirmedFixes",
+          "otherClosures",
+          "devices",
+          "freshDevices",
+          "ateraPcs",
+          "missingAgents",
+          "noAnswers",
+          "cloudMissing",
+          "m365AssessmentDisabled",
+          "unknownBackups",
+          "partialFrom"
+        ],
+        "description": "Сводка по правилам документа v18, включая ограничения данных на конец периода."
+      },
       "ReportSummary": {
         "type": "object",
         "additionalProperties": false,
@@ -47603,6 +52021,9 @@
               null
             ],
             "description": "Последний завершённый запуск сбора M365 до конца периода; null — запуска не было."
+          },
+          "period": {
+            "$ref": "#/components/schemas/ReportPeriodSummary"
           }
         },
         "required": [
@@ -48508,6 +52929,287 @@
               "history",
               "historyError",
               "currentProtectionConfirmed"
+            ]
+          },
+          "diagnostics": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "since": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "format": "date-time",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+              },
+              "stale": {
+                "type": "boolean"
+              },
+              "scans": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 90
+              },
+              "totalChanges": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "changes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "format": "date-time",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "item": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "before": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "after": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 160
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "kind",
+                    "item",
+                    "before",
+                    "after"
+                  ]
+                },
+                "minItems": 0,
+                "maxItems": 60
+              },
+              "disk": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "totalBytes": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "freeBytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "changeBytes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": -9223372036854775808
+                  },
+                  "samples": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90
+                  },
+                  "since": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "format": "date-time",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                  },
+                  "estimatedDays": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 365
+                  }
+                },
+                "required": [
+                  "totalBytes",
+                  "freeBytes",
+                  "changeBytes",
+                  "samples",
+                  "since",
+                  "estimatedDays"
+                ]
+              },
+              "readings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 96
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "value"
+                  ]
+                },
+                "minItems": 0,
+                "maxItems": 64
+              },
+              "applications": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "bundleId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "installed": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "minimum": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "unknown",
+                        "unrated",
+                        "meets",
+                        "outdated"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "bundleId",
+                    "installed",
+                    "minimum",
+                    "status"
+                  ]
+                },
+                "minItems": 0,
+                "maxItems": 250
+              },
+              "applicationsComplete": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "correlations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "format": "date-time",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "before": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "after": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "additionalCrashes": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "name",
+                    "before",
+                    "after",
+                    "additionalCrashes"
+                  ]
+                },
+                "minItems": 0,
+                "maxItems": 10
+              }
+            },
+            "required": [
+              "asOf",
+              "since",
+              "stale",
+              "scans",
+              "totalChanges",
+              "changes",
+              "disk",
+              "readings",
+              "applications",
+              "applicationsComplete"
             ]
           }
         },

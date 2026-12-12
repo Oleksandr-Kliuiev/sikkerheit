@@ -123,6 +123,9 @@ public sealed class PortalOverviewWorkerTests(PostgresFixture postgres) : IAsync
         var report = Assert.Single(page.Body.GetProperty("items").EnumerateArray());
         Assert.Equal("ready", report.GetProperty("state").GetString());
         var summary = report.GetProperty("summary");
+        var period = summary.GetProperty("period");
+        Assert.Equal((2, 1, 1), (period.GetProperty("newFindings").GetInt32(), period.GetProperty("confirmedFixes").GetInt32(),
+            period.GetProperty("otherClosures").GetInt32()));
         Assert.Equal((1, 2, 1), (summary.GetProperty("openCritical").GetInt32(), summary.GetProperty("opened").GetInt32(),
             summary.GetProperty("verified").GetInt32()));
         var reportId = Guid.Parse(report.GetProperty("id").GetString()!);
@@ -136,7 +139,7 @@ public sealed class PortalOverviewWorkerTests(PostgresFixture postgres) : IAsync
         var html = (await _host.Admin.DownloadAsync($"/api/v1/organizations/{org}/reports/{reportId}/download")).Text;
         // From snapshot v9 the same counts stand on the first page with the words of the report (v15: «Endringer i perioden»).
         Assert.Contains("<b>2</b><span><strong>nye avvik</strong>", html, StringComparison.Ordinal);
-        Assert.Contains("<b>1</b><span><strong>lukket</strong>", html, StringComparison.Ordinal);
+        Assert.Contains("<b>1</b><span><strong>lukket etter ny kontroll</strong>", html, StringComparison.Ordinal);
 
         // A second week: the generation never stores a ready row without its summary (the rule is the service's until a
         // later contract migration, so the previous service can still run on this schema after a rollback).

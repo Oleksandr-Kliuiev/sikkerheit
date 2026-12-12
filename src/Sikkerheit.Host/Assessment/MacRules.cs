@@ -30,10 +30,12 @@ public static class MacRules
                 ? RuleOutcome.NotApplicable("win.not_applicable.policy")
                 : input.Evidence!.Value.GetProperty("enabled").GetBoolean()
                     ? RuleOutcome.Pass("mac.pass") : RuleOutcome.Fail("critical", "mac.disabled");
+        else if (id is "MAC-006" or "MAC-011" or "MAC-012" or "MAC-013" or "MAC-014" or "MAC-015" or "MAC-016")
+            outcome = DeviceHealthRules.Evaluate(id, input.Evidence!.Value, check.GetProperty("parameters"), input.ObservedAt);
         else if (id == "MAC-009") outcome = PilotExpansionRules.ScreenLock(input.Evidence!.Value, check.GetProperty("parameters"));
         else if (id == "MAC-010") outcome = RuleOutcome.Pass("pilot.updates.receipts");
         else outcome = RuleOutcome.Pass("mac.inventory");
-        if (check.GetProperty("assessmentMode").GetString() == "informational" || id is "MAC-006" or "MAC-007" or "MAC-008" or "MAC-010")
+        if (check.GetProperty("assessmentMode").GetString() == "informational" || id is "MAC-007" or "MAC-008" or "MAC-010" or "MAC-016")
             return outcome with { Result = null, Severity = null,
                 ReasonCode = outcome.ReasonCode is { } reason && Catalog.InformationalReasons.Contains(reason) ? reason : null };
         return outcome;

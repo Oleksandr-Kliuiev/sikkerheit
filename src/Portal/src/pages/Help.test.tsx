@@ -54,9 +54,9 @@ it('explains each of the 18 controls and what its answers mean', () => {
 it('names every additional check and where its answer comes from, on for every customer', () => {
   view();
   const extra = within(screen.getByRole('region', { name: 'Tilleggskontroller' }));
-  expect(extra.getAllByRole('row')).toHaveLength(12);
+  expect(extra.getAllByRole('row')).toHaveLength(13);
   const table = extra.getByRole('table').textContent ?? '';
-  expect(offByDefaultChecks).toHaveLength(60);
+  expect(offByDefaultChecks).toHaveLength(77);
   expect(offByDefaultChecks.filter((id) => !table.includes(`(${id})`))).toEqual([]);
   expect(extra.getByRole('rowheader', { name: 'Active Directory' }).closest('tr')!.textContent).toContain('egen domenekontroller og den sender data');
   // Standard policy (2026-11-30): nothing is turned on per customer, so no row says when to turn it on.

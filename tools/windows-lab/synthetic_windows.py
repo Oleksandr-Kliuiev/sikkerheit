@@ -12,7 +12,7 @@ AT = '2026-10-14T08:00:00Z'
 
 def generate():
     template = json.loads((ROOT / 'development-package/examples/scan-batch.json').read_text())
-    expected_ids = [f'WIN-{n:03}' for n in range(1, 26)]
+    expected_ids = [f'WIN-{n:03}' for n in range(1, 37)]
     if sorted(o['checkId'] for o in template['observations']) != expected_ids:
         raise ValueError('review_new_windows_catalog_before_generating')
     scenarios = {}
@@ -29,6 +29,9 @@ def generate():
                                       'version': '2.0.0', 'architecture': 'x64', 'scope': 'machine'}]
     evidence('WIN-020')['accounts'] = [{'sid': 'S-1-5-21-9000-8000-7000-1001', 'disabled': False,
                                       'passwordRequired': True, 'passwordExpires': True}]
+    for check, field in [('WIN-028', 'lastScanAt'), ('WIN-029', 'lastAttemptAt'), ('WIN-033', 'lastSuccessAt')]:
+        evidence(check)[field] = '2026-10-13T08:00:00Z'
+    evidence('WIN-032').update(checked=1, earliestExpiry='2027-10-14T08:00:00Z')
     healthy['scanRequestId'] = None
     for row in rows.values():
         row['observedAt'] = AT
@@ -62,6 +65,16 @@ def generate():
     evidence('WIN-023')['services'][0].update(installed=True, running=True, startMode='auto')
     evidence('WIN-024')['broadManagementAllowCount'] = 1
     evidence('WIN-025').update(lsaProtectionMode='uefi_lock', lsaProtectionRunning=False, wdigestUseLogonCredential=True)
+    evidence('WIN-026')['status'] = 'failed'
+    evidence('WIN-027')['capacityPercent'] = 52
+    evidence('WIN-028')['lastScanAt'] = '2026-09-01T08:00:00Z'
+    evidence('WIN-029')['consecutiveFailures'] = 3
+    evidence('WIN-030')['count'] = 4
+    evidence('WIN-031')['stopped'] = ['Winmgmt']
+    evidence('WIN-032')['earliestExpiry'] = '2026-10-16T08:00:00Z'
+    evidence('WIN-033')['lastFailureAt'] = '2026-10-13T09:00:00Z'
+    evidence('WIN-034')['offsetSeconds'] = 180
+    evidence('WIN-035').update(count=12, topApplication='Synthetic.exe', topCount=9)
     scenarios['risky'] = risky
     unknown = copy.deepcopy(healthy)
     rows = {o['checkId']: o for o in unknown['observations']}
@@ -81,6 +94,13 @@ def generate():
     evidence('WIN-023').update(smb1ClientEnabled=None, services=[])
     evidence('WIN-024').update(complete=False, unresolvedRuleCount=1)
     evidence('WIN-025').update(lsaProtectionMode='uefi_lock', lsaProtectionRunning=None, wdigestUseLogonCredential=None)
+    evidence('WIN-026')['status'] = 'unknown'
+    evidence('WIN-027')['capacityPercent'] = None
+    evidence('WIN-028')['lastScanAt'] = None
+    evidence('WIN-029')['lastAttemptAt'] = None
+    for check in ['WIN-030', 'WIN-031', 'WIN-032', 'WIN-033', 'WIN-034', 'WIN-035']:
+        rows[check].pop('evidence')
+        rows[check].update(collectionStatus='unavailable', reasonCode='temporary_error')
     scenarios['unknown'] = unknown
     errors = copy.deepcopy(healthy)
     reasons = ['permission_denied', 'unsupported', 'collector_timeout', 'temporary_error']
@@ -96,16 +116,17 @@ def generate():
         batch['sequence'] = index
     expected = {}
     for name in scenarios:
-        expected[name] = {f'WIN-{n:03}': 'pass' for n in range(1, 26)}
+        expected[name] = {f'WIN-{n:03}': 'pass' for n in range(1, 37)}
         if name == 'risky':
-            for n in [1, 2, 3, 4, 5, 6, 9, 12, 13, 14, *range(16, 26)]:
+            for n in [1, 2, 3, 4, 5, 6, 9, 12, 13, 14, *range(16, 36)]:
                 expected[name][f'WIN-{n:03}'] = 'fail'
         if name in ['unknown', 'collector_errors']:
-            for n in range(12 if name == 'unknown' else 1, 26):
+            for n in range(12 if name == 'unknown' else 1, 36):
                 expected[name][f'WIN-{n:03}'] = 'unknown'
-        # Inventory checks WIN-011/WIN-015 are informational by contract, even in an assessed lab policy.
+        # Inventory checks WIN-011/WIN-015/WIN-036 are informational by contract, even in an assessed lab policy.
         expected[name]['WIN-011'] = None
         expected[name]['WIN-015'] = None
+        expected[name]['WIN-036'] = None
     catalog = {'revision': 'SYNTHETIC-NOT-A-VULNERABILITY-FEED', 'publishedAt': '2026-10-14T07:00:00Z',
                'products': [{'name': 'Synthetic Lab Browser', 'publisher': 'Synthetic Lab Vendor', 'architecture': 'any',
                    'latestVersion': '2.0.0', 'cpe': 'cpe:2.3:a:synthetic_lab:browser:*:*:*:*:*:*:*:*',

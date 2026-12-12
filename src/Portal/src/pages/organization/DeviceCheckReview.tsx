@@ -1,3 +1,4 @@
+import { DeviceDiagnostics } from './DeviceDiagnostics';
 import { useQuery } from '@tanstack/react-query';
 import type { components } from '../../api/schema';
 import { get } from '../../api/client';
@@ -12,11 +13,13 @@ export function DeviceCheckReview({ organizationId, deviceId }: { organizationId
   const { t, locale } = useI18n();
   const query = useQuery({ queryKey: ['device-check-review', organizationId, deviceId],
     queryFn: () => get<Review>(`${org(organizationId)}/devices/${deviceId}/check-review`), refetchInterval: 30_000 });
-  const review = query.data;
+  const review = query.isSuccess ? query.data : undefined;
   const value = (v: string | number | boolean | null | undefined) => v === null || v === undefined ? t('deviceReview.unknown')
     : typeof v === 'boolean' ? t(v ? 'common.yes' : 'common.no') : String(v);
+  const when = (at: string | null) => at ? formatDateTime(at, locale) : t('agentReport.never');
   const version = (v: string | null) => v ? <code>{v}</code> : t('deviceReview.unknown');
   return <section className="stack device-check-review">
+    {review?.diagnostics && <DeviceDiagnostics data={review.diagnostics} />}
     <div className="actions-row"><h3>{t('deviceReview.title')}</h3>
       <Button variant="secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>{t('deviceReview.refresh')}</Button></div>
     <p className="help">{t('deviceReview.information')}</p>
@@ -24,10 +27,11 @@ export function DeviceCheckReview({ organizationId, deviceId }: { organizationId
     {review && <>
       {review.software && <section className="stack device-review-part">
         <h4>{t('deviceReview.software')}</h4>
-        <Badge tone="neutral">{t(`deviceReview.status.${review.software.status}`)}</Badge>
+        <Badge tone={review.software.status === 'compared' ? 'neutral' : 'warn'}>{t(`deviceReview.status.${review.software.status}`)}</Badge>
+        {['unavailable', 'stale_or_future'].includes(review.software.status) && <p>{t('deviceReview.collect')}</p>}
         <Facts items={[
-          [t('deviceReview.observed'), formatDateTime(review.software.observedAt, locale)],
-          [t('deviceReview.catalog'), formatDateTime(review.software.catalogFetchedAt, locale)],
+          [t('deviceReview.observed'), when(review.software.observedAt)],
+          [t('deviceReview.catalog'), when(review.software.catalogFetchedAt)],
         ]} />
         {review.software.products.map((product, index) => <article className="device-review-product" key={index}>
           <strong>{product.name}</strong><Badge tone={product.status === 'outdated' ? 'warn' : 'neutral'}>{t(`deviceReview.product.${product.status}`)}</Badge>
@@ -36,37 +40,43 @@ export function DeviceCheckReview({ organizationId, deviceId }: { organizationId
           {product.status === 'outdated' && <p>{t('deviceReview.updateAction')}</p>}
         </article>)}
         {review.software.inventoryComplete === false && <Notice tone="warn">{t('deviceReview.partialInventory')}</Notice>}
-        <p className="help">{t('deviceReview.softwareScope', { count: review.software.otherProducts })}</p>
+        {review.software.inventoryComplete !== null && <p className="help">{t('deviceReview.softwareScope', { count: review.software.otherProducts })}</p>}
       </section>}
       <section className="stack device-review-part"><h4>{t('deviceReview.updates')}</h4>
-        <Badge tone="neutral">{t(`deviceReview.status.${review.updates.status}`)}</Badge>
-        <Facts items={[[t('deviceReview.patchSource'), formatDateTime(review.updates.sourceAt, locale)]]} />
+        <Badge tone={review.updates.status === 'none_reported' ? 'neutral' : 'warn'}>{t(review.updates.status === 'unknown' ? 'deviceReview.noPatchData' : `deviceReview.status.${review.updates.status}`)}</Badge>
+        <Facts items={[[t('deviceReview.patchSource'), when(review.updates.sourceAt)]]} />
         {review.updates.groups.map(group => <div key={group.kind}>
           <strong>{t(`deviceReview.group.${group.kind}`, { count: group.count })}</strong>
           {group.kind === 'os_choices' && <p className="help">{t('deviceReview.alternatives')}</p>}
           <ul>{group.names.map((name, index) => <li key={index}>{name}</li>)}</ul>
           {group.count > group.names.length && <p className="help">{t('deviceReview.more', { count: group.count - group.names.length })}</p>}
         </div>)}
-        {review.software && <Facts items={[
+        {(review.updates.rebootObservedAt || review.updates.rebootRequired !== null) && <Facts items={[
           [t('deviceReview.reboot'), value(review.updates.rebootRequired)],
-          [t('deviceReview.rebootSource'), formatDateTime(review.updates.rebootObservedAt, locale)],
+          [t('deviceReview.rebootSource'), when(review.updates.rebootObservedAt)],
         ]} />}
         {review.updates.status === 'updates_reported' && <p>{t('deviceReview.patchAction')}</p>}
-        <p className="help">{t('deviceReview.patchLimit')}</p>
+        <p className="help">{t(review.updates.status === 'unknown' ? 'deviceReview.verifySource' : 'deviceReview.patchLimit')}</p>
       </section>
-      {review.xProtect && <section className="stack device-review-part"><h4>XProtect</h4>
-        <Badge tone="neutral">{t(`deviceReview.xprotect.${review.xProtect.status}`)}</Badge>
+      {review.xProtect && <section className="stack device-review-part"><h4>{t('deviceReview.mac')}</h4>
+        <p>{t(['receipts_reported', 'bundles_without_receipts'].includes(review.xProtect.status)
+          ? 'deviceReview.macMeaning' : 'deviceReview.macMissing')}</p>
         <Facts items={[
-          [t('deviceReview.observed'), formatDateTime(review.xProtect.observedAt, locale)],
-          [t('deviceReview.definitionReceipt'), version(review.xProtect.configurationReceiptVersion)],
-          [t('deviceReview.payloadReceipt'), version(review.xProtect.payloadReceiptVersion)],
-          [t('deviceReview.definitionBundle'), version(review.xProtect.configurationBundleVersion)],
-          [t('deviceReview.payloadBundle'), version(review.xProtect.payloadBundleVersion)],
+          [t('deviceReview.observed'), when(review.xProtect.observedAt)],
           [t('deviceReview.autoSecurity'), value(review.xProtect.automaticUpdatesEnabled)],
         ]} />
+        <details><summary>{t('deviceReview.macVersions')}</summary>
+          <Badge tone="neutral">{t(`deviceReview.xprotect.${review.xProtect.status}`)}</Badge>
+          <p className="help">{t('deviceReview.historyLimit')}</p>
+          <Facts items={[
+            [t('deviceReview.definitionReceipt'), version(review.xProtect.configurationReceiptVersion)],
+            [t('deviceReview.payloadReceipt'), version(review.xProtect.payloadReceiptVersion)],
+            [t('deviceReview.definitionBundle'), version(review.xProtect.configurationBundleVersion)],
+            [t('deviceReview.payloadBundle'), version(review.xProtect.payloadBundleVersion)],
+          ]} />
+        </details>
         <h5>{t('deviceReview.history')}</h5>
-        <p className="help">{t('deviceReview.historyLimit')}</p>
-        <p className="help">{t('deviceReview.historySource', { time: formatDateTime(review.xProtect.historySourceAt, locale) })}</p>
+        {review.xProtect.historySourceAt && <p className="help">{t('deviceReview.historySource', { time: when(review.xProtect.historySourceAt) })}</p>}
         {review.xProtect.history?.map(event => <p key={event.family}>
           <strong>{t(event.family === 'XProtectPlistConfigData' ? 'deviceReview.definitions' : 'deviceReview.payloads')}</strong>
           {' · '}{event.version}{' · '}{formatDateTime(event.installedAt, locale)}

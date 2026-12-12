@@ -1,4 +1,6 @@
 using System.Net;
+using System.Text.Json;
+using Sikkerheit.Host.Platform;
 using System.Text.RegularExpressions;
 using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Reports;
@@ -11,7 +13,7 @@ namespace Sikkerheit.UnitTests.Reports;
 /// </summary>
 public sealed class OneNumberReportTests
 {
-    private const int Current = 17;
+    private const int Current = 19;
 
     [Fact]
     public void Technical_appendix_freezes_the_reason_and_policy_only_from_v17()
@@ -41,12 +43,13 @@ public sealed class OneNumberReportTests
     private static string Month(string language = "nb", int version = Current) => ReportHtml.Render(OneNumberReportFixture.Month(language, version));
 
     [Fact]
-    public void The_current_snapshot_is_v17() => Assert.Equal(Current, ReportSnapshot.CurrentVersion);
+    public void The_current_snapshot_is_v19() => Assert.Equal(Current, ReportSnapshot.CurrentVersion);
 
     /// <summary>With SIKKERHEIT_ONE_NUMBER_REPORT_ROOT set, the week and the month of the fixture are written there for a look in a browser.</summary>
     [Theory]
     [InlineData("nb")]
     [InlineData("nn")]
+    [InlineData("en")]
     public void The_fixture_renders_as_the_current_snapshot(string language)
     {
         var week = Week(language);
@@ -62,6 +65,10 @@ public sealed class OneNumberReportTests
         if (Environment.GetEnvironmentVariable("SIKKERHEIT_ONE_NUMBER_REPORT_ROOT") is not { Length: > 0 } output) return;
         File.WriteAllText(Path.Combine(output, "week-" + language + ".html"), week);
         File.WriteAllText(Path.Combine(output, "month-" + language + ".html"), month);
+        // The browser fixture reads the service's real wire format alongside each matching document.
+        foreach (var sample in new[] { OneNumberReportFixture.Week(language, Current), OneNumberReportFixture.Month(language, Current) })
+            File.WriteAllText(Path.Combine(output, $"{sample.Kind}-{language}.summary.json"),
+                JsonSerializer.Serialize(ReportSummary.From(sample), ApiJson.Options));
     }
 
     [Fact]
@@ -80,7 +87,7 @@ public sealed class OneNumberReportTests
         var html = Week();
         // Outdated software: found on seven PCs during the week, closed on one, open on six of the seven the check applies to.
         Assert.Contains("6 av 7 PC-er · åpent siden 1. des.", Block(html, "wsummary"), StringComparison.Ordinal);
-        Assert.Contains("Utdatert programvare Ny Kjente sårbarheter er rettet i nyere versjon. 6 av 7 PC-er siden 1. des.", Block(html, "wopen"), StringComparison.Ordinal);
+        Assert.Contains("Utdatert programvare Advarsel Ny Kjente sårbarheter er rettet i nyere versjon. Anbefalt tiltak Oppdater programmene som har en nyere versjon. Kontroller versjonene på nytt. 6 av 7 PC-er siden 1. des.", Block(html, "wopen"), StringComparison.Ordinal);
         Assert.Contains("Utdatert programvare: 6 av 7 PC-er (KV-PC01, KV-PC02, KV-PC03 og 3 til)", Block(html, "checks"), StringComparison.Ordinal);
         var text = Text(html[..html.IndexOf("data-block=\"appendix\"", StringComparison.Ordinal)]);
         Assert.DoesNotContain("5 av 7 PC-er", text, StringComparison.Ordinal);
@@ -101,7 +108,7 @@ public sealed class OneNumberReportTests
         week = week with { OpenAtEnd = [.. week.OpenAtEnd, new(Guid.Parse("00000000-0000-4000-8000-000000000318"), "WIN-016", pc8, "warning", "new",
             OneNumberReportFixture.WeekStart.AddDays(1), true)] };
         var html = ReportHtml.Render(week);
-        Assert.Contains("Utdatert programvare Ny Kjente sårbarheter er rettet i nyere versjon. 7 av 8 PC-er", Block(html, "wopen"), StringComparison.Ordinal);
+        Assert.Contains("Utdatert programvare Advarsel Ny Kjente sårbarheter er rettet i nyere versjon. Anbefalt tiltak Oppdater programmene som har en nyere versjon. Kontroller versjonene på nytt. 7 av 8 PC-er", Block(html, "wopen"), StringComparison.Ordinal);
         Assert.Contains("Utdatert programvare: 7 av 8 PC-er", Block(html, "checks"), StringComparison.Ordinal);
         var line = ReportChecklist.Build(week).Single(l => l.CheckId == "WIN-016");
         Assert.Equal(("warning", 8, 7), (line.State, line.Total, line.Fail));
@@ -113,7 +120,7 @@ public sealed class OneNumberReportTests
     {
         var changes = Block(Week(), "wsummary");
         Assert.Contains("7 nye avvik Hovedsakelig: Utdatert programvare (7).", changes, StringComparison.Ordinal);
-        Assert.Contains("2 lukket Defender-signaturer oppdatert (1) og Utdatert programvare (1). Bekreftet av ny kontroll.", changes, StringComparison.Ordinal);
+        Assert.Contains("2 lukket etter ny kontroll Defender-signaturer oppdatert (1) og Utdatert programvare (1). Bekreftet av ny kontroll.", changes, StringComparison.Ordinal);
         Assert.DoesNotContain("(7 av 7 PC-er)", changes, StringComparison.Ordinal);
         Assert.DoesNotContain("(1 PC)", changes, StringComparison.Ordinal);
     }
@@ -210,8 +217,8 @@ public sealed class OneNumberReportTests
     [Fact]
     public void The_short_date_that_ends_a_sentence_keeps_one_full_stop()
     {
-        Assert.Contains("ble utvidet eller endret 30. nov. Økningen skyldes", Block(Week(), "wsummary"), StringComparison.Ordinal);
-        Assert.Contains("vart utvida eller endra 30. nov. Auken kjem", Block(Week("nn"), "wsummary"), StringComparison.Ordinal);
+        Assert.Contains("Kontrollene ble endret 30. nov. Disse avvikene", Block(Week(), "wsummary"), StringComparison.Ordinal);
+        Assert.Contains("Kontrollane vart endra 30. nov. Desse avvika", Block(Week("nn"), "wsummary"), StringComparison.Ordinal);
     }
 
     [Fact]

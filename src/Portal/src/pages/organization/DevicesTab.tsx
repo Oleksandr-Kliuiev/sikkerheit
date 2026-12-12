@@ -1,3 +1,4 @@
+import { AgentHealth } from '../../components/AgentHealth';
 import { CopyButton } from '../../components/CopyButton';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -20,6 +21,7 @@ import { useNow } from '../../lib/use-now';
 import { useOrganizationId } from './OrganizationLayout';
 import { RevokeDevicesByKey } from './RevokeDevicesByKey';
 import { AteraInventory } from './AteraInventory';
+import { AgentContact, DeviceAgentResults } from './DeviceAgentReport';
 import { DeviceCheckReview } from './DeviceCheckReview';
 import { PendingRegistrationsCard } from './PendingRegistrationsCard';
 
@@ -149,10 +151,10 @@ function DevicesCard({ organization }: { organization: Organization }) {
             <thead>
               <tr>
                 <th scope="col">{t('devices.name')}</th>
-                <th scope="col">{t('devices.status')}</th>
-                <th scope="col">{t('devices.data')}</th>
+                <th scope="col">{t('agentReport.registration')}</th>
+                <th scope="col">{t('devices.lastFullScan')}</th>
                 <th scope="col">{t('devices.openFindings')}</th>
-                <th scope="col">{t('devices.lastSeen')}</th>
+                <th scope="col">{t('agentReport.contact')}</th>
                 <th scope="col">{t('devices.agent')}</th>
               </tr>
             </thead>
@@ -171,23 +173,23 @@ function DevicesCard({ organization }: { organization: Organization }) {
                         {device.displayName}
                       </button> <span className="muted">{platformName(device.platform)}</span>
                     </th>
-                    <td data-label={t('devices.status')}>
-                      <Badge tone={deviceTone(device)}>{t(`deviceStatus.${device.status}`)}</Badge>
+                    <td data-label={t('agentReport.registration')}>
+                      <Badge tone={active && !fresh && deviceTone(device) === 'good' ? 'neutral' : deviceTone(device)}>{t(`deviceStatus.${device.status}`)}</Badge>
                       {device.dormant && active && <>{' '}<Badge tone="warn">{t('devices.dormant')}</Badge></>}
                       {device.clockStatus === 'inconsistent' && <>{' '}<Badge tone="warn">{t('clock.inconsistent')}</Badge></>}
                       {device.identityState !== 'ok' && <>{' '}<Badge tone="bad">{t(`identity.${device.identityState}`)}</Badge></>}
                     </td>
-                    <td data-label={t('devices.data')}>
+                    <td data-label={t('devices.lastFullScan')}>
                       {/* Fresh: a full scan inside the agent window of the policy; a silent PC is never shown as fine. */}
-                      {active && <><Badge tone={fresh ? 'good' : 'warn'}>{t(fresh ? 'devices.fresh' : 'devices.stale')}</Badge>{' '}</>}
+                      {active && <><Badge tone={fresh ? 'neutral' : 'warn'}>{t(fresh ? 'devices.fresh' : 'devices.stale')}</Badge>{' '}</>}
                       <span className="muted">{device.lastFullScanAt ? formatDateTime(device.lastFullScanAt, locale) : t('devices.noScan')}</span>
                     </td>
                     <td data-label={t('devices.openFindings')}>
-                      {!active ? '—' : open.isPending ? '…' : count
+                      {!active ? '—' : open.isPending ? '…' : open.isError ? t('result.unknown') : count
                         ? t('orgs.counts', { critical: count.critical, warning: count.warning })
                         : t('devices.noOpenFindings')}
                     </td>
-                    <td data-label={t('devices.lastSeen')}>{formatDateTime(device.lastSeenAt, locale)}</td>
+                    <td data-label={t('agentReport.contact')}>{device.lastSeenAt ? formatDateTime(device.lastSeenAt, locale) : t('agentReport.never')}</td>
                     <td data-label={t('devices.agent')}>{device.agentVersion ?? '—'}</td>
                   </tr>
                 );
@@ -202,7 +204,7 @@ function DevicesCard({ organization }: { organization: Organization }) {
         </Button>
       )}
       {current && (
-        <DeviceDialog device={current} organization={organization} onClose={() => select(null)}
+        <DeviceDialog key={current.id} device={current} policy={policy} organization={organization} onClose={() => select(null)}
           deviations={deviations} deviationsPending={open.isPending} deviationsError={open.error} onOpenCheck={setCheck} covered={shown >= 0} />
       )}
       {/* On top of the PC: the same dialog as in «Avvik», with the facts of this PC only. The PC stays mounted but is not
@@ -224,8 +226,9 @@ function deviationText(group: FindingGroup, t: (key: string) => string): string 
   return parts.length > 0 ? `${parts.join(', ')} · ${recommendation}` : recommendation;
 }
 
-function DeviceDialog({ device, organization, onClose, deviations, deviationsPending, deviationsError, onOpenCheck, covered }: {
+function DeviceDialog({ device, policy, organization, onClose, deviations, deviationsPending, deviationsError, onOpenCheck, covered }: {
   device: Device;
+  policy: unknown;
   organization: Organization;
   onClose: () => void;
   deviations: FindingGroup[];
@@ -265,6 +268,7 @@ function DeviceDialog({ device, organization, onClose, deviations, deviationsPen
     <Dialog open onClose={onClose} wide title={`${device.displayName} · ${organization.name} · ${platformName(device.platform)}`}
       className={covered ? 'dialog-covered' : undefined}
       footer={<Button onClick={onClose}>{t('common.close')}</Button>}>
+      <AgentContact device={device} policy={policy} />
       <section className="stack device-deviations" aria-labelledby={deviationsId}>
         <h3 id={deviationsId}>{t('devices.deviationsTitle')}</h3>
         {deviationsPending && <Loading />}
@@ -280,19 +284,6 @@ function DeviceDialog({ device, organization, onClose, deviations, deviationsPen
           </ul>
         )}
       </section>
-      <Facts
-        items={[
-          [t('devices.status'), t(`deviceStatus.${device.status}`)],
-          [t('devices.protection'), t(`keyProtection.${device.keyProtection}`)],
-          [t('devices.clock'), t(`clock.${device.clockStatus}`)],
-          [t('devices.agent'), device.agentVersion ?? '—'],
-          [t('devices.enrolledAt'), formatDateTime(device.enrolledAt, locale)],
-          [t('devices.lastSeen'), formatDateTime(device.lastSeenAt, locale)],
-          [t('devices.lastFullScan'), formatDateTime(device.lastFullScanAt, locale)],
-        ]}
-      />
-      <DeviceCheckReview organizationId={id} deviceId={device.id} />
-      {device.atera && <details><summary>{t('deviceReview.rawAtera')}</summary><AteraInventory data={device.atera} /></details>}
       {device.identityConflict && (
         <Notice tone="bad">
           <strong>{t('devices.conflictTitle')}</strong> {t(`conflictKind.${device.identityConflict.kind}`)} ·{' '}
@@ -325,6 +316,22 @@ function DeviceDialog({ device, organization, onClose, deviations, deviationsPen
           <DeviceRecheckStatus status={scans} />
         </div>
       )}
+      {active && <AgentHealth device={device} />}
+      {active && <DeviceAgentResults organizationId={id} device={device} />}
+      <details className="agent-technical">
+        <summary>{t('agentReport.details')}</summary>
+        <Facts
+          items={[
+            [t('agentReport.registration'), t(`deviceStatus.${device.status}`)],
+            [t('devices.protection'), t(`keyProtection.${device.keyProtection}`)],
+            [t('devices.clock'), t(`clock.${device.clockStatus}`)],
+            [t('devices.agent'), device.agentVersion ?? '—'],
+            [t('devices.enrolledAt'), formatDateTime(device.enrolledAt, locale)],
+          ]}
+        />
+      </details>
+      <DeviceCheckReview organizationId={id} deviceId={device.id} />
+      {device.atera && <details><summary>{t('deviceReview.rawAtera')}</summary><AteraInventory data={device.atera} /></details>}
       {isAdmin && organization.status === 'active' && (
         <div className="form-row align-end">
           <Field label={t('devices.newName')}>
@@ -416,7 +423,7 @@ function KeysCard({ organization }: { organization: Organization }) {
                 <th scope="col">{t('keys.createdAt')}</th>
                 <th scope="col">{t('keys.lastUsed')}</th>
                 <th scope="col">{t('keys.devices')}</th>
-                <th scope="col">{t('devices.status')}</th>
+                <th scope="col">{t('agentReport.registration')}</th>
                 <th scope="col">
                   <span className="visually-hidden">{t('common.actions')}</span>
                 </th>
@@ -432,7 +439,7 @@ function KeysCard({ organization }: { organization: Organization }) {
                   <td data-label={t('keys.createdAt')}>{formatDateTime(key.createdAt, locale)}</td>
                   <td data-label={t('keys.lastUsed')}>{formatDateTime(key.lastUsedAt, locale)}</td>
                   <td data-label={t('keys.devices')} className="num">{key.enrolledDevices}</td>
-                  <td data-label={t('devices.status')}>
+                  <td data-label={t('agentReport.registration')}>
                     <Badge tone={key.revokedAt ? 'neutral' : 'good'}>{t(key.revokedAt ? 'keys.revoked' : 'keys.active')}</Badge>
                   </td>
                   <td className="actions">

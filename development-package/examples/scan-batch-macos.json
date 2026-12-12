@@ -142,6 +142,92 @@
         "payloadInstalledAt": null,
         "automaticSecurityUpdatesEnabled": true
       }
+    },
+    {
+      "checkId": "MAC-011",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "status": "healthy",
+        "drives": 1
+      }
+    },
+    {
+      "checkId": "MAC-012",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "present": true,
+        "capacityPercent": 92
+      }
+    },
+    {
+      "checkId": "MAC-013",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "configured": true,
+        "lastSuccessAt": "2026-10-14T08:00:00Z",
+        "lastFailureAt": null
+      }
+    },
+    {
+      "checkId": "MAC-014",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "complete": true,
+        "products": [
+          {
+            "name": "Example",
+            "bundleId": "test.example.app",
+            "version": "1.2"
+          }
+        ]
+      }
+    },
+    {
+      "checkId": "MAC-015",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "lastCheckedAt": "2026-10-14T08:00:00Z",
+        "availableUpdates": 0
+      }
+    },
+    {
+      "checkId": "MAC-016",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "logicalCpus": 8,
+        "memoryMiB": 16384,
+        "model": "Sample"
+      }
     }
   ]
 }

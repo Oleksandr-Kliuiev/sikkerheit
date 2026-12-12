@@ -55,9 +55,9 @@ internal sealed partial class PaperReport
         {
             foreach (var o in rows)
             {
-                _html.Append("<tr><td>").Append(E(CheckName(o.CheckId))).Append("<span class=\"sub id\">").Append(E(o.CheckId)).Append("</span></td><td>").Append(E(Title(o.CheckId)))
+                _html.Append("<tr><td>").Append(E(CheckName(o.CheckId))).Append("<span class=\"sub id\">").Append(E(o.CheckId)).Append("</span></td><td>").Append(E(Clarity ? Issue(o.CheckId) : Title(o.CheckId)))
                     .Append("<span class=\"sub\">").Append(E(SubjectName(o.Subject))).Append("</span>").Append(Explanation(o)).Append("</td><td>").Append(SeverityTag(o.Severity)).Append("</td><td class=\"num\">")
-                    .Append(E(DayMonth(Automatic ? _f.FirstSeen(o) : o.OpenedAt)));
+                    .Append(E(SinceDate(Automatic ? _f.FirstSeen(o) : o.OpenedAt)));
                 if (!Automatic)
                     _html.Append("</td><td class=\"num\">").Append(E(o.AteraTicket is { Length: > 0 } t ? "#" + t : o.AteraTicket is null ? "–" : T("paper.ap.ticketLinked")));
                 _html.Append("</td></tr>");
@@ -107,7 +107,7 @@ internal sealed partial class PaperReport
         {
             foreach (var d in _f.Decisions)
                 _html.Append("<tr><td class=\"id\">").Append(E(d.CheckId)).Append("</td><td>").Append(E(SubjectName(d.Subject))).Append("</td><td>").Append(E(d.Reason ?? T("value.none")))
-                    .Append("</td><td class=\"num\">").Append(E(d.ReviewAt is { } at ? DayMonth(at) : T("value.none"))).Append("</td><td>").Append(E(d.DecidedBy ?? T("unknownValue"))).Append("</td></tr>");
+                    .Append("</td><td class=\"num\">").Append(E(d.ReviewAt is { } at ? SinceDate(at) : T("value.none"))).Append("</td><td>").Append(E(d.DecidedBy ?? T("unknownValue"))).Append("</td></tr>");
         });
     }
 
@@ -133,6 +133,11 @@ internal sealed partial class PaperReport
         string Format(Assessment.AssessmentReason reason)
         {
             var target = reason.Subject == row.CheckId || reason.Code == reason.Subject ? "" : reason.Subject + " · ";
+            if (Clarity && reason.Subject.StartsWith("S-1-", StringComparison.Ordinal))
+                target = T("read.sid", ("id", reason.Subject)) + " · ";
+            if (Clarity && reason.Code == "rebootSince" && DateTimeOffset.TryParseExact(reason.Actual, "yyyy-MM-dd HH:mm",
+                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var since))
+                return T("read.reboot", ("time", DateTimeLong(since)));
             var observed = reason.Actual;
             var expected = reason.Required;
             if (observed is "off" && expected is "on")
@@ -146,7 +151,8 @@ internal sealed partial class PaperReport
             return target + T("paper.reason." + reason.Code) + (observed == null ? "" : " · " + observed)
                 + (expected == null ? "" : " · " + T("paper.reason.requirement") + " " + comparison + expected);
         }
-        var stamp = DateTimeLong(details.ObservedAt) + " · " + T("paper.reason.policy") + " v" + details.PolicyVersion;
+        var observedAt = DateTimeLong(details.ObservedAt);
+        var stamp = (Clarity ? T("read.observed", ("time", observedAt)) : observedAt) + " · " + T("paper.reason.policy") + " v" + details.PolicyVersion;
         return "<span class=\"sub\">" + E(stamp) + "<br>" + string.Join("<br>", details.Reasons.Select(r => E(Format(r)))) + "</span>";
     }
 

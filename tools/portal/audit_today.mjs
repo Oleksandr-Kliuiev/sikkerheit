@@ -1,0 +1,104 @@
+/** Local synthetic queue, version confirmation and frozen v19 reports. */
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { session } from './finding_ux_fixture.mjs';
+
+assert(!process.env.PORTAL_ORIGIN, 'This audit uses synthetic data only');
+const webkit = process.argv.includes('--webkit');
+const samples = process.env.SIKKERHEIT_CARE_SAMPLES;
+
+async function inspect(language, width, theme) {
+  const ago = hours => new Date(Date.now() - hours * 3600000).toISOString();
+  const test = await session(width, 900, {
+    webkit, language, theme,
+    prepare({ api, devices }) {
+      api.findings[3].reopenedAt = ago(2);
+      devices[0].agentVersion = '0.3.15';
+      devices[0].health = {
+        version: '0.3.15', previousVersion: '0.3.14', versionSince: ago(60), checkedInAt: ago(2), measuredAt: ago(2),
+        verifiedAt: ago(2), supportedScanAt: ago(2), missingChecks: [], timeouts: [], queueDepth: 1, cpuPercent: 7,
+        cpuSeconds: 405, resourceAlert: null, memoryMiB: 64, abandoned: 0, dropped: 0, rejected: 0, starts: 1,
+        configRejected: false, lastCrashAt: null, signals: [{ kind: 'battery', since: ago(110), before: 91, after: 83, days: null }],
+      };
+      devices[1].lastSeenAt = ago(100);
+      devices[1].lastFullScanAt = ago(100);
+    },
+  });
+  const { page, capture } = test;
+  const fits = async () => {
+    const excess = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(excess <= 1, 'Horizontal overflow by ' + excess + ' pixels at ' + width);
+  };
+  try {
+    await test.visit('/overview/today');
+    const filters = page.locator('.today .agent-filter button');
+    const rows = page.locator('.care-list > li');
+    const choose = (index, name) => width > 720 ? filters.nth(index).click() :
+      page.locator('.care-mobile select').selectOption(name);
+    await rows.first().waitFor({ timeout: 9000 });
+    assert.equal(await filters.count(), 9);
+    assert.doesNotMatch(await page.locator('.today').innerText(), /(?:care|health|check|agentReport)\.[A-Za-z]/);
+    await fits();
+    await capture('today-' + width);
+    await choose(5, 'cluster');
+    await page.waitForURL('**/overview/today?view=cluster');
+    await rows.filter({ hasText: 'Utdatert' }).locator('button').click({ timeout: 5000 });
+    await page.locator('dialog[open]').first().waitFor();
+    await page.keyboard.press('Escape');
+    await choose(6, 'prevention');
+    await rows.locator('h3').filter({ hasText: 'KONTOR-01' }).first().waitFor({ timeout: 5000 });
+    assert.match(await rows.first().innerText(), /91.*83/);
+    await choose(8, 'versions');
+    await page.locator('.today input[type=checkbox]').waitFor();
+    await rows.nth(1).waitFor({ timeout: 3000 });
+    assert.equal(await rows.count(), 2);
+    await page.locator('.today input[type=checkbox]').check();
+    assert.equal(await rows.count(), 1);
+    assert.match(await rows.first().innerText(), /SALG-02/);
+    await page.locator('.today input[type=checkbox]').uncheck();
+    await page.locator('.today select').last().selectOption('0.3.15');
+    assert.equal(await rows.count(), 1);
+    assert.match(await rows.first().innerText(), /0.3.14 → 0.3.15/);
+    await fits();
+    await capture('versions-' + width);
+    await rows.locator('a').click();
+    const health = page.locator('dialog[open] .agent-health');
+    await health.locator('summary').first().click({ timeout: 8000 });
+    assert.match(await health.innerText(), /64 MiB/);
+    await fits();
+    const previous = test.devices[1];
+    Object.assign(previous, {
+      agentVersion: '0.3.12', lastSeenAt: ago(1), lastFullScanAt: null,
+      health: { ...test.devices[0].health, version: '0.3.12', previousVersion: null, verifiedAt: null,
+        missingChecks: ['WIN-025'], signals: [] },
+    });
+    await test.visit('/organizations/' + test.org + '/devices?device=' + previous.id);
+    const contact = page.locator('dialog[open] .agent-contact');
+    await contact.waitFor({ timeout: 8000 });
+    assert.equal(await contact.locator('dt').count(), 3);
+    assert.doesNotMatch(await contact.innerText(), /(?:care|agentReport)\./);
+    await fits();
+    if (samples) {
+      for (const kind of ['weekly', 'monthly']) {
+        const report = await test.context.newPage();
+        await report.setContent(await readFile(join(samples, kind + '-' + language + '.html'), 'utf8'));
+        const insights = report.locator('.insights');
+        assert.equal(await insights.count(), 1);
+        assert.doesNotMatch(await insights.innerText(), /(?:ins|read)\.|\{[a-z]+\}/);
+        assert.equal(await insights.locator('dt').count(), kind === 'weekly' ? 0 : 4);
+        assert.ok(await insights.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        await insights.scrollIntoViewIfNeeded();
+        await insights.screenshot({ path: join(samples, kind + '-' + width + '.png') });
+        await report.emulateMedia({ media: 'print' });
+        assert.ok(await insights.isVisible());
+        await report.close();
+      }
+    }
+    assert.deepEqual(test.errors, []);
+    assert.deepEqual(test.externals, []);
+    console.log('PASS', webkit ? 'WebKit' : 'Chromium', width, language);
+  } finally { await test.close(); }
+}
+
+for (const params of [['nb', 1440, 'light'], ['nn', 390, 'dark'], ['en', 320, 'light']]) await inspect(...params);

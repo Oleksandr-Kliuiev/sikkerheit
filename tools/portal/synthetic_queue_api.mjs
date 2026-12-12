@@ -249,7 +249,7 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false,
   function summaryOf(index, over = {}) {
     const o = orgs[index];
     return { openCritical: o.openCritical, openWarning: o.openWarning, opened: (index * 3) % 5, verified: (index * 2) % 4,
-      coverageAt: 0.92 + (index % 8) / 100, compliance: 0.7 + (index % 5) / 20, freshPairs: 46 + (index % 4), requiredPairs: 50, unavailable: 0, lastRunState: 'completed', ...over };
+      coverageAt: 1, compliance: 0.7 + (index % 5) / 20, freshPairs: 50, requiredPairs: 50, unavailable: 0, lastRunState: 'completed', ...over };
   }
 
   /** The reports of a week: most ready, two with reservations, one failed, a few missing; asked ones are generated. */
@@ -259,7 +259,7 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false,
     const end = osloMidnight(new Date(mondayOf(year, number).getTime() + 7 * 86_400_000));
     return orgs.map((o, index) => {
       const base = { id: reportId(index, week), periodStart: start.toISOString(), periodEnd: end.toISOString(), timezone: 'Europe/Oslo',
-        language: 'nb', format: 'html', failureCode: null };
+        language: 'nb', format: 'html', kind: 'weekly', version: 1, failureCode: null };
       const asked = reports.get(`${o.organization.id}:${week}`);
       let list = [];
       if (asked) {
@@ -267,8 +267,8 @@ export function createSyntheticApi({ role = 'Technician', brokenFinding = false,
           : { ...asked.report, state: 'ready', summary: summaryOf(index) }];
       } else if (week !== currentWeek && index % 13 !== 5) {
         list = [index === 21 ? { ...base, state: 'failed', failureCode: 'generation_error', summary: null }
-          : { ...base, state: 'ready', summary: index === 10 ? summaryOf(index, { unavailable: 6, lastRunState: 'failed' })
-            : index === 13 ? summaryOf(index, { unavailable: 2, lastRunState: 'partial' }) : summaryOf(index) }];
+          : { ...base, state: 'ready', summary: index === 10 ? summaryOf(index, { freshPairs: 44, coverageAt: 0.88, unavailable: 6, lastRunState: 'failed' })
+            : index === 13 ? summaryOf(index, { freshPairs: 48, coverageAt: 0.96, unavailable: 2, lastRunState: 'partial' }) : summaryOf(index) }];
       }
       return { organization: o.organization, periodStart: base.periodStart, periodEnd: base.periodEnd, reports: list };
     });

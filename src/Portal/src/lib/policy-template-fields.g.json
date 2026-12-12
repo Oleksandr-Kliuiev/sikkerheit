@@ -38,6 +38,17 @@
       "WIN-023",
       "WIN-024",
       "WIN-025",
+      "WIN-026",
+      "WIN-027",
+      "WIN-028",
+      "WIN-029",
+      "WIN-030",
+      "WIN-031",
+      "WIN-032",
+      "WIN-033",
+      "WIN-034",
+      "WIN-035",
+      "WIN-036",
       "SYS-001",
       "SYS-002",
       "SYS-003",
@@ -53,7 +64,13 @@
       "MAC-007",
       "MAC-008",
       "MAC-009",
-      "MAC-010"
+      "MAC-010",
+      "MAC-011",
+      "MAC-012",
+      "MAC-013",
+      "MAC-014",
+      "MAC-015",
+      "MAC-016"
     ],
     "linux": [
       "LIN-001",
@@ -121,6 +138,17 @@
       "WIN-023",
       "WIN-024",
       "WIN-025",
+      "WIN-026",
+      "WIN-027",
+      "WIN-028",
+      "WIN-029",
+      "WIN-030",
+      "WIN-031",
+      "WIN-032",
+      "WIN-033",
+      "WIN-034",
+      "WIN-035",
+      "WIN-036",
       "SYS-001",
       "SYS-002",
       "SYS-003",
@@ -135,6 +163,12 @@
       "MAC-008",
       "MAC-009",
       "MAC-010",
+      "MAC-011",
+      "MAC-012",
+      "MAC-013",
+      "MAC-014",
+      "MAC-015",
+      "MAC-016",
       "LIN-001",
       "LIN-002",
       "LIN-003",
@@ -911,6 +945,122 @@
         "requireWdigestDisabled": {}
       }
     },
+    "WIN-026": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "WIN-027": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "minimumPercent": {
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "WIN-028": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxDays": {
+          "minimum": 1,
+          "maximum": 365
+        }
+      }
+    },
+    "WIN-029": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "threshold": {
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "WIN-030": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "threshold": {
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "WIN-031": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "WIN-032": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "warnDays": {
+          "minimum": 1,
+          "maximum": 365
+        }
+      }
+    },
+    "WIN-033": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxDays": {
+          "minimum": 1,
+          "maximum": 365
+        }
+      }
+    },
+    "WIN-034": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxSeconds": {
+          "minimum": 1,
+          "maximum": 86400
+        }
+      }
+    },
+    "WIN-035": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "threshold": {
+          "minimum": 1,
+          "maximum": 1000
+        }
+      }
+    },
+    "WIN-036": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
     "MAC-001": {
       "modes": [
         "assessed",
@@ -963,6 +1113,7 @@
     },
     "MAC-006": {
       "modes": [
+        "assessed",
         "informational"
       ],
       "parameters": {}
@@ -996,6 +1147,88 @@
       }
     },
     "MAC-010": {
+      "modes": [
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "MAC-011": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {}
+    },
+    "MAC-012": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "minimumPercent": {
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "MAC-013": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxDays": {
+          "minimum": 1,
+          "maximum": 365
+        }
+      }
+    },
+    "MAC-014": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "minimumVersions": {
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "bundleId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^[a-zA-Z0-9._-]+$"
+              },
+              "minimumVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[0-9]+(?:\\.[0-9]+){0,7}$"
+              }
+            },
+            "required": [
+              "bundleId",
+              "minimumVersion"
+            ]
+          }
+        }
+      }
+    },
+    "MAC-015": {
+      "modes": [
+        "assessed",
+        "informational"
+      ],
+      "parameters": {
+        "maxDays": {
+          "minimum": 1,
+          "maximum": 365
+        }
+      }
+    },
+    "MAC-016": {
       "modes": [
         "informational"
       ],

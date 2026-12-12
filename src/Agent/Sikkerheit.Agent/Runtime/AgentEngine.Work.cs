@@ -185,8 +185,19 @@ public sealed partial class AgentEngine
         Apply(AgentStateMachine.On(_position, AgentEvent.CheckInSucceeded));
     }
 
+    private (DateTimeOffset ServerTime, long Timestamp)? _clockReference;
+
+    private int? ClockOffset(DateTimeOffset local)
+    {
+        if (_clockReference is not { } sample) return null;
+        var elapsed = _s.Time.GetElapsedTime(sample.Timestamp);
+        if (elapsed < TimeSpan.Zero || elapsed > TimeSpan.FromHours(2)) return null;
+        return (int)Math.Min(int.MaxValue, Math.Abs((local - sample.ServerTime - elapsed).TotalSeconds));
+    }
+
     private void AcceptConfiguration(AgentConfiguration configuration)
     {
+        _clockReference = (configuration.ServerTime, _s.Time.GetTimestamp());
         var drift = (configuration.ServerTime - Now).Duration();
         if (drift > TimeSpan.FromMinutes(5))
         {
@@ -346,7 +357,7 @@ public sealed partial class AgentEngine
         _s.State.Set(StateKeys.ScanFailure, "interrupted");
         var volume = _s.OsVolume.Resolve();
         var active = _s.Collectors.Where(x => c.ActiveCheckIds.Contains(x.CheckId)).ToList();
-        var items = await _s.Runner.RunAsync(active, new CollectionContext(started, volume, ct), _s.Limits).ConfigureAwait(false);
+        var items = await _s.Runner.RunAsync(active, new CollectionContext(started, volume, ct, ClockOffset(started)), _s.Limits).ConfigureAwait(false);
         var completed = Now;
         string fingerprint;
         try

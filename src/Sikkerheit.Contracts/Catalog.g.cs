@@ -49,6 +49,17 @@ public static partial class Catalog
         new("WIN-023", "legacy_services", "P2", "informational", "agent", "device"),
         new("WIN-024", "firewall_management_rules", "P2", "informational", "agent", "device"),
         new("WIN-025", "credential_process_protection", "P2", "informational", "agent", "device"),
+        new("WIN-026", "storage_health", "P2", "informational", "agent", "device"),
+        new("WIN-027", "battery_capacity", "P2", "informational", "agent", "device"),
+        new("WIN-028", "defender_scan_age", "P2", "informational", "agent", "device"),
+        new("WIN-029", "update_failures", "P2", "informational", "agent", "device"),
+        new("WIN-030", "unexpected_shutdowns", "P2", "informational", "agent", "device"),
+        new("WIN-031", "automatic_services", "P2", "informational", "agent", "device"),
+        new("WIN-032", "certificate_expiry", "P2", "informational", "agent", "device"),
+        new("WIN-033", "windows_backup", "P2", "informational", "agent", "device"),
+        new("WIN-034", "clock_offset", "P2", "informational", "agent", "device"),
+        new("WIN-035", "application_crashes", "P2", "informational", "agent", "device"),
+        new("WIN-036", "hardware_configuration", "P2", "informational", "agent", "device"),
         new("MAC-001", "mac_disk_space", "P2", "assessed", "agent", "device"),
         new("MAC-002", "filevault_protection", "P2", "assessed", "agent", "device"),
         new("MAC-003", "mac_firewall", "P2", "assessed", "agent", "device"),
@@ -59,6 +70,12 @@ public static partial class Catalog
         new("MAC-008", "mac_os_inventory", "P2", "informational", "agent", "device"),
         new("MAC-009", "mac_screen_lock", "P2", "informational", "agent", "device"),
         new("MAC-010", "mac_security_update_receipts", "P2", "informational", "agent", "device"),
+        new("MAC-011", "mac_storage_health", "P2", "informational", "agent", "device"),
+        new("MAC-012", "mac_battery_capacity", "P2", "informational", "agent", "device"),
+        new("MAC-013", "time_machine", "P2", "informational", "agent", "device"),
+        new("MAC-014", "mac_applications", "P2", "informational", "agent", "device"),
+        new("MAC-015", "mac_update_availability", "P2", "informational", "agent", "device"),
+        new("MAC-016", "mac_hardware_configuration", "P2", "informational", "agent", "device"),
         new("LIN-001", "linux_root_disk_space", "P2", "assessed", "agent", "device"),
         new("LIN-002", "linux_root_encryption", "P2", "assessed", "agent", "device"),
         new("LIN-003", "linux_firewall_management", "P2", "informational", "agent", "device"),
@@ -175,7 +192,7 @@ public static partial class Catalog
     public static readonly IReadOnlyList<string> LifecycleActions = ["disable", "enable", "schedule_deletion", "cancel_deletion"];
     public static readonly IReadOnlyList<string> RetentionPurgeOrder = ["risk_decision", "finding_event", "assessment", "finding", "observation", "collection_run", "scan_batch", "scan_request", "atera_inventory_run", "external_run", "external_budget", "subject", "device_presence", "device", "revoked_installation"];
     public static readonly IReadOnlyList<string> SecurityLogActions = ["device.revoke", "enrollment_key.revoke", "backup_upload_key.revoke", "organization.disable", "organization.schedule_deletion", "organization.cancel_deletion", "organization.delete", "m365.disconnect"];
-    public static readonly IReadOnlyList<string> AlwaysInformational = ["WIN-011", "WIN-015", "SYS-001", "MAC-006", "MAC-007", "MAC-008", "MAC-010", "LIN-003", "LIN-004", "LIN-005", "LIN-006", "LIN-009", "LIN-010", "LIN-011", "LIN-012"];
+    public static readonly IReadOnlyList<string> AlwaysInformational = ["WIN-011", "WIN-015", "SYS-001", "WIN-036", "MAC-016", "MAC-007", "MAC-008", "MAC-010", "LIN-003", "LIN-004", "LIN-005", "LIN-006", "LIN-009", "LIN-010", "LIN-011", "LIN-012"];
     public static readonly IReadOnlyList<string> CoreAreas = ["accounts", "pcs", "data", "visibility"];
     public static readonly IReadOnlyList<string> CoreCheckIds = ["M365-003", "M365-001", "M365-002", "M365-004", "M365-005", "M365-006", "WIN-002", "MAC-002", "WIN-003", "WIN-004", "WIN-005", "MAC-003", "SYS-002", "SYS-003", "WIN-008", "MAC-007", "WIN-016", "SYS-005", "SYS-006", "SYS-004", "SYS-001"];
     public static readonly IReadOnlyList<string> CorePrerequisiteIds = ["WIN-011", "WIN-015", "MAC-008"];

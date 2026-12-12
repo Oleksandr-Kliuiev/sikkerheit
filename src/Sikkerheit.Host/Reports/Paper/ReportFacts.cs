@@ -29,6 +29,7 @@ public sealed class ReportFacts
 
     /// <summary>Check points without a fresh answer, the unit of the portal's «Dekning»; at least one for each named unknown.</summary>
     public int UnknownPoints { get; }
+    public ReportPeriodSummary Period { get; }
 
     public ReportFacts(ReportSnapshot s)
     {
@@ -58,6 +59,7 @@ public sealed class ReportFacts
         AskSilent = s.SnapshotVersion >= 7 ? ReportMonitoringData.NeedAnswer(s) : [];
         Unknown = BuildUnknown(s);
         UnknownPoints = Math.Max(s.Coverage.Pairs - s.Coverage.FreshPass - s.Coverage.FreshFail, Unknown.Count);
+        Period = ReportPeriodSummary.From(s, this);
     }
 
     private readonly Dictionary<(string, string), DateTimeOffset> _firstSeen;

@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Json.Schema;
 using Microsoft.EntityFrameworkCore;
+using Sikkerheit.Contracts;
 using Sikkerheit.Host.Reports;
 using Sikkerheit.IntegrationTests.Infrastructure;
 
@@ -63,7 +64,7 @@ public sealed class AgentConfigurationCompatibilityTests(PostgresFixture postgre
 
         var quality = await host.Admin.GetAsync($"/api/v1/organizations/{host.Org}/collection-quality", "CollectionQuality");
         var device = quality.Body.GetProperty("devices").EnumerateArray().Single(row => row.GetProperty("deviceId").GetGuid() == agent.DeviceId);
-        Assert.Equal(new[] { "WIN-025" }, device.GetProperty("unsupportedCheckIds").EnumerateArray().Select(v => v.GetString()!));
+        Assert.Equal(AgentPlatforms.Checks("windows").Except(publishedIds).Order(), device.GetProperty("unsupportedCheckIds").EnumerateArray().Select(v => v.GetString()!));
         var (savedPolicy, _) = await host.PolicyAsync();
         Assert.Contains(savedPolicy["activeCheckIds"]!.AsArray(), row => row!.GetValue<string>() == "WIN-025");
         Assert.Equal("assessed", savedPolicy["checks"]!["WIN-025"]!["assessmentMode"]!.GetValue<string>());
@@ -72,11 +73,19 @@ public sealed class AgentConfigurationCompatibilityTests(PostgresFixture postgre
 
         var batch = SyntheticWindowsData.Batch(agent, "healthy");
         var observations = batch["observations"]!.AsArray();
-        observations.Remove(observations.Single(row => row!["checkId"]!.GetValue<string>() == "WIN-025"));
+        foreach (var extra in observations.Where(row => !publishedIds.Contains(row!["checkId"]!.GetValue<string>())).ToList())
+            observations.Remove(extra);
         batch["agentVersion"] = "0.3.12";
         Assert.Equal(HttpStatusCode.OK, (await agent.SubmitAsync(batch)).Status);
         Assert.True((await agent.SubmitAsync(batch)).Body.GetProperty("duplicate").GetBoolean());
         await host.RunJobsAsync();
+
+        var page = await host.Admin.GetAsync($"/api/v1/organizations/{host.Org}/devices", "DevicePage");
+        var pulse = page.Body.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == agent.DeviceId).GetProperty("health");
+        Assert.Equal("0.3.12", pulse.GetProperty("version").GetString());
+        Assert.Equal(JsonValueKind.Null, pulse.GetProperty("verifiedAt").ValueKind);
+        Assert.Equal(JsonValueKind.String, pulse.GetProperty("supportedScanAt").ValueKind);
+        Assert.Contains("WIN-025", pulse.GetProperty("missingChecks").EnumerateArray().Select(id => id.GetString()));
 
         await host.MoveToAsync(DateTimeOffset.Parse("2026-10-19T07:00:00Z"));
         var prefix = $"/api/v1/organizations/{host.Org}/reports";

@@ -1,0 +1,30 @@
+@import './device-diagnostics.css';
+.care-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.care-tools label { flex: 1 1 17rem; min-width: 0; font-size: var(--text-label); }
+.care-tools input[type=search], .care-tools select { display: block; width: 100%; max-width: none; margin-top: 4px; }
+.today .agent-filter { margin-block: 0; }
+.today .agent-filter strong { margin-inline-start: 5px; font-variant-numeric: tabular-nums; }
+.care-list { padding: 0; margin: 0; list-style: none; }
+.care-list > li { display: flex; align-items: start; gap: 14px; padding: 18px 0; border-top: 1px solid var(--line); }
+.care-list > li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.care-list h3 { margin: 4px 0 8px; font-size: 1rem; }
+.care-list p, .care-outlook div { margin: 6px 0 0; font-size: var(--text-label); line-height: 1.5; }
+.care-list small { color: var(--ink-2); }
+.care-mobile { display: none; }
+.care-about summary { padding-block: 6px; cursor: pointer; font-weight: 600; }
+.care-about p { margin: 4px 0; }
+@media (max-width: 720px) {
+  .today .page-header { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-bottom: 0; }
+  .today .page-heading { display: contents; }
+  .today .page-heading > a { align-self: center; grid-row: 1; }
+  .today .page-heading h1 { grid-row: 2; grid-column: 1 / -1; }
+  .today .page-heading .page-sub, .today .agent-filter { display: none; }
+  .today .page-header > button { grid-row: 1; grid-column: 2; justify-self: end; }
+  .today .care-tools { gap: 8px; }
+  .care-mobile { display: block; font-size: var(--text-label); }
+  .care-mobile select { display: block; margin-top: 4px; width: 100%; max-width: none; }
+  .care-about summary { padding-block: 12px; }
+  .care-list > li { flex-wrap: wrap; gap: 10px; }
+  .care-list > li > div { flex-basis: calc(100% - 76px); }
+  .care-list > li > .button { flex-basis: 100%; }
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { reportReturn } from '../../lib/report-categories';
+import { Link, useLocation, useParams } from 'react-router';
 import { org, useOrganization, useReports } from '../../api/hooks';
 import type { Organization, Report } from '../../api/types';
 import { Icon } from '../../components/Icon';
@@ -7,7 +8,7 @@ import { ReportDownload } from '../../components/ReportDownload';
 import { PageHeading, Empty, ErrorMessage, Loading, Notice } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { formatDateTime } from '../../lib/format';
-import { reportPeriodText } from '../../lib/report-builder';
+import { reportPeriodText, versionsOf } from '../../lib/report-builder';
 import { holdsReport } from './ReportPreviewFrames';
 
 const LOAD_LIMIT_MS = 30_000;
@@ -30,13 +31,17 @@ export function ReportViewPage() {
 
 function ReportView({ organization, report, all }: { organization: Organization; report: Report | undefined; all: Report[] }) {
   const { t, locale } = useI18n();
+  const location = useLocation();
+  const backTo = reportReturn(organization.id, location.state);
   const customerPath = `/organizations/${encodeURIComponent(organization.id)}`;
   const reportsPath = `${customerPath}/reports`;
   const kindName = report ? t(report.kind === 'monthly' ? 'reports.monthly' : 'reports.weekly') : t('tabs.reports');
   const period = report ? reportPeriodText(report, locale) : '';
   const heading = report ? `${kindName} · ${period}` : t('view.missingTitle');
   const download = report ? `${org(organization.id)}/reports/${report.id}/download` : '';
-  const newer = report?.replacedByReportId ? all.find((item) => item.id === report.replacedByReportId) : undefined;
+  const newer = report?.replacedByReportId
+    ? versionsOf(all, report.kind, report.periodStart, report.language).find(item => item.state === 'ready' && item.version > report.version)
+    : undefined;
 
   return (
     <div className="report-view-page">
@@ -45,7 +50,7 @@ function ReportView({ organization, report, all }: { organization: Organization;
         <Icon name="chevron" />
         <Link to={customerPath} viewTransition>{organization.name}</Link>
         <Icon name="chevron" />
-        <Link to={reportsPath} viewTransition>{t('tabs.reports')}</Link>
+        <Link {...backTo} viewTransition>{t(backTo.state ? 'ux.allCustomers' : 'tabs.reports')}</Link>
         <Icon name="chevron" />
         <span aria-current="page">{heading}</span>
       </nav>
@@ -54,18 +59,19 @@ function ReportView({ organization, report, all }: { organization: Organization;
           t('view.created', { at: formatDateTime(report.createdAt, locale) })].join(' · ') : undefined}>
         {report?.state === 'ready' && <div className="page-actions"><ReportDownload href={download} /></div>}
       </PageHeading>
-      {!report && <Empty>{t('view.missing')} <Link className="inline-link" to={reportsPath}>{t('view.toReports')}</Link></Empty>}
+      {!report && <Empty>{t('view.missing')} <Link className="inline-link" {...backTo}>{t('view.toReports')}</Link></Empty>}
       {report && report.state !== 'ready' && (
-        <Empty>{t(report.state === 'failed' ? 'view.failedReport' : 'view.notReady')} <Link className="inline-link" to={reportsPath}>{t('view.toReports')}</Link></Empty>
+        <Empty>{t(report.state === 'failed' ? 'view.failedReport' : 'view.notReady')} <Link className="inline-link" {...backTo}>{t('view.toReports')}</Link></Empty>
       )}
       {report?.state === 'ready' && (
         <>
           {newer && (
             <Notice>
               {t('view.replaced', { version: newer.version })}{' '}
-              <Link className="inline-link" to={`${reportsPath}/${encodeURIComponent(newer.id)}`}>{t('view.openNewer', { version: newer.version })}</Link>
+              <Link className="inline-link" state={location.state} to={`${reportsPath}/${encodeURIComponent(newer.id)}`}>{t('view.openNewer', { version: newer.version })}</Link>
             </Notice>
           )}
+          <p className="help">{t('view.snapshot')} <Link className="inline-link" to={customerPath}>{t('view.current')}</Link></p>
           <ReportFrame href={download.replace(/\/download$/, '/print')} title={t('view.frameTitle', { report: kindName, customer: organization.name, period })} />
         </>
       )}

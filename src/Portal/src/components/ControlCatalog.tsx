@@ -9,6 +9,7 @@ const offWith = (...prefixes: string[]) => offByDefaultChecks.filter((id) => pre
 export const extraChecks: [string, string[]][] = [
   ['m365-more', offWith('M365-')],
   ['pc-health', ['WIN-001', 'WIN-006', 'WIN-007', 'WIN-010']],
+  ['device-health', ['WIN-026', 'WIN-027', 'WIN-028', 'WIN-029', 'WIN-030', 'WIN-031', 'WIN-032', 'WIN-033', 'WIN-034', 'WIN-035', 'WIN-036']],
   ['secure-boot', ['WIN-009', 'WIN-012']],
   ['legacy-services', ['WIN-013', 'WIN-014', 'WIN-023', 'WIN-025']],
   ['logging', ['WIN-018', 'WIN-019', 'WIN-020', 'WIN-021']],

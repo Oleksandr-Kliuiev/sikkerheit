@@ -1,0 +1,126 @@
+namespace Sikkerheit.Host.Assessment;
+
+internal static class DeviceHealthTexts
+{
+    internal static readonly Dictionary<string, (string Nb, string Nn, string En)> Names = new()
+    {
+        ["MAC-011"] = ("Diskhelse", "Diskhelse", "Drive health"),
+        ["MAC-012"] = ("Batterikapasitet", "Batterikapasitet", "Battery capacity"),
+        ["MAC-013"] = ("Time Machine", "Time Machine", "Time Machine"),
+        ["MAC-014"] = ("Programversjoner på Mac", "Programversjonar på Mac", "Mac application versions"),
+        ["MAC-015"] = ("Anbefalte Apple-oppdateringer", "Tilrådde Apple-oppdateringar", "Recommended Apple updates"),
+        ["MAC-016"] = ("Maskinvare", "Maskinvare", "Hardware configuration"),
+        ["WIN-026"] = ("Diskhelse", "Diskhelse", "Drive health"),
+        ["WIN-027"] = ("Batterikapasitet", "Batterikapasitet", "Battery capacity"),
+        ["WIN-028"] = ("Siste skanning med Defender", "Siste skanning med Defender", "Last Defender scan"),
+        ["WIN-029"] = ("Feil ved Windows-oppdateringer", "Feil ved Windows-oppdateringar", "Windows update failures"),
+        ["WIN-030"] = ("Uventede avslutninger", "Uventa avsluttingar", "Unexpected shutdowns"),
+        ["WIN-031"] = ("Viktige automatiske tjenester", "Viktige automatiske tenester", "Important automatic services"),
+        ["WIN-032"] = ("Maskinsertifikater", "Maskinsertifikat", "Machine certificates"),
+        ["WIN-033"] = ("Windows-sikkerhetskopiering", "Windows-tryggleikskopiering", "Windows Backup"),
+        ["WIN-034"] = ("Klokkeavvik", "Klokkeavvik", "Clock difference"),
+        ["WIN-035"] = ("Programstabilitet", "Programstabilitet", "Application stability"),
+        ["WIN-036"] = ("Maskinvare", "Maskinvare", "Hardware configuration"),
+    };
+
+    internal static readonly Dictionary<string, (string Nb, string Nn, string En)> Titles = new()
+    {
+        ["MAC-006"] = ("Automatiske oppdateringer er delvis slått av", "Automatiske oppdateringar er delvis slått av", "Automatic updates are partly disabled"),
+        ["MAC-011"] = ("Disken melder om en feil", "Disken melder om ein feil", "The drive reported a fault"),
+        ["MAC-012"] = ("Batteriet holder lite strøm", "Batteriet held lite straum", "Battery capacity is low"),
+        ["MAC-013"] = ("Lokal sikkerhetskopiering må kontrolleres", "Lokal tryggleikskopiering må kontrollerast", "Local backup needs attention"),
+        ["MAC-014"] = ("Et Mac-program er eldre enn kravet", "Eit Mac-program er eldre enn kravet", "A Mac application is below the required version"),
+        ["MAC-015"] = ("Mac-en har ventende oppdateringer", "Mac-en har ventande oppdateringar", "Apple updates are pending"),
+        ["MAC-016"] = ("Maskinvare", "Maskinvare", "Hardware configuration"),
+        ["WIN-026"] = ("Disken melder om en feil", "Disken melder om ein feil", "The drive reported a fault"),
+        ["WIN-027"] = ("Batteriet holder lite strøm", "Batteriet held lite straum", "Battery capacity is low"),
+        ["WIN-028"] = ("Det er lenge siden siste virusskanning", "Det er lenge sidan siste virusskanning", "Defender scan overdue"),
+        ["WIN-029"] = ("Windows-oppdateringer feiler gjentatte ganger", "Windows-oppdateringar feilar fleire gonger", "Windows updates keep failing"),
+        ["WIN-030"] = ("PC-en har slått seg av uventet", "PC-en har slått seg av uventa", "Unexpected shutdowns detected"),
+        ["WIN-031"] = ("En automatisk tjeneste har stoppet", "Ei automatisk teneste har stoppa", "An automatic service stopped"),
+        ["WIN-032"] = ("Et maskinsertifikat er utløpt eller utløper snart", "Eit maskinsertifikat er gått ut eller går snart ut", "A machine certificate has expired or is due soon"),
+        ["WIN-033"] = ("Lokal sikkerhetskopiering må kontrolleres", "Lokal tryggleikskopiering må kontrollerast", "Local backup needs attention"),
+        ["WIN-034"] = ("Klokken på PC-en avviker fra serveren", "Klokka på PC-en avvik frå tenaren", "The PC clock differs from the server"),
+        ["WIN-035"] = ("Programmer krasjer ofte", "Program krasjar ofte", "Frequent application crashes"),
+        ["WIN-036"] = ("Maskinvare", "Maskinvare", "Hardware configuration"),
+    };
+
+    internal static readonly Dictionary<string, (string Nb, string Nn, string En)> Recommendations = new()
+    {
+        ["MAC-006"] = ("Kontroller automatisk søk og installasjon av sikkerhetsoppdateringer på Mac-en.", "Kontroller automatisk søk og installasjon av tryggingsoppdateringar på Mac-en.", "Review automatic checks and installation of security updates on the Mac."),
+        ["MAC-011"] = ("Kontroller siste sikkerhetskopi og få disken undersøkt.", "Kontroller siste tryggleikskopi og få disken undersøkt.", "Verify the latest backup and have the drive checked."),
+        ["MAC-012"] = ("Vurder batteribytte dersom driftstiden er for kort.", "Vurder batteribyte dersom driftstida er for kort.", "Consider replacing the battery if it no longer lasts long enough."),
+        ["MAC-013"] = ("Sjekk at lagringsstedet er tilgjengelig og bekreft at en ny kopi blir fullført.", "Sjekk at lagringsstaden er tilgjengeleg og stadfest at ein ny kopi blir fullført.", "Check the backup destination and confirm that a new backup completes."),
+        ["MAC-014"] = ("Oppdater programmet og kontroller versjonen på nytt.", "Oppdater programmet og kontroller versjonen på nytt.", "Update the application and verify its version again."),
+        ["MAC-015"] = ("Kontroller oppdateringene og planlegg installasjon og eventuell omstart.", "Kontroller oppdateringane og planlegg installasjon og eventuell omstart.", "Review the updates and schedule installation and any required restart."),
+        ["MAC-016"] = ("Sammenlign med forrige skanning.", "Samanlikn med førre skanning.", "Compare with the previous scan."),
+        ["WIN-026"] = ("Kontroller siste sikkerhetskopi og få disken undersøkt.", "Kontroller siste tryggleikskopi og få disken undersøkt.", "Verify the latest backup and have the drive checked."),
+        ["WIN-027"] = ("Vurder batteribytte dersom driftstiden er for kort.", "Vurder batteribyte dersom driftstida er for kort.", "Consider replacing the battery if it no longer lasts long enough."),
+        ["WIN-028"] = ("Be IT gjennomføre en virusskanning og kontrollere tidsplanen.", "Be IT gjennomføre ei virusskanning og kontrollere tidsplanen.", "Ask IT to run a scan and check the schedule."),
+        ["WIN-029"] = ("Finn feilen i oppdateringsloggen og prøv installasjonen på nytt.", "Finn feilen i oppdateringsloggen og prøv installasjonen på nytt.", "Review the update error and retry the installation."),
+        ["WIN-030"] = ("Be IT undersøke strømforsyning, temperatur og feillogg.", "Be IT undersøkje straumforsyning, temperatur og feillogg.", "Ask IT to check power, temperature and the error log."),
+        ["WIN-031"] = ("Avklar om stansen var planlagt og undersøk årsaken før omstart.", "Avklar om stansen var planlagd og undersøk årsaka før omstart.", "Check whether the stop was planned and review the cause before restarting."),
+        ["WIN-032"] = ("Avklar om sertifikatet er i bruk og planlegg eventuell fornyelse.", "Avklar om sertifikatet er i bruk og planlegg eventuell fornying.", "Check whether the certificate is in use and arrange renewal if needed."),
+        ["WIN-033"] = ("Sjekk at lagringsstedet er tilgjengelig og bekreft at en ny kopi blir fullført.", "Sjekk at lagringsstaden er tilgjengeleg og stadfest at ein ny kopi blir fullført.", "Check the backup destination and confirm that a new backup completes."),
+        ["WIN-034"] = ("Kontroller tidskilden og synkroniser klokken.", "Kontroller tidskjelda og synkroniser klokka.", "Check the time source and synchronise the clock."),
+        ["WIN-035"] = ("Undersøk hvilke programmer som krasjer og se etter en rettelse.", "Undersøk kva program som krasjar og sjå etter ei retting.", "Identify affected applications and check for a fix."),
+        ["WIN-036"] = ("Sammenlign med forrige skanning.", "Samanlikn med førre skanning.", "Compare with the previous scan."),
+    };
+
+    internal static readonly Dictionary<string, (string Nb, string Nn, string En)> Risks = new()
+    {
+        ["MAC-006"] = ("Viktige rettelser kan bli forsinket.", "Viktige rettingar kan bli forseinka.", "Important fixes may be delayed."),
+        ["MAC-011"] = ("En diskfeil kan føre til tap av filer.", "Ein diskfeil kan føre til tap av filer.", "A drive failure could cause data loss."),
+        ["MAC-012"] = ("Kort batteritid kan avbryte arbeidet uten tilgang til strøm.", "Kort batteritid kan avbryte arbeidet utan tilgang til straum.", "Short battery life may interrupt work away from a charger."),
+        ["MAC-013"] = ("Nye filer kan mangle i sikkerhetskopien.", "Nye filer kan mangle i tryggleikskopien.", "The backup may be missing recent files."),
+        ["MAC-014"] = ("Programmet kan mangle viktige rettelser.", "Programmet kan mangle viktige rettingar.", "The application may lack important fixes."),
+        ["MAC-015"] = ("Mac-en kan mangle rettelser fra Apple.", "Mac-en kan mangle rettingar frå Apple.", "The Mac may be missing fixes from Apple."),
+        ["WIN-026"] = ("En diskfeil kan føre til tap av filer.", "Ein diskfeil kan føre til tap av filer.", "A drive failure could cause data loss."),
+        ["WIN-027"] = ("Kort batteritid kan avbryte arbeidet uten tilgang til strøm.", "Kort batteritid kan avbryte arbeidet utan tilgang til straum.", "Short battery life may interrupt work away from a charger."),
+        ["WIN-028"] = ("Filer kan ha blitt liggende ukontrollert.", "Filer kan ha blitt liggjande ukontrollerte.", "Some files may have gone unchecked."),
+        ["WIN-029"] = ("Viktige rettelser kan mangle.", "Viktige rettingar kan mangle.", "Important fixes may be missing."),
+        ["WIN-030"] = ("Ulagret arbeid kan gå tapt.", "Ulagra arbeid kan gå tapt.", "Unsaved work could be lost."),
+        ["WIN-031"] = ("En funksjon PC-en er avhengig av kan være utilgjengelig.", "Ein funksjon PC-en treng kan vere utilgjengeleg.", "A function the PC relies on may be unavailable."),
+        ["WIN-032"] = ("En tjeneste som bruker sertifikatet kan slutte å virke.", "Ei teneste som bruker sertifikatet kan slutte å verke.", "A service that uses this certificate may stop working."),
+        ["WIN-033"] = ("Nye filer kan mangle i sikkerhetskopien.", "Nye filer kan mangle i tryggleikskopien.", "The backup may be missing recent files."),
+        ["WIN-034"] = ("Feil klokkeslett kan gi påloggingsproblemer.", "Feil klokkeslett kan gi påloggingsproblem.", "Incorrect time can cause sign-in problems."),
+        ["WIN-035"] = ("Arbeid kan gå tapt når et program avsluttes uventet.", "Arbeid kan gå tapt når eit program blir avslutta uventa.", "An unexpected application exit may cause lost work."),
+    };
+
+    internal static readonly Dictionary<string, (string Nb, string Nn, string En)> Explanations = new()
+    {
+        ["health.MAC-006"] = ("Automatisk søk eller installasjon av kritiske oppdateringer er slått av.", "Automatisk søk eller installasjon av kritiske oppdateringar er slått av.", "Automatic checking or installation of critical updates is turned off."),
+        ["health.MAC-011"] = ("Lagringsenheten varsler om et problem.", "Lagringseininga varslar om eit problem.", "The storage device reported a problem."),
+        ["health.MAC-012"] = ("Batteriet har {count} % av opprinnelig kapasitet. Grensen er {limit} %.", "Batteriet har {count} % av opphavleg kapasitet. Grensa er {limit} %.", "The battery retains {count}% of its original capacity. The threshold is {limit}%."),
+        ["health.MAC-013"] = ("Det er mer enn {limit} dager siden siste registrerte sikkerhetskopi.", "Det er meir enn {limit} dagar sidan siste registrerte tryggleikskopi.", "The last recorded backup was more than {limit} days ago."),
+        ["health.MAC-014"] = ("{item} har versjon {installed}. Kravet er minst {target}.", "{item} har versjon {installed}. Kravet er minst {target}.", "{item} is at version {installed}. The required minimum is {target}."),
+        ["health.MAC-015"] = ("Antall anbefalte oppdateringer ved siste søk var {count}.", "Talet på tilrådde oppdateringar ved siste søk var {count}.", "Recommended updates at the last Apple check ({count})."),
+        ["health.WIN-026"] = ("Lagringsenheten varsler om et problem.", "Lagringseininga varslar om eit problem.", "The storage device reported a problem."),
+        ["health.WIN-027"] = ("Batteriet har {count} % av opprinnelig kapasitet. Grensen er {limit} %.", "Batteriet har {count} % av opphavleg kapasitet. Grensa er {limit} %.", "The battery retains {count}% of its original capacity. The threshold is {limit}%."),
+        ["health.WIN-028"] = ("Det er mer enn {limit} dager siden siste hurtigskanning eller fullstendige skanning.", "Det er meir enn {limit} dagar sidan siste snøggskanning eller fullstendige skanning.", "The last quick or full scan was more than {limit} days ago."),
+        ["health.WIN-029"] = ("Antall mislykkede installasjoner på rad siste 30 dager er {count}. Grensen er {limit}.", "Talet på mislukka installasjonar på rad siste 30 dagar er {count}. Grensa er {limit}.", "There were {count} consecutive failed installations in the past 30 days. The threshold is {limit}."),
+        ["health.WIN-030"] = ("Antall uventede avslutninger siste sju dager er {count}. Grensen er {limit}.", "Talet på uventa avsluttingar siste sju dagar er {count}. Grensa er {limit}.", "There were {count} unexpected shutdowns in seven days. The threshold is {limit}."),
+        ["health.WIN-031"] = ("Disse tjenestene skulle starte automatisk og er stoppet ({item}).", "Desse tenestene skulle starte automatisk og har stoppa ({item}).", "These automatic services were stopped ({item})."),
+        ["health.WIN-032"] = ("Tidligste utløpsdato i maskinens personlige sertifikatlager er {item} (UTC).", "Tidlegaste utløpsdato i det personlege sertifikatlageret til maskina er {item} (UTC).", "The earliest expiry in the computer’s personal certificate store is {item} (UTC)."),
+        ["health.WIN-033"] = ("Det er mer enn {limit} dager siden siste registrerte sikkerhetskopi.", "Det er meir enn {limit} dagar sidan siste registrerte tryggleikskopi.", "The last recorded backup was more than {limit} days ago."),
+        ["health.WIN-034"] = ("Målt tidsforskjell er {count} sekunder. Grensen er {limit} sekunder.", "Målt tidsskilnad er {count} sekund. Grensa er {limit} sekund.", "The measured difference is {count} seconds. The limit is {limit} seconds."),
+        ["health.WIN-035"] = ("Programmer har krasjet {count} ganger siste sju dager. Grensen er {limit}.", "Program har krasja {count} gonger siste sju dagar. Grensa er {limit}.", "Applications crashed {count} times in the past seven days. The threshold is {limit}."),
+        ["health.backupFailed"] = ("Siste registrerte forsøk på sikkerhetskopiering mislyktes.", "Siste registrerte forsøk på tryggleikskopiering mislukkast.", "The last recorded backup attempt failed."),
+        ["health.inventory"] = ("Maskinvare registrert.", "Maskinvare registrert.", "Hardware details recorded."),
+        ["health.noBackup"] = ("Ingen lokal sikkerhetskopiering er konfigurert.", "Inga lokal tryggleikskopiering er konfigurert.", "No local backup is configured."),
+        ["health.noBattery"] = ("Ingen batterier registrert.", "Ingen batteri registrerte.", "No battery detected."),
+        ["health.noCert"] = ("Ingen aktuelle maskinsertifikater.", "Ingen aktuelle maskinsertifikat.", "No applicable machine certificates."),
+        ["health.noDefender"] = ("Defender er ikke aktivt antivirus.", "Defender er ikkje aktivt antivirus.", "Defender is not the active antivirus."),
+        ["health.noMatchingApps"] = ("Ingen av programmene med versjonskrav ble funnet.", "Ingen av programma med versjonskrav vart funne.", "No installed application matched a version requirement."),
+        ["health.noTargets"] = ("Programlisten er registrert. Ingen minstekrav er angitt.", "Programlista er registrert. Ingen minstekrav er oppgjevne.", "Application inventory recorded. No minimum versions are specified."),
+        ["health.ok"] = ("Kontrollen fant ingen avvik.", "Kontrollen fann ingen avvik.", "The check found no issue."),
+        ["health.updateRetries"] = ("{count} installasjonsfeil på rad. Siste oppdatering var {item}, med {retries} feil i denne rekken.", "{count} installasjonsfeil på rad. Siste oppdatering var {item}, med {retries} feil i denne rekkja.", "{count} consecutive installation failures. The latest update was {item}, with {retries} failures in this sequence."),
+        ["health.backupHistory"] = ("Ingen bekreftet lokal kopihistorikk. Sjekk hvilken løsning maskinen bruker.", "Ingen stadfesta lokal kopihistorikk. Sjekk kva løysing maskina brukar.", "No local backup history was confirmed. Check which backup product the device uses."),
+        ["health.oldDestination"] = ("På minst ett mål er siste kjente Time Machine-kopi fra {item} (UTC).", "På minst eitt mål er siste kjende Time Machine-kopi frå {item} (UTC).", "At least one Time Machine destination has an overdue backup. The oldest last success is dated {item} (UTC)."),
+        ["health.missingDestination"] = ("Minst ett Time Machine-mål mangler en bekreftet kopi. Sjekk hvert mål.", "Minst eitt Time Machine-mål manglar ein stadfesta kopi. Sjekk kvart mål.", "At least one Time Machine destination has no confirmed backup. Check each destination."),
+        ["health.boundExpiry"] = ("Et sertifikat knyttet til HTTP eller eksternt skrivebord har utløpsdato {item} (UTC).", "Eit sertifikat knytt til HTTP eller eksternt skrivebord har utløpsdato {item} (UTC).", "A certificate configured for HTTP or Remote Desktop has an expiry date of {item} (UTC)."),
+        ["health.unconfirmedExpiry"] = ("Et sertifikat har utløpsdato {item} (UTC). Bruk er ikke bekreftet. Sjekk om en tjeneste trenger det.", "Eit sertifikat har utløpsdato {item} (UTC). Bruk er ikkje stadfesta. Sjekk om ei teneste treng det.", "A certificate has an expiry date of {item} (UTC). Its use is unconfirmed. Check whether a service needs it."),
+        ["health.oldCatalog"] = ("Siste søk etter Apple-oppdateringer er for gammelt.", "Siste søk etter Apple-oppdateringar er for gammalt.", "The last Apple update check is too old to assess."),
+        ["health.unknown"] = ("Datagrunnlaget er ufullstendig. Be om ny innsamling.", "Datagrunnlaget er ufullstendig. Be om ny innsamling.", "The available data is incomplete. Request a new collection."),
+    };
+}

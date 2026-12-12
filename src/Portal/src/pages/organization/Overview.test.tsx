@@ -129,3 +129,19 @@ it('says in words where the answers of the customer come from', async () => {
   expect(card.textContent).toContain('50');
   expect(unreadable(card.textContent ?? '')).toEqual([]);
 });
+
+it('links to the current weekly and monthly reports and separates them from a pending replacement', async () => {
+  const week = { id: 'old', kind: 'weekly', version: 1, state: 'ready', language: 'en', timezone: 'Europe/Oslo',
+    periodStart: '2026-10-18T22:00:00Z', periodEnd: '2026-10-25T23:00:00Z', createdAt: '2026-10-26T08:00:00Z',
+    replacedByReportId: 'current', summary: null };
+  const current = { ...week, id: 'current', version: 2, replacedByReportId: null,
+    summary: { openCritical: 1, openWarning: 4, unavailable: 0, requiredPairs: 20, freshPairs: 0 } };
+  const queued = { ...current, id: 'pending', version: 3, state: 'queued', summary: null, createdAt: '2026-10-26T10:00:00Z' };
+  const month = { ...current, kind: 'monthly', id: 'month', periodStart: '2026-08-31T22:00:00Z', periodEnd: '2026-09-30T22:00:00Z' };
+  setup([], false, { '/reports': { items: [week, current, month, queued], nextCursor: null } });
+  const link = await screen.findByRole('link', { name: 'View Weekly report, 19 Oct 2026 – 25 Oct 2026' });
+  expect(link.getAttribute('href')).toBe('/organizations/org-1/reports/current');
+  expect(screen.getByRole('link', { name: 'View Monthly report, September 2026' }).getAttribute('href')).toBe('/organizations/org-1/reports/month');
+  expect(screen.getByText('Queued')).toBeTruthy();
+  expect(screen.getAllByText(/No recent results/).every(line => line.closest('details')?.open)).toBe(true);
+});

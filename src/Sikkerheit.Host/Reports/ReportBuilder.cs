@@ -54,7 +54,9 @@ public sealed record ReportSnapshot(
     string Kind = "weekly", MonthlyReportData? Monthly = null, IReadOnlyList<ReportExternalEvidence>? ExternalEvidence = null,
     IReadOnlyList<ReportSoftwareRisk>? SoftwareRisks = null, ReportMonitoring? Monitoring = null, ReportBackups? Backups = null,
     ReportComposition? Composition = null, string? CommentBy = null, WeeklyReportData? Weekly = null, ReportReplaced? Replaces = null,
-    ReportAgentCoverage? AgentCoverage = null)
+    ReportAgentCoverage? AgentCoverage = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    ReportInsights? Insights = null)
 {
     /// <summary>v7: the sources the client has at period end (Monitoring) and the integration-aware layout. v8: the backup
     /// jobs the client asked us to watch (Backups), shown per job in the technical part and on the monthly client pages.
@@ -65,8 +67,10 @@ public sealed record ReportSnapshot(
     /// the assessed checks only (INV-352). v15: the reports in plain language (05 «Снимок v15», INV-355): open issues one row per check with
     /// risk and scope, priority actions, the PCs in Atera without the agent (AgentCoverage) and the details per PC in the weekly appendix.
     /// v16: one number and one name per check in a report, a partly answered check is not unknown as a whole (05 «Снимок v16», INV-357).
-    /// v17: totals for every expected backup and the confirmed reasons in the technical appendix.</summary>
-    public const int CurrentVersion = 17;
+    /// v17: totals for every expected backup and the confirmed reasons in the technical appendix.
+    /// v18: end-of-period status, changes, evidence gaps and next steps in plain language.
+    /// v19: frozen comparisons, recurring issues and evidence-based maintenance.</summary>
+    public const int CurrentVersion = 19;
 
     public string PeriodKey => IsoWeek;
 
@@ -102,7 +106,7 @@ public static class ReportBuilder
             .GroupBy(r => (r.CheckId, r.ReasonCode))
             .Select(g => new ReportUnavailable(g.Key.CheckId, g.Key.ReasonCode, g.Count()))
             .OrderBy(u => u.CheckId, StringComparer.Ordinal).ThenBy(u => u.ReasonCode, StringComparer.Ordinal).ToList();
-        return new ReportSnapshot(ReportSnapshot.CurrentVersion, report.Id, org, organization.Name, report.Timezone,
+        var snapshot = new ReportSnapshot(ReportSnapshot.CurrentVersion, report.Id, org, organization.Name, report.Timezone,
             report.Language, ReportService.PeriodKey(report), start, end, now,
             await PolicyVersionsAsync(scope, org, start, end, ct), connection, await LastRunAsync(scope, org, end, ct),
             await RunsAsync(scope, org, start, end, ct), events, open, decisions, unavailable, coverage,
@@ -114,6 +118,7 @@ public static class ReportBuilder
             Monitoring: await ReportMonitoringData.ReadAsync(scope, org, end, coverage, ct),
             Backups: await ReportBackupData.ReadAsync(scope, org, end, coverage, ct),
             AgentCoverage: await ReportAgentCoverageData.ReadAsync(scope, org, end, coverage, ct));
+        return snapshot with { Insights = await ReportInsights.ReadAsync(scope, snapshot, ct) };
     }
 
     /// <summary>

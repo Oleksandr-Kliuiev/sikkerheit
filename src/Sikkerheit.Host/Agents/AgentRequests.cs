@@ -122,10 +122,10 @@ public static class AgentRequests
         var (telemetry, counters) = AgentCounters.Observe(device.Telemetry, body, now);
         device.LastSeenAt = now;
         device.ClockStatus = (observedAt - now).Duration() > ClockTolerance ? "inconsistent" : "ok";
+        var previousVersion = device.AgentVersion;
         device.AgentVersion = body.GetProperty("agentVersion").GetString();
         device.ConfigSchemaVersion = JsonNumbers.Int32(body.GetProperty("configSchemaVersion"));
         AgentCapabilities.Record(device, body, now);
-        device.Telemetry = telemetry;
         await Devices.MarkPresentAsync(scope, device.Id, now, ct);
         await DeviceSubjects.SeenAsync(scope, device.Id, now, ct);
 
@@ -133,6 +133,7 @@ public static class AgentRequests
         var pending = await PendingScanRequestAsync(scope, device.Id, now, ct);
         var configuration = Configuration(device, policy, options, Math.Min(device.ConfigSchemaVersion ?? 1, Math.Clamp(options.ConfigSchemaVersion, 1, 2)),
             pending, now);
+        AgentJournal.CheckIn(device, telemetry, now, JsonSerializer.SerializeToElement(configuration), policy.Configuration, previousVersion);
         await scope.CommitAsync(ct);
         AgentMetrics.CheckIn(context.OrganizationId, device.Id, body, device.ClockStatus == "inconsistent", now, counters);
         return Results.Json(configuration, ApiJson.Options);

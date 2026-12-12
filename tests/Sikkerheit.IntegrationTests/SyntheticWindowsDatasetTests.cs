@@ -48,7 +48,7 @@ public sealed class SyntheticWindowsDatasetTests(PostgresFixture postgres)
         {
             var actual = Assert.Single(await host.AssessmentsAsync(check, "current"));
             Assert.True(result?.GetValue<string>() == actual.Result, $"{scenario}/{check}: expected {result?.ToJsonString() ?? "null"}, actual {actual.Result ?? "null"}");
-            if (check is "WIN-011" or "WIN-015") Assert.Equal("informational", actual.AssessmentMode);
+            if (check is "WIN-011" or "WIN-015" or "WIN-036") Assert.Equal("informational", actual.AssessmentMode);
         }
         Assert.Empty(host.Factory.Graph.Requests);
     }
@@ -104,6 +104,20 @@ public sealed class SyntheticWindowsDatasetTests(PostgresFixture postgres)
         Assert.Equal(all.Count, all.Select(x => x.GetProperty("id").GetGuid()).Distinct().Count());
         var current = await host.Admin.GetAsync(prefix + "/assessments?scope=current&limit=100");
         Assert.DoesNotContain(current.Body.GetProperty("items").EnumerateArray(), x => x.GetProperty("assessmentScope").GetString() == "historical");
+        var devicePath = prefix + $"/assessments?scope=current&deviceId={agent.DeviceId:D}";
+        var forDevice = await host.Admin.GetAsync(devicePath + "&limit=100");
+        Assert.Equal(HttpStatusCode.OK, forDevice.Status);
+        var subjects = forDevice.Body.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("subject")).ToList();
+        Assert.Contains(subjects, x => x.GetProperty("type").GetString() == "device");
+        Assert.Contains(subjects, x => x.GetProperty("type").GetString() == "volume");
+        Assert.All(subjects, x => Assert.Equal(agent.DeviceId, x.GetProperty("deviceId").GetGuid()));
+        var otherDevice = prefix + $"/assessments?scope=current&deviceId={Guid.NewGuid():D}";
+        Assert.Empty((await host.Admin.GetAsync(otherDevice)).Body.GetProperty("items").EnumerateArray());
+        var firstPage = await host.Admin.GetAsync(devicePath + "&limit=1");
+        var next = firstPage.Body.GetProperty("nextCursor").GetString();
+        Assert.NotNull(next);
+        var resumed = await host.Admin.GetAsync(otherDevice + "&limit=1&cursor=" + Uri.EscapeDataString(next));
+        Assert.Equal(HttpStatusCode.BadRequest, resumed.Status);
         await host.MoveToAsync(new DateTimeOffset(2026, 10, 19, 7, 0, 0, TimeSpan.Zero));
         var report = await host.Admin.PostAsync(prefix + "/reports", new
         {

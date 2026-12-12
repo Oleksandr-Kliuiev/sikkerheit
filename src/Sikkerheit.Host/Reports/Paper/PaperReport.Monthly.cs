@@ -27,33 +27,43 @@ internal sealed partial class PaperReport
     private int FixedCount => Automatic ? M.Fixes.Count(f => f.Attribution != "automatic") : M.Fixes.Count(f => f.Attribution == "technician");
 
     /// <summary>The first day of the month with anything watched: the month is partial when monitoring started after its first day (v11).</summary>
-    private DateOnly? ObservedFrom => M.Days.FirstOrDefault(d => d.Coverage.Pairs > 0)?.Date;
+    private DateOnly? ObservedFrom => _f.Period.PartialFrom;
 
-    private bool PartialMonth => Automatic && ObservedFrom is { } from && M.Days.Count > 0 && from > M.Days[0].Date;
+    private bool PartialMonth => Automatic && ObservedFrom is not null;
 
     private string? PartialLine() => PartialMonth ? T("paper.m.partial", ("date", DayMonth(ObservedFrom!.Value)), ("month", MonthName)) : null;
 
     private void Glance() => Section("glance", T("block.glance.name"), T("paper.m.statusAt", ("month", MonthName)), () =>
     {
-        var summary = ReportSummary.From(_s);
+        var summary = ReportSummary.From(_s, _f);
         var tone = summary.OpenCritical > 0 ? "bad" : summary.OpenWarning > 0 ? "warn" : "good";
-        Headline(tone, MonthHeadline(summary), PartialLine() is { } partial ? SilentLine() is { } silent ? partial + " " + silent : partial : SilentLine());
+        if (Clarity) Position(summary);
+        else Headline(tone, MonthHeadline(summary), PartialLine() is { } partial ? SilentLine() is { } silent ? partial + " " + silent : partial : SilentLine());
         var tech = FixedCount;
         var devices = _s.Monitoring?.Devices ?? [];
         _html.Append("<div class=\"figures figures-").Append(devices.Count > 0 ? 4 : 3).Append("\">");
         Figure(summary.OpenCritical.ToString(CultureInfo.InvariantCulture), T("openCritical"), CritDelta(summary), summary.OpenCritical > 0 ? "f-bad" : "");
-        Figure(tech.ToString(CultureInfo.InvariantCulture), T("paper.m.fig.fixed"), T("paper.m.fig.fixedSub", ("n", Automatic ? M.Fixes.Count(f => f.Attribution == "automatic") : M.Fixes.Count - tech)), tech > 0 ? "f-good" : "");
+        if (!Clarity) Figure(tech.ToString(CultureInfo.InvariantCulture), T("paper.m.fig.fixed"), T("paper.m.fig.fixedSub", ("n", Automatic ? M.Fixes.Count(f => f.Attribution == "automatic") : M.Fixes.Count - tech)), tech > 0 ? "f-good" : "");
         // From v11 an issue that first opened through a change of policy, such as the policy set when monitoring starts, is also found this month.
         var byChange = Automatic ? _f.OpenedByChange : [];
         var newCritical = _f.New.Count(e => e.Severity == "critical") + byChange.Count(o => o.Severity == "critical");
-        Figure((_f.New.Count + byChange.Count).ToString(CultureInfo.InvariantCulture), T("paper.m.fig.new"), newCritical > 0 ? Count("paper.n.critical", newCritical) : T("paper.m.fig.noCritical"), "");
+        if (Clarity) MonthChanges(M.Fixes.Count(f => f.Attribution == "automatic"), newCritical);
+        else Figure((_f.New.Count + byChange.Count).ToString(CultureInfo.InvariantCulture), T("paper.m.fig.new"), newCritical > 0 ? Count("paper.n.critical", newCritical) : T("paper.m.fig.noCritical"), "");
         if (devices.Count > 0)
         {
             var fresh = devices.Count(d => d.Fresh);
             Figure(Of(fresh, devices.Count), T("paper.m.fig.pcs"), PcFigureNote(devices), fresh < devices.Count ? "f-unknown" : "");
         }
         _html.Append("</div>");
-        Note(T("paper.unknownNote"));
+        if (Clarity && _s.Monitoring is { Devices.Count: > 0 } monitored)
+        {
+            var info = T("read.window", ("window", Window(monitored.DeviceFreshnessHours)));
+            if (_s.AgentCoverage is { WithoutAgent: > 0 } agents)
+                info += " " + T("read.inventory", ("total", Count("paper.n.pc", agents.AteraPcs)));
+            Note(info);
+        }
+        if (!Clarity) Note(T("paper.unknownNote"));
+        Insights();
         if (_s.M365AssessmentDisabled == true) Note(T("assessmentDisabledNote"));
         if (_f.AskItems > 0 && On(ReportBlocks.Asks)) AsksMini();
         AfterBox();
@@ -163,7 +173,7 @@ internal sealed partial class PaperReport
             (T("paper.ask.question"), "<b>" + E(T("paper.ask.win.question")) + "</b>"),
             (T("paper.ask.recommend"), E(T("paper.ask.win.rec"))),
             (T("paper.ask.note"), E(T("paper.ask.win.note"))),
-            (T("paper.ask.status"), E(T("paper.ask.since", ("date", DayMonth(since))))),
+            (T("paper.ask.status"), E(T("paper.ask.since", ("date", SinceDate(since))))),
         ]);
     }
 

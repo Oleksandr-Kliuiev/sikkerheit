@@ -141,6 +141,9 @@ public static class Texts
         foreach (var (key, value) in MacTexts.Titles) { Titles[key] = value; }
         foreach (var (key, value) in MacTexts.Recommendations) { Recommendations[key] = value; }
         foreach (var (key, value) in MacTexts.Explanations) { Explanations[key] = value; }
+        foreach (var (key, value) in DeviceHealthTexts.Titles) Titles[key] = value;
+        foreach (var (key, value) in DeviceHealthTexts.Recommendations) Recommendations[key] = value;
+        foreach (var (key, value) in DeviceHealthTexts.Explanations) Explanations[key] = value;
         foreach (var (key, value) in LinuxTexts.Titles) { Titles[key] = value; }
         foreach (var (key, value) in LinuxTexts.Recommendations) { Recommendations[key] = value; }
         foreach (var (key, value) in LinuxTexts.Explanations) { Explanations[key] = value; }
@@ -197,6 +200,7 @@ public static class Texts
         using var document = JsonDocument.Parse(basisSnapshot);
         var root = document.RootElement;
         var key = root.TryGetProperty("explanation", out var value) ? value.GetString() : null;
+        if (key?.StartsWith("health.", StringComparison.Ordinal) == true) return Pick(Explanations, "common.informational_source", language)!;
         if (key == "common.unavailable.partial_data")
             return Pick(Explanations, "common.informational_partial", language)!;
         if (key is "pilot.lock.disabled" or "pilot.lock.delay" or "pilot.lock.configured")

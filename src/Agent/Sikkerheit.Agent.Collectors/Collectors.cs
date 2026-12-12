@@ -244,7 +244,7 @@ public sealed class OsInventoryCollector(IOsInventoryReader reader) : CollectorB
 /// <summary>The fixed set of collectors: WIN-001…WIN-014. A collector cannot be added at run time (ADR-08).</summary>
 public static class CollectorSet
 {
-    public static IReadOnlyList<ICollector> Create(WindowsReaders readers) =>
+    public static IReadOnlyList<ICollector> Create(WindowsReaders readers, Func<string, CollectionContext, JsonObject>? events = null) =>
     [
         new DiskSpaceCollector(readers.VolumeSpace),
         new BitLockerCollector(readers.BitLocker),
@@ -260,6 +260,6 @@ public static class CollectorSet
         new TpmCollector(readers.Tpm),
         new RdpSecurityCollector(readers.RdpSecurity),
         new Smb1ServerCollector(readers.Smb1Server),
-        .. SecurityFactsCollector.CheckIds.Select(id => new SecurityFactsCollector(id, readers.SecurityFacts)),
+        .. SecurityFactsCollector.CheckIds.Select(id => new SecurityFactsCollector(id, readers.SecurityFacts, events)),
     ];
 }
