@@ -14,7 +14,9 @@ public sealed record ReportEvent(Guid FindingId, string CheckId, ReportSubject S
     string Severity, DateTimeOffset OccurredAt, Guid? AssessmentId = null);
 
 public sealed record ReportOpenFinding(Guid FindingId, string CheckId, ReportSubject Subject, string Severity,
-    string WorkflowState, DateTimeOffset OpenedAt, bool NewInPeriod, string? AteraTicket = null);
+    string WorkflowState, DateTimeOffset OpenedAt, bool NewInPeriod, string? AteraTicket = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    FindingExplanation? Explanation = null);
 
 public sealed record ReportDecision(Guid FindingId, string CheckId, ReportSubject Subject, string Decision, string? Reason,
     DateTimeOffset? ReviewAt, string? DecidedBy, DateTimeOffset DecidedAt, bool InPeriod);
@@ -62,8 +64,9 @@ public sealed record ReportSnapshot(
     /// data says so, and an informational check of the core stays in its area (INV-350). v14: under the standard policy the list holds
     /// the assessed checks only (INV-352). v15: the reports in plain language (05 «Снимок v15», INV-355): open issues one row per check with
     /// risk and scope, priority actions, the PCs in Atera without the agent (AgentCoverage) and the details per PC in the weekly appendix.
-    /// v16: one number and one name per check in a report, a partly answered check is not unknown as a whole (05 «Снимок v16», INV-357).</summary>
-    public const int CurrentVersion = 16;
+    /// v16: one number and one name per check in a report, a partly answered check is not unknown as a whole (05 «Снимок v16», INV-357).
+    /// v17: totals for every expected backup and the confirmed reasons in the technical appendix.</summary>
+    public const int CurrentVersion = 17;
 
     public string PeriodKey => IsoWeek;
 
@@ -194,9 +197,11 @@ public static class ReportBuilder
         DateTimeOffset end, CancellationToken ct)
     {
         var tickets = await FindingHistory.AteraTicketsAsync(scope, org, ct);
-        return (await FindingHistory.OpenAtAsync(scope, org, end, ct))
+        var rows = await FindingHistory.OpenAtAsync(scope, org, end, ct);
+        var reasons = await AssessmentReasons.AtAsync(scope, org, rows, end, ct);
+        return rows
             .Select(o => new ReportOpenFinding(o.FindingId, o.CheckId, Subject(o.Subject), o.Severity, o.WorkflowState, o.OpenedAt,
-                o.OpenedAt >= start, tickets.GetValueOrDefault(o.FindingId)))
+                o.OpenedAt >= start, tickets.GetValueOrDefault(o.FindingId), reasons.GetValueOrDefault(o.FindingId)))
             .ToList();
     }
 

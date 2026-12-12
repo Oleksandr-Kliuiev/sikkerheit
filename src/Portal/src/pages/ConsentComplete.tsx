@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Logo } from '../components/Brand';
-import { LanguageSelect } from '../components/LanguageSelect';
+import { AccessShell } from '../components/AccessShell';
 import { useI18n } from '../i18n/i18n';
 
 /**
@@ -16,18 +15,9 @@ export function ConsentCompletePage() {
     return failed;
   });
   return (
-    <main className="signin">
-      <div className="signin-card">
-        <div className="signin-top">
-          <div className="brand">
-            <Logo />
-            <span className="brand-product">{t('app.name')}</span>
-          </div>
-          <LanguageSelect />
-        </div>
-        <h1>{t(failed ? 'consent.failedTitle' : 'consent.successTitle')}</h1>
-        <p>{t(failed ? 'consent.failedText' : 'consent.successText')}</p>
-      </div>
-    </main>
+    <AccessShell>
+      <h1>{t(failed ? 'consent.failedTitle' : 'consent.successTitle')}</h1>
+      <p>{t(failed ? 'consent.failedText' : 'consent.successText')}</p>
+    </AccessShell>
   );
 }

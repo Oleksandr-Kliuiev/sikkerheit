@@ -20,6 +20,25 @@ public sealed class LocalStatusTests
             document.RootElement.EnumerateObject().Select(x => x.Name).Order(StringComparer.Ordinal));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Support_sees_separate_events_and_only_allowlisted_failure_categories(bool nynorsk)
+    {
+        var text = new NorwegianText(nynorsk);
+        var progress = Snapshot with { SchemaVersion = 2, Stage = "assembly", LastScanAttemptAt = Now.AddMinutes(-1),
+            LastReceiptAt = Now.AddHours(-19), RetryAt = Now.AddMinutes(5), Connection = "retrying" };
+        Assert.Equal(progress, LocalAgentStatus.Decode(progress.Encode()));
+        var diagnostic = text.Diagnostic(text.Present(progress, ServicePresence.Running, Now));
+        foreach (var time in new[] { progress.LastScanAttemptAt, progress.LastScanAt, progress.LastReceiptAt, progress.RetryAt })
+            Assert.Contains(text.Time(time), diagnostic);
+        Assert.DoesNotContain("Nytt forsøk", text.Diagnostic(text.Present(progress, ServicePresence.Stopped, Now)));
+        Assert.Contains(text.Unknown, text.Diagnostic(text.Present(Snapshot, ServicePresence.Running, Now)));
+        Assert.Throws<JsonException>(() => (progress with { Stage = "private.example" }).Encode());
+        Assert.Throws<JsonException>(() => (progress with { LastReceiptAt = Now.AddSeconds(1) }).Encode());
+        Assert.Throws<JsonException>(() => (Snapshot with { Stage = "none" }).Encode());
+    }
+
     [Fact]
     public void Unknown_duplicate_missing_oversized_or_invalid_fields_are_rejected()
     {

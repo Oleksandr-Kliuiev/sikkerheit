@@ -67,10 +67,12 @@ it('lists every customer of the week with its state in words', async () => {
   expect(screen.getByRole('heading', { level: 1, name: 'Reports' })).toBeTruthy();
   expect(screen.getByText(/^Week 42 · /)).toBeTruthy();
   const list = screen.getByRole('region', { name: 'Customers' });
-  expect(within(list).getAllByRole('button').map((button) => button.textContent)).toEqual([
+  expect(within(list).getAllByRole('button').filter(button => button.classList.contains('rep-row')).map((button) => button.textContent)).toEqual([
     'Fjord Regnskap ASReady', 'Nordlys Tannklinikk ASWith reservations', 'Breheim Bygg ASFailed', 'Vestland Bygg ASMissing',
   ]);
-  expect(within(list).getByText('Ready: 1 · With reservations: 1 · Failed: 1 · Missing: 1')).toBeTruthy();
+  for (const label of ['Ready', 'With reservations', 'Failed', 'Missing']) {
+    expect(within(list).getByRole('button', { name: `${label} · 1` })).toBeTruthy();
+  }
   expect(screen.getByRole('link', { name: 'Previous week' }).getAttribute('href')).toBe('/reports?week=2026-W41');
   // No dictionary keys, ids, contract codes or empty values in what the reader sees.
   expect(unreadable(document.body.textContent ?? '')).toEqual([]);
@@ -139,7 +141,7 @@ it('says a customer added after the week was not a customer yet, with nothing to
   expect(within(preview).getByText('The customer was added after this week, so there is no report.')).toBeTruthy();
   expect(within(preview).queryByRole('link', { name: 'View draft' })).toBeNull();
   expect(within(preview).queryByRole('button')).toBeNull();
-  expect(screen.getByText('Not a customer yet: 1')).toBeTruthy();
+  expect(screen.getByText('Not a customer yet · 1')).toBeTruthy();
   expect(screen.queryByText(/Missing/)).toBeNull();
 });
 
@@ -173,6 +175,24 @@ it('shows the monthly reports of every customer when «Month» is chosen, and cr
   expect(screen.getByText('No report for this month yet.')).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Create report' }));
   expect(posts).toEqual([{ url: '/api/v1/organizations/org-v/reports', body: { kind: 'monthly', periodStart: '2026-09-30T22:00:00Z', periodEnd: '2026-10-31T23:00:00Z', format: 'html' } }]);
+});
+
+it('keeps the selected customer and week when filtering reports and returning from a month', async () => {
+  const user = userEvent.setup();
+  view();
+  const search = screen.getByRole('searchbox', { name: 'Search for a customer' });
+  await screen.findByRole('button', { name: /Fjord Regnskap AS/ });
+  await user.type(search, 'vEst');
+  expect(screen.queryByRole('button', { name: /Fjord Regnskap AS/ })).toBeNull();
+  await user.click(screen.getByRole('button', { name: /Vestland Bygg AS/ }));
+  await user.clear(search);
+  expect(screen.getByRole('region', { name: 'Vestland Bygg AS' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Month' }));
+  expect(screen.getByRole('link', { name: 'Previous month' }).getAttribute('href')).toContain('&customer=org-v');
+  await user.click(screen.getByRole('button', { name: 'Week' }));
+  expect(await screen.findByText(/^Week 42 · /)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Previous week' }).getAttribute('href')).toBe('/reports?week=2026-W41&customer=org-v');
+  expect(await screen.findByRole('region', { name: 'Vestland Bygg AS' })).toBeTruthy();
 });
 
 it('switches between a week and a month in the address', async () => {

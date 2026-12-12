@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { Icon } from '../components/Icon';
 import { Button, Notice } from '../components/ui';
 import { useI18n } from '../i18n/i18n';
-import { Logo } from '../components/Brand';
-import { LanguageSelect } from '../components/LanguageSelect';
+import { AccessShell } from '../components/AccessShell';
 
 const reasons = ['cancelled', 'mfa_required', 'no_role', 'expired', 'error'];
 
@@ -40,32 +40,23 @@ export function SignInPage({ onSignedIn }: { onSignedIn: () => void }) {
   }
 
   return (
-    <main className="signin">
-      <div className="signin-card">
-        <div className="signin-top">
-          <div className="brand">
-            <Logo />
-            <span className="brand-product">{t('app.name')}</span>
-          </div>
-          <LanguageSelect />
+    <AccessShell>
+      <h1>{t('signin.title')}</h1>
+      <p className="muted">{t('signin.lead')}</p>
+      {failed && <Notice tone="bad">{t(`signin.failed.${reasons.includes(failed) ? failed : 'error'}`)}</Notice>}
+      <a className="button button-primary button-block" href={`/auth/login?returnUrl=${encodeURIComponent(returnUrl)}${failed === 'no_role' ? '&switchAccount=1' : ''}`}>
+        <Icon name="lock" />{t(failed === 'no_role' ? 'ux.login' : 'signin.button')}
+      </a>
+      {import.meta.env.DEV && (
+        <div className="dev-signin">
+          <h2>{t('signin.devTitle')}</h2>
+          {['Admin', 'Technician', 'Reader'].map((role) => (
+            <Button key={role} busy={busy} onClick={() => void developmentSignIn(role)}>
+              {t('signin.devAs', { role: t(`role.${role}`) })}
+            </Button>
+          ))}
         </div>
-        <h1>{t('signin.title')}</h1>
-        <p className="muted">{t('signin.lead')}</p>
-        {failed && <Notice tone="bad">{t(`signin.failed.${reasons.includes(failed) ? failed : 'error'}`)}</Notice>}
-        <a className="button button-primary button-block" href={`/auth/login?returnUrl=${encodeURIComponent(returnUrl)}`}>
-          {t('signin.button')}
-        </a>
-        {import.meta.env.DEV && (
-          <div className="dev-signin">
-            <h2>{t('signin.devTitle')}</h2>
-            {['Admin', 'Technician', 'Reader'].map((role) => (
-              <Button key={role} busy={busy} onClick={() => void developmentSignIn(role)}>
-                {t('signin.devAs', { role: t(`role.${role}`) })}
-              </Button>
-            ))}
-          </div>
-        )}
-      </div>
-    </main>
+      )}
+    </AccessShell>
   );
 }

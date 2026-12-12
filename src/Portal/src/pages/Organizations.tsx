@@ -1,19 +1,21 @@
+import { countsByCustomer, groupFindings } from '../lib/finding-groups';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { post } from '../api/client';
-import { useOrganizations } from '../api/hooks';
+import { useAllOpenFindings, useOrganizations } from '../api/hooks';
 import type { Organization, OrganizationOverview } from '../api/types';
 import { CustomerCard } from '../components/CustomerCard';
 import { FreshnessLine } from '../components/FreshnessLine';
+import { Segments } from '../components/Segments';
 import { Rich, Term } from '../components/Hint';
 import { Icon } from '../components/Icon';
 import { PageIntro } from '../components/PageIntro';
 import { Button, Dialog, Empty, ErrorMessage, Field, Loading } from '../components/ui';
 import { useI18n, type Language } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
-import { heroCustomerId, rememberHeroCustomer } from '../lib/motion';
+import { heroCustomerId, rememberHeroCustomer, useFlip } from '../lib/motion';
 import { customerState, isFresh, sourcesOf, summarize, type CustomerState } from '../lib/overview';
 import { useNow } from '../lib/use-now';
 
@@ -42,13 +44,18 @@ function matches(item: OrganizationOverview, state: CustomerState, filter: Custo
  * the freshness line); a card opens into the customer page and becomes its header.
  */
 export function OrganizationsPage() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { isAdmin } = useAuth();
   const organizations = useOrganizations();
   const now = useNow();
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
-  const [query, setQuery] = useState('');
+  const location = useLocation();
+  const returning = useNavigationType() === 'POP';
+  const query = (location.state as { customerQuery?: string } | null)?.customerQuery ?? '';
+  const setQuery = (value: string) => setParams(params, { replace: true, state: { customerQuery: value } });
+  const findings = useAllOpenFindings(language);
+  const totals = useMemo(() => countsByCustomer(findings.data && groupFindings(findings.data, () => '')), [findings.data]);
   const [hero, setHero] = useState(heroCustomerId);
   const asked = params.get('state');
   const filter: CustomerFilter = filters.find((value) => value === asked) ?? 'all';
@@ -64,7 +71,19 @@ export function OrganizationsPage() {
   const q = query.trim().toLocaleLowerCase();
   const shown = visibleCards.filter(({ item, state }) => matches(item, state, filter, now)
     && (!q || item.organization.name.toLocaleLowerCase().includes(q)));
-  const critical = summary?.critical ?? 0;
+  const list = useRef<HTMLUListElement>(null);
+  useFlip(list, shown.map(({ item }) => item.organization.id).join('|'));
+  const critical = activeCards.reduce((sum, { item }) => sum + (totals?.get(item.organization.id)?.critical ?? 0), 0);
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!returning || !hero || restored.current || !organizations.data) return;
+    restored.current = true;
+    const card = list.current?.querySelector<HTMLAnchorElement>('[data-hero]');
+    if (card) {
+      card.focus({ preventScroll: true });
+      card.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [returning, hero, organizations.data]);
 
   function showInactive(value: boolean) {
     setParams((current) => {
@@ -72,7 +91,7 @@ export function OrganizationsPage() {
       if (value) updated.set('includeInactive', '1'); else updated.delete('includeInactive');
       if (value) updated.delete('state');
       return updated;
-    }, { replace: true });
+    }, { replace: true, state: { customerQuery: query } });
   }
 
   function choose(next: CustomerFilter) {
@@ -80,11 +99,10 @@ export function OrganizationsPage() {
       const updated = new URLSearchParams(current);
       if (next === 'all') updated.delete('state'); else updated.set('state', next);
       return updated;
-    }, { replace: true });
+    }, { replace: true, state: { customerQuery: query } });
   }
 
   function showAll() {
-    setQuery('');
     setParams((current) => {
       const updated = new URLSearchParams(current);
       updated.delete('state');
@@ -101,17 +119,17 @@ export function OrganizationsPage() {
 
   return (
     <>
-      <div className="page-header">
-        <div>
+      <div className="page-header daily-header">
+        <div className="page-heading">
           <h1 tabIndex={-1}>{t('orgs.title')}</h1>
-          {organizations.data && <p className="page-sub">{t('orgs.summaryLine', { count: visibleCards.length, critical })}</p>}
+          {organizations.data && <p className="page-sub">{t('nav.organizations')} · {visibleCards.length} · {t('ux.criticalChecks')} · {totals ? critical : '—'}</p>}
         </div>
         <div className="page-actions">
           <FreshnessLine summary={summary} updatedAt={organizations.dataUpdatedAt} />
           {isAdmin && <Button variant="primary" onClick={() => setCreating(true)}>{t('orgs.create')}</Button>}
         </div>
       </div>
-      <PageIntro page="organizations" title={t('intro.organizations.title')} lines={[
+      <PageIntro compact page="organizations" title={t('intro.organizations.title')} lines={[
         <Rich key="1" text={t('intro.organizations.1')} parts={{ fresh: <Term word="fersk" inline /> }} />,
         <Rich key="2" text={t('intro.organizations.2')} parts={{ coverage: <Term word="dekning" inline /> }} />,
         t('intro.organizations.3'),
@@ -129,14 +147,14 @@ export function OrganizationsPage() {
           )}
           <div className="list-tools">
             <div className="filter-scroll">
-              <div className="segmented-control segmented-auto" role="group" aria-label={t('orgs.filter')}>
+              <Segments className="segmented-auto" aria-label={t('orgs.filter')}>
                 {filters.map((value) => (
                   <button key={value} type="button" className="segment" aria-pressed={filter === value} onClick={() => choose(value)}>
                     {value === 'all' ? t('orgs.filterAll') : t(`overview.state.${value}`)}
                     <span className="count-pill">{value === 'all' ? visibleCards.length : activeCards.filter(({ item, state }) => matches(item, state, value, now)).length}</span>
                   </button>
                 ))}
-              </div>
+              </Segments>
             </div>
             <label className="search-field">
               <Icon name="search" />
@@ -145,10 +163,10 @@ export function OrganizationsPage() {
             </label>
           </div>
           {shown.length > 0 ? (
-            <ul className="customer-grid">
+            <ul className="customer-grid" ref={list}>
               {shown.map(({ item, state }) => (
-                <li key={item.organization.id}>
-                  <CustomerCard item={item} state={state} hero={hero === item.organization.id} onOpen={open} />
+                <li key={item.organization.id} data-flip={item.organization.id}>
+                  <CustomerCard item={item} counts={totals?.get(item.organization.id)} state={state} hero={hero === item.organization.id} onOpen={open} />
                 </li>
               ))}
             </ul>

@@ -57,6 +57,7 @@ final class App: NSObject, NSApplicationDelegate {
     @objc func help() { card.page = "help"; card.preview = false; show() }
     @objc func quit() { NSApp.terminate(nil) }
     @objc func show() {
+        if !card.panel.isVisible { card.copyReceipt = ""; card.preview = false }
         card.dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         card.render()
         let screen = item.button?.window?.screen ?? NSScreen.main!

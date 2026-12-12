@@ -105,6 +105,18 @@ public sealed class FindingApiTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal("new", withdrawn.Body.GetProperty("workflowState").GetString());
 
         var events = await _admin.GetAsync($"{path}/events", "FindingEventPage");
+        // Workflow events can share the exact same clock instant.
+        var expectedIds = events.Body.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("id").GetGuid()).ToList();
+        var ids = new List<Guid>();
+        string? cursor = null;
+        do
+        {
+            var part = await _admin.GetAsync($"{path}/events?limit=1" + (cursor == null ? "" : "&cursor=" + Uri.EscapeDataString(cursor)), "FindingEventPage");
+            ids.Add(part.Body.GetProperty("items")[0].GetProperty("id").GetGuid());
+            cursor = part.Body.GetProperty("nextCursor").GetString();
+            Assert.True(ids.Count <= expectedIds.Count);
+        } while (cursor != null);
+        Assert.Equal(expectedIds, ids);
         var pairs = events.Body.GetProperty("items").EnumerateArray()
             .Select(e => e.GetProperty("eventType").GetString() + "/" + e.GetProperty("cause").GetString()).ToList();
         Assert.Equal(["opened/source_change", "workflow_changed/manual_action", "workflow_changed/manual_action",

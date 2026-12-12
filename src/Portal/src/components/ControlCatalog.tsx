@@ -6,7 +6,7 @@ const offWith = (...prefixes: string[]) => offByDefaultChecks.filter((id) => pre
 
 // Every check outside the core has its row here. All of them are on for every customer (standard policy, 2026-11-30);
 // the last column says where the answer comes from and when a check without its source starts to answer.
-const extraChecks: [string, string[]][] = [
+export const extraChecks: [string, string[]][] = [
   ['m365-more', offWith('M365-')],
   ['pc-health', ['WIN-001', 'WIN-006', 'WIN-007', 'WIN-010']],
   ['secure-boot', ['WIN-009', 'WIN-012']],
@@ -27,8 +27,8 @@ function Control({ slug, checks }: { slug: string; checks: string[] }) {
   // The same names as in the policy table, so the two can be read side by side.
   const inPolicy = checks.map((id) => `${t(`check.${id}`)} (${id})`).join(', ');
   return (
-    <article className="control-card" id={`control-${slug}`}>
-      <h4>{t(`controls.${slug}.name`)}</h4>
+    <article tabIndex={-1} className="control-card" id={`control-${slug}`}>
+      <h4><a className="control-anchor" href={`#control-${slug}`}>{t(`controls.${slug}.name`)}</a></h4>
       <p>{t(`controls.${slug}.what`)}</p>
       <p><strong>{t('controls.why')}</strong> {t(`controls.${slug}.why`)}</p>
       <details>
@@ -89,8 +89,8 @@ export function ExtraChecks() {
           </thead>
           <tbody>
             {extraChecks.map(([key, ids]) => (
-              <tr key={key}>
-                <th scope="row">{t(`controls.extra.${key}.name`)}</th>
+              <tr key={key} id={`extra-${key}`} tabIndex={-1}>
+                <th scope="row"><a className="control-anchor" href={`#extra-${key}`}>{t(`controls.extra.${key}.name`)}</a></th>
                 <td className="wrap" data-label={t('controls.extra.ids')}>
                   {ids.map((id, index) => <Fragment key={id}>{index > 0 && ', '}{t(`check.${id}`)} <span className="control-id">({id})</span></Fragment>)}
                 </td>

@@ -1,3 +1,4 @@
+import { Segments } from '../../components/Segments';
 import { useSearchParams } from 'react-router';
 import { useOrganization } from '../../api/hooks';
 import { FindingGroups } from '../../components/FindingGroups';
@@ -28,10 +29,10 @@ export function FindingsTab() {
   }
   return (
     <>
-      <div className="findings-view-switch segmented-control segmented-auto" role="group" aria-label={t('groups.viewLabel')}>
+      <Segments className="findings-view-switch segmented-auto" aria-label={t('groups.viewLabel')}>
         <button type="button" className="segment" aria-pressed={!rows} onClick={() => choose(false)}>{t('groups.viewGroups')}</button>
         <button type="button" className="segment" aria-pressed={rows} onClick={() => choose(true)}>{t('groups.viewRows')}</button>
-      </div>
+      </Segments>
       {rows ? <FindingsList organizationId={id} /> : <FindingGroups organizationId={id} organizationName={organization.data?.name} />}
     </>
   );

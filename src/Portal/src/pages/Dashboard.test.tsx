@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CurrentStaff } from '../api/types';
 import { I18nProvider } from '../i18n/i18n';
 import { AuthProvider } from '../lib/auth';
+import { PreferencesProvider } from '../lib/preferences';
 import { DashboardPage } from './Dashboard';
 import { unreadable } from '../lib/readable-text';
 
@@ -26,7 +27,7 @@ const critical = {
 };
 
 beforeEach(() => {
-  document.documentElement.dataset.motion = 'reduced';
+  localStorage.setItem('sikkerheit.motion', 'reduced');
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (url.startsWith('/api/v1/organizations?')) {
       return Response.json({ items: [
@@ -37,18 +38,20 @@ beforeEach(() => {
         organization('org-d', 'Fjell Legekontor', { m365Status: 'not_connected', lastCollectedAt: null, activeDevices: 3, freshDevices: 2 }),
       ], nextCursor: null });
     }
-    if (url.includes('severity=critical')) return Response.json({ items: [critical], nextCursor: null });
+    if (url.startsWith('/api/v1/findings?')) return Response.json({ items: [
+      critical, ...['M365-003', 'M365-004'].map(checkId => ({ ...critical, id: checkId, checkId, severity: 'warning' })),
+    ], nextCursor: null });
     if (url.startsWith('/api/v1/findings/weekly-summary')) return Response.json({ generatedAt: hoursAgo(0), weeks });
     return Response.json({ items: [], nextCursor: null });
   }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); delete document.documentElement.dataset.motion; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); delete document.documentElement.dataset.motion; localStorage.removeItem('sikkerheit.motion'); });
 
 function view(role: 'Technician' | 'Reader' | 'Admin') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<I18nProvider initial="en"><QueryClientProvider client={client}><MemoryRouter>
     <AuthProvider staff={{ entraUserId: 'worker', displayName: 'Kari Nordmann', roles: [role], csrfToken: 'synthetic' } as CurrentStaff}>
-      <DashboardPage />
+      <PreferencesProvider><DashboardPage /></PreferencesProvider>
     </AuthProvider>
   </MemoryRouter></QueryClientProvider></I18nProvider>);
 }
@@ -69,7 +72,7 @@ it('puts the work that needs a person first and never calls missing data «in or
   expect(within(attention).getByText('1 of 3 PCs without fresh data')).toBeTruthy();
   expect(screen.getByText(/2 of 4 monitored customers lack fresh data/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Fjell Legekontor: No fresh data' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: /^Fjord AS: Critical, 1 critical/ })).toBeTruthy();
+  expect(screen.getByRole('link', { name: /^Fjord AS: Critical, (Critical:\s*1|\d+ rows)/ })).toBeTruthy();
   // Every tile names its customer; the most urgent come first.
   const tiles = [...document.querySelectorAll('.tile .tile-name')].map((name) => name.textContent);
   expect(tiles[0]).toBe('Fjord AS');
@@ -105,7 +108,7 @@ it('lists a check at a customer once, with its accounts, and leaves out what an 
   });
   const ticket = { url: 'https://app.atera.com/new/ticket/48213', linkedAt: hoursAgo(2), linkedBy: 'worker' };
   const fallback = vi.mocked(fetch).getMockImplementation() as unknown as (url: string) => Promise<Response>;
-  vi.mocked(fetch).mockImplementation(async (input) => (String(input).includes('severity=critical')
+  vi.mocked(fetch).mockImplementation(async (input) => (String(input).startsWith('/api/v1/findings?')
     ? Response.json({ items: [
       account('a', 'anders', { openedAt: hoursAgo(200) }), account('b', 'berit', { openedAt: hoursAgo(190) }), account('c', 'carl', { openedAt: hoursAgo(180) }),
       account('d', 'dina', { checkId: 'M365-003', title: 'Legacy sign-in is allowed', organizationId: 'org-c', ateraTicket: ticket }),
@@ -146,4 +149,66 @@ it('draws opened and verified fixed per week and shows the same numbers as a tab
   expect(rows[1]).toBe('Week 36420');
   expect(rows.at(-1)).toBe('Week 43 · in progress232');
   expect(screen.getByRole('button', { name: 'Show chart' }).getAttribute('aria-pressed')).toBe('true');
+});
+
+it('links only monitored customers with a gap and counts two stale sources once', async () => {
+  const fallback = vi.mocked(fetch).getMockImplementation() as unknown as (url: string) => Promise<Response>;
+  vi.mocked(fetch).mockImplementation(async input => String(input).startsWith('/api/v1/organizations?')
+    ? Response.json({ items: [
+      organization('dual', 'North', { m365Status: 'disconnected', freshDevices: 0 }),
+      organization('none', 'No source', { m365Status: 'not_connected', activeDevices: 0, freshDevices: 0 }),
+      organization('fresh', 'South', {}),
+    ], nextCursor: null })
+    : fallback(String(input)));
+  view('Technician');
+  const hero = within(await screen.findByRole('region', { name: 'Customers with fresh data' }));
+  expect(hero.getByRole('link', { name: /1 of 2/ }).getAttribute('href')).toBe('/organizations');
+  expect(hero.getByRole('link', { name: 'Show 1 customer without fresh data' }).getAttribute('href')).toBe('/organizations?state=gap');
+  expect(hero.getByRole('link', { name: /No fresh data.*North/ }).getAttribute('href')).toBe('/organizations/dual');
+  expect(hero.queryByText('No source')).toBeNull();
+  expect(screen.getByRole('link', { name: /not set up: 1/ }).getAttribute('href')).toBe('/organizations?state=setup');
+});
+
+it('changes the chart and accessible table together without changing the weekly total', async () => {
+  const user = userEvent.setup();
+  view('Technician');
+  await user.selectOptions(await screen.findByLabelText('Chart and table period'), '4');
+  expect(screen.getByRole('group', { name: /last 4 weeks/ })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Show table' }));
+  const rows = within(screen.getByRole('table')).getAllByRole('row');
+  expect(rows).toHaveLength(5);
+  expect(rows[1]?.textContent).toContain('Week 40');
+  expect(screen.getByRole('link', { name: /^Verified fixed: 3/ }).getAttribute('href')).toBe('/findings?verifiedWeek=2026-W43');
+});
+
+it('keeps grouping and ticket coverage across the old twenty-page cutoff', async () => {
+  const fallback = vi.mocked(fetch).getMockImplementation() as unknown as (url: string) => Promise<Response>;
+  const ticket = { url: 'https://app.atera.com/new/ticket/123', linkedAt: hoursAgo(2), linkedBy: 'worker' };
+  vi.mocked(fetch).mockImplementation(async input => {
+    const path = String(input);
+    if (!path.startsWith('/api/v1/findings?')) return fallback(path);
+    const cursor = Number(new URL(path, 'https://portal.test').searchParams.get('cursor'));
+    return Response.json({ items: [{ ...critical, id: String(cursor), ateraTicket: cursor < 20 ? ticket : null,
+      subject: { ...critical.subject, key: String(cursor), displayName: 'User ' + cursor } }],
+    nextCursor: cursor < 20 ? String(cursor + 1) : null });
+  });
+  view('Technician');
+  expect(await screen.findByRole('button', { name: /Two admins without MFA.*21 accounts/ })).toBeTruthy();
+  expect(screen.getByRole('link', { name: /^Critical issues: 1\./ })).toBeTruthy();
+});
+
+it('reports a failed queue or pending registrations without an empty success state', async () => {
+  const fallback = vi.mocked(fetch).getMockImplementation() as unknown as (url: string) => Promise<Response>;
+  vi.mocked(fetch).mockImplementation(async input => {
+    const url = String(input);
+    if (url.startsWith('/api/v1/organizations?')) return Response.json({ items: [organization('a', 'A', {})], nextCursor: null });
+    if (url.startsWith('/api/v1/findings?') || url.endsWith('pending-registrations')) return Response.json({}, { status: 503 });
+    return fallback(url);
+  });
+  view('Admin');
+  const panel = within(screen.getByRole('region', { name: 'Needs attention' }));
+  await panel.findByRole('heading', { name: 'New PCs waiting for approval' });
+  expect(panel.getAllByRole('button', { name: 'Try again' })).toHaveLength(2);
+  expect(panel.queryByText('Nothing needs attention right now.')).toBeNull();
+  expect(screen.queryByRole('link', { name: /^Critical issues: 0/ })).toBeNull();
 });

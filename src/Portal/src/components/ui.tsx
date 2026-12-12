@@ -1,9 +1,9 @@
-import { cloneElement, isValidElement, useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
 import { ApiError } from '../api/client';
 import { useI18n } from '../i18n/i18n';
 import { prefersReducedMotion } from '../lib/motion';
 import { PanelBoundary } from './ErrorBoundary';
-import { Icon, severityIcon } from './Icon';
+import { Icon, type IconName, severityIcon } from './Icon';
 import { ToastOutlet } from './Toasts';
 
 type Tone = 'neutral' | 'good' | 'warn' | 'bad' | 'info';
@@ -41,12 +41,32 @@ export function SeverityBadge({ severity, resolved = false }: { severity: string
   );
 }
 
-export function Section({ title, actions, children, id }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; id?: string }) {
+export function PageHeading({ title, lead, icon, children, className = '' }: {
+  title: string; lead?: string; icon: IconName; children?: ReactNode; className?: string;
+}) {
+  return (
+    <div className={`page-header tool-header ${className}`}>
+      <div className="tool-heading">
+        <span className="tool-mark"><Icon name={icon} /></span>
+        <div>
+          <h1 tabIndex={-1}>{title}</h1>
+          {lead && <p className="page-sub">{lead}</p>}
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function Section({ title, icon, actions, children, id }: { icon?: IconName; title?: ReactNode; actions?: ReactNode; children: ReactNode; id?: string }) {
   return (
     <section className="card" aria-labelledby={title && id ? id : undefined}>
       {(title || actions) && (
         <header className="card-header">
-          {title && <h2 id={id}>{title}</h2>}
+          {title && <h2 id={id} className={icon ? 'section-name' : undefined}>
+            {icon && <span className="section-mark"><Icon name={icon} /></span>}
+            {title}
+          </h2>}
           {actions && <div className="card-actions">{actions}</div>}
         </header>
       )}
@@ -58,14 +78,15 @@ export function Section({ title, actions, children, id }: { title?: ReactNode; a
 export function Loading() {
   const { t } = useI18n();
   return (
-    <p className="muted" role="status">
+    <p className="muted loading-status" role="status">
+      <Icon name="refresh" className="spin" />
       {t('common.loading')}
     </p>
   );
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="empty">{children}</p>;
+  return <p className="empty"><Icon name="queue" />{children}</p>;
 }
 
 /** The localized text of an API problem; unknown errors become the generic message. */
@@ -88,7 +109,7 @@ export function ErrorMessage({ error, onRetry }: { error: unknown; onRetry?: () 
   }
   return (
     <div className="message message-bad" role="alert">
-      <span>{problem(error)}</span>
+      <span className="problem-text"><Icon name="warning" />{problem(error)}</span>
       {onRetry && (
         <Button variant="link" onClick={onRetry}>
           {t('common.retry')}
@@ -141,14 +162,15 @@ export function Facts({ items }: { items: [ReactNode, ReactNode][] }) {
  * The drawer variant slides in from the right (a sheet from below on phones) and plays its exit on the content it
  * still holds before onClose runs; with reduced motion it closes at once.
  */
-export function Dialog({ open, title, onClose, children, footer, wide = false, variant = 'modal', header, closeOnBackdrop = false, className: extra }: {
+export function Dialog({ open, title, onClose, children, footer, wide = false, variant = 'modal', header, onKeyDown, closeOnBackdrop = false, className: extra }: {
   open: boolean;
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
-  variant?: 'modal' | 'drawer';
+  variant?: 'modal' | 'drawer' | 'group';
+  onKeyDown?: KeyboardEventHandler<HTMLDialogElement>;
   /** Content above the title in the header (badges of a finding). */
   header?: ReactNode;
   /** A click on the dimmed page around the dialog closes it (a dialog that only shows; never one with a form). */
@@ -160,16 +182,23 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, v
   const { t } = useI18n();
   const titleId = useId();
   const [closing, setClosing] = useState(false);
+  const timer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+  }, [open]);
   const requestClose = useCallback(() => {
-    if (variant !== 'drawer' || prefersReducedMotion()) {
+    if (timer.current !== null) return;
+    if (variant === 'modal' || prefersReducedMotion()) {
       onClose();
       return;
     }
     setClosing(true);
-    window.setTimeout(() => {
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
       setClosing(false);
       onClose();
-    }, 170);
+    }, variant === 'drawer' ? 170 : 260);
   }, [onClose, variant]);
   useEffect(() => {
     if (!open) {
@@ -201,15 +230,24 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, v
       return;
     }
     if (open && !dialog.open) {
+      // Capture the row before showModal moves focus into the top layer. Deep links open from the centre.
+      if (variant === 'group' && !prefersReducedMotion()) {
+        const row = document.activeElement?.closest('.finding-row, .attention-item, .row-subject, tr.clickable');
+        const rect = row?.getBoundingClientRect();
+        if (rect) {
+          dialog.style.setProperty('--row-x', `${rect.left + rect.width / 2 - window.innerWidth / 2}px`);
+          dialog.style.setProperty('--row-y', `${rect.top + rect.height / 2 - window.innerHeight / 2}px`);
+        }
+      }
       dialog.showModal?.();
     } else if (!open && dialog.open) {
       dialog.close?.();
     }
-  }, [open]);
+  }, [open, variant]);
   const className = ['dialog', wide ? 'dialog-wide' : '', variant === 'drawer' ? 'dialog-drawer' : '', closing ? 'dialog-closing' : '', extra ?? '']
     .filter(Boolean).join(' ');
   return (
-    <dialog ref={ref} className={className} aria-labelledby={open ? titleId : undefined} onClose={onClose}
+    <dialog ref={ref} className={className} aria-labelledby={open ? titleId : undefined} onClose={event => { if (event.target === event.currentTarget && open) onClose(); }} onKeyDown={onKeyDown}
       onClick={closeOnBackdrop ? (event) => {
         // The backdrop belongs to the <dialog> element: a click outside its box lands on the dialog itself.
         if (event.target !== event.currentTarget) return;
@@ -218,6 +256,7 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, v
         if (outside) requestClose();
       } : undefined}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         requestClose();
       }}>

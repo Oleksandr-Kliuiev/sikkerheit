@@ -32,6 +32,33 @@ public sealed class FindingAteraLinkTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Confirming_the_previous_ticket_moves_its_timestamp_past_the_reopening_once()
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        var admin = await StaffClient.SignInAsync(factory, "Admin");
+        var (org, id) = await Seed(factory, admin);
+        var path = $"/api/v1/organizations/{org}/findings/{id}";
+        var body = new { url = Url, customerAndFindingConfirmed = true };
+        var before = await admin.GetAsync(path, "Finding");
+        var linked = await admin.PostAsync(path + "/atera-link", body, ifMatch: before.ETag);
+        var reopening = factory.Clock.GetUtcNow().AddMinutes(5);
+        await using (var scope = await factory.Services.GetRequiredService<DbScopes>().OrganizationAsync(org, Ct))
+        {
+            scope.Db.FindingEvents.Add(new FindingEvent { OrganizationId = org, Id = Guid.CreateVersion7(), FindingId = id,
+                OccurredAt = reopening, Cause = "source_change", EventType = "reopened" });
+            await scope.Db.SaveChangesAsync(Ct);
+            await scope.CommitAsync(Ct);
+        }
+        factory.Clock.Set(reopening.AddMinutes(1));
+        var renewed = await admin.PostAsync(path + "/atera-link", body, ifMatch: linked.ETag);
+        Assert.Equal(HttpStatusCode.NoContent, renewed.Status);
+        Assert.NotEqual(linked.ETag, renewed.ETag);
+        var current = await admin.GetAsync(path, "Finding");
+        Assert.True(current.Body.GetProperty("ateraTicket").GetProperty("linkedAt").GetDateTimeOffset() > reopening);
+        Assert.Equal(renewed.ETag, (await admin.PostAsync(path + "/atera-link", body, ifMatch: renewed.ETag)).ETag);
+    }
+
+    [Fact]
     public async Task Manual_reference_is_audited_repeatable_and_does_not_change_security_or_workflow()
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);

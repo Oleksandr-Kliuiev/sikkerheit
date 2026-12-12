@@ -43,7 +43,7 @@ export function RevisionsTab() {
   const { t, locale } = useI18n();
   const { canWork } = useAuth();
   const id = useOrganizationId();
-  const revisions = useQuery({ queryKey: ['revisions', id], queryFn: () => all<RevisionSummary>(`${org(id)}/revisions`, 5) });
+  const revisions = useQuery({ queryKey: ['revisions', id], queryFn: ({ signal }) => all<RevisionSummary>(`${org(id)}/revisions`, signal) });
   const [creating, setCreating] = useState(false);
   const items = revisions.data ?? [];
   const draft = items.find((item) => item.state === 'draft');
@@ -52,7 +52,7 @@ export function RevisionsTab() {
   return (
     <div className="stack">
       <p className="muted">{t('revision.lead')}</p>
-      <Section title={t('revision.list.title')} id="revision-list-title"
+      <Section icon="history" title={t('revision.list.title')} id="revision-list-title"
         actions={canCreate && <Button variant="primary" onClick={() => setCreating(true)}>{t('revision.new')}</Button>}>
         {draft && canWork && <p className="help">{t('revision.draftExists')}</p>}
         {revisions.isPending && <Loading />}

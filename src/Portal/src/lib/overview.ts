@@ -8,7 +8,7 @@ export const NEW_HOURS = 24;
 
 /** `setup`: an active customer with no source yet — no Microsoft 365 tenant and no enrolled PC, so nothing is watched. */
 export type CustomerState = 'critical' | 'warning' | 'gap' | 'setup' | 'ok';
-export type CollectionIssueKind = 'disconnected' | 'consent_pending' | 'stale' | 'devices_stale' | 'no_sources';
+export type CollectionIssueKind = 'failed' | 'partial' | 'disconnected' | 'consent_pending' | 'stale' | 'devices_stale' | 'no_sources';
 
 export interface CollectionIssue {
   organizationId: string;
@@ -16,6 +16,9 @@ export interface CollectionIssue {
   kind: CollectionIssueKind;
   /** The last Microsoft 365 collection, or for `devices_stale` the newest full scan of a PC. */
   lastCollectedAt: string | null;
+  lastCollectionAttemptAt?: string | null;
+  lastFullCollectionAt?: string | null;
+  unchecked?: number;
   /** `devices_stale`: PCs without fresh data, of all active PCs. */
   staleDevices?: number;
   devices?: number;
@@ -45,7 +48,7 @@ export function sourcesOf(item: Pick<OrganizationOverview, 'm365Status' | 'activ
 }
 
 export function isM365Fresh(item: OrganizationOverview, now: number): boolean {
-  return item.m365Status === 'active' && item.lastCollectedAt !== null
+  return item.lastCollectionState !== 'failed' && item.lastCollectionState !== 'partial' && item.m365Status === 'active' && item.lastCollectedAt !== null
     && now - Date.parse(item.lastCollectedAt) <= FRESH_HOURS * 3_600_000;
 }
 
@@ -74,6 +77,10 @@ function issuesOf(item: OrganizationOverview, now: number): CollectionIssue[] {
   const issues: CollectionIssue[] = [];
   if (item.m365Status === 'disconnected') issues.push({ ...base, kind: 'disconnected', lastCollectedAt: item.lastCollectedAt });
   else if (item.m365Status === 'consent_pending') issues.push({ ...base, kind: 'consent_pending', lastCollectedAt: item.lastCollectedAt });
+  else if (item.m365Status === 'active' && (item.lastCollectionState === 'failed' || item.lastCollectionState === 'partial'))
+    issues.push({ ...base, kind: item.lastCollectionState, lastCollectedAt: item.lastCollectedAt,
+      lastCollectionAttemptAt: item.lastCollectionAttemptAt, lastFullCollectionAt: item.lastFullCollectionAt,
+      unchecked: Math.max(0, item.requiredPairs - item.freshPairs) });
   else if (item.m365Status === 'active' && !isM365Fresh(item, now)) issues.push({ ...base, kind: 'stale', lastCollectedAt: item.lastCollectedAt });
   const stale = staleDevices(item);
   if (stale > 0) {
@@ -84,7 +91,7 @@ function issuesOf(item: OrganizationOverview, now: number): CollectionIssue[] {
   return issues;
 }
 
-const issueOrder: Record<CollectionIssueKind, number> = { disconnected: 0, consent_pending: 1, stale: 2, devices_stale: 3, no_sources: 4 };
+const issueOrder: Record<CollectionIssueKind, number> = { failed: 0, partial: 1, disconnected: 0, consent_pending: 1, stale: 2, devices_stale: 3, no_sources: 4 };
 
 /** Active customers only; disabled ones and those scheduled for deletion are not watched. */
 export function summarize(items: OrganizationOverview[], now: number): OverviewSummary {

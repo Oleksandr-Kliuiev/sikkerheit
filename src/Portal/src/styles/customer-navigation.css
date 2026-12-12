@@ -1,0 +1,377 @@
+/* Download menu of a report: the button opens a popover with the choice of format */
+.download-caret {
+  width: 16px;
+  height: 16px;
+  transform: rotate(90deg);
+}
+
+.download-list {
+  position: fixed;
+  inset: auto;
+  width: var(--download-width, 320px);
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  left: var(--download-left, 16px);
+  top: var(--download-top, 16px);
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink-2);
+  box-shadow: var(--shadow-3);
+}
+
+.report-print-frame {
+  position: fixed;
+  width: 0;
+  height: 0;
+  border: 0;
+  visibility: hidden;
+}
+
+.download-list:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.download-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+}
+
+.button.download-option,
+button.download-option {
+  align-items: flex-start;
+  justify-content: flex-start;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.download-option:hover,
+.download-option:focus-visible {
+  background: var(--accent-soft);
+}
+
+.download-option-label {
+  font-weight: 650;
+}
+
+.download-option-hint {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+/* Customer overview: the most important open problems and the silent PCs as short lists under their facts. */
+.summary-subheading {
+  margin: 18px 0 8px;
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+
+.summary-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary-list > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.45;
+}
+
+.summary-list.compact {
+  gap: 4px;
+  margin-top: 8px;
+}
+
+/* A line of words (a PC, its platform and its last data), not a mark beside a title: it wraps as one text. */
+.summary-list.compact > li {
+  display: block;
+}
+
+.summary-mark {
+  display: grid;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 7px;
+}
+
+.summary-mark .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.summary-item {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.summary-item-title {
+  justify-self: start;
+  font-weight: 650;
+  text-align: start;
+}
+
+/* Customer tabs: the daily work in one row, the rest under «Mer» (a menu outside the scrolling row, so it is not clipped). */
+.tabs-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs-row .tabs {
+  /* «Mer» follows the last tab instead of standing at the far end of the row. */
+  flex: 0 1 auto;
+  min-width: 0;
+  /* The row draws the line; the tabs lie on it, so the active underline covers it without a 1 px vertical overflow. */
+  margin-bottom: -1px;
+  overflow-y: hidden;
+  border-bottom: 0;
+}
+
+.tabs-row .tabs a {
+  margin-bottom: 0;
+}
+
+.tab-more {
+  position: relative;
+  flex: none;
+}
+
+.tab-more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0 12px 0 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tab-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tab-more > summary:hover,
+.tab-more[open] > summary {
+  color: var(--ink-2);
+}
+
+.tab-more-chevron {
+  width: 16px;
+  height: 16px;
+  transform: rotate(90deg);
+  transition: transform var(--t-2) var(--e-std);
+}
+
+.tab-more[open] .tab-more-chevron {
+  transform: rotate(-90deg);
+}
+
+.tab-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 220px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  list-style: none;
+}
+
+.tab-more-menu a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tab-more-menu a:hover {
+  background: var(--surface-2);
+}
+
+.tab-more-menu a.active {
+  color: var(--ink);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* PCs on a phone: one card per PC (name on top, the labelled facts under it) instead of a table that hides its columns. */
+@media (max-width: 759px) {
+  .device-table {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .device-table table,
+  .device-table tbody {
+    display: block;
+  }
+
+  .device-table thead {
+    display: none;
+  }
+
+  .device-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  .device-table tbody tr > * {
+    padding: 0;
+    border: 0;
+  }
+
+  .device-table tbody th {
+    grid-column: 1 / -1;
+  }
+
+  .device-table td::before {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--muted);
+    font-size: var(--text-caption);
+    font-weight: 650;
+    content: attr(data-label);
+  }
+}
+
+/* Enrollment keys on a tablet and a phone: one card per key. The table has seven columns, and «Tilbakekall» in the last
+   one started past the edge of the screen. */
+@media (max-width: 1179px) {
+  .key-table {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .key-table table,
+  .key-table tbody {
+    display: block;
+  }
+
+  .key-table thead {
+    display: none;
+  }
+
+  .key-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 10px 12px;
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  .key-table tbody tr > * {
+    padding: 0;
+    border: 0;
+  }
+
+  .key-table tbody th,
+  .key-table td.actions {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+
+  .key-table td::before {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--muted);
+    font-size: var(--text-caption);
+    font-weight: 650;
+    content: attr(data-label);
+  }
+
+  .key-table td.num {
+    text-align: left;
+  }
+
+  /* A revoked key has no action and no empty row for one. */
+  .key-table td.actions::before {
+    content: none;
+  }
+
+  .key-table td.actions:empty {
+    display: none;
+  }
+}
+
+/* The row clips its children (sideways scroll): the focus ring of a tab is drawn inside it. */
+.tabs-row .tabs a:focus-visible {
+  outline-offset: -3px;
+}
+
+/* «Rapporter»: week or month, then the arrows through the periods. */
+.rep-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The switch stands as tall as the arrows beside it. */
+.rep-period > .segmented-control {
+  padding: 4px;
+}
+
+.rep-period > .segmented-control .segment {
+  min-height: 42px;
+}
+
+/* A finger needs more than a mouse pointer: 44 px for buttons and fields, 40 px for the segments of a choice.
+   Actions written as links inside a line of text keep the height of the line. */
+@media (pointer: coarse) {
+  .button:not(.button-link),
+  input:not([type='checkbox']):not([type='radio']),
+  select {
+    min-height: 44px;
+  }
+
+  .segment {
+    min-height: 40px;
+  }
+}

@@ -42,7 +42,11 @@ public static class FindingAteraLink
         var match = http.Request.Headers.IfMatch.ToString();
         if (match.Length == 0) throw new ApiProblemException(ProblemCodes.IfMatchRequired);
         if (match != $"\"{finding.Revision}\"") throw new ApiProblemException(ProblemCodes.RevisionMismatch);
-        if (url != finding.AteraTicketUrl)
+        // Reconfirming an earlier episode with the same URL is a real, audited change.
+        var reconfirm = url != null && url == finding.AteraTicketUrl &&
+            await scope.Db.FindingEvents.AnyAsync(e => e.FindingId == finding.Id && e.EventType == "reopened"
+                && e.OccurredAt > finding.AteraTicketLinkedAt, ct);
+        if (url != finding.AteraTicketUrl || reconfirm)
         {
             var before = finding.AteraTicketUrl;
             finding.AteraTicketUrl = url;

@@ -142,7 +142,7 @@ internal sealed partial class PaperReport
             var opened = _f.New.Count == 0 ? T("paper.v15.s.new.none") : Count("paper.v15.s.new", _f.New.Count);
             var closed = _f.Improved.Count == 0 ? T("paper.v15.s.closed.none") : Count("paper.v15.s.closed", _f.Improved.Count);
             rest.Add(T("paper.v15.s.changes", ("new", opened), ("closed", closed)));
-            if (_f.BackupsNotInOrder.Count > 0) rest.Add(Count("paper.v15.s.backupNotInOrder", _f.BackupsNotInOrder.Count));
+            if (_f.BackupsNotInOrder.Count > 0) rest.Add(Count("paper.v15.s.backupNotInOrder", _s.Backups!.Failed));
             if (gaps) rest.Add(T("paper.v15.s.unchecked"));
             var tone = critical > 0 ? "bad" : groups.Count > 0 || gaps || _f.BackupsNotInOrder.Count > 0 ? "warn" : "good";
             Headline(tone, lead, string.Join(" ", rest));
@@ -274,7 +274,7 @@ internal sealed partial class PaperReport
                 foreach (var job in _f.BackupsNotInOrder)
                     Tick("warning", "t-open-warn", T("paper.unknown.backup", ("name", job.Job + " (" + job.ServerText + ")")),
                         $"<span class=\"state st-warn\">{E(T("paper.backup.notInOrder"))}</span>",
-                        job.LastSuccessAt is { } success ? T("paper.backup.lastOk", ("date", DateLong(success))) : T("paper.backup.noOk"), null);
+                        (job.LastSuccessAt is { } success ? T("paper.backup.lastOk", ("date", DateLong(success))) : T("paper.backup.noOk")) + BackupDetail(job), null);
                 foreach (var unknown in _f.Unknown)
                 {
                     var (what, why) = UnknownText(unknown);
@@ -310,7 +310,7 @@ internal sealed partial class PaperReport
             foreach (var o in rows)
             {
                 var decided = o.WorkflowState switch { "risk_accepted" => T("paper.m.open.accepted"), "suppressed" => T("paper.m.open.suppressed"), _ => null };
-                _html.Append("<tr><td><b>").Append(E(SubjectShort(o.Subject))).Append("</b></td><td>").Append(E(OneNumber ? Issue(o.CheckId) : Title(o.CheckId)));
+                _html.Append("<tr><td><b>").Append(E(SubjectShort(o.Subject))).Append("</b></td><td>").Append(E(OneNumber ? Issue(o.CheckId) : Title(o.CheckId))).Append(Explanation(o));
                 if (decided is not null) _html.Append("<span class=\"sub\">").Append(E(decided)).Append("</span>");
                 _html.Append("</td><td class=\"id\">").Append(E(o.CheckId)).Append("</td><td>").Append(SeverityTag(o.Severity)).Append("</td><td class=\"num\">")
                     .Append(E(DayMonth(_f.FirstSeen(o)))).Append("</td></tr>");

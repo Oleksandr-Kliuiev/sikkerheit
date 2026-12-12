@@ -54,7 +54,7 @@ public sealed partial class AgentEngine
     private int _challengeFailures;
     private int _jitterMinutes;
     private DateTimeOffset _lastKeyPoll = DateTimeOffset.MinValue;
-    private string? _pendingScanRequestId;
+    private DateTimeOffset _scanRetryAfter;
 
     public AgentEngine(AgentServices services, ILogger<AgentEngine> log, Random? random = null)
     {
@@ -255,6 +255,7 @@ public sealed partial class AgentEngine
         _token = null;
         _s.State.Set(StateKeys.DeviceId, null);
         _s.State.Set(StateKeys.Configuration, null);
+        _s.State.Clear(StateKeys.ScanRequestId, StateKeys.ScanFailure, StateKeys.LastScanAttemptAt, StateKeys.LastReceiptAt);
         _s.State.Set(StateKeys.PendingEnrollment, null);
         _configuration = null;
         _log.LogWarning("The device is revoked: the key and the buffer are deleted; reinstallation is required");

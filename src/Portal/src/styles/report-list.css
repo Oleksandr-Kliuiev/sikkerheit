@@ -1,0 +1,253 @@
+/* «Ukerapporter»: the customers of one week on the left, the selected report as a sheet of paper on the right. */
+.page-lead {
+  margin: -12px 0 16px;
+  max-width: 72ch;
+}
+
+.week-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.week-nav-label {
+  min-width: 72px;
+  color: var(--ink);
+  font-weight: 700;
+  text-align: center;
+}
+
+.icon-flip {
+  transform: rotate(180deg);
+}
+
+.icon-button-off {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.icon-button-off:hover {
+  background: transparent;
+  color: var(--muted);
+}
+
+.rep-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+}
+
+.rep-list {
+  padding: 18px 0 8px;
+  animation: rise var(--t-4) var(--e-in) backwards;
+}
+
+.rep-list .card-header {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 0 20px;
+}
+
+.rep-rows {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rep-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 20px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--t-2) var(--e-std);
+}
+
+.rep-row:hover {
+  background: var(--surface-2);
+}
+
+.rep-row[aria-pressed='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.rep-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.rep-row .badge {
+  flex: none;
+}
+
+/* The list of a week is long: the chosen report stays in view beside it while the list scrolls. */
+.rep-preview {
+  position: sticky;
+  top: calc(var(--bar-height) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background: var(--sunken);
+  animation: rise var(--t-4) var(--e-in) 80ms backwards;
+}
+
+/* The report is printed on light paper, so the sheet stays light in the dark theme too. */
+.paper {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 28px 28px 24px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: var(--shadow-paper);
+  font-size: var(--text-meta);
+  line-height: 1.45;
+  animation: paper-in var(--t-4) var(--e-in);
+  /* The figures size to the sheet: «92,0 %» does not break and must fit a third of a phone. */
+  container-type: inline-size;
+}
+
+@keyframes paper-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--shift-2)) scale(0.985);
+  }
+}
+
+.paper-logo {
+  width: 96px;
+  height: auto;
+}
+
+.paper-kicker {
+  margin: 0;
+  color: var(--paper-muted);
+  font-size: var(--text-caption);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.paper-title {
+  margin: 2px 0 0;
+  color: var(--paper-ink);
+  font-size: var(--text-title);
+  line-height: 1.25;
+}
+
+.paper-kpis,
+.paper-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.paper-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* The figure first, then its label; labels that wrap grow downwards, so the figures of a row stay in one line. */
+.paper-kpis > div,
+.paper-facts > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--paper-line);
+  border-radius: 8px;
+}
+
+.paper-kpis dd,
+.paper-facts dd {
+  margin: 0;
+  color: var(--paper-ink);
+  font-size: clamp(16px, 6.6cqi, 22px);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.paper-facts dd {
+  font-size: var(--text-subheading);
+}
+
+.paper-kpis dt,
+.paper-facts dt {
+  color: var(--paper-muted);
+  font-size: var(--text-caption);
+}
+
+.paper-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--paper-note);
+}
+
+.paper-note .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+
+.paper-note p,
+.paper-muted {
+  margin: 0;
+}
+
+.paper-muted {
+  color: var(--paper-muted);
+}
+
+.rep-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.empty-cairn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.empty-cairn .icon {
+  width: 28px;
+  height: 28px;
+  color: var(--accent);
+}
+
+.empty-cairn p {
+  margin: 0;
+}

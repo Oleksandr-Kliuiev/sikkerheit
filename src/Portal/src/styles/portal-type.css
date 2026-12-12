@@ -1,0 +1,116 @@
+/* Shared typography and interactive states, including dialogs and the compact customer tools. */
+body { text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }
+h1, h2, h3, .card-header, .button, .page-sub, .message, .field, .card-actions {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+h1 { letter-spacing: -.025em; }
+h2, h3 { letter-spacing: -.012em; text-wrap: pretty; }
+h2 { font-weight: 750; }
+h3 { line-height: 1.4; }
+p, .help, .field-label, .empty, .facts dd { overflow-wrap: anywhere; }
+.field-label, label.check, legend { font-size: var(--text-label); }
+.field-label { color: var(--ink-2); font-weight: 650; }
+label.check, .backup-check, .revision-choice { line-height: 1.45; }
+small, .small, .help, .table .small { font-size: var(--text-meta); }
+button, input, select, textarea { font-family: var(--font-ui); }
+:where(button, a, summary) { touch-action: manipulation; }
+[class~="id"], code, .secret, .mono, .directory-login, .install-short code {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: var(--text-meta);
+  line-height: 1.55;
+  letter-spacing: -.012em;
+  overflow-wrap: anywhere;
+}
+time, .install-count, .facts dd, .revision-metrics, .directory-kpis, .backup-card-facts, .report-period {
+  font-variant-numeric: tabular-nums;
+}
+:where(.card, .dialog) .field > :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+:where(.card, .dialog) .field > :is(input, select, textarea) {
+  transition: border-color var(--t-2), box-shadow var(--t-2);
+}
+.card-actions { flex-wrap: wrap; }
+.tool-header { gap: 16px; align-items: center; margin-block: 4px 24px; }
+.tool-heading { flex: 1 1 520px; min-width: 0; display: flex; gap: 16px; align-items: flex-start; }
+.tool-heading > div, .tool-header > .field { min-width: 0; }
+.tool-header > .field { max-width: 100%; }
+.tool-heading .page-sub { max-width: 78ch; line-height: 1.55; }
+.tool-mark, .section-mark {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  width: 32px;
+  height: 32px;
+}
+.tool-mark { width: 54px; height: 54px; border-radius: 16px; }
+.section-mark .icon { width: 18px; height: 18px; }
+.tool-mark .icon { width: 26px; height: 26px; }
+.section-name, .person-name, .loading-status, .problem-text {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+.person-name { overflow-wrap: anywhere; font-weight: 750; color: var(--ink); }
+.person-name .customer-mark { width: 36px; height: 36px; font-size: var(--text-section); }
+.loading-status { padding-block: 16px; font-size: var(--text-label); }
+.loading-status .icon { color: var(--accent-text); }
+.problem-text { flex: 1 1 13rem; }
+.problem-text .icon { color: var(--bad); flex-shrink: 0; }
+.empty { line-height: 1.6; padding: 24px 16px; font-size: var(--text-label); }
+.empty > .icon { display: block; width: 24px; height: 24px; margin: 0 auto 8px; }
+.message { font-size: var(--text-label); line-height: 1.55; }
+.dialog-heading h2 { font-size: var(--text-title); }
+.dialog-body { font-size: var(--text-body); }
+.dialog-body > .stack > p { margin-block: 0; }
+.dialog-body .facts { row-gap: 12px; }
+.dialog-footer { background: var(--surface); }
+.dialog-footer .button-row { flex-wrap: wrap; max-width: 100%; }
+.dialog:not(.group-dialog, .dialog-drawer) .dialog-header { align-items: center; }
+@media (max-width: 759px) {
+  .tool-heading { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; align-items: center; }
+  .tool-heading > div { display: contents; }
+  .tool-heading h1 { margin: 0; font-size: clamp(1.4rem, 5.9vw, 1.667rem); }
+  .tool-mark { width: 36px; height: 36px; border-radius: 10px; }
+  .tool-mark .icon { width: 21px; height: 21px; }
+  .tool-heading .page-sub { grid-column: 1 / -1; }
+  .tool-header { margin-block: 0 16px; }
+  .tool-header > .field { width: 100%; }
+  .section-name { font-size: var(--text-body); gap: 8px; }
+  .section-mark { width: 29px; height: 29px; border-radius: 9px; }
+  .card-actions .button, .actions-row .button, .button-row .button, .dialog-footer .button,
+  .form-row .button, .install-row-actions .button, .customer-workspace .button { min-height: 44px; }
+  .form-row.align-end .button { margin-bottom: 0; }
+  .form-row { gap: 10px; }
+  .check, .backup-check, .revision-choice { min-height: 40px; }
+  .dialog-heading h2 { font-size: var(--text-section); }
+  .dialog:not(.group-dialog, .dialog-drawer) :is(.dialog-header, .dialog-body, .dialog-footer) { padding-inline: 14px; }
+  .dialog-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  /* Keep the native field large enough for focus without zoom on phones. */
+  :root body :is(input:not([type=checkbox], [type=radio], [type=hidden]), textarea, select) {
+    font-size: max(16px, 1rem);
+    min-height: 44px;
+  }
+}
+
+
+#root > main.content:has(> .loading-status, > .message-bad) {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 85svh;
+}
+#root > main.content > .loading-status { font-size: var(--text-body); }
+#root > main.content > .message-bad { max-width: 36rem; padding: 20px; }
+@media (max-width: 759px) {
+  .builder-page:has(.builder-config :focus) .builder-bar { position: static; }
+  .customer-workspace:has(.revision-editor :is(textarea, input):focus) .revision-bar,
+  .customer-workspace:has(.policy-form :is(textarea, input):focus) .policy-savebar { position: static; }
+}

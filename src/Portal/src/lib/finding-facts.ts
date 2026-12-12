@@ -1,3 +1,4 @@
+import { reasonLines, withReasons } from './assessment-reasons';
 import { nonblockingAsr } from './finding-guidance';
 import type { components } from '../api/schema';
 import type { Assessment, Finding } from '../api/types';
@@ -38,6 +39,7 @@ export interface FactInput {
   t: Translate;
   locale: string;
   now?: number;
+  evaluatedOnly?: boolean;
 }
 
 const record = (value: unknown): Evidence => (value && typeof value === 'object' && !Array.isArray(value) ? value as Evidence : {});
@@ -144,13 +146,12 @@ const formatters: Partial<Record<Finding['checkId'], { columns: Columns; cells: 
   },
   'WIN-007': {
     columns: ({ t }) => [t('facts.col.lastBoot'), t('facts.col.daysSinceBoot'), t('facts.col.rebootRequired')],
-    cells: (e, _f, { t, locale, now = Date.now(), parameters }) => {
+    cells: (e, _f, { t, locale, now = Date.now() }) => {
       const boot = str(e.lastBootAt);
       const days = boot ? Math.max(0, Math.floor((now - Date.parse(boot)) / 86_400_000)) : null;
-      const warn = num(parameters.warnDays) ?? 3;
       return [
         { text: dateText(boot, locale) ?? t('facts.value.unknown') },
-        days === null ? unknown(t) : { text: String(days), bad: days > warn },
+        days === null ? unknown(t) : { text: String(days) },
         { text: t(bool(e.rebootRequired) ? 'facts.value.yes' : 'facts.value.no'), bad: bool(e.rebootRequired) === true },
       ];
     },
@@ -202,7 +203,7 @@ const formatters: Partial<Record<Finding['checkId'], { columns: Columns; cells: 
       const lockout = num(e.lockoutThreshold);
       return [
         inactivity === null ? unknown(t) : inactivity === 0 ? { text: t('facts.value.notSet'), bad: true }
-          : { text: t('facts.value.minutes', { count: Math.round(inactivity / 60) }), bad: inactivity > maxInactivity },
+          : { text: inactivity % 60 ? `${inactivity} s` : t('facts.value.minutes', { count: inactivity / 60 }), bad: inactivity > maxInactivity },
         length === null ? unknown(t) : { text: t('facts.value.characters', { count: length }), bad: length < minLength },
         lockout === null ? unknown(t) : lockout === 0 ? { text: t('facts.value.notSet'), bad: true }
           : { text: t('facts.value.afterAttempts', { count: lockout }), bad: lockout > maxLockout },
@@ -372,6 +373,20 @@ export function factTable(checkId: Finding['checkId'], input: FactInput): FactTa
   if (checkId === 'WIN-016') return softwareTable(input);
   if (checkId === 'SYS-009') return domainTable(input);
   const { t, findings, assessments, subject } = input;
+  if (withReasons.has(checkId) && (input.evaluatedOnly || findings.some(f => assessments.get(f.id)?.reasons))) {
+    return {
+      columns: [t('facts.col.result')],
+      rows: findings.map(finding => {
+        const a = assessments.get(finding.id);
+        const reasons = a ? reasonLines(a, t, input.locale, sid => sidText(sid, t)) : [];
+        const version = a?.evaluatedPolicyVersion;
+        const suffix = version ? ' · ' + t('cause.policy', { version }) : '';
+        const cell = unanswered(a, t) ?? (reasons.length ? { text: reasons.join('\n') + suffix, bad: true }
+          : { text: (a?.explanation ? a.explanation + ' ' : '') + t('facts.value.noEvidence') + suffix });
+        return { finding, subject: subject(finding), cells: [cell] };
+      }),
+    };
+  }
   const formatter = formatters[checkId];
   if (!formatter) {
     return {

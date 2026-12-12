@@ -64,7 +64,8 @@ export function ReportPreviewFrames({ href, title, waiting, onLoaded, onFailed }
       return;
     }
     try {
-      frame.contentWindow?.scrollTo(0, shown.current?.contentWindow?.scrollY ?? 0);
+      const offset = shown.current?.contentWindow?.scrollY ?? 0;
+      if (frame.contentWindow && frame.contentWindow.scrollY !== offset) frame.contentWindow.scrollTo(0, offset);
     } catch {
       // Without access to the frame the new page starts at its top.
     }

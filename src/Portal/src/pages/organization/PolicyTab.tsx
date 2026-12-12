@@ -1,5 +1,6 @@
+import { PolicyNavigator, undoChange } from './PolicyNavigator';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { post } from '../../api/client';
 import { org, usePolicyRevisions } from '../../api/hooks';
@@ -66,6 +67,13 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
   const [proposed, setProposed] = useState<PolicyConfiguration | null>(null);
   const [moreOpen, setMoreOpen] = useState(hash === '#domain-settings');
   const policyForm = useId();
+  const editedRef = useRef<HTMLElement | null>(null);
+  const [onlyChanged, setOnlyChanged] = useState(false);
+  const [invalid, setInvalid] = useState<HTMLElement[]>([]);
+  function validateFields() {
+    const fields = document.getElementById(policyForm)?.querySelectorAll<HTMLElement>('input:invalid,select:invalid,textarea:invalid');
+    setInvalid(Array.from(fields ?? []));
+  }
   const save = useMutation({
     mutationFn: (next: PolicyConfiguration) => post<PolicyRevision>(`${org(id)}/policy-revisions`, { configuration: next }, `"${revision.version}"`),
     onSuccess: async (created) => {
@@ -98,16 +106,30 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
   const draft = structuredClone(config);
   draft.m365.excludedUserIds = lines(excluded);
   draft.checks['M365-006'].parameters.allowedPermissionGrantPolicies = lines(allowedConsent);
-  const unsaved = isAdmin && !save.isPending && !save.isSuccess && policyChanges(revision.configuration, draft).length > 0;
+  const changes = policyChanges(revision.configuration, draft);
+  const unsaved = isAdmin && !save.isPending && !save.isSuccess && (changes.length > 0 || invalid.length > 0);
   const guard = useLeaveGuard(unsaved);
 
   return (
-    <Section title={t('policy.version', { version: revision.version })} id="policy-title"
+    <Section icon="shield" title={t('policy.version', { version: revision.version })} id="policy-title"
       actions={<span className="muted">{t('policy.effectiveFrom', { time: formatDateTime(revision.effectiveFrom, locale) })}</span>}>
       {!isAdmin && <Notice>{t('policy.readOnly')}</Notice>}
       <ErrorMessage error={save.error} />
       <Notice>{t('policy.standard')}</Notice>
-      <form id={policyForm} className="policy-form" onInvalidCapture={(event) => {
+      <PolicyNavigator editedRef={editedRef} defaults={defaults} invalid={invalid} onlyChanged={onlyChanged}
+        toggle={() => setOnlyChanged(value => !value)} formId={policyForm} changes={changes} draft={draft} onUndo={change => {
+        const reverted = undoChange(draft, change);
+        if (change.path.at(-1) === 'excludedUserIds') setExcluded(reverted.m365.excludedUserIds.join('\n'));
+        else if (change.path.at(-1) === 'allowedPermissionGrantPolicies')
+          setAllowedConsent(reverted.checks['M365-006'].parameters.allowedPermissionGrantPolicies.join('\n'));
+        else setConfig(reverted);
+        requestAnimationFrame(validateFields);
+      }} />
+      <form id={policyForm} hidden={onlyChanged} onChangeCapture={event => {
+        if (event.target instanceof HTMLElement) editedRef.current = event.target;
+      }} onChange={validateFields} className="policy-form" onInvalidCapture={(event) => {
+        setOnlyChanged(false);
+        validateFields();
         // A browser cannot point at a field inside a closed section, so the section opens first.
         for (let section = (event.target as HTMLElement).closest('details'); section; section = section.parentElement?.closest('details') ?? null) section.open = true;
       }} onSubmit={(event) => {
@@ -177,8 +199,8 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
       </form>
       {isAdmin && (
         <div className={`button-row policy-savebar${unsaved ? ' policy-savebar-unsaved' : ''}`}>
-          <p className="policy-savebar-text" role="status">{unsaved ? t('policy.unsaved') : ''}</p>
-          <Button variant="primary" type="submit" form={policyForm} busy={save.isPending}>
+          <p className="policy-savebar-text" role="status">{unsaved ? <a href="#policy-title">{t('policy.unsaved')} · {changes.length}</a> : ''}</p>
+          <Button variant="primary" type="submit" form={policyForm} disabled={invalid.length > 0} busy={save.isPending}>
             {t('policy.save')}
           </Button>
         </div>

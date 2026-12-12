@@ -8,6 +8,12 @@ public sealed record LocalAgentStatus(int SchemaVersion, DateTimeOffset Publishe
     string State, string Connection, bool ServiceRunning, bool Scanning, DateTimeOffset? LastCheckInAt,
     DateTimeOffset? LastScanAt, int CheckInIntervalHours)
 {
+    // v2 adds only a closed failure category and UTC times. No error details leave the service.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Stage { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTimeOffset? LastScanAttemptAt { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTimeOffset? LastReceiptAt { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTimeOffset? RetryAt { get; init; }
+
     public const int MaximumBytes = 4096;
     public static readonly TimeSpan MaximumAge = TimeSpan.FromMinutes(2);
     private static readonly HashSet<string> States = ["unenrolled", "enrollmentblocked", "active", "versionblocked", "suspended", "revoked", "identityconflict", "configurationrejected", "runtimeerror", "deliveryblocked"];
@@ -33,13 +39,24 @@ public sealed record LocalAgentStatus(int SchemaVersion, DateTimeOffset Publishe
         foreach (var property in document.RootElement.EnumerateObject())
             if (!names.Add(property.Name)) throw new JsonException("Duplicate status field");
         var status = JsonSerializer.Deserialize<LocalAgentStatus>(bytes, Options) ?? throw new JsonException("Missing status");
+        if (status.SchemaVersion == 1 && names.Overlaps(["stage", "lastScanAttemptAt", "lastReceiptAt", "retryAt"]))
+            throw new JsonException("Unexpected status extension");
         status.Validate();
         return status;
     }
 
     private void Validate()
     {
-        if (SchemaVersion != 1 || ProcessId <= 0 || !States.Contains(State ?? "") || Connection is not ("unknown" or "available" or "retrying") ||
+        if (SchemaVersion switch
+            {
+                1 => Stage is not null || LastScanAttemptAt.HasValue || LastReceiptAt.HasValue || RetryAt.HasValue,
+                2 => Stage is not ("none" or "collection" or "assembly" or "storage" or "delivery" or "connection")
+                     || LastScanAttemptAt > PublishedAt || LastReceiptAt > PublishedAt || RetryAt <= PublishedAt
+                     || new[] { LastScanAttemptAt, LastReceiptAt, RetryAt }.Any(at => at.HasValue && at.Value.Offset != TimeSpan.Zero),
+                _ => true,
+            })
+            throw new JsonException("Invalid status version or stages");
+        if (ProcessId <= 0 || !States.Contains(State ?? "") || Connection is not ("unknown" or "available" or "retrying") ||
             AgentVersion is null || AgentVersion.Length is 0 or > 32 || !AgentVersion.All(c => char.IsAsciiDigit(c) || c == '.') ||
             PublishedAt.Offset != TimeSpan.Zero || PublishedAt.Year < 2026 ||
             LastCheckInAt > PublishedAt || LastScanAt > PublishedAt ||

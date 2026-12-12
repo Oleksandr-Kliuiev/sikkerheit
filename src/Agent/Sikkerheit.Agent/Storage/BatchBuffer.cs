@@ -27,7 +27,7 @@ public sealed class BatchBuffer(AgentDatabase database, AgentStateStore state)
     public long NextSequence(long lastAcceptedSequence) =>
         Math.Max(state.GetLong(StateKeys.LastAssignedSequence), lastAcceptedSequence) + 1;
 
-    public void Enqueue(BufferedBatch batch, long maxBufferBytes, int maxBufferDays, DateTimeOffset now)
+    public void Enqueue(BufferedBatch batch, long maxBufferBytes, int maxBufferDays, DateTimeOffset now, bool recordScan = false)
     {
         database.InTransaction((connection, transaction) =>
         {
@@ -45,6 +45,18 @@ public sealed class BatchBuffer(AgentDatabase database, AgentStateStore state)
             command.Parameters.AddWithValue("$completed", Format(batch.CompletedAt));
             command.Parameters.AddWithValue("$body", batch.Body);
             command.Parameters.AddWithValue("$bytes", batch.Body.Length);
+            if (recordScan)
+            {
+                command.CommandText += """
+
+                    INSERT INTO kv (key, value) VALUES ($lastScan, $completed)
+                    ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                    DELETE FROM kv WHERE key IN ($failure, $request);
+                    """;
+                command.Parameters.AddWithValue("$lastScan", StateKeys.LastScanAt);
+                command.Parameters.AddWithValue("$failure", StateKeys.ScanFailure);
+                command.Parameters.AddWithValue("$request", StateKeys.ScanRequestId);
+            }
             command.Parameters.AddWithValue("$sequenceKey", StateKeys.LastAssignedSequence);
             command.Parameters.AddWithValue("$sequenceValue", batch.Sequence.ToString(CultureInfo.InvariantCulture));
             command.ExecuteNonQuery();
@@ -84,11 +96,17 @@ public sealed class BatchBuffer(AgentDatabase database, AgentStateStore state)
     public IReadOnlyList<BufferedBatch> All() =>
         Query("SELECT scan_id, sequence, completed_at, body, server_errors FROM batch ORDER BY sequence");
 
-    public void Remove(string scanId) => database.InTransaction((connection, transaction) =>
+    public void Remove(string scanId, DateTimeOffset? confirmedAt = null) => database.InTransaction((connection, transaction) =>
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "DELETE FROM batch WHERE scan_id = $id";
+        command.CommandText = "DELETE FROM batch WHERE scan_id = $id;";
+        if (confirmedAt is { } at)
+        {
+            command.CommandText += " INSERT INTO kv (key,value) VALUES ($receipt,$when) ON CONFLICT(key) DO UPDATE SET value=excluded.value;";
+            command.Parameters.AddWithValue("$receipt", StateKeys.LastReceiptAt);
+            command.Parameters.AddWithValue("$when", Format(at));
+        }
         command.Parameters.AddWithValue("$id", scanId);
         command.ExecuteNonQuery();
     });

@@ -1,8 +1,11 @@
+import { CopyButton } from '../../components/CopyButton';
+import { DraftGuard } from '../../components/DraftGuard';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { get, post } from '../../api/client';
-import { all, org, usePolicyRevisions } from '../../api/hooks';
+import { reasonLines } from '../../lib/assessment-reasons';
+import { all, org, useCheckAssessments, usePolicyRevisions } from '../../api/hooks';
 import type { BackupUploadKey, BackupUploadKeySummary, BackupWorkload, Organization, PolicyConfiguration, PolicyRevision } from '../../api/types';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
@@ -41,11 +44,23 @@ export function BackupsTab() {
   const organization = useOutletContext<Organization>();
   const { isAdmin, canWork } = useAuth();
   const { t } = useI18n();
+  const id = organization.id;
+  const workloads = useQuery({
+    queryKey: ['backup-workloads', id],
+    queryFn: () => get<{ items: Workload[] }>(`${org(id)}/backup-workloads`).then((page) => page.items),
+  });
+  const hasJobs = !!workloads.data?.length;
+  const keys = isAdmin && <details className="backup-keys" key={String(hasJobs)} open={!hasJobs}>
+        <summary>{t('backup.keys.title')}</summary><UploadKeysCard organization={organization} />
+      </details>;
   return (
-    <div className="stack">
-      <p className="muted">{t('backup.lead')}</p>
-      {isAdmin && <UploadKeysCard organization={organization} />}
-      <WorkloadsCard canEditPolicy={isAdmin} canRecord={canWork && organization.status === 'active'} />
+    <div className="stack backups-workspace">
+      {hasJobs ? <details className="backup-about"><summary>{t('common.details')}</summary>
+        <p className="muted">{t('backup.lead')}</p>
+      </details> : <p className="muted">{t('backup.lead')}</p>}
+      {!hasJobs && keys}
+      <WorkloadsCard workloads={workloads} canEditPolicy={isAdmin && organization.status === 'active'} canRecord={canWork && organization.status === 'active'} />
+      {hasJobs && keys}
     </div>
   );
 }
@@ -54,7 +69,7 @@ function UploadKeysCard({ organization }: { organization: Organization }) {
   const { t, locale } = useI18n();
   const id = useOrganizationId();
   const client = useQueryClient();
-  const keys = useQuery({ queryKey: ['backup-keys', id], queryFn: () => all<UploadKeySummary>(`${org(id)}/backup-upload-keys`, 5) });
+  const keys = useQuery({ queryKey: ['backup-keys', id], queryFn: ({ signal }) => all<UploadKeySummary>(`${org(id)}/backup-upload-keys`, signal) });
   const [label, setLabel] = useState('');
   const [created, setCreated] = useState<UploadKey | null>(null);
   const [confirm, setConfirm] = useState<UploadKeySummary | null>(null);
@@ -77,7 +92,7 @@ function UploadKeysCard({ organization }: { organization: Organization }) {
     <Badge tone={key.revokedAt ? 'neutral' : 'good'}>{t(key.revokedAt ? 'keys.revoked' : 'keys.active')}</Badge>;
   const lastUpload = (key: UploadKeySummary) => key.lastObservedAt ? formatDateTime(key.lastObservedAt, locale) : t('backup.keys.never');
   return (
-    <Section title={t('backup.keys.title')} id="backup-keys-title">
+    <Section icon="lock" title={t('backup.keys.title')} id="backup-keys-title">
       <p className="muted">{t('backup.keys.lead')}</p>
       {organization.status === 'active' && (
         <div className="form-row align-end">
@@ -152,7 +167,7 @@ function UploadKeysCard({ organization }: { organization: Organization }) {
           <>
             <Notice tone="warn">{t('keys.secretLead')}</Notice>
             <p><code className="secret" data-testid="backup-secret">{created.uploadKey}</code></p>
-            <Button onClick={() => void navigator.clipboard?.writeText(created.uploadKey)}>{t('common.copy')}</Button>
+            <CopyButton text={created.uploadKey} />
             <p className="help">{t('backup.keys.atera')}</p>
             <p><code className="wrap">Collect-BackupEvidence.ps1 -OrganizationId {id} -Upload</code></p>
           </>
@@ -176,14 +191,14 @@ function parametersOf(configuration: PolicyConfiguration, checkId: 'SYS-005' | '
   return (configuration.checks[checkId]?.parameters ?? defaults.checks[checkId].parameters) as Record<string, unknown>;
 }
 
-function WorkloadsCard({ canEditPolicy, canRecord }: { canEditPolicy: boolean; canRecord: boolean }) {
-  const { t, locale } = useI18n();
+function WorkloadsCard({ workloads, canEditPolicy, canRecord }: {
+  workloads: import('@tanstack/react-query').UseQueryResult<Workload[]>; canEditPolicy: boolean; canRecord: boolean;
+}) {
+  const { t, locale, language } = useI18n();
   const id = useOrganizationId();
   const client = useQueryClient();
-  const workloads = useQuery({
-    queryKey: ['backup-workloads', id],
-    queryFn: () => get<{ items: Workload[] }>(`${org(id)}/backup-workloads`).then((page) => page.items),
-  });
+  const copies = useCheckAssessments(id, 'SYS-005', language);
+  const restores = useCheckAssessments(id, 'SYS-006', language);
   const policies = usePolicyRevisions(id);
   const revision: PolicyRevision | undefined = policies.data?.items[0];
   const expected = new Set(revision ? (parametersOf(revision.configuration, 'SYS-005').expectedWorkloadIds as string[]) : []);
@@ -191,16 +206,19 @@ function WorkloadsCard({ canEditPolicy, canRecord }: { canEditPolicy: boolean; c
     .map((item) => [item.id, item] as const));
   const [draft, setDraft] = useState<Record<string, { expected: boolean; retention: string; immutable: string }>>({});
   const [selected, setSelected] = useState<string[]>([]);
-  const [recording, setRecording] = useState(false);
-  const rowState = (workload: Workload) => draft[workload.id] ?? {
+  const [recording, setRecording] = useState<Workload[] | null>(null);
+  const [editing, setEditing] = useState(false);
+  const editingPolicy = canEditPolicy && editing;
+  const baseline = (workload: Workload) => ({
     expected: expected.has(workload.id),
     retention: declared.get(workload.id)?.retentionDays?.toString() ?? '',
     immutable: declared.get(workload.id)?.immutable == null ? '' : String(declared.get(workload.id)!.immutable),
-  };
-  const items = workloads.data ?? [];
+  });
+  const rowState = (workload: Workload) => draft[workload.id] ?? baseline(workload);
+  const items = [...(workloads.data ?? [])].sort((a, b) => Number(b.lastAttemptStatus === 'failed') - Number(a.lastAttemptStatus === 'failed'));
   const invalid = items.some((workload) => {
     const state = rowState(workload);
-    return state.expected && !/^\d{1,5}$/.test(state.retention);
+    return state.expected && (!/^\d{1,5}$/.test(state.retention) || Number(state.retention) > 36500);
   });
   const save = useMutation({
     mutationFn: async () => {
@@ -225,10 +243,16 @@ function WorkloadsCard({ canEditPolicy, canRecord }: { canEditPolicy: boolean; c
       })];
       return post<PolicyRevision>(`${org(id)}/policy-revisions`, { configuration: next }, `"${revision.version}"`);
     },
-    onSuccess: async () => { setDraft({}); await client.invalidateQueries({ queryKey: ['policies', id] }); },
+    onSuccess: async () => { setDraft({}); setEditing(false); await client.invalidateQueries({ queryKey: ['policies', id] }); },
   });
   const change = (workload: Workload, patch: Partial<{ expected: boolean; retention: string; immutable: string }>) =>
-    setDraft((current) => ({ ...current, [workload.id]: { ...rowState(workload), ...patch } }));
+    setDraft(current => {
+      const before = baseline(workload);
+      const value = { ...(current[workload.id] ?? before), ...patch };
+      const next = { ...current, [workload.id]: value };
+      if (value.expected === before.expected && value.retention === before.retention && value.immutable === before.immutable) delete next[workload.id];
+      return next;
+    });
   const cards = useCards();
   // One set of controls for a row, laid out as a table row or, on narrow screens, as a card.
   const rowParts = (workload: Workload) => {
@@ -246,13 +270,13 @@ function WorkloadsCard({ canEditPolicy, canRecord }: { canEditPolicy: boolean; c
       select: <input type="checkbox" aria-label={t('backup.restore.selectRow', { job: name })} checked={selected.includes(workload.id)}
         onChange={(event) => setSelected((current) => event.target.checked
           ? [...current, workload.id] : current.filter((value) => value !== workload.id))} />,
-      expected: <input type="checkbox" aria-label={t('backup.workloads.expectedRow', { job: name })} disabled={!canEditPolicy}
+      expected: <input type="checkbox" aria-label={t('backup.workloads.expectedRow', { job: name })} disabled={!editingPolicy || save.isPending}
         checked={state.expected} onChange={(event) => change(workload, { expected: event.target.checked })} />,
       retention: (fieldId?: string) => <input id={fieldId} type="number" min={0} max={36500} inputMode="numeric" className="input-narrow"
-        aria-label={fieldId ? undefined : t('backup.workloads.retentionRow', { job: name })} disabled={!canEditPolicy || !state.expected}
+        aria-label={fieldId ? undefined : t('backup.workloads.retentionRow', { job: name })} disabled={!editingPolicy || save.isPending || !state.expected}
         value={state.retention} onChange={(event) => change(workload, { retention: event.target.value })} />,
       immutable: (fieldId?: string) => <select id={fieldId}
-        aria-label={fieldId ? undefined : t('backup.workloads.immutableRow', { job: name })} disabled={!canEditPolicy || !state.expected}
+        aria-label={fieldId ? undefined : t('backup.workloads.immutableRow', { job: name })} disabled={!editingPolicy || save.isPending || !state.expected}
         value={state.immutable} onChange={(event) => change(workload, { immutable: event.target.value })}>
         <option value="">{t('backup.immutable.unknown')}</option>
         <option value="true">{t('backup.immutable.yes')}</option>
@@ -261,8 +285,24 @@ function WorkloadsCard({ canEditPolicy, canRecord }: { canEditPolicy: boolean; c
     };
   };
   return (
-    <Section title={t('backup.workloads.title')} id="backup-workloads-title">
-      <p className="muted">{t('backup.workloads.lead')}</p>
+    <Section icon="cloud" title={t('backup.workloads.title')} id="backup-workloads-title">
+      <DraftGuard dirty={Object.keys(draft).length > 0} />
+      {items.length > 0 && <div className="button-row">
+        <strong>{t('ux.jobs', { failed: items.filter(item => item.lastAttemptStatus === 'failed').length,
+          missing: items.filter(item => !item.lastRestoreTestAt).length })}</strong>
+        {canEditPolicy && !editing && <Button onClick={() => { setSelected([]); setEditing(true); }}>{t('ux.editJobs')}</Button>}
+        {editingPolicy && <Button disabled={save.isPending} onClick={() => { setDraft({}); setEditing(false); }}>{t('common.cancel')}</Button>}
+      </div>}
+      {(editingPolicy || !items.length) && <p className="muted">{t('backup.workloads.lead')}</p>}
+      {[copies, restores].map((result, index) => <div key={index}>
+        <ErrorMessage error={result.error} onRetry={() => void result.refetch()} />
+        {result.data?.filter(item => item.result === 'fail').map(item =>
+          <div key={item.id} className="batch-status">
+            <strong>{item.checkId} · {t('cause.policy', { version: item.evaluatedPolicyVersion })}</strong>
+            {item.reasons?.length ? <ul>{reasonLines(item, t, locale).map((reason, i) => <li key={i}>{reason}</li>)}</ul>
+              : <p>{item.explanation}</p>}
+          </div>)}
+      </div>)}
       {(workloads.isPending || policies.isPending) && <Loading />}
       <ErrorMessage error={workloads.error ?? policies.error} onRetry={() => void workloads.refetch()} />
       {workloads.data && items.length === 0 && <Empty>{t('backup.workloads.empty')}</Empty>}
@@ -273,7 +313,7 @@ function WorkloadsCard({ canEditPolicy, canRecord }: { canEditPolicy: boolean; c
             return (
               <li key={workload.id} className="backup-card">
                 <div className="backup-card-head">
-                  {canRecord ? <label className="backup-check">{parts.select}<strong>{parts.name}</strong></label>
+                  {canRecord && !editingPolicy ? <label className="backup-check">{parts.select}<strong>{parts.name}</strong></label>
                     : <strong className="backup-card-title">{parts.name}</strong>}
                   {parts.status}
                 </div>
@@ -298,7 +338,7 @@ function WorkloadsCard({ canEditPolicy, canRecord }: { canEditPolicy: boolean; c
           <table className="table">
             <thead>
               <tr>
-                {canRecord && <th scope="col"><span className="visually-hidden">{t('backup.restore.select')}</span></th>}
+                {canRecord && !editingPolicy && <th scope="col"><span className="visually-hidden">{t('backup.restore.select')}</span></th>}
                 <th scope="col">{t('backup.workloads.job')}</th>
                 <th scope="col">{t('backup.workloads.lastAttempt')}</th>
                 <th scope="col">{t('backup.workloads.lastSuccess')}</th>
@@ -313,7 +353,7 @@ function WorkloadsCard({ canEditPolicy, canRecord }: { canEditPolicy: boolean; c
                 const parts = rowParts(workload);
                 return (
                   <tr key={workload.id}>
-                    {canRecord && <td>{parts.select}</td>}
+                    {canRecord && !editingPolicy && <td>{parts.select}</td>}
                     <th scope="row" className="wrap">
                       {parts.name}
                       <div className="muted small">{parts.source}</div>
@@ -335,18 +375,18 @@ function WorkloadsCard({ canEditPolicy, canRecord }: { canEditPolicy: boolean; c
         </div>
       )}
       <div className="form-row">
-        {canEditPolicy && items.length > 0 && (
+        {editingPolicy && items.length > 0 && (
           <Button variant="primary" busy={save.isPending} disabled={invalid || Object.keys(draft).length === 0 || !revision}
             onClick={() => save.mutate()}>{t('backup.workloads.save')}</Button>
         )}
-        {canRecord && items.length > 0 && (
-          <Button disabled={selected.length === 0} onClick={() => setRecording(true)}>{t('backup.restore.record')}</Button>
+        {canRecord && !editingPolicy && items.length > 0 && (
+          <Button disabled={!items.some(row => selected.includes(row.id))} onClick={() => setRecording(items.filter(row => selected.includes(row.id)))}>{t('backup.restore.record')}</Button>
         )}
       </div>
       {invalid && <p className="help">{t('backup.workloads.retentionRequired')}</p>}
       <ErrorMessage error={save.error} />
-      <RestoreTestDialog open={recording} workloadIds={selected} onClose={() => setRecording(false)}
-        onSaved={async () => { setRecording(false); setSelected([]); await client.invalidateQueries({ queryKey: ['backup-workloads', id] }); }} />
+      {recording && <RestoreTestDialog jobs={recording} onClose={() => setRecording(null)}
+        onSaved={async () => { setRecording(null); setSelected([]); await client.invalidateQueries({ queryKey: ['backup-workloads', id] }); }} />}
     </Section>
   );
 }
@@ -356,13 +396,14 @@ function today(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-function RestoreTestDialog({ open, workloadIds, onClose, onSaved }: {
-  open: boolean; workloadIds: string[]; onClose: () => void; onSaved: () => Promise<void>;
+function RestoreTestDialog({ jobs, onClose, onSaved }: {
+  jobs: Workload[]; onClose: () => void; onSaved: () => Promise<void>;
 }) {
   const { t } = useI18n();
   const id = useOrganizationId();
   const [date, setDate] = useState(today());
-  const [result, setResult] = useState<'success' | 'failed'>('success');
+  const [result, setResult] = useState<'success' | 'failed' | null>(null);
+  const workloadIds = jobs.map(row => row.id);
   const [note, setNote] = useState('');
   // A day without a time: noon in the browser's zone, never later than now.
   const testedAt = () => {
@@ -371,19 +412,20 @@ function RestoreTestDialog({ open, workloadIds, onClose, onSaved }: {
   };
   const save = useMutation({
     mutationFn: () => post(`${org(id)}/backup-restore-tests`, { workloadIds, testedAt: testedAt(), result, note: note.trim() || null }),
-    onSuccess: async () => { setNote(''); setResult('success'); setDate(today()); await onSaved(); },
+    onSuccess: async () => { await onSaved(); },
   });
   return (
-    <Dialog open={open} title={t('backup.restore.title')} onClose={onClose}
+    <Dialog open title={t('backup.restore.title')} onClose={() => { if (!save.isPending) onClose(); }}
       footer={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" busy={save.isPending} disabled={!date || date > today()} onClick={() => save.mutate()}>
+          <Button disabled={save.isPending} onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="primary" busy={save.isPending} disabled={!result || !date || date > today()} onClick={() => save.mutate()}>
             {t('backup.restore.save')}
           </Button>
         </>
       }>
-      <p>{workloadIds.length === 1 ? t('backup.restore.leadOne') : t('backup.restore.lead', { count: String(workloadIds.length) })}</p>
+      <p>{t('ux.freeze')} ({jobs.length})</p>
+      <ul className="target-list">{jobs.map(row => <li key={row.id}>{row.keyLabel} · {row.id.split(':').slice(2).join(':') || row.id}</li>)}</ul>
       <Field label={t('backup.restore.date')}>
         {(fieldId) => <input id={fieldId} type="date" max={today()} value={date} onChange={(event) => setDate(event.target.value)} />}
       </Field>

@@ -68,44 +68,10 @@ export function ReportsTab() {
   }
 
   return (
-    <Section title={t('reports.title')} id="reports-title">
+    <Section icon="report" title={t('reports.title')} id="reports-title">
       <p className="muted">{t('reports.lead')}</p>
       <Notice>{t(!automation ? 'reports.automationUnknown' : automation.scheduledReportsEnabled ? 'reports.automationScheduled' : 'reports.automationManual')}</Notice>
       {automation && !processing && <Notice>{t('reports.processingPaused')}</Notice>}
-      {canCreate && (
-        <div className="report-new-grid">
-          <div className="report-new">
-            <h3>{t('reports.monthly')}</h3>
-            <p className="help">{t('reports.newMonthlyHelp')}</p>
-            <div className="report-new-row">
-              <Field label={t('reports.month')}>
-                {(fieldId) => (
-                  <select id={fieldId} value={month} onChange={(event) => setMonth(Number(event.target.value))}>
-                    {months.map((item, index) => <option key={item.key} value={index}>{monthLabel(item.periodStart, organization.timezone, locale)}</option>)}
-                  </select>
-                )}
-              </Field>
-              <BuilderLink to={builder('monthly', chosenMonth.key)} open={processing} variant="primary">{t('builder.titleMonthly')}</BuilderLink>
-            </div>
-            {monthNote && <p className="help">{monthNote}</p>}
-          </div>
-          <div className="report-new">
-            <h3>{t('reports.weekly')}</h3>
-            <p className="help">{t('reports.newWeeklyHelp')}</p>
-            <div className="report-new-row">
-              <Field label={t('reports.week')}>
-                {(fieldId) => (
-                  <select id={fieldId} value={week} onChange={(event) => setWeek(Number(event.target.value))}>
-                    {weeks.map((item, index) => <option key={item.periodStart} value={index}>{t('reports.weekLabel', { week: item.week, year: item.year })}</option>)}
-                  </select>
-                )}
-              </Field>
-              <BuilderLink to={builder('weekly', weekKey(chosenWeek.year, chosenWeek.week))} open={processing}>{t('builder.titleWeekly')}</BuilderLink>
-            </div>
-            {weekNote && <p className="help">{weekNote}</p>}
-          </div>
-        </div>
-      )}
       {reports.isPending && <Loading />}
       <ErrorMessage error={reports.error} />
       {reports.data && items.length === 0 && <Empty>{t('reports.empty')}</Empty>}
@@ -173,6 +139,40 @@ export function ReportsTab() {
         <Button variant="link" aria-expanded={showReplaced} onClick={() => setShowReplaced((value) => !value)}>
           {showReplaced ? t('reports.hideReplaced') : t('reports.showReplaced', { count: replacedCount })}
         </Button>
+      )}
+      {canCreate && (
+        <div className="report-new-grid">
+          <div className="report-new">
+            <h3>{t('reports.monthly')}</h3>
+            <p className="help">{t('reports.newMonthlyHelp')}</p>
+            <div className="report-new-row">
+              <Field label={t('reports.month')}>
+                {(fieldId) => (
+                  <select id={fieldId} value={month} onChange={(event) => setMonth(Number(event.target.value))}>
+                    {months.map((item, index) => <option key={item.key} value={index}>{monthLabel(item.periodStart, organization.timezone, locale)}</option>)}
+                  </select>
+                )}
+              </Field>
+              <BuilderLink to={builder('monthly', chosenMonth.key)} open={processing} variant="primary">{t('builder.titleMonthly')}</BuilderLink>
+            </div>
+            {monthNote && <p className="help">{monthNote}</p>}
+          </div>
+          <div className="report-new">
+            <h3>{t('reports.weekly')}</h3>
+            <p className="help">{t('reports.newWeeklyHelp')}</p>
+            <div className="report-new-row">
+              <Field label={t('reports.week')}>
+                {(fieldId) => (
+                  <select id={fieldId} value={week} onChange={(event) => setWeek(Number(event.target.value))}>
+                    {weeks.map((item, index) => <option key={item.periodStart} value={index}>{t('reports.weekLabel', { week: item.week, year: item.year })}</option>)}
+                  </select>
+                )}
+              </Field>
+              <BuilderLink to={builder('weekly', weekKey(chosenWeek.year, chosenWeek.week))} open={processing}>{t('builder.titleWeekly')}</BuilderLink>
+            </div>
+            {weekNote && <p className="help">{weekNote}</p>}
+          </div>
+        </div>
       )}
     </Section>
   );

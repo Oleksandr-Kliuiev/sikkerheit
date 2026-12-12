@@ -1,12 +1,14 @@
+import { DraftGuard } from '../../components/DraftGuard';
+import { Segments } from '../../components/Segments';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, post } from '../../api/client';
 import { org, useOrganization, useReportBlocks, useReports } from '../../api/hooks';
 import type { Organization, Report, ReportComposition, ReportKindBlocks, ReportPreview } from '../../api/types';
 import { Icon } from '../../components/Icon';
 import { useToast } from '../../components/Toasts';
-import { Button, Dialog, ErrorMessage, Facts, Field, Loading, Notice } from '../../components/ui';
+import { PageHeading, Button, Dialog, ErrorMessage, Facts, Field, Loading, Notice } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
 import { formatTime } from '../../lib/format';
@@ -42,6 +44,7 @@ function BuilderData({ organization }: { organization: Organization }) {
   const { t, locale } = useI18n();
   const [params, setParams] = useSearchParams();
   const catalog = useReportBlocks();
+  const [drafts, setDrafts] = useState<Record<string, { text: string; name: string }>>({});
   const reports = useReports(organization.id);
   const replaces = params.get('replaces');
   const target = replaces ? reports.data?.items.find((report) => report.id === replaces) : undefined;
@@ -70,8 +73,18 @@ function BuilderData({ organization }: { organization: Organization }) {
   if (replaces && (!target || target.state !== 'ready' || target.language !== organization.reportLanguage)) {
     return <Notice tone="warn">{t('builder.replaceMissing')} <Link to={backTo}>{t('builder.backToReports')}</Link></Notice>;
   }
+  const latest = versionsOf(reports.data.items, kind, period.periodStart, organization.reportLanguage)[0];
+  const scope = [organization.id, kind, organization.reportLanguage, ''].join(':');
+  const key = scope + [period.periodStart, target?.id ?? latest?.id ?? 'new'].join(':');
+  const previous = Object.entries(drafts).reverse().find(([k, v]) => k !== key && k.startsWith(scope) && v.text.trim());
   return (
-    <Builder key={`${kind}:${replaces ?? ''}`} organization={organization} catalog={blocks} reports={reports.data.items} target={target}
+    <Builder key={key} initialText={drafts[key]?.text} previous={previous?.[1]} dirty={Object.keys(drafts).length > 0}
+      updateText={(text, original) => setDrafts(entries => {
+        const next = { ...entries };
+        delete next[key];
+        if (text !== original) next[key] = { text, name: periodName(period) };
+        return next;
+      })} organization={organization} catalog={blocks} reports={reports.data.items} target={target}
       period={period} periods={periods} periodName={target ? reportPeriodText(target, locale) : periodName(period)} nameOf={periodName} backTo={backTo}
       onPeriod={(key) => setParams({ kind, period: key }, { replace: true })} />
   );
@@ -82,6 +95,10 @@ function Part({ title, lead, children }: { title: ReactNode; lead?: ReactNode; c
 }
 
 interface BuilderProps {
+  initialText?: string | undefined;
+  dirty: boolean;
+  previous: { text: string; name: string } | undefined;
+  updateText: (text: string, original: string) => void;
   organization: Organization;
   catalog: ReportKindBlocks;
   reports: Report[];
@@ -99,7 +116,7 @@ interface BuilderProps {
  * so the page only asks for the period and, in a monthly report, the technician's comment. The draft comes from live data and is
  * stored nowhere; «Lag rapport» locks what the report holds, and the service never sends anything.
  */
-function Builder({ organization, catalog, reports, target, period, periods, periodName, nameOf, backTo, onPeriod }: BuilderProps) {
+function Builder({ initialText, previous, updateText, dirty, organization, catalog, reports, target, period, periods, periodName, nameOf, backTo, onPeriod }: BuilderProps) {
   const { t, locale } = useI18n();
   const { staff } = useAuth();
   const navigate = useNavigate();
@@ -114,10 +131,15 @@ function Builder({ organization, catalog, reports, target, period, periods, peri
   const latest = versions[0];
   const corrects = latest?.state === 'ready' ? latest : null;
 
-  // A new version keeps the comment of the report it corrects; the first render decides.
-  const [comment, setComment] = useState(() => (target ?? corrects)?.composition?.comment ?? '');
-  const [acceptedComment, setAcceptedComment] = useState(comment);
+  const original = (target ?? corrects)?.composition?.comment ?? '';
+  const [comment, setComment] = useState(initialText ?? original);
+  const [acceptedComment, setAcceptedComment] = useState(unsafeComment(comment) ? '' : comment);
   const [pane, setPane] = useState<'config' | 'preview'>('config');
+  const workspace = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // Give the draft its whole viewport, including the final lines above the action bar.
+    if (onePane && pane === 'preview') workspace.current?.scrollIntoView?.({ block: 'start' });
+  }, [onePane, pane]);
   const [confirming, setConfirming] = useState(false);
 
   const withComment = kind === 'monthly' && catalog.defaultBlocks.some((block) => block.id === 'comment');
@@ -193,6 +215,7 @@ function Builder({ organization, catalog, reports, target, period, periods, peri
   });
 
   function onComment(text: string) {
+    updateText(text, original);
     setComment(text);
     if (!unsafeComment(text)) setAcceptedComment(text);
   }
@@ -210,6 +233,7 @@ function Builder({ organization, catalog, reports, target, period, periods, peri
 
   return (
     <div className="builder-page">
+      <DraftGuard dirty={dirty && !create.isSuccess} />
       <nav className="crumbs" aria-label={t('orgs.crumbs')}>
         <Link to="/organizations" viewTransition>{t('orgs.title')}</Link>
         <Icon name="chevron" />
@@ -219,17 +243,13 @@ function Builder({ organization, catalog, reports, target, period, periods, peri
         <Icon name="chevron" />
         <span aria-current="page">{heading}</span>
       </nav>
-      <div className="page-header builder-header">
-        <div>
-          <h1 tabIndex={-1}>{heading}</h1>
-          <p className="page-sub">{t('builder.sub', { customer, period: periodName })}</p>
-        </div>
-      </div>
-      <div className="builder" data-pane={pane}>
-        <div className="segmented-control builder-switch" role="group" aria-label={t('builder.viewLabel')}>
+      <PageHeading className="builder-header" icon="reportTemplates" title={heading}
+        lead={t('builder.sub', { customer, period: periodName })} />
+      <div ref={workspace} className="builder" data-pane={pane}>
+        <Segments className="builder-switch" aria-label={t('builder.viewLabel')}>
           <button type="button" className="segment" aria-pressed={pane === 'config'} onClick={() => setPane('config')}>{t('builder.paneConfig')}</button>
           <button type="button" className="segment" aria-pressed={pane === 'preview'} onClick={() => setPane('preview')}>{t('builder.panePreview')}</button>
-        </div>
+        </Segments>
 
         <section className="card builder-config" aria-label={t('builder.configLabel')}>
           {corrects && <Notice>{t('builder.versionNote', { period: periodName, version: corrects.version, next: corrects.version + 1 })}</Notice>}
@@ -262,6 +282,9 @@ function Builder({ organization, catalog, reports, target, period, periods, peri
           {withComment && (
             <Part title={t('reportBlock.comment.name')}>
               <div className="builder-comment">
+                {!comment && previous && <Button onClick={() => onComment(previous.text)}>
+                  {t('ux.usePrevious', { period: previous.name })}
+                </Button>}
                 <Field label={t('builder.commentLabel')} help={t('builder.commentHelp')}>
                   {(fieldId) => <textarea id={fieldId} rows={4} maxLength={1000} value={comment} placeholder={t('builder.commentPlaceholder')}
                     aria-invalid={commentOk ? undefined : true} onChange={(event) => onComment(event.target.value)} />}
@@ -298,19 +321,21 @@ function Builder({ organization, catalog, reports, target, period, periods, peri
         </div>
       </div>
 
-      <Dialog open={confirming} title={t('builder.confirm.title')} onClose={() => setConfirming(false)}
+      <Dialog open={confirming} title={t('builder.confirm.title')} onClose={() => { if (!create.isPending) setConfirming(false); }}
         footer={<>
-          <Button onClick={() => setConfirming(false)}>{t('common.cancel')}</Button>
-          <Button variant="primary" busy={create.isPending} onClick={() => create.mutate()}>{t('reports.create')}</Button>
+          <Button disabled={create.isPending} onClick={() => setConfirming(false)}>{t('common.cancel')}</Button>
+          <Button variant="primary" busy={create.isPending} disabled={!canCreate} onClick={() => create.mutate()}>{t('reports.create')}</Button>
         </>}>
         <ErrorMessage error={create.error} />
         <Facts items={[
           [t('builder.confirm.customer'), customer],
           [t('builder.confirm.report'), `${kindName} · ${periodName}`],
           ...(corrects ? [[t('builder.confirm.version'), t('builder.confirm.versionValue', { next: corrects.version + 1, version: corrects.version })] as [string, string]] : []),
+          ...(withComment ? [[t('builder.commentLabel'), sentComment ?? t('ux.noComment')] as [string, string]] : []),
           [t('builder.confirm.delivery'), t('builder.confirm.deliveryValue')],
           [t('reports.language'), t(`language.${organization.reportLanguage}`)],
         ]} />
+        {previous && <Notice tone="warn">{t('ux.otherDraft', { period: previous.name })}</Notice>}
         <p className="help">{t('builder.confirm.note')}</p>
       </Dialog>
     </div>

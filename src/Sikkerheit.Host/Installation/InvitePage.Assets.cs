@@ -97,7 +97,13 @@ public static partial class InvitePage
             var download = document.getElementById('download');
             if (download && /Android|iPhone|iPad|Mobile/.test(ua)) download.hidden = true;
           }
+          var current = body.getAttribute('data-state');
+          var retry = document.getElementById('status-retry');
           function show(state) {
+            if (current === 'installed' || current === 'expired') return;
+            current = state;
+            if (retry) retry.hidden = state !== 'offline' && state !== 'paused';
+            if (state === 'expired' && link) link.hidden = true;
             document.querySelectorAll('#status [data-s]').forEach(function (el) {
               el.hidden = el.getAttribute('data-s') !== state;
             });
@@ -109,7 +115,32 @@ public static partial class InvitePage
             }
           }
           var link = document.getElementById('download-link');
-          if (link) link.addEventListener('click', function () { show('downloaded'); });
+          if (link) link.addEventListener('click', async function (event) {
+            event.preventDefault();
+            if (current === 'requesting' || current === 'installed' || current === 'expired') return;
+            show('requesting');
+            var controller = new AbortController();
+            var timeout = setTimeout(function () { controller.abort(); }, 120000);
+            try {
+              var result = await fetch(link.href, { credentials: 'omit', cache: 'no-store', signal: controller.signal });
+              if (result.status === 404 || result.status === 410) { show('expired'); return; }
+              if (!result.ok || !/^application\/x-msi(?:;|$)/i.test(result.headers.get('content-type') || '')) {
+                show('failed'); return;
+              }
+              var file = await result.blob();
+              if (!file.size) { show('failed'); return; }
+              if (current !== 'requesting') return;
+              var anchor = document.createElement('a');
+              anchor.href = URL.createObjectURL(file);
+              anchor.download = link.download;
+              document.body.appendChild(anchor);
+              anchor.click();
+              anchor.remove();
+              setTimeout(function () { URL.revokeObjectURL(anchor.href); }, 60000);
+              show('downloaded');
+            } catch (_) { show('failed'); }
+            finally { clearTimeout(timeout); }
+          });
           document.querySelectorAll('[data-help]').forEach(function (b) {
             b.addEventListener('click', function () {
               var error = document.getElementById('help-error');
@@ -125,19 +156,41 @@ public static partial class InvitePage
             });
           });
           if (body.getAttribute('data-state') === 'installed') return;
-          var started = Date.now();
-          function poll() {
-            if (Date.now() - started > 2 * 60 * 60 * 1000) return;
-            fetch(base + '/status', { credentials: 'omit', cache: 'no-store' })
-              .then(function (r) { return r.ok ? r.json() : null; })
-              .then(function (s) {
-                if (s && s.state === 'installed') { show('installed'); return; }
-                if (s && s.state === 'downloaded') show('downloaded');
-                setTimeout(poll, 10000);
-              })
-              .catch(function () { setTimeout(poll, 15000); });
+          var started = Date.now(), timer, polling = false;
+          function schedule(delay) {
+            clearTimeout(timer);
+            if (current !== 'expired' && current !== 'installed') timer = setTimeout(poll, delay);
           }
-          setTimeout(poll, 10000);
+          async function poll() {
+            if (polling || current === 'expired' || current === 'installed') return;
+            if (current === 'requesting') { schedule(10000); return; }
+            if (Date.now() - started >= 2 * 60 * 60 * 1000) { show('paused'); return; }
+            polling = true;
+            if (retry) retry.disabled = true;
+            var controller = new AbortController();
+            var timeout = setTimeout(function () { controller.abort(); }, 15000);
+            try {
+              var response = await fetch(base + '/status', { credentials: 'omit', cache: 'no-store', signal: controller.signal });
+              if (response.status === 404 || response.status === 410) { show('expired'); return; }
+              if (!response.ok) throw new Error('status');
+              var result = await response.json();
+              if (result.state === 'installed') { show('installed'); return; }
+              if (current === 'offline' || current === 'paused' || current === 'waiting')
+                show(result.state === 'downloaded' ? 'downloaded' : 'waiting');
+              schedule(10000);
+            } catch {
+              if (current !== 'requesting' && current !== 'failed') show('offline');
+              schedule(15000);
+            } finally {
+              clearTimeout(timeout);
+              polling = false;
+              if (retry) retry.disabled = false;
+            }
+          }
+          if (retry) retry.addEventListener('click', function () {
+            clearTimeout(timer); started = Date.now(); poll();
+          });
+          schedule(10000);
         })();
         """;
 }

@@ -50,7 +50,10 @@ public static class LoginEndpoints
             HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax, Path = "/", IsEssential = true, MaxAge = AttemptLifetime,
         });
         http.Response.Headers.CacheControl = "no-store";
-        return Results.Redirect(identity.AuthorizeUrl(state, nonce, challenge).ToString());
+        var authorize = identity.AuthorizeUrl(state, nonce, challenge).ToString();
+        if (http.Request.Query["switchAccount"] == "1")
+            authorize = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(authorize, "prompt", "select_account");
+        return Results.Redirect(authorize);
     }
 
     private static async Task<IResult> Callback(HttpContext http, IStaffIdentityProvider identity, StaffSessions sessions,

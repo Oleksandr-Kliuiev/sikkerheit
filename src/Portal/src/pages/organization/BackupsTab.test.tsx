@@ -64,6 +64,7 @@ describe('Backups tab', () => {
     expect(await screen.findByText('daily-vms')).toBeDefined();
     expect(screen.getByText('Failed')).toBeDefined();
     expect(screen.getByText('Not recorded')).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit job requirements' }));
     await userEvent.click(screen.getByLabelText('daily-vms is required'));
     const save = screen.getByRole('button', { name: 'Save to policy' });
     expect((save as HTMLButtonElement).disabled).toBe(true);

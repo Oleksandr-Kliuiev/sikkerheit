@@ -84,6 +84,18 @@ afterEach(() => {
 });
 
 describe('DevicesTab', () => {
+  it('keeps an empty registration queue compact with instructions available to an admin', async () => {
+    respond([], []);
+    view(['Admin']);
+    const summary = await screen.findByText('No new agents are waiting for approval.');
+    const panel = summary.closest('details');
+    expect(panel?.open).toBe(false);
+    await userEvent.click(summary);
+    expect(panel?.open).toBe(true);
+    expect(panel?.querySelector('p')?.textContent).toContain('Atera');
+    expect(screen.queryByRole('button', { name: 'Approve registration' })).toBeNull();
+  });
+
   it('requires the Atera verification code before an Admin can approve a new computer', async () => {
     const requestId = '12345678-1234-1234-1234-123456789abc';
     respond([], [], null, [{ requestId, displayName: 'PC-NEW',

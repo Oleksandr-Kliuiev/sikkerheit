@@ -1,6 +1,9 @@
+import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useFindings, type FindingFilters } from '../api/hooks';
+import { rowCountText, groupFindings } from '../lib/finding-groups';
+import { inScope } from '../lib/queue-groups';
+import { useAllOpenFindings, useFindings, type FindingFilters } from '../api/hooks';
 import type { Finding } from '../api/types';
 import { useI18n } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
@@ -42,7 +45,8 @@ const valuePrefix: Record<keyof typeof filterValues, string> = {
 };
 
 /** Findings of one organization or the shared queue of all (FR-06, FR-09). */
-export function FindingsList({ organizationId, organizationNames, initialFilters }: {
+export function FindingsList({ organizationId, organizationNames, initialFilters, scope }: {
+  scope?: 'untracked' | 'new' | 'warning' | 'critical' | 'stale' | undefined;
   organizationId: string | null;
   organizationNames?: Map<string, string>;
   initialFilters?: FindingFilters;
@@ -55,10 +59,18 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
   // An open finding opens the deviation dialog of its check at its customer; a resolved one its own panel.
   const [walking, setWalking] = useState<Finding | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
-  const findings = useFindings(organizationId, filters, language);
+  const findings = useFindings(organizationId, filters, language, !scope);
+  const allOpen = useAllOpenFindings(language, Boolean(scope));
+  const source = scope ? allOpen : findings;
   const [sort, setSort] = useState<QueueSort>('severity');
   const sortLabel = useId();
-  const items = useMemo(() => sortFindings(findings.data?.pages.flatMap((page) => page.items) ?? [], sort), [findings.data, sort]);
+  const items = useMemo(() => {
+    if (!scope) return sortFindings(findings.data?.pages.flatMap(page => page.items) ?? [], sort);
+    const groups = groupFindings(allOpen.data ?? [], row => subjectText(row, t));
+    const scoped = groups.filter(group => inScope(group, scope)).flatMap(group => group.findings);
+    const keys = Object.keys(filters) as (keyof FindingFilters)[];
+    return sortFindings(scoped.filter(row => keys.every(key => !filters[key]?.length || filters[key]?.includes(row[key]))), sort);
+  }, [scope, findings.data, sort, allOpen.data, filters, t]);
   const body = useRef<HTMLTableSectionElement>(null);
   const heading = useRef<HTMLParagraphElement>(null);
   const neighbours = useRef<Element[]>([]);
@@ -77,6 +89,7 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
   }
 
   function open(finding: Finding, row: Element | null) {
+    row?.querySelector<HTMLButtonElement>('th .link-button')?.focus({ preventScroll: true });
     neighbours.current = neighboursOf(row);
     if (finding.technicalState === 'open') setWalking(finding);
     else setSelected(finding);
@@ -103,10 +116,20 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
     if (leaving) focusNeighbour(neighbours.current, '.link-button', heading.current);
   }, [leaving]);
 
+  const count = new Set(items.map(row => `${row.organizationId}:${row.checkId}`)).size;
   const activeFilters = (Object.keys(filterValues) as (keyof typeof filterValues)[])
     .reduce((sum, name) => sum + (name === 'technicalState' && filters[name]?.length === 1 && filters[name]?.[0] === 'open' ? 0 : filters[name]?.length ?? 0), 0);
   return (
     <>
+      <div className="queue-scope active-filters">
+        {scope && <span>{t(scope === 'new' || scope === 'stale' ? `queue.scopeLine.${scope}` : `queue.scope.${scope}`)}</span>}
+        {source.data && <span>{count === 1 ? t('ux.checkOne') : t('ux.checks', { n: count })} · {rowCountText(t, items.length)}
+          {!scope && findings.hasNextPage && ' +'}</span>}
+        {(Object.keys(filterValues) as (keyof typeof filterValues)[]).flatMap(name =>
+          (filters[name] ?? []).map(value => <span key={name + value}>{t(`${valuePrefix[name]}.${value}`)}</span>))}
+        {scope ? <Link className="inline-link" replace to="/findings?list=rows">{t('ux.clear')}</Link>
+          : <Button variant="link" onClick={() => { setFilters({ technicalState: ['open'] }); setSort('severity'); }}>{t('ux.clear')}</Button>}
+      </div>
       <FindingViews key={currentStaff.entraUserId} filters={filters} onChange={setFilters} />
       <div className="list-tools list-tools-queue">
       <details className="filters-details">
@@ -137,11 +160,11 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
         </div>
       </div>
       </div>
-      {sort !== 'severity' && findings.hasNextPage && <p className="help sort-hint">{t('sort.loadedOnly', { count: items.length })}</p>}
+      {sort !== 'severity' && !scope && findings.hasNextPage && <p className="help sort-hint">{t('sort.loadedOnly', { count: items.length })}</p>}
       <p className="visually-hidden" tabIndex={-1} ref={heading}>{t('findings.listHeading')}</p>
-      {findings.isPending && <Loading />}
-      <ErrorMessage error={findings.error} onRetry={() => void findings.refetch()} />
-      {findings.data && items.length === 0 && (
+      {source.isPending && <Loading />}
+      <ErrorMessage error={source.error} onRetry={() => void source.refetch()} />
+      {source.data && !source.isError && items.length === 0 && (
         <div className="empty empty-cairn">
           <Icon name="cairn" />
           <p>{t('findings.empty')}</p>
@@ -210,7 +233,7 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
           </table>
         </div>
       )}
-      {findings.hasNextPage && (
+      {!scope && findings.hasNextPage && (
         <Button busy={findings.isFetchingNextPage} onClick={() => void findings.fetchNextPage()}>
           {t('common.loadMore')}
         </Button>

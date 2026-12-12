@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { DraftGuard, useDraftAction } from './DraftGuard';
 import { useQueries } from '@tanstack/react-query';
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { get } from '../api/client';
@@ -6,11 +8,12 @@ import type { components } from '../api/schema';
 import type { Assessment } from '../api/types';
 import { useI18n } from '../i18n/i18n';
 import { DeviceRecheckStatus, useDeviceRechecks } from './DeviceRechecks';
-import { needsTicket } from '../lib/atera-ticket';
+import { withReasons } from '../lib/assessment-reasons';
+import { needsTicket, previousTicket } from '../lib/atera-ticket';
 import { useAuth } from '../lib/auth';
 import { sourceOf } from '../lib/check-sources';
 import { factTable } from '../lib/finding-facts';
-import { ageInDays, type FindingGroup } from '../lib/finding-groups';
+import { rowCountText, ageInDays, type FindingGroup } from '../lib/finding-groups';
 import { codeParts } from '../lib/finding-help';
 import { formatDateTime } from '../lib/format';
 import { subjectsLine, type TicketLine } from '../lib/group-follow-up';
@@ -20,10 +23,11 @@ import { FindingWork } from './FindingAteraLink';
 import { subjectText } from './FindingDrawer';
 import { GroupFollowUp, GroupHistory } from './GroupFollowUp';
 import { GroupTicketChangeDialog, GroupTicketDialog } from './GroupTicketDialog';
+import { CustomerMark } from './CustomerMark';
 import { Icon } from './Icon';
 import { GroupCollectionResult, useGroupCollection } from './GroupCollection';
 import { guidanceFor, ticketFacts } from '../lib/finding-guidance';
-import { Button, Dialog, ErrorMessage, SeverityBadge } from './ui';
+import { Button, Dialog, ErrorMessage, Loading, SeverityBadge } from './ui';
 
 type DeviceCheckReview = components['schemas']['DeviceCheckReview'];
 const defaults = generatedDefaults as { checks: Record<string, { parameters?: Record<string, unknown> }> };
@@ -72,7 +76,9 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
   const { organizationId, checkId } = group;
   const assessments = useCheckAssessments(organizationId, checkId, language);
   const revisions = usePolicyRevisions(organizationId);
-  const policy = revisions.data?.items?.[0]?.configuration as
+  const versions = new Set(assessments.data?.map(item => item.evaluatedPolicyVersion).filter(Boolean));
+  const policy = (versions.size === 0 ? revisions.data?.items?.[0] :
+    versions.size === 1 ? revisions.data?.items?.find(item => versions.has(item.version)) : undefined)?.configuration as
     { checks?: Record<string, { parameters?: Record<string, unknown> }> } | undefined;
   const parameters = { ...defaults.checks[checkId]?.parameters, ...policy?.checks?.[checkId]?.parameters };
   const deviceIds = checkId === 'WIN-016'
@@ -93,35 +99,55 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
   }, [assessments.data, group.findings]);
   const reviewMap = new Map(deviceIds.map((deviceId, position) => [deviceId, reviews[position]?.data]));
   const input = {
-    findings: group.findings, assessments: byFinding, parameters, reviews: reviewMap,
+    evaluatedOnly: true, findings: group.findings, assessments: byFinding, parameters, reviews: reviewMap,
     subject: (finding: FindingGroup['findings'][number]) => subjectText(finding, t), t, locale,
   };
   const table = factTable(checkId, input);
   const guidance = (findings: FindingGroup['findings']) => guidanceFor(checkId, { ...input, findings },
     Boolean(policy?.checks?.[checkId]), policy?.checks?.['M365-001']?.parameters?.phoneMethodsAccepted);
   const help = guidance(group.findings);
-  const preparingTicket = ['M365-002', 'WIN-016', 'WIN-017', 'SYS-009'].includes(checkId)
-    && (assessments.isPending || revisions.isPending || reviews.some(review => review.isPending));
-  const observed = group.findings.map((finding) => finding.latestObservedAt).sort().at(-1);
+  const preparingTicket = assessments.isPending || assessments.isFetching ||
+    (checkId === 'M365-002' && (revisions.isPending || revisions.isFetching)) || reviews.some(review => review.isPending || review.isFetching);
+  const dates = group.findings.map(f => f.latestObservedAt).sort((a, b) => Date.parse(a) - Date.parse(b));
+  const observed = dates[0];
 
   // «Neste» shows the next deviation from its top, not where the reader left the previous one.
   const top = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
+  function showTop() {
     const body = top.current?.closest('.dialog-body');
     if (body) body.scrollTop = 0;
-  }, [group.key]);
+  }
+  useLayoutEffect(showTop, [group.key]);
 
   const route = verificationRoute(group.findings[0]!);
-  const collection = useGroupCollection(group);
+  const collection = useGroupCollection(group, route.kind === 'collection' && canWork);
   const scans = useDeviceRechecks(organizationId, route.kind === 'device'
     ? [...new Set(group.findings.map(f => f.subject.deviceId ?? f.subject.key))] : []);
   const deviceRequest = scans.request;
   const recheck = route.kind === 'device' ? deviceRequest : collection.request;
   const collecting = collection.collecting;
-  const ticketable = group.findings.filter(needsTicket);
+  function requestRecheck() {
+    // The status appears above the evidence, even when the action was started from the history below.
+    showTop();
+    recheck.mutate();
+  }
+  const ticketable = group.findings.filter(row => needsTicket(row) && !previousTicket(row));
   // The dialog on top: a new ticket for the deviation, or the link of one ticket that follows it already.
   const [ticket, setTicket] = useState<'create' | TicketLine | null>(null);
-  const ticketRows = table.rows.filter(row => needsTicket(row.finding));
+  const ticketRows = table.rows.filter(row => ticketable.includes(row.finding));
+  const confirmed = (row: typeof ticketable[number]) => {
+    const answer = byFinding.get(row.id);
+    return answer?.result === 'fail' && Boolean(answer.evidence) && !assessments.isError && answer.evidenceAvailability !== 'expired' &&
+      (!withReasons.has(checkId) || Boolean(answer.reasons?.length)) &&
+      (checkId !== 'WIN-016' || Boolean(reviewMap.get(row.subject.deviceId ?? row.subject.key))) &&
+      (checkId !== 'M365-002' || Boolean(policy?.checks?.[checkId]));
+  };
+  const confirmedTargets = ticketable.filter(confirmed);
+  const incomplete = ticketable.filter(row => !confirmed(row));
+  const draftHelp = confirmedTargets.length ? guidance(confirmedTargets) :
+    { risk: t('cause.unconfirmed'), steps: [t('cause.retry')], verify: null, note: null, closes: null };
+  const draftFacts = [...ticketFacts(checkId, { ...table, rows: ticketRows.filter(row => confirmed(row.finding)) }),
+    ...incomplete.map(row => subjectText(row, t) + ' · ' + t('cause.unconfirmed'))];
   const ticketOpener = useRef<HTMLElement | null>(null);
   function openTicket(event: MouseEvent<HTMLElement>, which: 'create' | TicketLine = 'create') {
     ticketOpener.current = event.currentTarget;
@@ -134,56 +160,86 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
   }
   const follow = useRef<HTMLDivElement>(null);
 
+  const [dirty, setDirty] = useState(false);
+  const guard = useDraftAction(dirty);
+  const move = (next: number) => guard.ask(() => onIndex(next));
   const canRecheck = route.kind === 'collection' || route.kind === 'device';
   const columns = table.columns.length;
   return (
     <>
       {ticket === 'create' && (
-        <GroupTicketDialog group={group} findings={ticketable} organizationName={organizationName} help={guidance(ticketable)}
-          facts={ticketFacts(checkId, { ...table, rows: ticketRows })} subjects={[...new Set(ticketRows.map(row => row.subject))]} onClose={closeTicket} />
+        <GroupTicketDialog group={group} findings={ticketable} organizationName={organizationName} help={draftHelp}
+          facts={draftFacts} subjects={[...new Set(ticketRows.map(row => row.subject))]} onClose={closeTicket} />
       )}
       {ticket && ticket !== 'create' && <GroupTicketChangeDialog line={ticket} onClose={closeTicket} />}
-      <Dialog open wide closeOnBackdrop className="group-dialog" title={group.title} onClose={onClose}
+      <Dialog open wide closeOnBackdrop variant="group" className="group-dialog" title={group.title} onClose={() => guard.ask(onClose)}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          const target = event.target;
+          if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey
+            || !(target instanceof HTMLElement) || target.closest('dialog') !== event.currentTarget
+            || target.closest('input, select, textarea, [contenteditable], [role="tablist"], .table-wrap, [popover]')) return;
+          const next = index + (event.key === 'ArrowLeft' ? -1 : 1);
+          if (groups[next]) {
+            event.preventDefault();
+            move(next);
+          }
+        }}
         header={(
-          <div className="drawer-badges">
-            <SeverityBadge severity={group.severity} />
-            <span className="muted">
-              <span className="mono">{checkId}</span>
-              {' · '}{t('groupDialog.opened', { date: formatDateTime(group.openedAt, locale), count: ageInDays(group.openedAt) })}
-            </span>
+          <div className="deviation-heading">
+            {organizationName && <strong><CustomerMark name={organizationName} />{organizationName}</strong>}
+            <div className="drawer-badges">
+              <SeverityBadge severity={group.severity} />
+              <span className="muted">
+                <span className="mono">{checkId}</span>
+                {' · '}{t('groupDialog.opened', { date: formatDateTime(group.openedAt, locale), count: ageInDays(group.openedAt) })}
+              </span>
+            </div>
           </div>
         )}
         footer={(
           <div className="group-dialog-footer">
             <div className="group-dialog-nav">
-              <Button disabled={index === 0} onClick={() => onIndex(index - 1)}>
+              <Button disabled={index === 0} onClick={() => move(index - 1)}>
                 <Icon name="chevron" className="icon-flip" />{t('groupDialog.previous')}
               </Button>
               <span className="muted" aria-live="polite">{t('groupDialog.position', { current: index + 1, total: groups.length })}</span>
-              <Button disabled={index >= groups.length - 1} onClick={() => onIndex(index + 1)}>
+              <Button disabled={index >= groups.length - 1} onClick={() => move(index + 1)}>
                 {t('groupDialog.next')}<Icon name="chevron" />
               </Button>
             </div>
             {canWork && (
               <div className="button-row">
                 {canRecheck && (
-                  <Button busy={recheck.isPending} disabled={collecting || (route.kind === 'device' && (!scans.query.data || scans.waiting))} onClick={() => recheck.mutate()}>
+                  <Button aria-label={collecting ? t('verify.collecting') : scans.waiting ? t('verify.waiting') : t('verify.request')}
+                    aria-describedby="recheck-scope" busy={recheck.isPending} disabled={collecting || (route.kind === 'collection' && collection.checking) || (route.kind === 'device' && (scans.checking || scans.waiting))} onClick={requestRecheck}>
                     <Icon name="refresh" className={collecting ? 'spin' : undefined} />
-                    {collecting ? t('verify.collecting') : scans.waiting ? t('verify.waiting') : t('verify.request')}
+                    <span className="action-long">{collecting ? t('verify.collecting') : scans.waiting ? t('verify.waiting') : t('verify.request')}</span>
+                    <span className="action-short">{collecting || scans.waiting ? '…' : t('ux.recheckShort')}</span>
+                    <span className="scope-count" id="recheck-scope">{route.kind === 'collection' ? 'Microsoft 365' : scans.targets.length === 1 ? t('ux.deviceOne') : t('ux.devices', { n: scans.targets.length })}</span>
                   </Button>
                 )}
                 {ticketable.length > 0 && (
-                  <Button variant="primary" busy={preparingTicket} onClick={(event) => openTicket(event)}><Icon name="copy" />{t('ateraLink.create')}</Button>
+                  <Button variant="primary" aria-label={t('ateraLink.create')} aria-describedby="ticket-scope" busy={preparingTicket} onClick={(event) => openTicket(event)}><Icon name="copy" /><span className="action-long">{t('ateraLink.create')}</span>
+                    <span className="action-short">{t('ux.ticketShort')}</span>
+                    <span className="scope-count" id="ticket-scope">{rowCountText(t, ticketable.length)}</span></Button>
                 )}
               </div>
             )}
           </div>
         )}>
+        {guard.question}
+        <DraftGuard dirty={dirty && !ticket} />
         <div ref={top} className="group-dialog-content">
           <p className="group-dialog-scope">
             {scopeText(group, t)}
-            {organizationName && <> · {organizationName}</>}
           </p>
+          {canWork && (ticketable.length > 1 || group.findings.length > 1) && <details className="action-targets">
+            <summary>{t('batch.targets')}</summary>
+            {ticketable.length > 0 && <p>{t('ateraLink.create')} ({ticketable.length}) · {ticketable.map(row => subjectText(row, t)).join(', ')}</p>}
+            {route.kind === 'collection' && <p>{t('verify.request')} ({group.findings.length}) · {group.findings.map(row => subjectText(row, t)).join(', ')}</p>}
+            {route.kind === 'device' && <p>{t('verify.request')} ({scans.targets.length}) · {scans.targets.map(row => row.displayName).join(', ')}</p>}
+          </details>}
           {route.kind === 'device' && <DeviceRecheckStatus status={scans} />}
           <GroupCollectionResult collection={collection} name={organizationName ?? t('verify.theCustomer')} />
           {!canRecheck && <p className="help">{t(route.kind === 'external' ? 'domain.verify' : 'verify.scheduled')}</p>}
@@ -193,10 +249,16 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
             <h3 id={`facts-${group.key}`}>{t('groupDialog.facts')}</h3>
             <p className="help">
               {t('groupDialog.source', { source: t(`how.source.${sourceOf(checkId)}.name`) })}
-              {observed && <> · {t('groupDialog.observed', { date: formatDateTime(observed, locale) })}</>}
+              {observed && <> · {t('groupDialog.observed', { date: formatDateTime(observed, locale) })}
+                {dates.at(-1) !== observed && <> – {formatDateTime(dates.at(-1)!, locale)}</>}</>}
             </p>
+            {incomplete.length > 0 && !preparingTicket && canWork &&
+              <p className="help">{t('cause.unconfirmed')} {incomplete.map(row => subjectText(row, t)).join(', ')}</p>}
+            <ErrorMessage error={revisions.error} onRetry={() => void revisions.refetch()} />
+            {reviews.map((review, index) => review.error &&
+              <ErrorMessage key={deviceIds[index]} error={review.error} onRetry={() => void review.refetch()} />)}
             <ErrorMessage error={assessments.error} onRetry={() => void assessments.refetch()} />
-            <div className="table-wrap facts-table-wrap">
+            {assessments.isPending ? <Loading /> : <div className="table-wrap facts-table-wrap">
               <table className="table facts-table">
                 <thead>
                   <tr>
@@ -208,7 +270,14 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
                 <tbody>
                   {table.rows.map((row, position) => (
                     <tr key={`${row.finding.id}:${position}`}>
-                      <th scope="row">{row.subject}</th>
+                      <th scope="row" aria-label={row.subject}><span>{row.subject}</span>
+                        {group.findings.length > 1 && <Link className="fact-history" state={{ subject: row.finding.subject.key }}
+                          to={`/organizations/${encodeURIComponent(group.organizationId)}/assessments?check=${group.checkId}`}
+                          aria-label={`${t('ux.allHistory')} · ${row.subject}`}><Icon name="history" /></Link>}
+                        <small className="fact-time">{formatDateTime(row.finding.latestObservedAt, locale)}
+                          {row.finding.freshness === 'stale' && <strong> · {t('freshness.stale')}</strong>}
+                        </small>
+                      </th>
                       {row.cells.length < columns
                         ? <td colSpan={columns}>{row.cells[0]?.text}</td>
                         : row.cells.map((cell, cellIndex) => (
@@ -225,7 +294,7 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
                   ))}
                 </tbody>
               </table>
-            </div>
+            </div>}
             {help.note && <p className="help group-note">{help.note}</p>}
           </section>
 
@@ -250,8 +319,10 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
           )}
 
           <div ref={follow} tabIndex={-1} className="group-follow-anchor">
-            <GroupFollowUp key={group.key} group={group} onChangeTicket={(line, event) => openTicket(event, line)} />
+            <GroupFollowUp onDraft={setDirty} key={group.key} group={group} onChangeTicket={(line, event) => openTicket(event, line)} />
           </div>
+          <Link className="inline-link" to={`/organizations/${encodeURIComponent(group.organizationId)}/assessments?check=${group.checkId}`}
+            state={group.findings.length === 1 ? { subject: group.findings[0]!.subject.key } : null}>{t('ux.allHistory')}</Link>
           <GroupHistory key={`history:${group.key}`} group={group} closedHistoryHref={closedHistoryHref} />
           <details className="group-technical">
             <summary>{t('groupDialog.technical')}</summary>

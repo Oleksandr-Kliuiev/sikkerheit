@@ -110,14 +110,14 @@ it('reads a pasted list with semicolons or Excel tabs and names the lines withou
   expect(parsed.bad).toEqual([4, 5, 6]);
 });
 
-it('keeps a list loaded in advance as «Ikke sendt» and sends one link with its e-mail on «Send lenke»', async () => {
+it('keeps a list loaded in advance as «Ikke sendt» and creates one link with its e-mail on «Lag lenke»', async () => {
   view();
   await screen.findByRole('heading', { name: 'Sogn Elektro AS' });
   const row = within(screen.getByRole('table')).getAllByRole('row').find((r) => r.textContent?.includes('Gaute Tufte')) as HTMLElement;
   expect(within(row).getByText('Ikke sendt')).toBeTruthy();
   expect(within(row).queryByText(/Lenken gjelder til/)).toBeNull();
   expect(within(row).queryByRole('button', { name: 'Trekk tilbake' })).toBeNull();
-  await userEvent.click(within(row).getByRole('button', { name: 'Send lenke' }));
+  await userEvent.click(within(row).getByRole('button', { name: 'Lag lenke' }));
   expect(((await screen.findByLabelText('Lenke')) as HTMLInputElement).value).toBe(`${window.location.origin}/i/${token}`);
   expect(screen.getByRole('link', { name: 'Åpne i e-post' }).getAttribute('href')).toContain('mailto:gaute@example.no');
 });

@@ -22,9 +22,17 @@ export function searchSubjects(
   text: string,
   devices: readonly { organizationId: string; devices: readonly Pick<Device, 'id' | 'displayName'>[] }[],
   findings: readonly Pick<Finding, 'organizationId' | 'checkId' | 'subject' | 'severity' | 'openedAt'>[],
+  customers?: ReadonlyMap<string, string>,
 ): SubjectHit[] {
   const q = text.trim().toLowerCase();
   if (q.length < 2) return [];
+  const words = q.split(/\s+/);
+  function matches(name: string, id: string) {
+    const title = name.toLowerCase();
+    const customerName = customers?.get(id)?.toLowerCase() ?? '';
+    return words.some((word) => title.includes(word)) &&
+      words.every((word) => title.includes(word) || customerName.includes(word));
+  }
   const openByDevice = new Map<string, number>();
   const accounts = new Map<string, { title: string; organizationId: string; findings: typeof findings[number][] }>();
   for (const finding of findings) {
@@ -39,7 +47,7 @@ export function searchSubjects(
   const hits: SubjectHit[] = [];
   for (const { organizationId, devices: list } of devices) {
     for (const device of list) {
-      if (!device.displayName.toLowerCase().includes(q)) continue;
+      if (!matches(device.displayName, organizationId)) continue;
       hits.push({
         kind: 'device', key: `device:${device.id}`, title: device.displayName, organizationId, open: openByDevice.get(device.id) ?? 0,
         to: `${customer(organizationId)}/devices?device=${encodeURIComponent(device.id)}`,
@@ -47,7 +55,7 @@ export function searchSubjects(
     }
   }
   for (const [key, account] of accounts) {
-    if (!account.title.toLowerCase().includes(q)) continue;
+    if (!matches(account.title, account.organizationId)) continue;
     hits.push({
       kind: 'account', key: `account:${key}`, title: account.title, organizationId: account.organizationId, open: account.findings.length,
       to: `${customer(account.organizationId)}/findings?account=${encodeURIComponent(account.findings[0]!.subject.key)}`,

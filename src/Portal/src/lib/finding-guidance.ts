@@ -24,6 +24,18 @@ function defenderHelp(input: FactInput, base: FindingHelp): FindingHelp {
     const a = input.assessments.get(finding.id);
     const e = a?.evidence;
     if (a?.result !== 'fail' || !e) continue;
+    if (input.evaluatedOnly || a.reasons) {
+      for (const reason of a.reasons ?? []) {
+        const key = defenderSwitches.find(([field]) => field === reason.code)?.[2] ??
+          (reason.code === 'exclusionCount' ? 'exclusions' : reason.code === 'asr' ? 'asr' : null);
+        if (!key) continue;
+        const prefix = input.findings.length === 1 ? '' : input.subject(finding) + ' — ';
+        risks.add(prefix + t(`guide.defender.${key}.risk`));
+        checks.add(prefix + t(`guide.defender.${key}.verify`));
+        steps.add(prefix + t(`guide.defender.${key}.fix`, { ids: reason.subject, max: reason.required ?? '' }));
+      }
+      continue;
+    }
     const failures: string[] = defenderSwitches.filter(([field, required]) =>
       e[field] === false && parameters[required] === true).map(([, , label]) => label);
     if (typeof e.exclusionCount === 'number' && typeof parameters.maxExclusions === 'number' && e.exclusionCount > parameters.maxExclusions) failures.push('exclusions');
@@ -65,6 +77,21 @@ function domainHelp(input: FactInput, base: FindingHelp): FindingHelp {
 export function guidanceFor(checkId: Finding['checkId'], input: FactInput, policyKnown: boolean, phoneAccepted?: unknown): FindingHelp {
   const { t, findings, parameters, assessments } = input;
   const base = findingHelp(checkId, findings[0]?.recommendation ?? '', t);
+  if (checkId === 'WIN-008') return { ...base, steps: [t('cause.allowed')] };
+  if (checkId === 'WIN-020') {
+    const steps: string[] = [];
+    const risks = new Set<string>();
+    for (const row of findings) {
+      const answer = assessments.get(row.id);
+      if (answer?.result !== 'fail') continue;
+      for (const reason of answer.reasons ?? []) {
+        if (reason.code !== 'guest' && reason.code !== 'password') continue;
+        risks.add(t(`cause.${reason.code}Risk`));
+        steps.push(input.subject(row) + ' — ' + t(`cause.${reason.code}Fix`, { sid: reason.subject }));
+      }
+    }
+    return steps.length ? { ...base, risk: [...risks].join(' '), steps } : base;
+  }
   if (checkId === 'SYS-009') return domainHelp(input, base);
   if (checkId === 'WIN-017') return defenderHelp(input, base);
   if (checkId === 'M365-002') {

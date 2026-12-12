@@ -346,9 +346,11 @@ internal sealed partial class PaperReport
             var attention = backups.Jobs.Where(j => j.State != "ok").Take(6).Select(j => j.LastSuccessAt is { } at
                 ? MT(j.State == "fail" ? "monthly.backupFailed" : "monthly.backupUnknown", ("job", j.Job), ("date", DayMonth(at))) : MT("monthly.backupNever", ("job", j.Job))).ToList();
             var tested = backups.Jobs.Where(j => j.RestoreTestedAt is not null).Select(j => j.RestoreTestedAt!.Value).ToList();
-            if (backups.Jobs.Any(j => j.RestoreState is not null))
+            if (_s.SnapshotVersion >= 17 && backups.Restore is { } restore)
+                attention.Add(RestoreLine(restore));
+            else if (backups.Jobs.Any(j => j.RestoreState is not null))
                 attention.Add(tested.Count > 0 ? MT("monthly.restoreTested", ("date", DayMonth(tested.Max()))) : MT("monthly.restoreNone"));
-            Area(T("paper.src.backup.name"), Of(backups.Ok, backups.Jobs.Count), MT("cov.backupDesc"), attention);
+            Area(T("paper.src.backup.name"), Of(backups.Ok, backups.Total), MT("cov.backupDesc"), attention);
         }
         var outside = ReportMonitoringData.NotMonitored(_s).Select(key => T(key)).ToList();
         _html.Append("<div class=\"area\"><h3>").Append(E(T("paper.limits.outside"))).Append("</h3><p class=\"tile-lines\">").Append(E(T("paper.m.outside.sub"))).Append("</p><p class=\"tile-lines\">")
@@ -442,10 +444,18 @@ internal sealed partial class PaperReport
         }
         if (_s.Backups is { Jobs.Count: > 0 } backups)
         {
-            var text = T("paper.ev.backup", ("ok", backups.Ok), ("total", backups.Jobs.Count), ("date", end));
+            var text = T("paper.ev.backup", ("ok", backups.Ok), ("total", backups.Total), ("date", end));
             var tested = backups.Jobs.Where(j => j.RestoreTestedAt is not null).Select(j => j.RestoreTestedAt!.Value).ToList();
-            text += " " + (tested.Count > 0 ? Period(T("paper.ev.restore", ("date", DayMonth(tested.Max())))) : T("paper.ev.noRestore"));
-            yield return (backups.Ok == backups.Jobs.Count, text);
+            if (_s.SnapshotVersion >= 17)
+            {
+                if (backups.Restore is { } restore)
+                {
+                    text += " " + RestoreLine(restore) + ".";
+                    if (restore.TestedAt is { } last) text += " " + Period(T("paper.ev.restore", ("date", DayMonth(last))));
+                }
+            }
+            else text += " " + (tested.Count > 0 ? Period(T("paper.ev.restore", ("date", DayMonth(tested.Max())))) : T("paper.ev.noRestore"));
+            yield return (backups.Ok == backups.Total && (backups.Restore == null || backups.Restore.Total == backups.Restore.Ok), text);
         }
     }
 }

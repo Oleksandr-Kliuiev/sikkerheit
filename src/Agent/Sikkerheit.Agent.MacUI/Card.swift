@@ -15,7 +15,9 @@ struct CardModel {
 
 final class Card: NSObject {
     let panel = CardPanel(contentRect: NSRect(x: 0, y: 0, width: 412, height: 500), styleMask: [.borderless], backing: .buffered, defer: false)
-    var model = CardModel(fields: ["title": "Status er ikke bekreftet", "description": "Opplysningene er utilgjengelige eller utdaterte.", "help": "Hjelp", "scope": "Hva kontrolleres?", "status": "Status"])
+    var model = CardModel(fields: ["title": "Status er ikke bekreftet", "description": "Opplysningene er utilgjengelige eller utdaterte.", "help": "Hjelp", "scope": "Hva kontrolleres?", "status": "Status"]) {
+        didSet { if oldValue["diagnostic"] != model["diagnostic"] { copyReceipt = "" } }
+    }
     var page = "status", preview = false
     var copyReceipt = ""
     var requestedWidth: CGFloat = 412
@@ -133,7 +135,12 @@ final class Card: NSObject {
                 labels.last?.isSelectable = true; box.setFrameSize(NSSize(width: available, height: bottom)); y += bottom+16
                 button(model["copy"], x: gutter, y: y, width: available, soft: true) { [weak self] in
                     guard let self else { return }; NSPasteboard.general.clearContents()
-                    if NSPasteboard.general.setString(self.model["diagnostic"], forType: .string) { self.copyReceipt = self.model["copied"]; self.render() }
+                    let ok = NSPasteboard.general.setString(self.model["diagnostic"], forType: .string)
+                    self.copyReceipt = self.model[ok ? "copied" : "copyFailed"]
+                    self.render()
+                    NSAccessibility.post(element: self.panel, notification: .announcementRequested, userInfo: [
+                        .announcement: self.copyReceipt, .priority: NSAccessibilityPriorityLevel.high.rawValue
+                    ])
                 }; y += 56
                 if !copyReceipt.isEmpty { y = label(copyReceipt, x: gutter, y: y, width: available, size: 12, muted: true)+16 }
             }

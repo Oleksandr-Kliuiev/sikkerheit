@@ -5,7 +5,8 @@ using Sikkerheit.Host.Data;
 namespace Sikkerheit.Host.M365;
 
 /// <summary>The connection of an organization as lists show it.</summary>
-public sealed record TenantConnectionState(string Status, DateTimeOffset? LastCollectedAt);
+public sealed record TenantConnectionState(string Status, DateTimeOffset? LastCollectedAt, string? LastCollectionState = null,
+    DateTimeOffset? LastCollectionAttemptAt = null, DateTimeOffset? LastFullCollectionAt = null);
 
 /// <summary>
 /// State changes of the Microsoft 365 connection shared by disconnectTenant and the restore replay, and its reads for
@@ -47,7 +48,12 @@ public static class TenantConnections
     /// <summary>The connection of every organization; only for components with the read-all scope.</summary>
     public static async Task<IReadOnlyDictionary<Guid, TenantConnectionState>> StatesAsync(DbScope all, CancellationToken ct) =>
         (await all.Db.TenantConnections.AsNoTracking()
-            .Select(c => new { c.OrganizationId, State = new TenantConnectionState(c.Status, c.LastCollectedAt) }).ToListAsync(ct))
+            .Select(c => new { c.OrganizationId, State = new TenantConnectionState(c.Status, c.LastCollectedAt, c.LastCollectionState,
+                all.Db.CollectionRuns.Where(r => r.OrganizationId == c.OrganizationId && (c.ConnectedAt == null || r.QueuedAt >= c.ConnectedAt))
+                    .Max(r => r.CompletedAt),
+                all.Db.CollectionRuns.Where(r => r.OrganizationId == c.OrganizationId && r.State == "completed"
+                        && (c.ConnectedAt == null || r.QueuedAt >= c.ConnectedAt))
+                    .Max(r => r.CompletedAt)) }).ToListAsync(ct))
         .ToDictionary(c => c.OrganizationId, c => c.State);
 
     /// <summary>The tenant of a connection active since the moment or earlier, or null.</summary>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { post } from '../../api/client';
 import { org, usePendingRegistrations, type PendingRegistration } from '../../api/hooks';
 import type { Organization } from '../../api/types';
+import { Icon } from '../../components/Icon';
 import { Button, Empty, ErrorMessage, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { formatDateTime } from '../../lib/format';
@@ -28,8 +29,16 @@ export function PendingRegistrationsCard({ organization }: { organization: Organ
       await client.invalidateQueries({ queryKey: ['devices', id] });
     },
   });
+  if (pending.isSuccess && items.length === 0 && !approved && !selected) {
+    return (
+      <details className="registration-idle">
+        <summary><Icon name="laptop" />{t('pendingRegistration.empty')}<Icon name="chevron" /></summary>
+        <p className="help">{t('pendingRegistration.lead')}</p>
+      </details>
+    );
+  }
   return (
-    <Section title={t('pendingRegistration.title')} id="pending-registration-title">
+    <Section icon="laptop" title={t('pendingRegistration.title')} id="pending-registration-title">
       <p className="muted">{t('pendingRegistration.lead')}</p>
       {pending.isPending && <Loading />}
       <ErrorMessage error={pending.error} onRetry={() => void pending.refetch()} />

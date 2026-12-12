@@ -4,7 +4,7 @@ import { org, useOrganization, useReports } from '../../api/hooks';
 import type { Organization, Report } from '../../api/types';
 import { Icon } from '../../components/Icon';
 import { ReportDownload } from '../../components/ReportDownload';
-import { Empty, ErrorMessage, Loading, Notice } from '../../components/ui';
+import { PageHeading, Empty, ErrorMessage, Loading, Notice } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { formatDateTime } from '../../lib/format';
 import { reportPeriodText } from '../../lib/report-builder';
@@ -49,18 +49,11 @@ function ReportView({ organization, report, all }: { organization: Organization;
         <Icon name="chevron" />
         <span aria-current="page">{heading}</span>
       </nav>
-      <div className="page-header report-view-header">
-        <div>
-          <h1 tabIndex={-1}>{heading}</h1>
-          {report && (
-            <p className="page-sub">
-              {[organization.name, t('reports.versionValue', { version: report.version }), t(`language.${report.language}`),
-                t('view.created', { at: formatDateTime(report.createdAt, locale) })].join(' · ')}
-            </p>
-          )}
-        </div>
+      <PageHeading className="report-view-header" icon="report" title={heading}
+        lead={report ? [organization.name, t('reports.versionValue', { version: report.version }), t(`language.${report.language}`),
+          t('view.created', { at: formatDateTime(report.createdAt, locale) })].join(' · ') : undefined}>
         {report?.state === 'ready' && <div className="page-actions"><ReportDownload href={download} /></div>}
-      </div>
+      </PageHeading>
       {!report && <Empty>{t('view.missing')} <Link className="inline-link" to={reportsPath}>{t('view.toReports')}</Link></Empty>}
       {report && report.state !== 'ready' && (
         <Empty>{t(report.state === 'failed' ? 'view.failedReport' : 'view.notReady')} <Link className="inline-link" to={reportsPath}>{t('view.toReports')}</Link></Empty>

@@ -10,6 +10,27 @@ namespace Sikkerheit.Host.Organizations;
 /// </summary>
 public static class Policies
 {
+    /// <summary>Read only the evaluated check settings in this page, including older policy versions.</summary>
+    internal static async Task<Dictionary<(int, string), string>> ParametersAsync(DbScope scope,
+        IEnumerable<(int Version, string Check)> requested, CancellationToken ct)
+    {
+        var keys = requested.Distinct().ToArray();
+        var result = new Dictionary<(int, string), string>();
+        if (keys.Length == 0) return result;
+        await using var command = new NpgsqlCommand("""
+            select k.version, k.check_id, (p.configuration->'checks'->k.check_id->'parameters')::text
+            from unnest(@versions, @checks) as k(version, check_id)
+            join policy_revision p on p.organization_id = @org and p.version = k.version
+            """, scope.Connection, scope.Transaction);
+        command.Parameters.AddWithValue("org", scope.OrganizationId!.Value);
+        command.Parameters.AddWithValue("versions", keys.Select(k => k.Version).ToArray());
+        command.Parameters.AddWithValue("checks", keys.Select(k => k.Check).ToArray());
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            if (!reader.IsDBNull(2)) result[(reader.GetInt32(0), reader.GetString(1))] = reader.GetString(2);
+        return result;
+    }
+
     /// <summary>The newest revision of the scope's organization, or null before the first one.</summary>
     public static async Task<PolicyRevision?> CurrentAsync(DbScope scope, CancellationToken ct)
     {

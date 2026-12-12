@@ -1,0 +1,396 @@
+/* Overview */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-block: 20px;
+}
+
+.stat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--ink-2);
+  text-decoration: none;
+  animation: rise var(--t-4) var(--e-in) backwards;
+  transition: transform var(--t-2) var(--e-std), box-shadow var(--t-2) var(--e-std), border-color var(--t-2);
+}
+
+.stat:nth-child(2) { animation-delay: 150ms; }
+.stat:nth-child(3) { animation-delay: 220ms; }
+
+
+.stat:hover {
+  transform: translateY(-3px);
+  border-color: var(--line-2);
+  box-shadow: var(--shadow-2);
+}
+
+.stat-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 18px;
+  font-size: var(--text-label);
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.stat-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+
+.stat-icon .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.stat-bad .stat-icon { background: var(--bad-soft); color: var(--bad); }
+.stat-warn .stat-icon { background: var(--warn-soft); color: var(--warn); }
+.stat-good .stat-icon { background: var(--good-soft); color: var(--good); }
+.stat-info .stat-icon { background: var(--accent-soft); color: var(--accent-text); }
+
+.stat-value {
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 44px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-bottom {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.stat-trend {
+  width: 32%;
+  max-width: 124px;
+  margin: -16px 0 0 auto;
+  align-self: center;
+}
+
+.stat-foot {
+  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: 1.35;
+}
+
+.beacon {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bad-mark);
+  animation: beacon 1.5s var(--e-out) 900ms 2 backwards;
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.attention {
+  padding: 18px 14px 10px;
+  min-height: 355px;
+  animation: rise var(--t-4) var(--e-in) 140ms backwards;
+}
+
+.attention .card-header {
+  padding: 0 8px;
+}
+
+/* A focus target for a finding that left the list, like the page heading; not a control. */
+.attention .card-header h2:focus {
+  outline: none;
+}
+
+.attention-group + .attention-group {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.attention-group h3,
+.drawer-section h3,
+.dialog-drawer .panel h3 {
+  margin: 8px 8px 4px;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.attention-list li + li { border-top: 1px solid var(--line); }
+.attention-list li { animation: rise 380ms var(--e-in) backwards; }
+.attention-toggle, .attention-queue { display: inline-flex; gap: 4px; align-items: center; font-size: var(--text-meta); }
+.attention-toggle .icon, .attention-queue .icon { width: 16px; transition: transform var(--t-3); }
+.attention-toggle .icon { transform: rotate(90deg); }
+.attention-toggle[aria-expanded=true] .icon { transform: rotate(-90deg); }
+.overview-grid h2 { font-size: 18px; font-weight: 800; }
+.overview-trend { min-width: 0; }
+.customer-field { margin-block: 20px 32px; }
+
+.attention-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attention-item {
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--t-2);
+}
+
+.attention-item:hover {
+  background: var(--surface-2);
+}
+
+.attention-item:hover .attention-chevron {
+  transform: translateX(3px);
+  color: var(--ink);
+}
+
+.attention-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+.attention-icon .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.tone-bad { background: var(--bad-soft); color: var(--bad); }
+.tone-warn { background: var(--warn-soft); color: var(--warn); }
+.tone-unknown { background: var(--unknown-soft); color: var(--unknown); }
+.tone-info { background: var(--info-soft); color: var(--info); }
+
+.attention-body {
+  overflow-wrap: anywhere;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.attention-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.attention-meta {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.attention-chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform var(--t-2) var(--e-std), color var(--t-2);
+}
+
+.badge-new {
+  min-height: 20px;
+  padding: 0 7px;
+  font-size: var(--text-caption);
+}
+
+/* The customer field on the overview («.field» alone is every form field). */
+.customer-field {
+  animation: rise var(--t-4) var(--e-in) 220ms backwards;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+/* A customer by name with its state mark and open counts; the whole chip opens the customer. */
+.tile {
+  --col: 0;
+  --row: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  animation: tile-in var(--t-4) var(--e-in) backwards;
+  animation-delay: calc(300ms + var(--col) * 18ms + var(--row) * 40ms);
+  transition: background-color var(--t-2) var(--e-std), border-color var(--t-2) var(--e-std);
+}
+
+.tile:nth-child(4n + 2) { --col: 1; } .tile:nth-child(4n + 3) { --col: 2; } .tile:nth-child(4n + 4) { --col: 3; }
+.tile:nth-child(n + 5) { --row: 1; } .tile:nth-child(n + 9) { --row: 2; } .tile:nth-child(n + 13) { --row: 3; }
+.tile:nth-child(n + 17) { --row: 4; }
+
+.tile:hover,
+.tile:focus-visible {
+  border-color: var(--line-2);
+  background: var(--surface-2);
+}
+
+.tile-mark {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+
+.tile-text {
+  display: grid;
+  min-width: 0;
+}
+
+.tile-name {
+  /* A long name wraps to a second line rather than losing its end: «Elvebredden Legesenter» must stay readable. */
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--text-label);
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.tile-counts {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tiles-ok {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: var(--text-label);
+}
+
+.tile-ok .tile-mark, .swatch.tile-ok { background: var(--neutral-soft); box-shadow: inset 0 0 0 1px var(--line-2); }
+.tile-warning .tile-mark, .swatch.tile-warning { background: var(--warn-mark); }
+.tile-critical .tile-mark, .swatch.tile-critical { background: var(--bad-mark); }
+.tile-gap .tile-mark, .swatch.tile-gap { background: repeating-linear-gradient(135deg, var(--unknown-mark) 0 2px, var(--unknown-soft) 2px 5px); box-shadow: inset 0 0 0 1px var(--unknown-mark); }
+/* Not set up: nothing is watched yet, so the mark is an empty outline rather than a state colour. */
+.tile-setup .tile-mark, .swatch.tile-setup { background: var(--surface); border: 1.5px dashed var(--unknown-mark); }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  list-style: none;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.overview-header { align-items: center; margin-bottom: 20px; }
+.page-heading { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+.page-heading h1 { margin: 0; }
+.page-heading .page-sub { padding-left: 22px; border-left: 1px solid var(--line-2); }
+.overview-header .freshness { font-size: var(--text-meta); }
+@media (max-width: 1099px) {
+  .overview-grid { grid-template-columns: minmax(0, 1fr); }
+  .attention { min-height: 0; }
+  .stat-trend { display: none; }
+  .stat { padding: 16px; }
+}
+@media (max-width: 759px) {
+  .overview-header { gap: 6px; margin-bottom: 14px; }
+  .page-heading { gap: 6px 12px; }
+  .page-heading .page-sub { font-size: var(--text-caption); padding-left: 12px; }
+  .overview-header .freshness { font-size: var(--text-caption); }
+  .stats { gap: 8px; margin-block: 12px; }
+  .stat { padding: 12px; gap: 6px; border-radius: 13px; }
+  .stat-top { flex-direction: column; gap: 4px; align-items: start; font-size: var(--text-caption); padding: 0; overflow-wrap: anywhere; }
+  .stat-value { font-size: 27px; line-height: 1.2; }
+  .stat-bottom { flex-wrap: wrap; gap: 2px 8px; }
+  .stat-foot { font-size: var(--text-caption); }
+  .beacon { right: 12px; top: 16px; width: 7px; height: 7px; }
+  .overview-grid { gap: 12px; }
+  .attention { padding: 14px 8px 6px; }
+  .attention-item { gap: 8px; }
+  .attention-icon { width: 28px; height: 28px; }
+  .attention-meta { font-size: var(--text-caption); }
+  .overview-grid h2 { font-size: var(--text-subheading); }
+  .attention-group h3 { font-size: var(--text-caption); }
+  .customer-field { margin-top: 12px; padding: 14px; }
+}
+@media (max-width: 539px) {
+  .overview-header .page-sub { border: 0; padding: 0; }
+  .stat { padding: 10px 8px; }
+  .stat-top { font-size: clamp(11px, 3.1vw, 13px); }
+  .stat-foot { display: none; }
+}

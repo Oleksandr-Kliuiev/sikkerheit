@@ -76,7 +76,7 @@ select {
 .atera-ticket-text { max-width: none; max-height: 60vh; field-sizing: content; resize: none; }
 .atera-ticket-form input:not([type='checkbox']) { max-width: none; }
 .atera-ticket-form input[aria-invalid='true']:not([type='checkbox']) { border-color: var(--bad); }
-.atera-link-error { margin: -8px 0 0; color: var(--bad); font-size: 14px; }
+.atera-link-error { margin: -8px 0 0; color: var(--bad); font-size: var(--text-label); }
 .atera-link-confirm { display: flex; align-items: flex-start; gap: 8px; }
 .atera-link-confirm input { flex: 0 0 auto; min-width: 24px; min-height: 24px; margin: 0; }
 .dialog-footer .atera-remove { margin-right: auto; }
@@ -121,7 +121,7 @@ select {
 .control-id { white-space: nowrap; }
 /* Saving: the bar follows the page while the draft differs from the saved policy. */
 .policy-savebar { align-items: center; justify-content: flex-end; max-width: 960px; margin-top: var(--space-4); }
-.policy-savebar-text { flex: 1 1 240px; min-width: 0; margin: 0; color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
+.policy-savebar-text { flex: 1 1 240px; min-width: 0; margin: 0; color: var(--ink-2); font-size: var(--text-label); font-weight: 600; }
 .policy-savebar-unsaved { position: sticky; bottom: 8px; z-index: 3; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-2); }
 /* A field that gets focus is scrolled clear of the bar, not behind it. */
 html:has(.policy-savebar-unsaved) { scroll-padding-bottom: 96px; }
@@ -161,6 +161,6 @@ html:has(.policy-savebar-unsaved) { scroll-padding-bottom: 96px; }
   .policy-checks tr:last-child { border-bottom: 0; }
   .policy-checks th, .policy-checks td { padding: 0; border: 0; }
   .policy-checks th { flex: 1 0 100%; }
-  .policy-checks td::before { content: attr(data-label); display: block; font-size: 12.5px; font-weight: 600; margin-bottom: var(--space-1); }
+  .policy-checks td::before { content: attr(data-label); display: block; font-size: var(--text-meta); font-weight: 600; margin-bottom: var(--space-1); }
 }
 .policy-form input[type='file']::file-selector-button { margin-right: var(--space-3); padding: 6px 12px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }

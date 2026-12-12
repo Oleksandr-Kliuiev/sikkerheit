@@ -8,7 +8,7 @@ import type { OverviewSummary } from '../lib/overview';
  * is missing; otherwise the warning tone with the count and the way to the customers that need a look. The dot stays
  * beside the first line of the words.
  */
-export function FreshnessLine({ summary, updatedAt }: { summary: OverviewSummary | null; updatedAt: number }) {
+export function FreshnessLine({ summary, updatedAt, showLink = true }: { summary: OverviewSummary | null; updatedAt: number; showLink?: boolean }) {
   const { t, locale } = useI18n();
   if (!summary || !updatedAt) {
     return null;
@@ -28,7 +28,7 @@ export function FreshnessLine({ summary, updatedAt }: { summary: OverviewSummary
           : complete
             ? t('freshness.lineComplete', { time, count: summary.monitored })
             : t('freshness.lineMissing', { time, missing: summary.missingData, count: summary.monitored })}
-        {!complete && <> · <Link className="inline-link" to="/organizations?state=gap">{t('freshness.show')}</Link></>}
+        {showLink && !complete && <> · <Link className="inline-link" to="/organizations?state=gap">{t('freshness.show')}</Link></>}
         {unmonitored && <> · {unmonitored}</>}
       </span>
     </p>

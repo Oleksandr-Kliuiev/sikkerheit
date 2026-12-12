@@ -3,7 +3,7 @@ import { join, extname, resolve } from 'node:path';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createSyntheticApi } from './synthetic_queue_api.mjs';
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = resolve(import.meta.dirname, '../..');
 export const dir = resolve(process.env.UX_OUTPUT || join(root, '.dev/portal-finding-ux'));
 const dist = resolve(process.env.PORTAL_DIST || join(root, 'src/Portal/dist'));
@@ -11,7 +11,7 @@ const deployed = process.env.PORTAL_ORIGIN ? new URL(process.env.PORTAL_ORIGIN) 
 export const base = deployed?.origin ?? 'https://sikkerheit.test';
 const chrome = process.env.CHROMIUM_PATH;
 export async function session(width = 1440, height = 900, opts = {}) {
-  const api = createSyntheticApi();
+  const api = createSyntheticApi({role:opts.role,reportAutomation:opts.reportAutomation});
   const org = api.id(1), now = new Date().toISOString();
   const iso = h => new Date(Date.now() - h * 3600000).toISOString();
   const newTicket = n => ({url: 'https://app.atera.com/new/ticket/' + n, linkedAt: iso(8), linkedBy: 'ola'});
@@ -42,6 +42,7 @@ export async function session(width = 1440, height = 900, opts = {}) {
   input(13, 'WIN-017', pc(0), 'Defender-beskyttelsen trenger gjennomgang',
     {tamperProtected:true, cloudProtection:false, blockAtFirstSeen:true, puaProtection:true, exclusionCount:0, asrRules:[]},
     'Minst én målt innstilling oppfyller ikke policyen.');
+  assessments.get(api.findings[13].id).reasons = [{code:'cloudProtection',subject:'cloudProtection',actual:'off',required:'on'}];
   input(2, 'SYS-009', {type:'organization', key:org, displayName:null, deviceId:null}, 'SPF, DKIM og DMARC',
     {domains:[{name:'breheim.example', spf:'pass', dkim:'pass', dmarc:'fail', mtaSts:'missing', tlsRpt:'missing'}]},
     'Ett domene oppfyller ikke e-postpolicyen.');
@@ -59,9 +60,15 @@ export async function session(width = 1440, height = 900, opts = {}) {
   opts.prepare?.({api, assessments, devices, baseline, reviews, org});
   const args = ['--disable-background-networking'];
   if (!deployed) args.push('--host-resolver-rules=MAP * ~NOTFOUND');
-  const browser = await chromium.launch({executablePath:chrome,args});
-  const context = await browser.newContext({viewport:{width,height}, locale:'nb-NO', timezoneId:'Europe/Oslo',reducedMotion:'reduce',colorScheme:'light',serviceWorkers:'block',...(width<500?{isMobile:true,hasTouch:true}:{})});
-  await context.addInitScript(() => {localStorage.setItem('sikkerheit.language','nb'); localStorage.setItem('sikkerheit.theme','light'); localStorage.setItem('sikkerheit.motion','reduced');});
+  const browser = opts.webkit
+    ? await webkit.launch({executablePath:process.env.WEBKIT_PATH})
+    : await chromium.launch({executablePath:chrome,args});
+  const context = await browser.newContext({viewport:{width,height}, locale:'nb-NO', timezoneId:'Europe/Oslo',reducedMotion:opts.motion ? 'no-preference' : 'reduce',colorScheme:opts.theme ?? 'light',serviceWorkers:'block',...(width<500?{isMobile:true,hasTouch:true}:{})});
+  await context.addInitScript(({ language, theme, motion }) => {
+    localStorage.setItem('sikkerheit.language', language);
+    localStorage.setItem('sikkerheit.theme', theme);
+    if (!motion) localStorage.setItem('sikkerheit.motion', 'reduced');
+  }, { language: opts.language ?? 'nb', theme: opts.theme ?? 'light', motion: Boolean(opts.motion) });
   const requests = [], externals = [], errors = [];
   const mime = {'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.html':'text/html'};
   await context.route('**/*', async route => {
@@ -71,7 +78,7 @@ export async function session(width = 1440, height = 900, opts = {}) {
       requests.push({path,query:url.search,method});
       const json = (data,status=200) => route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
       if (opts.handle && await opts.handle({api,assessments,route,url,path,method,json,org})) return;
-      if (path.endsWith('/policy-revisions')) return json({items:[{version:3,configuration:baseline,appliedAt:iso(20)}],nextCursor:null});
+      if (path.endsWith('/policy-revisions')) return json({items:[{version:3,configuration:baseline,appliedAt:iso(20),effectiveFrom:iso(20)}],nextCursor:null});
       if (path.endsWith('/devices')) return json({items:path.includes(org)?devices:[],nextCursor:null});
       const dev = devices.findIndex(d => path.includes(d.id));
       if (dev >= 0 && path.endsWith('/scan-requests') && method === 'POST') {

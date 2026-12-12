@@ -35,8 +35,15 @@ public sealed class ScanBatchBuilder(ContractSchemas schemas, ILogger<ScanBatchB
 
     public BuiltBatch? Build(
         AgentConfiguration configuration, IReadOnlyList<CollectedItem> items, VolumeRef? osVolume, string machineFingerprint,
-        string agentVersion, long sequence, DateTimeOffset startedAt, DateTimeOffset completedAt, string? scanRequestId)
+        string agentVersion, long sequence, DateTimeOffset startedAt, DateTimeOffset completedAt, string? scanRequestId) =>
+        Build(configuration, items, osVolume, machineFingerprint, agentVersion, sequence, startedAt, completedAt, scanRequestId, out _);
+
+    public BuiltBatch? Build(
+        AgentConfiguration configuration, IReadOnlyList<CollectedItem> items, VolumeRef? osVolume, string machineFingerprint,
+        string agentVersion, long sequence, DateTimeOffset startedAt, DateTimeOffset completedAt, string? scanRequestId,
+        out string? failure)
     {
+        failure = null;
         var observations = new JsonArray();
         foreach (var item in items)
         {
@@ -52,6 +59,7 @@ public sealed class ScanBatchBuilder(ContractSchemas schemas, ILogger<ScanBatchB
         }
         if (observations.Count == 0)
         {
+            failure = "no_observations";
             return null;
         }
         var scanId = Guid.NewGuid().ToString("D");
@@ -73,13 +81,20 @@ public sealed class ScanBatchBuilder(ContractSchemas schemas, ILogger<ScanBatchB
         var violations = schemas.ValidateStandalone("scan-batch.schema.json", document.RootElement);
         if (violations.Count > 0)
         {
+            failure = "invalid_batch";
             log.LogError("The batch does not match scan-batch.schema.json and is dropped: {Violations}",
                 string.Join("; ", violations.Select(v => $"{v.InstanceLocation} {v.Message}")));
             return null;
         }
         if (bytes.Length > configuration.MaxBatchBytes)
         {
+            failure = "batch_too_large";
             log.LogError("The batch is {Bytes} bytes, more than maxBatchBytes {Limit}; dropped", bytes.Length, configuration.MaxBatchBytes);
+            return null;
+        }
+        if (bytes.Length > configuration.MaxBufferBytes)
+        {
+            failure = "buffer_too_small";
             return null;
         }
         return new BuiltBatch(scanId, sequence, completedAt, bytes);

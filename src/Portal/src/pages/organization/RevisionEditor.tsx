@@ -1,5 +1,7 @@
+import { focusProblem, RevisionNavigation } from './RevisionNavigation';
+import { DraftGuard } from '../../components/DraftGuard';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router';
 import { put, request } from '../../api/client';
 import { org, useStaff } from '../../api/hooks';
@@ -140,43 +142,54 @@ function RevisionForm({ path, initial }: { path: string; initial: { revision: Re
   const [current, setCurrent] = useState(initial);
   const [form, setForm] = useState(() => formOf(initial.revision));
   const [confirming, setConfirming] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [partial, setPartial] = useState(false);
+  const print = () => printRevision(id, revision.id).catch(() => toast({ tone: 'warn', text: t('reports.printFailed') }));
   const revision = current.revision;
   const editable = revision.state === 'draft' && canWork && organization.status === 'active';
   const manual = revision.previousNumber === null;
   const dirty = contentOf(form) !== contentOf(formOf(revision));
   const problems = problemsOf(form, manual);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
-  const accept = async (next: { data: Revision; etag: string | null }) => {
+  if (!form.periodEnd || form.periodEnd < dayOf(revision.periodStart) || form.periodEnd > dayOf(new Date())) {
+    problems.unshift('revision.periodEndHelp');
+  }
+  const accept = async (next: { data: Revision; etag: string | null }, submitted: Form) => {
     setCurrent({ revision: next.data, etag: next.etag });
-    setForm(formOf(next.data));
+    // A late acknowledgement advances the concurrency token but cannot overwrite newer typing.
+    setForm(live => live === submitted ? formOf(next.data) : live);
     client.setQueryData(['revision', id, next.data.id], next);
     await client.invalidateQueries({ queryKey: ['revisions', id] });
   };
+  const send = (submitted: Form) => put<Revision>(path, bodyOf(submitted, revision, manual), current.etag);
   const save = useMutation({
-    mutationFn: () => put<Revision>(path, bodyOf(form, revision, manual), current.etag),
-    onSuccess: async (next) => { await accept(next); toast({ tone: 'good', text: t('revision.saved') }); },
+    mutationFn: send,
+    onSuccess: async (next, submitted) => { await accept(next, submitted); },
   });
   const finalize = useMutation({
     mutationFn: async () => {
       let etag = current.etag;
-      if (dirty) etag = (await put<Revision>(path, bodyOf(form, revision, manual), etag)).etag;
+      if (dirty) {
+        const draft = await send(form);
+        await accept(draft, form);
+        setPartial(true);
+        etag = draft.etag;
+      }
       return request<Revision>(`${path}/finalize`, { method: 'POST', body: {}, ifMatch: etag });
     },
-    onSuccess: async (next) => { setConfirming(false); await accept(next); },
+    onSuccess: async (next) => { setConfirming(false); setPartial(false); await accept(next, form); },
   });
+  const busy = save.isPending || finalize.isPending;
+  const persist = !busy && dirty && !problems.length ? async () => { await save.mutateAsync(form); return true; } : undefined;
   const change = (patch: Partial<Form>) => setForm((value) => ({ ...value, ...patch }));
-  const finalEndFuture = new Date(bodyOf(form, revision, manual).periodEnd).getTime() > now;
+  const finalEndFuture = !form.periodEnd || new Date(bodyOf(form, revision, manual).periodEnd).getTime() > now;
   return (
     <div className="stack revision-editor">
+      <DraftGuard dirty={editable && dirty} save={persist} />
+      <RevisionNavigation previous={manual} />
       <Link className="revision-back" to=".." relative="path">{t('revision.back')}</Link>
-      <Section title={t('revision.numbered', { number: unbroken(revision.number) })} id="revision-title"
+      <Section icon="report" title={t('revision.numbered', { number: unbroken(revision.number) })} id="revision-title"
         actions={
-          <Button onClick={() => printRevision(id, revision.id).catch(() => toast({ tone: 'warn', text: t('reports.printFailed') }))}>
+          <Button disabled={busy} onClick={() => dirty ? setPrinting(true) : void print()}>
             {t(revision.state === 'draft' ? 'revision.printDraft' : 'revision.print')}
           </Button>
         }>
@@ -192,7 +205,7 @@ function RevisionForm({ path, initial }: { path: string; initial: { revision: Re
         <div className="revision-fields">
           <Field label={t('revision.periodEnd')} help={editable ? t('revision.periodEndHelp') : undefined}>
             {(fieldId) => <input id={fieldId} type="date" disabled={!editable} min={dayOf(revision.periodStart)} max={dayOf(new Date())}
-              value={form.periodEnd} onChange={(event) => change({ periodEnd: event.target.value })} />}
+              aria-invalid={problems.includes('revision.periodEndHelp') || undefined} value={form.periodEnd} onChange={(event) => change({ periodEnd: event.target.value })} />}
           </Field>
         </div>
         <PerformersField revision={revision} selected={form.performers} editable={editable}
@@ -210,27 +223,37 @@ function RevisionForm({ path, initial }: { path: string; initial: { revision: Re
         <div className="revision-bar">
           <div className="revision-bar-text" role="status">
             {problems.length > 0
-              ? <span className="revision-bar-problem">{t(problems[0]!)}</span>
+              ? <button type="button" className="link-button revision-bar-problem" onClick={focusProblem}><span>{t(problems[0]!)}</span> ({problems.length})</button>
               : <span className="muted">{t(dirty ? 'revision.unsaved' : 'revision.allSaved')}</span>}
           </div>
           <div className="revision-bar-actions">
-            <Button variant="primary" busy={save.isPending} disabled={!dirty || problems.length > 0} onClick={() => save.mutate()}>
+            <Button variant="primary" busy={save.isPending} disabled={!persist} onClick={() => save.mutate(form)}>
               {t('revision.save')}
             </Button>
-            <Button disabled={problems.length > 0 || finalEndFuture} onClick={() => setConfirming(true)}>{t('revision.finalize')}</Button>
+            <Button disabled={busy || problems.length > 0 || finalEndFuture} onClick={() => setConfirming(true)}>{t('revision.finalize')}</Button>
           </div>
           <ErrorMessage error={save.error} />
         </div>
       )}
-      <Dialog open={confirming} title={t('revision.finalizeTitle', { number: unbroken(revision.number) })} onClose={() => setConfirming(false)}
+      <Dialog open={printing} title={t('revision.printDraft')} onClose={() => { if (!busy) setPrinting(false); }}
+        footer={<>
+          <Button disabled={busy} onClick={() => { setPrinting(false); void print(); }}>{t('ux.printSaved')}</Button>
+          <Button variant="primary" busy={save.isPending} disabled={!persist} onClick={() => {
+            void persist?.().then(() => { setPrinting(false); void print(); }).catch(() => undefined);
+          }}>{t('ux.printNow')}</Button>
+        </>}>
+        <p>{t('ux.printLead')}</p><ErrorMessage error={save.error} />
+      </Dialog>
+      <Dialog open={confirming} title={t('revision.finalizeTitle', { number: unbroken(revision.number) })} onClose={() => { if (!busy) setConfirming(false); }}
         footer={
           <>
-            <Button onClick={() => setConfirming(false)}>{t('common.cancel')}</Button>
+            <Button disabled={busy} onClick={() => setConfirming(false)}>{t('common.cancel')}</Button>
             <Button variant="primary" busy={finalize.isPending} onClick={() => finalize.mutate()}>{t('revision.finalizeConfirm')}</Button>
           </>
         }>
         <p>{t('revision.finalizeLead')}</p>
         {dirty && <p>{t('revision.finalizeSaves')}</p>}
+        {partial && finalize.error && <Notice>{t('ux.draftSaved')}</Notice>}
         <ErrorMessage error={finalize.error} />
       </Dialog>
     </div>
@@ -264,7 +287,7 @@ function MetricsSection({ revision }: { revision: Revision }) {
   // «47 av 64 kontrollpunkter i orden»: what is counted, not a share that hides the size and the unknown part.
   const total = (metric: RevisionMetric) => metric.pass + metric.fail + metric.unknown;
   return (
-    <Section title={t('revision.metrics.title')} id="revision-metrics-title">
+    <Section icon="pulse" title={t('revision.metrics.title')} id="revision-metrics-title">
       <p className="muted">{t(revision.state === 'draft' ? 'revision.metrics.draftLead' : 'revision.metrics.finalLead')}</p>
       {revision.metrics.length === 0
         ? <p className="empty">{t('revision.metrics.empty')}</p>
@@ -278,6 +301,13 @@ function MetricsSection({ revision }: { revision: Revision }) {
                   {/* Shown only, never assessed in the customer's policy: its check points are not «Ikke målt». */}
                   {metric.informational ? <span className="muted">{t('revision.metrics.informational', { count: total(metric).toLocaleString(locale) })}</span> : <>
                   <span>{t('revision.metrics.ok', { ok: metric.pass.toLocaleString(locale), all: total(metric).toLocaleString(locale) })}</span>
+                  {total(metric) > 0 && (
+                    <svg className="revision-breakdown" viewBox={`0 0 ${total(metric)} 1`} preserveAspectRatio="none" aria-hidden="true">
+                      <rect width={metric.pass} height="1" fill="var(--good-mark)" />
+                      <rect x={metric.pass} width={metric.fail} height="1" fill="var(--bad-mark)" />
+                      <rect x={metric.pass + metric.fail} width={metric.unknown} height="1" fill="var(--warn-mark)" />
+                    </svg>
+                  )}
                   <span className="revision-metric-counts">
                     <span className={metric.fail > 0 ? 'revision-bad' : undefined}>{t('revision.metrics.fail', { count: String(metric.fail) })}</span>
                     <span className={metric.unknown > 0 ? 'revision-warn' : undefined}>{t('revision.metrics.unknown', { count: String(metric.unknown) })}</span>
@@ -324,7 +354,7 @@ function PreviousSection({ rows, editable, onChange }: {
   // A final revision shows only the figures that were entered.
   const checks = editable ? METRIC_CHECKS : METRIC_CHECKS.filter((check) => entered(rows[check]));
   return (
-    <Section title={t('revision.previous.title')} id="revision-previous-title">
+    <Section icon="history" title={t('revision.previous.title')} id="revision-previous-title">
       <p className="muted">{t('revision.previous.lead')}</p>
       <ul className="revision-items revision-items-wide">
         {checks.map((check) => {
@@ -353,7 +383,7 @@ function PreviousSection({ rows, editable, onChange }: {
 function WorkSection({ rows, editable, onChange }: { rows: Form['work']; editable: boolean; onChange: (rows: Form['work']) => void }) {
   const { t } = useI18n();
   return (
-    <Section title={t('revision.work.title')} id="revision-work-title">
+    <Section icon="check" title={t('revision.work.title')} id="revision-work-title">
       <p className="muted">{t('revision.work.lead')}</p>
       {rows.length === 0 && !editable && <p className="empty">{t('revision.none')}</p>}
       {rows.length > 0 && (
@@ -387,7 +417,7 @@ function ChecklistSection({ checklist, editable, onChange }: {
   const update = (key: ChecklistKey, patch: Partial<Form['checklist'][ChecklistKey]>) =>
     onChange({ ...checklist, [key]: { ...checklist[key], ...patch } });
   return (
-    <Section title={t('revision.checklist.title')} id="revision-checklist-title">
+    <Section icon="shield" title={t('revision.checklist.title')} id="revision-checklist-title">
       <p className="muted">{t('revision.checklist.lead')}</p>
       <ul className="revision-items revision-items-wide">
         {CHECKLIST_KEYS.map((key) => {
@@ -423,7 +453,7 @@ function DevicesSection({ rows, editable, onChange }: { rows: DeviceRow[]; edita
   const { t } = useI18n();
   const update = (key: string, patch: Partial<DeviceRow>) => onChange(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   return (
-    <Section title={t('revision.devices.title')} id="revision-devices-title">
+    <Section icon="laptop" title={t('revision.devices.title')} id="revision-devices-title">
       <p className="muted">{t('revision.devices.lead')}</p>
       {rows.length === 0 && !editable && <p className="empty">{t('revision.none')}</p>}
       {rows.length > 0 && (
@@ -448,11 +478,11 @@ function DevicesSection({ rows, editable, onChange }: { rows: DeviceRow[]; edita
                       onChange={(event) => update(row.key, { name: event.target.value })} />}
                   </Field>
                   <Field label={t('revision.devices.model')}>
-                    {(fieldId) => <input id={fieldId} maxLength={120} disabled={!editable} value={row.model}
+                    {(fieldId) => <input id={fieldId} maxLength={120} disabled={!editable} aria-invalid={unsafe(row.model) || undefined} value={row.model}
                       onChange={(event) => update(row.key, { model: event.target.value })} />}
                   </Field>
                   <Field label={t('revision.devices.version')}>
-                    {(fieldId) => <input id={fieldId} maxLength={120} disabled={!editable} value={row.version}
+                    {(fieldId) => <input id={fieldId} maxLength={120} disabled={!editable} aria-invalid={unsafe(row.version) || undefined} value={row.version}
                       onChange={(event) => update(row.key, { version: event.target.value })} />}
                   </Field>
                   <Field label={t('revision.devices.action')}>
@@ -464,7 +494,7 @@ function DevicesSection({ rows, editable, onChange }: { rows: DeviceRow[]; edita
                     )}
                   </Field>
                   <Field label={t('revision.note')}>
-                    {(fieldId) => <input id={fieldId} maxLength={500} disabled={!editable} value={row.note}
+                    {(fieldId) => <input id={fieldId} maxLength={500} disabled={!editable} aria-invalid={unsafe(row.note) || undefined} value={row.note}
                       onChange={(event) => update(row.key, { note: event.target.value })} />}
                   </Field>
                 </div>
@@ -498,7 +528,7 @@ function RecommendationsSection({ rows, editable, onChange }: {
   const update = (key: string, patch: Partial<RecommendationRow>) =>
     onChange(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   return (
-    <Section title={t('revision.recommendations.title')} id="revision-recommendations-title">
+    <Section icon="info" title={t('revision.recommendations.title')} id="revision-recommendations-title">
       <p className="muted">{t('revision.recommendations.lead')}</p>
       {rows.length === 0 && !editable && <p className="empty">{t('revision.none')}</p>}
       {rows.length > 0 && (

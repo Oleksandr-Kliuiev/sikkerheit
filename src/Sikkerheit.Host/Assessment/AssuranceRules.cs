@@ -75,60 +75,10 @@ internal static class AssuranceRules
 
     private static RuleOutcome Backups(string id, JsonElement e, JsonElement p, DateTimeOffset now)
     {
-        var expected = Set(p, "expectedWorkloadIds");
-        var rows = Rows(e, "workloads");
-        if (expected.Count == 0 || Duplicated(rows.Select(r => r.GetProperty("id").GetString()))) return Unknown();
-        var failed = false; var unknown = false; var count = 0;
-        foreach (var key in expected)
-        {
-            var job = BackupJob(id, rows.FirstOrDefault(r => r.GetProperty("id").GetString()!.Equals(key, StringComparison.OrdinalIgnoreCase)), p, now);
-            failed |= job.Failed; unknown |= job.Unknown; count += job.Count;
-        }
-        return Outcome(failed, unknown, count);
-    }
-
-    /// <summary>
-    /// The SYS-005/SYS-006 judgment of one expected job, shared with the report so its per-job lines never disagree with the
-    /// check: "fail", "unknown" (missing, future or partial facts) or "ok". Snapshot freshness is checked by the caller.
-    /// </summary>
-    internal static string BackupJobState(string id, JsonElement? row, JsonElement p, DateTimeOffset now)
-    {
-        var job = BackupJob(id, row is { ValueKind: JsonValueKind.Object } value ? value : default, p, now);
-        return job.Failed ? "fail" : job.Unknown ? "unknown" : "ok";
-    }
-
-    private static (bool Failed, bool Unknown, int Count) BackupJob(string id, JsonElement row, JsonElement p, DateTimeOffset now)
-    {
-        if (row.ValueKind != JsonValueKind.Object) return (true, false, 1);
-        var failed = false; var unknown = false; var count = 0;
-        var field = id == "SYS-005" ? "lastSuccessAt" : "lastRestoreTestAt";
-        var at = row.GetProperty(field);
-        if (at.ValueKind != JsonValueKind.String) unknown = true;
-        else if (at.GetDateTimeOffset() > now) unknown = true;
-        else if (now - at.GetDateTimeOffset() > (id == "SYS-005"
-            ? TimeSpan.FromHours(p.GetProperty("maxBackupAgeHours").GetInt32())
-            : TimeSpan.FromDays(p.GetProperty("maxRestoreTestAgeDays").GetInt32()))) { failed = true; count++; }
-        if (id == "SYS-006")
-        {
-            var result = row.GetProperty("lastRestoreTestResult").GetString();
-            if (result == "failed") { failed = true; count++; }
-            else if (result != "success") unknown = true;
-            return (failed, unknown, count);
-        }
-        var attempt = row.GetProperty("lastAttemptAt");
-        if (attempt.ValueKind != JsonValueKind.String || attempt.GetDateTimeOffset() > now) unknown = true;
-        else if (row.GetProperty("lastAttemptStatus").GetString() == "failed"
-            && (at.ValueKind != JsonValueKind.String || attempt.GetDateTimeOffset() >= at.GetDateTimeOffset())) { failed = true; count++; }
-        else if (row.GetProperty("lastAttemptStatus").GetString() == "unknown") unknown = true;
-        var retention = row.GetProperty("retentionDays");
-        if (retention.ValueKind != JsonValueKind.Number) unknown = true;
-        else if (retention.GetInt32() < p.GetProperty("minimumRetentionDays").GetInt32()) { failed = true; count++; }
-        if (p.GetProperty("requireImmutable").GetBoolean())
-        {
-            if (Bool(row, "immutable") is false) { failed = true; count++; }
-            else if (Bool(row, "immutable") is null) unknown = true;
-        }
-        return (failed, unknown, count);
+        var jobs = BackupChecks.Evaluate(id, e, p, now);
+        if (jobs.Count == 0) return Unknown();
+        return Outcome(jobs.Values.Any(x => x.State == "fail"), jobs.Values.Any(x => x.State == "unknown"),
+            jobs.Values.Sum(job => job.Reasons.Count));
     }
 
     private static RuleOutcome Mail(string id, JsonElement e, JsonElement p)

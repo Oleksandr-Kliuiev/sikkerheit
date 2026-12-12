@@ -22,13 +22,13 @@ export function Profiles({ id, capabilities, review, active }: { id: string; cap
   return <div className="external-columns">
     {isAdmin && <Section title={t('external.addProfile')}>
       <p className="external-copy">{t('external.profilesHelp')}</p>
-      {(capabilities?.profiles ?? []).map(candidate => <div key={candidate.approvalSha256} className="external-candidate">
+      {capabilities?.enabled && capabilities.profiles.map(candidate => <div key={candidate.approvalSha256} className="external-candidate">
         <p>{t(`external.adapter.${candidate.adapter}`)} · {candidate.toolVersion}</p><p><CheckNames checks={candidate.checks} /></p>
         <Button disabled={!active || !capabilities?.enabled} onClick={() => propose({ adapter: candidate.adapter,
           toolVersion: candidate.toolVersion, toolSha256: candidate.toolSha256, rulesRevision: candidate.rulesRevision,
           checks: candidate.checks })}>{t('external.useApproved')}</Button>
       </div>)}
-      {!capabilities?.profiles.length && <Notice>{t('external.noApproved')}</Notice>}
+      {capabilities?.enabled && !capabilities.profiles.length && <Notice>{t('external.noApproved')}</Notice>}
       <details className="external-details"><summary>{t('external.operatorProfile')}</summary>
         <Notice tone="warn">{t('external.operatorProfileHelp')}</Notice>
         <form className="external-form" onSubmit={event => { event.preventDefault(); propose({ adapter, toolVersion: version.trim(),

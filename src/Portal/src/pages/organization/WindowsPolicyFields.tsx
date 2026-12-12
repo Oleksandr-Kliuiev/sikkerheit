@@ -22,7 +22,10 @@ const specs: Spec[] = [
 
 function ListParameter({ id, value, spec, onChange }: { id: string; value: unknown[]; spec: Spec; onChange: (value: unknown[]) => void }) {
   const { t } = useI18n();
-  const [text, setText] = useState(value.join('\n'));
+  const saved = value.join('\n');
+  const [text, setText] = useState(saved);
+  const [accepted, setAccepted] = useState(saved);
+  if (saved !== accepted) { setAccepted(saved); setText(saved); }
   return <textarea id={id} rows={3} value={text}
     onChange={(event) => {
       const raw = event.target.value;
@@ -32,7 +35,11 @@ function ListParameter({ id, value, spec, onChange }: { id: string; value: unkno
         && items.every((item) => spec.kind === 'rids' ? /^\d+$/.test(item) && Number.isSafeInteger(Number(item)) && Number(item) >= 500
           : spec.name === 'allowedSids' ? /^S-1-\d+(-\d+)+$/.test(item) : item.length <= 120);
       event.target.setCustomValidity(valid ? '' : t('policy.invalidList'));
-      if (valid) onChange(spec.kind === 'rids' ? items.map(Number) : items);
+      if (valid) {
+        const parsed = spec.kind === 'rids' ? items.map(Number) : items;
+        setAccepted(parsed.join('\n'));
+        onChange(parsed);
+      }
     }} />;
 }
 

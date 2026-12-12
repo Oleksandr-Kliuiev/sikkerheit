@@ -9,7 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import service_health
 
 HEALTHY = {'report_failed': 0, 'report_stuck': 0, 'job_failed': 0, 'job_backlog': 0, 'tenants_active': 1,
-           'tenants_fresh': 1, 'devices_recent': 4, 'devices_live': 2, 'weekly_missing': 0, 'monthly_missing': 0}
+           'tenants_fresh': 1, 'devices_recent': 4, 'devices_live': 2, 'weekly_missing': 0, 'monthly_missing': 0,
+           'tenants_overdue': 0, 'devices_no_scan': 0}
 
 
 def operations(*answers):
@@ -28,6 +29,10 @@ def operations(*answers):
 class ProblemTests(unittest.TestCase):
     def test_a_healthy_service_has_no_problems(self):
         self.assertEqual(service_health.problems(HEALTHY), [])
+
+    def test_individual_source_failures_are_visible_while_the_rest_are_live(self):
+        fleet = {**HEALTHY, 'tenants_active': 40, 'tenants_fresh': 39, 'tenants_overdue': 1, 'devices_no_scan': 1}
+        self.assertEqual(service_health.problems(fleet), ['service_tenant_overdue', 'service_agent_scans_stale'])
 
     def test_each_rule_has_its_own_code(self):
         cases = {

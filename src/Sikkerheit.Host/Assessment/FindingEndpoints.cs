@@ -29,7 +29,7 @@ public sealed record AssessmentDto(
     Guid Id, SubjectDto Subject, string CheckId, string RuleId, string RuleVersion, int SourcePolicyVersion,
     int EvaluatedPolicyVersion, string AssessmentScope, string AssessmentMode, string? Result, string? Severity,
     string Freshness, string? ReasonCode, DateTimeOffset ObservedAt, DateTimeOffset ReceivedAt, JsonElement? Evidence,
-    string EvidenceAvailability, string Explanation);
+    string EvidenceAvailability, string Explanation, IReadOnlyList<AssessmentReason> Reasons);
 
 public sealed record FindingPatchBody(string? WorkflowState, Guid? AssigneeId, DateTimeOffset? DueAt);
 
@@ -437,15 +437,16 @@ public static class FindingEndpoints
         if (position is not null)
         {
             var after = DateTimeOffset.Parse(position[0], CultureInfo.InvariantCulture);
-            query = query.Where(e => e.OccurredAt > after);
+            var afterId = position.Count > 1 ? Guid.Parse(position[1]) : Guid.Empty;
+            query = query.Where(e => e.OccurredAt > after || (e.OccurredAt == after && e.Id.CompareTo(afterId) > 0));
         }
-        var rows = await query.OrderBy(e => e.OccurredAt).Take(size + 1).ToListAsync(ct);
+        var rows = await query.OrderBy(e => e.OccurredAt).ThenBy(e => e.Id).Take(size + 1).ToListAsync(ct);
         string? next = null;
         if (rows.Count > size)
         {
             rows.RemoveAt(size);
             next = cursors.Create("listFindingEvents", organizationId, findingId.ToString(),
-                [rows[^1].OccurredAt.ToString("O", CultureInfo.InvariantCulture)]);
+                [rows[^1].OccurredAt.ToString("O", CultureInfo.InvariantCulture), rows[^1].Id.ToString()]);
         }
         var items = rows.Select(e => new FindingEventDto(e.Id, e.OccurredAt, e.EventType, e.Cause, e.AssessmentId, e.ActorId,
             e.FromWorkflowState, e.ToWorkflowState)).ToList();
@@ -516,7 +517,10 @@ public static class FindingEndpoints
                     reader.IsDBNull(14) ? null : reader.GetString(14), reader.GetFieldValue<DateTimeOffset>(15),
                     reader.GetFieldValue<DateTimeOffset>(16), evidence, reader.GetString(18),
                     reader.GetString(11) == "informational" ? Texts.InformationalExplanation(reader.GetString(19), language)
-                        : Texts.Explanation(reader.GetString(19), language)), reader.GetFieldValue<DateTimeOffset>(20)));
+                        : Texts.Explanation(reader.GetString(19), language),
+                    reader.IsDBNull(12) || reader.GetString(12) != "fail" ? [] : AssessmentReasons.Read(reader.GetString(5), reader.GetString(7), evidence,
+                        reader.GetString(19), null, reader.GetFieldValue<DateTimeOffset>(20))),
+                    reader.GetFieldValue<DateTimeOffset>(20)));
             }
         }
         string? next = null;
@@ -526,7 +530,17 @@ public static class FindingEndpoints
             next = cursors.Create("listAssessments", organizationId, filter,
                 [items[^1].EvaluatedAt.ToString("O", CultureInfo.InvariantCulture), items[^1].Dto.Id.ToString()]);
         }
-        return Localized(http, new Page<AssessmentDto>(items.Select(i => i.Dto).ToList(), next));
+        var parameters = await Policies.ParametersAsync(db, items.Select(i => i.Dto)
+            .Where(d => d.Result == "fail" && d.Evidence is not null
+                && d.CheckId is "SYS-005" or "SYS-006" or "WIN-017" or "WIN-018" or "WIN-020")
+            .Select(d => (d.EvaluatedPolicyVersion, d.CheckId)), ct);
+        return Localized(http, new Page<AssessmentDto>(items.Select(i =>
+        {
+            var dto = i.Dto;
+            if (dto.Result != "fail" || !parameters.TryGetValue((dto.EvaluatedPolicyVersion, dto.CheckId), out var settings))
+                return dto;
+            return dto with { Reasons = AssessmentReasons.Read(dto.CheckId, dto.RuleVersion, dto.Evidence, null, settings, i.EvaluatedAt) };
+        }).ToList(), next));
     }
 
     private static void AddArray(NpgsqlCommand command, string name, string[]? values) =>

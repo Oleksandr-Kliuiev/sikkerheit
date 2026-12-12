@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { coreControls } from '../lib/core-policy';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
-import { CoreControls, ExtraChecks } from '../components/ControlCatalog';
+import { CoreControls, ExtraChecks, extraChecks } from '../components/ControlCatalog';
 import { glossaryWords } from '../components/Hint';
-import { Section } from '../components/ui';
+import { PageHeading, Section } from '../components/ui';
 import { useI18n } from '../i18n/i18n';
 import { STANDARD_M365_HOUR, STANDARD_SCAN_HOURS } from '../lib/check-sources';
 
@@ -21,16 +22,30 @@ const answers = [
  */
 export function HelpPage() {
   const { t, locale } = useI18n();
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
+  const [typed, setTyped] = useState<{ search: string; text: string }>();
+  const query = typed?.search === search ? typed.text : new URLSearchParams(search).get('check') ?? '';
   // «Se i ordlisten» from a dotted word lands on that word; the old «Kontrollene» address lands on «Hva vi sjekker».
   useEffect(() => {
-    if (!hash) return;
-    const entry = document.getElementById(decodeURIComponent(hash.slice(1)));
+    const code = new URLSearchParams(search).get('check');
+    const core = code && coreControls.find(item => item.checks.some(id => id === code));
+    const extra = code && extraChecks.find(([, ids]) => ids.includes(code));
+    const target = hash.slice(1) || (core ? 'control-' + core.slug : extra ? 'extra-' + extra[0] : '');
+    if (!target) return;
+    const entry = document.getElementById(target);
     if (!entry) return;
     entry.scrollIntoView?.({ block: hash.startsWith('#ord-') ? 'center' : 'start' });
-    if (hash.startsWith('#ord-')) entry.focus({ preventScroll: true });
-  }, [hash]);
+    if (entry.matches('article.control-card')) entry.querySelector('details')?.setAttribute('open', '');
+    if (entry.hasAttribute('tabindex')) entry.focus({ preventScroll: true });
+  }, [hash, search]);
   const words = [...glossaryWords].sort((a, b) => t(`glossary.${a}.title`).localeCompare(t(`glossary.${b}.title`), locale));
+  const term = query.trim().toLocaleLowerCase();
+  const hits = term ? [
+    ...coreControls.map(({ slug, checks }) => ({ id: 'control-' + slug, name: t(`controls.${slug}.name`), checks })),
+    ...extraChecks.map(([key, checks]) => ({ id: 'extra-' + key, name: t(`controls.extra.${key}.name`), checks })),
+    ...words.map(word => ({ id: 'ord-' + word, name: t(`glossary.${word}.title`), checks: [] })),
+  ].filter(item => [item.name, ...item.checks.map(id => `${id} ${t(`check.${id}`)}`)]
+    .some(text => text.toLocaleLowerCase().includes(term))) : [];
   const often: [string, string][] = [
     [t('how.often.pcs'), t('how.often.pcsWhen', { hours: STANDARD_SCAN_HOURS })],
     ['Microsoft 365', t('how.often.m365When', { hour: String(STANDARD_M365_HOUR).padStart(2, '0') })],
@@ -42,25 +57,30 @@ export function HelpPage() {
   ];
   return (
     <>
-      <div className="page-header">
-        <div>
-          <h1 tabIndex={-1}>{t('how.title')}</h1>
-          <p className="page-sub">{t('how.lead')}</p>
-        </div>
-      </div>
+      <PageHeading title={t('how.title')} lead={t('how.lead')} icon="help" />
+      <label className="help-search">{t('ux.searchHelp')}
+        <input type="search" value={query} onChange={event => setTyped({ search, text: event.target.value })} />
+      </label>
+      {term && <div className="jump-links">
+        {!hits.length && <p role="status">{t('ux.none')}</p>}
+        {hits.map(hit => <a href={`#${hit.id}`} key={hit.id}>{hit.name}
+          {hit.checks.length > 0 && ` · ${hit.checks.join(', ')}`}</a>)}
+      </div>}
       <nav className="how-nav" aria-label={t('how.nav')}>
         <a href="#how-what">{t('how.what.title').replace(/^\d\. /, '')}</a>
         <a href="#how-sources">{t('how.sources.title').replace(/^\d\. /, '')}</a>
         <a href="#how-often">{t('how.often.title').replace(/^\d\. /, '')}</a>
         <a href="#how-answers">{t('how.answers.title').replace(/^\d\. /, '')}</a>
+        <a href="#help-faq">{t('help.faqTitle')}</a>
+        <a href="#help-words">{t('help.wordsTitle')}</a>
       </nav>
       <div className="stack">
-        <Section title={t('how.what.title')} id="how-what">
+        <Section icon="shield" title={t('how.what.title')} id="how-what">
           <p className="help">{t('how.what.lead')}</p>
           <CoreControls />
           <ExtraChecks />
         </Section>
-        <Section title={t('how.sources.title')} id="how-sources">
+        <Section icon="plug" title={t('how.sources.title')} id="how-sources">
           <p className="help">{t('how.sources.lead')}</p>
           <div className="how-grid">
             {sources.map((source) => (
@@ -71,13 +91,13 @@ export function HelpPage() {
             ))}
           </div>
         </Section>
-        <Section title={t('how.often.title')} id="how-often">
+        <Section icon="clock" title={t('how.often.title')} id="how-often">
           <dl className="how-often" aria-label={t('how.often.title')}>
             {often.map(([what, when]) => <div key={what}><dt>{what}</dt><dd>{when}</dd></div>)}
           </dl>
           <p className="help">{t('how.often.note')}</p>
         </Section>
-        <Section title={t('how.answers.title')} id="how-answers">
+        <Section icon="info" title={t('how.answers.title')} id="how-answers">
           <div className="how-answers">
             {answers.map((answer) => (
               <div key={answer.key} className={`how-answer how-answer-${answer.tone}`}>
@@ -87,7 +107,7 @@ export function HelpPage() {
             ))}
           </div>
         </Section>
-        <Section title={t('help.faqTitle')} id="help-faq">
+        <Section icon="help" title={t('help.faqTitle')} id="help-faq">
           <div className="help-faq">
             {questions.map((n) => (
               <details key={n}>
@@ -97,7 +117,7 @@ export function HelpPage() {
             ))}
           </div>
         </Section>
-        <Section title={t('help.wordsTitle')} id="help-words">
+        <Section icon="reportTemplates" title={t('help.wordsTitle')} id="help-words">
           <p className="help">{t('help.wordsLead')}</p>
           <dl className="glossary">
             {words.map((word) => (

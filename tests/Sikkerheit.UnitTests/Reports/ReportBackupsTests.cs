@@ -32,6 +32,53 @@ public sealed class ReportBackupsTests
     public static ReportBackups Sample() =>
         ReportBackupData.Compute(Evidence(End.AddHours(-2)), Evidence(End.AddHours(-2)), BackupPolicy, RestorePolicy, End);
 
+    [Theory]
+    [InlineData(49)]
+    [InlineData(50)]
+    [InlineData(51)]
+    [InlineData(2000)]
+    public void Backup_totals_cover_every_expected_job_before_truncating_detail(int count)
+    {
+        var ids = Enumerable.Range(1, count).Select(i => $"wsb:test:job{i:D4}").ToArray();
+        var policy = JsonSerializer.SerializeToElement(new { expectedWorkloadIds = ids.Reverse(), maxSnapshotAgeHours = 48,
+            maxBackupAgeHours = 36, minimumRetentionDays = 7, requireImmutable = false });
+        var evidence = JsonSerializer.SerializeToElement(new { observedAt = End.AddMinutes(-1), complete = true,
+            workloads = ids.SkipLast(1).Select(id => new { id, lastSuccessAt = End.AddHours(-1), lastAttemptAt = End.AddHours(-1),
+                lastAttemptStatus = "success", retentionDays = 30, immutable = true,
+                lastRestoreTestResult = "unknown", lastRestoreTestAt = (string?)null }) });
+        var result = ReportBackupData.Compute(evidence, null, policy, null, End);
+        Assert.Equal((count, count - 1, 1), (result.Total, result.Ok, result.Failed));
+        Assert.Equal(Math.Min(count, 50), result.Jobs.Count);
+        Assert.Contains(result.Jobs, j => j.Job == $"job{count:D4}" && j.State == "fail");
+        if (count != 51) return;
+        foreach (var snapshot in new[] { OneNumberReportFixture.Week("en", 17), OneNumberReportFixture.Month("en", 17) })
+        {
+            var html = ReportHtml.Render(snapshot with { Backups = result });
+            Assert.Contains("50 of 51", html, StringComparison.Ordinal);
+            Assert.Contains("job0051", html, StringComparison.Ordinal);
+            Assert.Contains("Expected job missing", html, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Duplicate_facts_and_missing_restore_rows_cannot_be_reported_as_success()
+    {
+        var evidence = Evidence(End.AddHours(-1));
+        var first = evidence.GetProperty("workloads")[0];
+        var duplicate = JsonSerializer.SerializeToElement(new { observedAt = End, complete = true, workloads = new[] { first, first } });
+        var empty = JsonSerializer.SerializeToElement(new { observedAt = End, complete = true, workloads = Array.Empty<object>() });
+        var result = ReportBackupData.Compute(duplicate, null, BackupPolicy, null, End);
+        Assert.Equal(3, result.Unknown);
+        var restored = ReportBackupData.Compute(evidence, empty, BackupPolicy, RestorePolicy, End);
+        Assert.Equal("fail", restored.Jobs[1].RestoreState);
+        Assert.Null(restored.Jobs[1].RestoreTestedAt);
+        Assert.NotNull(restored.Restore);
+        Assert.Equal(restored.Restore.Total, restored.Restore.Failed);
+        Assert.Null(restored.Restore.TestedAt);
+        var old = JsonSerializer.Deserialize<ReportBackups>(JsonSerializer.Serialize(new { result.ObservedAt, result.Fresh, result.Jobs }))!;
+        Assert.Equal(3, old.Total);
+    }
+
     [Fact]
     public void Each_expected_job_gets_the_check_judgment_and_a_missing_job_is_a_problem()
     {

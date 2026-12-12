@@ -73,6 +73,9 @@ function useFollow(anchor: RefObject<HTMLButtonElement | null>, bubble: RefObjec
   }, [anchor, bubble]);
 }
 
+// Only in memory, so a new visit from the menu never reopens an old explanation.
+let returnHint: { entry?: string; path: string; index: number; label: string | null } | null = null;
+
 /**
  * A label with a dotted underline that opens a short explanation. It is a toggletip on the native popover: Escape and
  * a click outside close it, it shows above an open dialog, and the browser tells assistive technology that the label
@@ -85,14 +88,33 @@ export function Tip({ label, title, text, children }: { label: ReactNode; title:
   const anchor = useRef<HTMLButtonElement>(null);
   const bubble = useRef<HTMLSpanElement>(null);
   useFollow(anchor, bubble);
+  useEffect(() => {
+    const button = anchor.current;
+    if (!button || !returnHint || returnHint.entry !== window.history.state?.key || returnHint.path !== location.pathname + location.search) return;
+    if (document.querySelectorAll('button.term').item(returnHint.index) !== button || button.textContent !== returnHint.label) return;
+    const frame = requestAnimationFrame(() => {
+      if (!button.isConnected) return;
+      returnHint = null;
+      button.scrollIntoView?.({ block: 'center' });
+      button.focus({ preventScroll: true });
+      bubble.current?.showPopover?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  // Capture the originating history entry before the router follows the glossary link.
   const closeOnLink = (event: MouseEvent) => {
-    if ((event.target as HTMLElement).closest('a')) (bubble.current as PopoverElement | null)?.hidePopover?.();
+    if (!(event.target as HTMLElement).closest('a')) return;
+    if (anchor.current && !event.ctrlKey && !event.metaKey) {
+      returnHint = { entry: window.history.state?.key, path: location.pathname + location.search,
+        index: Array.from(document.querySelectorAll('button.term')).indexOf(anchor.current), label: anchor.current.textContent };
+    }
+    (bubble.current as PopoverElement | null)?.hidePopover?.();
   };
   return (
     <>
       <button ref={anchor} type="button" className="term" popoverTarget={id}>{label}</button>
       {/* Spans only: a label sits in paragraphs, list items and table headers. */}
-      <span ref={bubble} id={id} popover="auto" className="hint" role="dialog" aria-labelledby={`${id}-title`} onClick={closeOnLink}>
+      <span ref={bubble} id={id} popover="auto" className="hint" role="dialog" aria-labelledby={`${id}-title`} onClickCapture={closeOnLink}>
         <span className="hint-head">
           <strong id={`${id}-title`}>{title}</strong>
           <button type="button" className="icon-button hint-close" popoverTarget={id} popoverTargetAction="hide" aria-label={t('glossary.close')}>

@@ -1,10 +1,12 @@
+import { TicketDraft } from './TicketDraft';
+import { DraftGuard, useDraftAction } from './DraftGuard';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, type Ref } from 'react';
 import { ApiError, post } from '../api/client';
 import { org, useCurrentAssessment, useOrganization } from '../api/hooks';
 import type { Finding } from '../api/types';
 import { useI18n } from '../i18n/i18n';
-import { ATERA_HOME, ateraTicketNumber, isDecided, needsTicket, parseAteraLink, ticketText } from '../lib/atera-ticket';
+import { ateraTicketNumber, isDecided, needsTicket, previousTicket, parseAteraLink, ticketText } from '../lib/atera-ticket';
 import { useAuth } from '../lib/auth';
 import { formatDateTime } from '../lib/format';
 import { Rich } from './Hint';
@@ -43,6 +45,7 @@ export function FindingWork({ finding }: { finding: Finding }) {
           {finding.workflowState === 'new' ? t('ateraLink.noTicketShort') : t(`workflow.${finding.workflowState}`)}
         </Badge>
       )}
+      {previousTicket(finding) && <span>{t('ateraLink.recurrence')}</span>}
       {finding.ateraTicket && <AteraTicketLink url={finding.ateraTicket.url} />}
     </span>
   );
@@ -61,7 +64,7 @@ export function FindingAteraLink({ finding, onManage, headingRef }: {
   if (!ticket && !needsTicket(finding)) return null;
   const closed = finding.technicalState !== 'open';
   // The link stays when a finding comes back; whether the old ticket still applies is for the technician to say.
-  const returned = ticket && finding.reopenedAt && Date.parse(finding.reopenedAt) > Date.parse(ticket.linkedAt);
+  const returned = previousTicket(finding);
   return (
     <section className="drawer-section atera-finding-link">
       <h3 tabIndex={-1} ref={headingRef}>{t('ateraLink.title')}</h3>
@@ -110,26 +113,7 @@ export function AteraTicketDialog({ finding, etag, subject, organizationName, on
     finding, customer, subject, explanation: assessment.data?.explanation, origin: window.location.origin,
   }, t);
 
-  const box = useRef<HTMLTextAreaElement>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
-  const [copy, setCopy] = useState<'idle' | 'copied' | 'manual'>('idle');
-  useEffect(() => {
-    if (copy !== 'copied') return;
-    const timer = window.setTimeout(() => setCopy('idle'), 2500);
-    return () => window.clearTimeout(timer);
-  }, [copy]);
-  async function copyText() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopy('copied');
-    } catch {
-      // No clipboard access (blocked, or not HTTPS): the text is ready to be copied by hand.
-      box.current?.focus();
-      box.current?.select();
-      setCopy('manual');
-    }
-  }
-
   const [link, setLink] = useState(finding.ateraTicket?.url ?? '');
   const [invalid, setInvalid] = useState(false);
   const field = useRef<HTMLInputElement>(null);
@@ -139,7 +123,8 @@ export function AteraTicketDialog({ finding, etag, subject, organizationName, on
   }, []);
   const formId = useId();
   const errorId = useId();
-  const textId = useId();
+  const dirty = link !== (finding.ateraTicket?.url ?? '');
+  const guard = useDraftAction(dirty);
   const change = useMutation({
     mutationFn: (url: string | null) => post(`${org(finding.organizationId)}/findings/${finding.id}/atera-link`,
       { url, customerAndFindingConfirmed: url !== null }, etag),
@@ -172,38 +157,20 @@ export function AteraTicketDialog({ finding, etag, subject, organizationName, on
   }
 
   return (
-    <Dialog open title={t(creating ? 'ateraLink.create' : 'ateraLink.changeTitle')} onClose={onClose} footer={<>
+    <Dialog open title={t(creating ? 'ateraLink.create' : 'ateraLink.changeTitle')} onClose={() => { if (!busy) guard.ask(onClose); }} footer={<>
       {!creating && <Button className="atera-remove" disabled={!etag || busy} onClick={() => change.mutate(null)}>{t('ateraLink.remove')}</Button>}
-      <Button disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>
+      <Button disabled={busy} onClick={() => guard.ask(onClose)}>{t('common.cancel')}</Button>
       <Button variant="primary" type="submit" form={formId} busy={busy} disabled={!link.trim() || !etag}>
         {t(creating ? 'ateraLink.save' : 'ateraLink.saveChange')}
       </Button>
     </>}>
+      {guard.question}
+      <DraftGuard dirty={dirty} />
       <form id={formId} className="atera-ticket-form" noValidate onSubmit={save}>
         {creating && (
           <>
-            <ol className="atera-steps">
-              <li>{t('ateraLink.step1')}</li>
-              <li><Rich text={t('ateraLink.step2')} parts={{ atera: (
-                <a className="inline-link" href={ATERA_HOME} target="_blank" rel="noopener noreferrer">{t('ateraLink.openAtera')}<Icon name="external" /></a>
-              ) }} /></li>
-              <li>{t('ateraLink.step3')}</li>
-            </ol>
-            <div className="field">
-              <div className="atera-text-head">
-                <label htmlFor={textId}>{t('ateraLink.textLabel')}</label>
-                <Button ref={copyButton} onClick={() => void copyText()}>
-                  <Icon name={copy === 'copied' ? 'check' : 'copy'} />
-                  {t(copy === 'copied' ? 'ateraLink.copied' : 'ateraLink.copy')}
-                </Button>
-              </div>
-              {/* The box grows with the text (field-sizing); the rows are for browsers without it. */}
-              <textarea id={textId} ref={box} className="atera-ticket-text" readOnly value={text}
-                rows={text.split('\n').reduce((rows, line) => rows + Math.max(1, Math.ceil(line.length / 64)), 0)} />
-              <span role="status" className={copy === 'manual' ? 'help' : 'visually-hidden'}>
-                {copy === 'copied' ? t('ateraLink.copiedStatus') : copy === 'manual' ? t('ateraLink.copyManual') : ''}
-              </span>
-            </div>
+            <p className="ticket-summary"><strong>{customer}</strong> · {subject}</p>
+            <TicketDraft key={text} text={text} field={field} copyButton={copyButton} />
           </>
         )}
         <Field label={t('ateraLink.field')} help={t('ateraLink.fieldHelp')}>

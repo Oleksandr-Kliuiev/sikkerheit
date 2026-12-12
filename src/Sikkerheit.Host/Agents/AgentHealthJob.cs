@@ -48,7 +48,11 @@ public sealed class AgentHealthJob(DbScopes scopes, AgentOptions options, TimePr
             logger.LogError("Alert RB-12: {Silent} of {Live} devices of organization {OrganizationId} have not checked in for 72 hours",
                 silent, live.Count, org);
         }
-        var dropped = devices.Count(d => Counter(d.Telemetry, "droppedBatchCount") > 0);
+        var changes = devices.Select(d => AgentCounters.Recent(d.Telemetry, now)).ToArray();
+        var denied = changes.Count(c => c.Rejected > 0);
+        if (denied > 0)
+            logger.LogError("Alert RB-12: {Count} devices of organization {OrganizationId} reported rejected batches", denied, org);
+        var dropped = changes.Count(c => c.Dropped > 0);
         if (dropped > 0)
         {
             logger.LogError("Alert RB-12: {Count} devices of organization {OrganizationId} dropped batches from the buffer", dropped, org);
@@ -68,7 +72,7 @@ public sealed class AgentHealthJob(DbScopes scopes, AgentOptions options, TimePr
         // RB-08: agents below the minimum version or with a rejected configuration, restarts of the service.
         var below = devices.Count(d => d.AgentVersion is { } v && AgentVersions.Compare(v, options.MinimumAgentVersion) < 0);
         var rejected = devices.Count(d => Flag(d.Telemetry, "configRejected"));
-        var restarting = devices.Count(d => Counter(d.Telemetry, "serviceStarts") > 3);
+        var restarting = changes.Count(c => c.Starts > 3);
         if (below + rejected + restarting > 0)
         {
             logger.LogError("Alert RB-08: in organization {OrganizationId} {Below} agents are below the minimum version, {Rejected} reject "
@@ -83,12 +87,6 @@ public sealed class AgentHealthJob(DbScopes scopes, AgentOptions options, TimePr
             logger.LogError("Alert RB-10: {Fresh} new devices of {Total} in organization {OrganizationId} registered in a day",
                 fresh, devices.Count, org);
         }
-    }
-
-    private static long Counter(string telemetry, string name)
-    {
-        using var document = JsonDocument.Parse(telemetry);
-        return document.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetInt64() : 0;
     }
 
     private static bool Flag(string telemetry, string name)

@@ -112,6 +112,9 @@ internal sealed partial class CardForm : Form
         try { Clipboard.SetText(_diagnostic.Text); _receipt.Text = _text.Copied; }
         catch (System.Runtime.InteropServices.ExternalException) { _diagnostic.SelectAll(); _diagnostic.Focus(); _receipt.Text = _text.CopyFailed; }
         LayoutCard();
+        _receipt.AccessibilityObject.RaiseAutomationNotification(
+            System.Windows.Forms.Automation.AutomationNotificationKind.ActionCompleted,
+            System.Windows.Forms.Automation.AutomationNotificationProcessing.MostRecent, _receipt.Text);
     }
 
     internal void SetStatus(StatusView view)
@@ -119,13 +122,17 @@ internal sealed partial class CardForm : Form
         _view = view; _title.Text = view.Title; _description.Text = view.Description;
         _contact.Text = _text.Time(view.Snapshot?.LastCheckInAt); _collection.Text = _text.Time(view.Snapshot?.LastScanAt);
         _updated.Text = _text.Updated(view.Snapshot?.PublishedAt);
-        if (_preview) _diagnostic.Text = _text.Diagnostic(view);
+        if (_preview && _diagnostic.Text != _text.Diagnostic(view))
+        {
+            _receipt.Text = "";
+            _diagnostic.Text = _text.Diagnostic(view);
+        }
         ApplyAppearance(); LayoutCard();
     }
 
     internal void OpenPage(CardPage page)
     {
-        _page = page; _receipt.Text = ""; ApplyAppearance();
+        _page = page; _preview = false; _receipt.Text = ""; ApplyAppearance();
         var area = Screen.FromPoint(Cursor.Position).WorkingArea;
         _requestedWidth = Math.Min(Px(412), area.Width-Px(32)); _viewport.AutoScrollPosition = Point.Empty; LayoutCard();
         Location = new(Math.Max(area.Left, area.Right-Width-Px(16)), Math.Max(area.Top, area.Bottom-Height-Px(16)));

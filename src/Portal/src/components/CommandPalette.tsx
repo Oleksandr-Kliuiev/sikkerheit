@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { useOrganizations, useSubjectIndex } from '../api/hooks';
-import { dictionaries, useI18n } from '../i18n/i18n';
+import { messageKeys, useI18n } from '../i18n/i18n';
 import { customerState, type CustomerState } from '../lib/overview';
 import { searchSubjects } from '../lib/subject-search';
 import { interceptLeave } from '../lib/use-leave-guard';
@@ -25,9 +25,9 @@ interface Result {
 }
 
 // Check names come from the portal's own strings (check.<ID>), so searching them needs no request.
-const checkIds = Object.keys(dictionaries.nb).filter((key) => /^check\.[A-Z][A-Z0-9]*-\d+$/.test(key)).map((key) => key.slice('check.'.length));
+const checkIds = messageKeys.filter((key) => /^check\.[A-Z][A-Z0-9]*-\d+$/.test(key)).map((key) => key.slice('check.'.length));
 const rank: Record<CustomerState, number> = { critical: 0, warning: 1, gap: 2, setup: 3, ok: 4 };
-const LIMIT = 8;
+
 
 /** The shortcut shown beside «Søk eller gå til»: ⌘K on Apple devices, Ctrl K elsewhere. */
 export function paletteShortcut(): string {
@@ -47,7 +47,7 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const [query, setQuery] = useState('');
-  const [index, setIndex] = useState(0);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   // PCs and accounts are read once the user has typed two characters: the first search of a session costs one request
   // per customer, so nothing is fetched for a palette that is only used to jump between pages.
   const searching = open && query.trim().length >= 2;
@@ -87,14 +87,19 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
     }));
     const hit = (result: Result) => result.title.toLowerCase().includes(q);
     const names = new Map(customers.map(({ item }) => [item.organization.id, item.organization.name]));
-    const found = searchSubjects(q, subjects.devices, subjects.findings ?? []).map((subject): Result => ({
+    const found = searchSubjects(q, subjects.devices, subjects.findings ?? [], names).map((subject): Result => ({
       key: subject.key, title: subject.title, kind: subject.kind, icon: subject.kind === 'device' ? 'laptop' : 'user', to: subject.to,
-      detail: t(`palette.detail.${subject.open === 0 ? 'none' : subject.open === 1 ? 'one' : 'other'}`,
+      detail: t(`palette.detail.${subjects.unknown ? 'unknown' : subject.open === 0 ? 'none' : subject.open === 1 ? 'one' : 'other'}`,
         { customer: names.get(subject.organizationId) ?? '', count: subject.open }),
     }));
-    return [...pageResults.filter(hit), ...customers.map(customer).filter(hit), ...found, ...checks.filter(hit)].slice(0, LIMIT);
-  }, [organizations.data, now, pages, query, t, subjects.devices, subjects.findings]);
-  const active = Math.min(index, results.length - 1);
+    return [...pageResults.filter(hit), ...customers.map(customer).filter(hit), ...found, ...checks.filter(hit)];
+  }, [organizations.data, now, pages, query, t, subjects.devices, subjects.findings, subjects.unknown]);
+  const active = selectedKey === null ? (results.length ? 0 : -1) : results.findIndex(item => item.key === selectedKey);
+
+  const highlighted = results[active];
+  const check = highlighted?.kind === 'check' ? highlighted.key.slice(6) : null;
+  // Preserve the identity of the first result as well as explicit keyboard choices.
+  if (selectedKey === null && highlighted && query.trim()) setSelectedKey(highlighted.key);
 
   // The chosen result stays in view when the list is taller than a phone screen.
   useEffect(() => {
@@ -103,7 +108,7 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
 
   function close() {
     setQuery('');
-    setIndex(0);
+    setSelectedKey(null);
     onClose();
   }
 
@@ -116,7 +121,8 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      setIndex(Math.max(0, Math.min(results.length - 1, active + (event.key === 'ArrowDown' ? 1 : -1))));
+      const next = Math.max(0, Math.min(results.length - 1, active + (event.key === 'ArrowDown' ? 1 : -1)));
+      setSelectedKey(results[next]?.key ?? null);
     } else if (event.key === 'Enter') {
       event.preventDefault();
       go(results[active]);
@@ -124,8 +130,11 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
   }
 
   const trimmed = query.trim();
+  const partial = subjects.incomplete || organizations.isError;
+  const unavailable = organizations.data?.filter(({ organization }) => subjects.unavailable.includes(organization.id))
+    .map(({ organization }) => organization.name).join(', ');
   return (
-    <dialog ref={dialog} className="palette" aria-label={t('palette.label')} onClose={close}
+    <dialog ref={dialog} className="palette" aria-label={t('palette.label')} onClose={close} onCancel={event => { event.preventDefault(); close(); }}
       onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close?.(); }}>
       {open && (
         <div className="palette-box">
@@ -134,14 +143,15 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
             <input ref={input} type="text" role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
               aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined} aria-label={t('palette.label')}
               placeholder={t('palette.placeholder')} value={query} autoComplete="off" spellCheck={false}
-              onChange={(event) => { setQuery(event.target.value); setIndex(0); }} onKeyDown={onKeyDown} />
-            <kbd>Esc</kbd>
+              onChange={(event) => { setQuery(event.target.value); setSelectedKey(null); }} onKeyDown={onKeyDown} />
+            <button className="palette-close" type="button" aria-label={t('common.close')} onClick={close}><Icon name="close" /></button>
           </div>
+          {selectedKey !== null && active < 0 && <p role="status">{t('ux.gone')}</p>}
           <ul id={listId} role="listbox" aria-label={t('palette.results')} className="palette-results">
             {results.map((result, position) => (
               <li key={result.key} id={`${listId}-${position}`} role="option" aria-selected={position === active}
                 className={`palette-item${position === active ? ' palette-item-active' : ''}`}
-                onMouseMove={() => { if (position !== active) setIndex(position); }} onClick={() => go(result)}>
+                onMouseMove={event => { if (position !== active && (event.movementX || event.movementY)) setSelectedKey(result.key); }} onClick={() => go(result)}>
                 <Icon name={result.icon} />
                 <span className="palette-text">
                   <span className="palette-title">{result.title}</span>
@@ -151,10 +161,23 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
               </li>
             ))}
           </ul>
-          {trimmed !== '' && results.length === 0 && (
+          {trimmed !== '' && !partial && results.length === 0 && (
             <p className="palette-empty">{subjects.loading ? t('palette.searching') : t('palette.empty', { query: trimmed })}</p>
           )}
-          <p className="visually-hidden" role="status">{t('palette.count', { count: results.length })}</p>
+          {check && <button className="palette-help" type="button" onClick={() => go({
+            key: 'help', title: check, kind: 'page', icon: 'help', to: `/help?check=${encodeURIComponent(check)}`,
+          })}>{t('ux.explain', { id: check })}</button>}
+          {searching && <div className="palette-summary">
+            <strong role="status">{t('palette.count', { count: results.length })}</strong>
+            {subjects.loading && <span>{t('palette.searching')}</span>}
+            {partial && <div className="palette-warning">{t('palette.partial')} {unavailable}
+              <button type="button" onClick={() => {
+                subjects.retry();
+                if (organizations.isError) void organizations.refetch();
+              }}>{t('common.retry')}</button>
+            </div>}
+            <span>{t('palette.accounts')}</span>
+          </div>}
           <p className="palette-foot" aria-hidden="true">
             <span><kbd>↑</kbd> <kbd>↓</kbd> {t('palette.keyChoose')}</span>
             <span><kbd>↵</kbd> {t('palette.keyOpen')}</span>

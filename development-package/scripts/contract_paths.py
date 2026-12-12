@@ -392,7 +392,7 @@ def _device_paths():
     return {
         '/api/v1/pending-registrations': {'get': operation(
             'listPendingRegistrations', 'Ожидающие регистрации Windows для выбора клиента', 'P2',
-            'portal', 200, 'PendingRegistrationList', roles=ADMIN_ROLES)},
+            'portal', 200, 'PendingRegistrationList', roles=ADMIN_ROLES, parameters=PAGE)},
         o + '/pending-registrations/{requestId}/approve': {'post': operation(
             'approvePendingRegistration', 'Одобрить регистрацию устройства для клиента', 'P2',
             'portal_mutation', 204, request='PendingApprovalRequest', roles=ADMIN_ROLES,

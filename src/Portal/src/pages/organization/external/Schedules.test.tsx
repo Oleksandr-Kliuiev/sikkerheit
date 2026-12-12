@@ -82,6 +82,12 @@ it.each(['disabled-server', 'manual-profile', 'retired-asset', 'expired-scope', 
       if (reason === 'quarantined-scope') data.scope.quarantinedAt = new Date().toISOString();
       if (reason === 'duplicate') data.schedules.push(schedule(data));
     } });
+    if (reason === 'disabled-server') {
+      await screen.findByText(/Managed runs and schedules are disabled/);
+      expect(screen.queryByRole('button', { name: 'Review' })).toBeNull();
+      expect(f.posts).toHaveLength(0);
+      return;
+    }
     await choose(f.data); const button = await screen.findByRole('button', { name: 'Review' });
     await waitFor(() => expect(button.hasAttribute('disabled')).toBe(true)); await userEvent.click(button);
     expect(screen.queryByRole('dialog')).toBeNull(); expect(f.posts).toHaveLength(0);

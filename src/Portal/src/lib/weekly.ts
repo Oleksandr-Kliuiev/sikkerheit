@@ -119,8 +119,14 @@ export function chartModel(weeks: FindingWeek[], width: number, height: number):
     key: week.week, week: parseWeekKey(week.week)?.week ?? 0, complete: week.complete, opened: week.opened, verified: week.verified,
     x: x(index), yOpened: y(week.opened), yVerified: y(week.verified),
   }));
-  const path = (pick: (point: ChartPoint) => number) =>
-    points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)},${pick(point).toFixed(1)}`).join(' ');
+  // Horizontal control handles keep each segment between its two observations, including a week with zero.
+  const path = (pick: (point: ChartPoint) => number) => points.map((point, index) => {
+    const end = `${point.x.toFixed(1)},${pick(point).toFixed(1)}`;
+    const previous = points[index - 1];
+    if (!previous) return `M${end}`;
+    const dx = (point.x - previous.x) * .43;
+    return `C${(previous.x + dx).toFixed(1)},${pick(previous).toFixed(1)} ${(point.x - dx).toFixed(1)},${pick(point).toFixed(1)} ${end}`;
+  }).join(' ');
   return {
     points,
     ticks: [0, 1, 2, 3, 4].map((index) => index * step),

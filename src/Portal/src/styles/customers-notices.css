@@ -1,0 +1,364 @@
+/* Customers: cards that open into the customer page; the card becomes its header (customer-hero) */
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px 16px;
+}
+
+.list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.filter-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Labels can overflow on a tablet too. The trailing space keeps the last count clear of the fade at the end. */
+  padding-right: 24px;
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+
+.filter-scroll .count-pill {
+  margin-left: 6px;
+}
+
+.search-field {
+  display: flex;
+  flex: 0 1 280px;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+/* The field row shows the focus ring; the field inside has no border of its own. */
+.search-field:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.search-field .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+}
+
+.cc-coverage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+/* Coverage on the scale the meter element carries: good from 95 %, a warning below, bad below 80 %. */
+.cc-meter {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--sunken);
+  appearance: none;
+}
+
+.cc-meter::-webkit-meter-bar {
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--sunken);
+}
+
+.cc-meter::-webkit-meter-optimum-value { border-radius: 3px; background: var(--good-mark); }
+.cc-meter::-webkit-meter-suboptimum-value { border-radius: 3px; background: var(--warn-mark); }
+.cc-meter::-webkit-meter-even-less-good-value { border-radius: 3px; background: var(--bad-mark); }
+.cc-meter::-moz-meter-bar { border-radius: 3px; background: var(--good-mark); }
+.cc-meter:-moz-meter-sub-optimum::-moz-meter-bar { background: var(--warn-mark); }
+.cc-meter:-moz-meter-sub-sub-optimum::-moz-meter-bar { background: var(--bad-mark); }
+
+.cc-meta {
+  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: 1.45;
+}
+
+.cc-meta-part {
+  overflow-wrap: anywhere;
+}
+
+/* One line per source of the customer (Microsoft 365, PCs); the icon names the source, the words carry the state. */
+.cc-sources {
+  display: grid;
+  gap: 4px;
+}
+
+.cc-source {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.cc-source .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.cc-source-warn,
+.cc-source-warn .icon {
+  color: var(--warn);
+}
+
+.cc-status {
+  align-self: flex-start;
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--accent-text);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.crumbs a:hover {
+  text-decoration: underline;
+}
+
+.crumbs .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* The customer page header is a card too, so the opening card can become it. */
+.customer-hero {
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.hero-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.hero-title h1 {
+  margin: 0;
+}
+
+[data-hero],
+.customer-hero {
+  view-transition-name: customer-hero;
+}
+
+::view-transition-group(customer-hero) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--e-std);
+}
+
+/* The queue's tools: more filters at the start, the order at the end; open filters take the next line */
+.list-tools-queue {
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.list-tools-queue .filters-details[open] {
+  flex-basis: 100%;
+  order: 2;
+}
+
+.sort-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.sort-label {
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: 650;
+}
+
+.sort-hint {
+  margin: 0 0 12px;
+}
+
+/* The queue narrowed to one check from the palette */
+.queue-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-label);
+}
+
+/* A page that failed (ErrorBoundary): the message and its two actions wrap as one block. */
+.screen-error {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.screen-error .button-row {
+  margin-top: 0;
+}
+
+/* Notices: one at a time, above an open panel (top layer) */
+.toasts {
+  position: fixed;
+  inset: auto 24px 24px auto;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: min(480px, calc(100vw - 32px));
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  pointer-events: none;
+}
+
+/* In a panel: just above its actions, near the button that raised the notice (Dialog measures the bar). */
+.dialog-drawer .toasts {
+  bottom: calc(var(--footer-height, 0px) + 12px);
+  width: min(472px, calc(100vw - 32px));
+}
+
+/* While the panel slides out its transform would carry the notice along; the page region shows it next. */
+.dialog-closing .toasts {
+  visibility: hidden;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 10px 8px 10px 14px;
+  border-radius: 14px;
+  background: var(--inverse);
+  color: var(--on-inverse);
+  box-shadow: var(--shadow-3);
+  font-size: var(--text-label);
+  line-height: 1.4;
+  pointer-events: auto;
+  animation: toast-in var(--t-4) var(--e-in) backwards;
+}
+
+.toast-leaving {
+  animation: toast-out var(--t-2) var(--e-out) forwards;
+}
+
+.toast > .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.toast-text {
+  flex: 1;
+}
+
+.toast-undo {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--on-inverse) 14%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.toast-undo:hover {
+  background: color-mix(in srgb, var(--on-inverse) 24%, transparent);
+}
+
+.toast .icon-button {
+  width: 32px;
+  height: 32px;
+  color: inherit;
+}
+
+.toast .icon-button:hover {
+  background: color-mix(in srgb, var(--on-inverse) 14%, transparent);
+  color: inherit;
+}
+
+.toast-ring {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  transform: rotate(-90deg);
+}
+
+.toast-ring circle {
+  fill: none;
+  stroke-width: 2.6;
+}
+
+.toast-ring-track {
+  stroke: color-mix(in srgb, var(--on-inverse) 25%, transparent);
+}
+
+.toast-ring-time {
+  stroke: var(--on-inverse);
+  stroke-dasharray: 50.3;
+  stroke-dashoffset: 0;
+  animation: countdown 4500ms linear forwards;
+}
+
+.toast-ring-long {
+  animation-duration: 7000ms;
+}
+
+.toast:hover .toast-ring-time,
+.toast:focus-within .toast-ring-time {
+  animation-play-state: paused;
+}

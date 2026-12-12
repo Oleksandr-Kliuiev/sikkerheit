@@ -1,3 +1,4 @@
+import { Segments } from '../components/Segments';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -18,11 +19,12 @@ import { useNow } from '../lib/use-now';
 
 /** Entry points from the overview figures (?view=…); unknown values open the default «all open». */
 const views: Record<string, FindingFilters> = {
-  critical: { technicalState: ['open'], severity: ['critical'] },
-  warning: { technicalState: ['open'], severity: ['warning'] },
-  new: { technicalState: ['open'], severity: ['critical'], workflowState: ['new'] },
+  critical: { technicalState: ['open'] },
+  warning: { technicalState: ['open'] },
+  new: { technicalState: ['open'] },
+  untracked: { technicalState: ['open'] },
   // «Ukjent nå» on «Siden sist»: open problems whose data is too old to confirm.
-  stale: { technicalState: ['open'], freshness: ['stale'] },
+  stale: { technicalState: ['open'] },
 };
 
 /** The shared queue of all customers (FR-09). */
@@ -56,10 +58,9 @@ export function FindingsQueuePage() {
   if (week && parseWeekKey(week)) return <VerifiedWeekPage week={week} names={names} />;
   return (
     <>
-      <div className="page-header">
-        <div>
-          <h1 tabIndex={-1}>{t('findings.queueTitle')}</h1>
-          {summary && <p className="page-sub">{t('queue.summary', { count: summary.critical + summary.warning, customers: summary.withFindings })}</p>}
+      <div className="page-header daily-header">
+        <div className="page-heading">
+          <h1 tabIndex={-1} aria-label={t('findings.queueTitle')}>{t('nav.findings')}</h1>
           {check && (
             <p className="queue-scope">
               <span>{t('queue.check', { check, title: t(`check.${check}`) })}</span>
@@ -69,18 +70,19 @@ export function FindingsQueuePage() {
         </div>
         <FreshnessLine summary={summary} updatedAt={organizations.dataUpdatedAt} />
       </div>
-      <PageIntro page="findings" title={t('intro.findings.title')} lines={[
+      <PageIntro compact page="findings" title={t('intro.findings.title')} lines={[
         t('intro.findings.1'),
         t('intro.findings.order'),
         <Rich key="2" text={t('intro.findings.2')} parts={{ status: <Term word="status" />, work: <Term word="arbeid" /> }} />,
         <Rich key="3" text={t('intro.findings.3')} parts={{ collection: <Term word="innsamling" inline /> }} />,
       ]} />
-      <div className="findings-view-switch segmented-control segmented-auto" role="group" aria-label={t('groups.viewLabel')}>
+      <Segments className="findings-view-switch segmented-auto" aria-label={t('groups.viewLabel')}>
         <button type="button" className="segment" aria-pressed={!rows} onClick={() => chooseList(false)}>{t('groups.viewGroups')}</button>
         <button type="button" className="segment" aria-pressed={rows} onClick={() => chooseList(true)}>{t('groups.viewRows')}</button>
-      </div>
+      </Segments>
       {rows
-        ? <FindingsList key={check ? `check:${check}` : view} organizationId={null} organizationNames={names}
+        ? <FindingsList key={`${check ?? ''}:${view}`} organizationId={null} organizationNames={names}
+          scope={view === 'untracked' || view === 'new' || view === 'stale' || view === 'critical' || view === 'warning' ? view : undefined}
           initialFilters={check ? { technicalState: ['open'], checkId: [check] } : views[view]} />
         : <QueueGroups key={check ?? ''} names={names} check={check} />}
       {linked && (

@@ -17,6 +17,7 @@ type Filter = 'attention' | 'privileged' | 'all';
 export function DirectoryTab() {
   const { t, locale } = useI18n();
   const id = useOrganizationId();
+  const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('attention');
   const accounts = useQuery({ queryKey: ['directory', id], queryFn: () => get<DirectoryAccountList>(`${org(id)}/directory-accounts`) });
   const data = accounts.data;
@@ -24,7 +25,8 @@ export function DirectoryTab() {
   const enabled = items.filter((a) => a.enabled);
   const stale = enabled.filter((a) => a.stale);
   const privileged = enabled.filter((a) => a.privileged);
-  const shown = (kind: DirectoryAccount['kind']) => items.filter((a) => a.kind === kind && (filter === 'all'
+  const shown = (kind: DirectoryAccount['kind']) => items.filter((a) => a.kind === kind
+    && [a.name, a.domain, a.operatingSystem].some(value => value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) && (filter === 'all'
     || (filter === 'attention' ? a.enabled && (a.stale || a.privileged) : a.enabled && a.privileged)));
   return (
     <div className="stack">
@@ -32,7 +34,7 @@ export function DirectoryTab() {
       {accounts.isPending && <Loading />}
       <ErrorMessage error={accounts.error} onRetry={() => void accounts.refetch()} />
       {data && data.sources.length === 0 && (
-        <Section title={t('directory.setup.title')} id="directory-setup-title">
+        <Section icon="plug" title={t('directory.setup.title')} id="directory-setup-title">
           <Empty>{t('directory.empty')}</Empty>
           <p className="help">{t('directory.setup.lead')}</p>
           <p><code className="wrap">Collect-DirectoryEvidence.ps1 -OrganizationId {id} -Upload</code></p>
@@ -40,7 +42,7 @@ export function DirectoryTab() {
       )}
       {data && data.sources.length > 0 && (
         <>
-          <Section title={t('directory.summary.title')} id="directory-summary-title">
+          <Section icon="staff" title={t('directory.summary.title')} id="directory-summary-title">
             <ul className="directory-kpis">
               <li><span className="directory-kpi-value">{enabled.filter((a) => a.kind === 'user').length}</span>
                 <span className="muted">{t('directory.kpi.users')}</span></li>
@@ -62,6 +64,9 @@ export function DirectoryTab() {
             </ul>
             <p className="help">{t('directory.privacy')}</p>
           </Section>
+          <label>{t('ux.search')}<input type="search" value={query} onChange={e => {
+            setQuery(e.target.value); if (e.target.value) setFilter('all');
+          }} /></label>
           <div className="directory-filter" role="radiogroup" aria-label={t('directory.filter')}>
             {(['attention', 'privileged', 'all'] as const).map((value) => (
               <label key={value} className="directory-chip">
@@ -71,7 +76,7 @@ export function DirectoryTab() {
             ))}
           </div>
           {(['user', 'computer'] as const).map((kind) => (
-            <Section key={kind} title={t(`directory.kind.${kind}`)} id={`directory-${kind}-title`}>
+            <Section key={kind} icon={kind === 'user' ? 'user' : 'laptop'} title={t(`directory.kind.${kind}`)} id={`directory-${kind}-title`}>
               {shown(kind).length === 0
                 ? <Empty>{t('directory.none')}</Empty>
                 : (

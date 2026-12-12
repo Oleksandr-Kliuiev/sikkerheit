@@ -38,6 +38,8 @@ public sealed class NorwegianText(bool nynorsk = false)
     public string Copy => Pick("Kopier teksten", "Kopier teksten");
     public string Copied => Pick("Teksten er kopiert. Send den selv til IT-støtten.", "Teksten er kopiert. Send han sjølv til IT-støtta.");
     public string CopyFailed => Pick("Kunne ikke kopiere. Merk teksten og trykk Ctrl+C.", "Kunne ikkje kopiere. Merk teksten og trykk Ctrl+C.");
+    public string CopyAttempt => Pick("Prøv å lime inn. Hvis teksten mangler, merk den og trykk Ctrl+C.",
+        "Prøv å lime inn. Viss teksten manglar, merk han og trykk Ctrl+C.");
     public string Updated(DateTimeOffset? time) => time is null ? Unknown : Pick("Oppdatert ", "Oppdatert ") + Time(time);
     public string Time(DateTimeOffset? time) => time?.ToLocalTime().ToString("dd.MM.yyyy HH:mm", Culture) ?? Unknown;
 
@@ -61,7 +63,7 @@ public sealed class NorwegianText(bool nynorsk = false)
                 "suspended" => View("Tjenesten er satt på pause", "Tenesta er sett på pause", "Organisasjonen har satt tjenesten på pause. Kontakt IT-støtten ved spørsmål.", "Organisasjonen har sett tenesta på pause. Kontakt IT-støtta ved spørsmål.", StatusTone.Neutral, true),
                 "versionblocked" => View("Agenten må oppdateres", "Agenten må oppdaterast", "IT-støtten må oppdatere agenten før normal drift kan fortsette.", "IT-støtta må oppdatere agenten før normal drift kan halde fram.", StatusTone.Warning, true),
                 "configurationrejected" => View("Innstillingene må kontrolleres", "Innstillingane må kontrollerast", "IT-støtten må kontrollere innstillingene agenten har mottatt.", "IT-støtta må kontrollere innstillingane agenten har motteke.", StatusTone.Warning, true),
-                "deliveryblocked" => View("Levering av data må kontrolleres", "Levering av data må kontrollerast", "Serveren har avvist agentens dataformat. Agenten prøver igjen etter gjeldende ventetid. Kontakt IT-støtten.", "Tenaren har avvist dataformatet til agenten. Agenten prøver igjen etter gjeldande ventetid. Kontakt IT-støtta.", StatusTone.Warning, true),
+                "deliveryblocked" => View("Levering av data må kontrolleres", "Levering av data må kontrollerast", "Serveren har ikke bekreftet mottak av data. Agenten prøver igjen etter gjeldende ventetid. Kontakt IT-støtten.", "Tenaren har ikkje stadfesta mottak av data. Agenten prøver igjen etter gjeldande ventetid. Kontakt IT-støtta.", StatusTone.Warning, true),
                 "runtimeerror" => View("Agenten trenger oppfølging", "Agenten treng oppfølging", "En arbeidsoperasjon mislyktes. Kontakt IT-støtten hvis dette vedvarer.", "Ein arbeidsoperasjon var mislukka. Kontakt IT-støtta dersom dette held fram.", StatusTone.Warning, true),
                 _ => View("Tilkoblingen må kontrolleres", "Tilkoplinga må kontrollerast", "IT-støtten må kontrollere registreringen av denne datamaskinen.", "IT-støtta må kontrollere registreringa av denne datamaskina.", StatusTone.Warning, true),
             };
@@ -74,6 +76,30 @@ public sealed class NorwegianText(bool nynorsk = false)
             status.Connection == "available" ? StatusTone.Positive : StatusTone.Neutral, true);
     }
 
-    public string Diagnostic(StatusView view) => $"Sikkerheit\r\n{view.Title}\r\n{Pick("Agentversjon", "Agentversjon")}: {view.Snapshot?.AgentVersion ?? Unknown}\r\n" +
-        $"{Contact}: {Time(view.Snapshot?.LastCheckInAt)}\r\n{Collection}: {Time(view.Snapshot?.LastScanAt)}\r\n{Updated(view.Snapshot?.PublishedAt)}";
+    public string Diagnostic(StatusView view)
+    {
+        var status = view.Snapshot;
+        var stage = status?.Stage switch
+        {
+            "collection" => Pick("innsamling", "innsamling"),
+            "assembly" => Pick("klargjøring", "klargjering"),
+            "storage" => Pick("lokal lagring", "lokal lagring"),
+            "delivery" => Pick("levering", "levering"),
+            "connection" => Pick("tilkobling", "tilkopling"),
+            _ => null,
+        };
+        var lines = new List<string>
+        {
+            "Sikkerheit", view.Title, $"Agentversjon: {status?.AgentVersion ?? Unknown}",
+            $"{Contact}: {Time(status?.LastCheckInAt)}",
+            $"{Pick("Siste forsøk på innsamling", "Siste forsøk på innsamling")}: {Time(status?.LastScanAttemptAt)}",
+            $"{Pick("Siste klargjorte resultat", "Siste klargjorde resultat")}: {Time(status?.LastScanAt)}",
+            $"{Pick("Siste mottaksbekreftelse", "Siste mottaksstadfesting")}: {Time(status?.LastReceiptAt)}",
+        };
+        if (stage is not null) lines.Add($"{Pick("Feil ved", "Feil ved")} {stage}");
+        if (status is { ServiceRunning: true, RetryAt: { } retry } && view.Tone != StatusTone.Error)
+            lines.Add($"{Pick("Nytt forsøk tidligst", "Nytt forsøk tidlegast")}: {Time(retry)}");
+        lines.Add(Updated(status?.PublishedAt));
+        return string.Join("\r\n", lines);
+    }
 }

@@ -13,6 +13,76 @@ public sealed class DeliveryCompatibilityTests
 {
     private const string Scans = "/api/v1/agent/scans";
 
+    [Theory]
+    [InlineData(200, "")]
+    [InlineData(200, "{}")]
+    [InlineData(200, "wrong-id")]
+    [InlineData(200, "wrong-sequence")]
+    [InlineData(204, "")]
+    public async Task Ordinary_delivery_needs_a_matching_receipt_even_after_restart(int status, string kind)
+    {
+        using var f = new AgentFixture(version: "0.3.13");
+        f.Server.Script(Scans, request =>
+        {
+            var batch = JsonNode.Parse(request.Content!.ReadAsStream())!;
+            var body = new JsonObject
+            {
+                ["scanId"] = kind == "wrong-id" ? Guid.NewGuid().ToString("D") : batch["scanId"]!.GetValue<string>(),
+                ["sequence"] = batch["sequence"]!.GetValue<long>() + (kind == "wrong-sequence" ? 1 : 0),
+                ["acceptedAt"] = "2026-10-16T08:00:00Z", ["duplicate"] = false, ["clockInconsistent"] = false,
+            };
+            return new HttpResponseMessage((HttpStatusCode)status)
+                { Content = new StringContent(kind.StartsWith("wrong-", StringComparison.Ordinal) ? body.ToJsonString() : kind) };
+        });
+        await f.EnrolledAsync();
+        var first = Assert.Single(f.Buffer.All());
+        AssertBlocked(f);
+        f.Restart(); f.Server.ClearScripts(); AdvanceToRetry(f); await f.StepAsync();
+        Assert.Single(f.Server.Accepted);
+        Assert.Equal(first.Body, f.Seen(Scans).Last().Body);
+        Assert.Empty(f.Buffer.All());
+        Assert.False(f.State.GetBool(StateKeys.DeliverySchemaBlocked));
+    }
+
+    [Theory]
+    [InlineData("windows", "maxBatchBytes", "batch_too_large")]
+    [InlineData("linux", "maxBatchBytes", "batch_too_large")]
+    [InlineData("macos", "maxBatchBytes", "batch_too_large")]
+    [InlineData("windows", "maxBufferBytes", "buffer_too_small")]
+    public async Task Build_failure_survives_restart_preserves_the_request_and_does_not_advance_success(string platform,
+        string limit, string expected)
+    {
+        var ids = Contracts.AgentPlatforms.Checks(platform).ToArray();
+        using var f = new AgentFixture(() => [.. ids.Select(id => (Collectors.ICollector)new StubCollector(id,
+            _ => Collectors.CollectorOutcome.Unavailable(Collectors.ReasonCodes.PermissionDenied)))], platform: platform, version: "0.3.13");
+        f.Server.ConfigurationOverrides["activeCheckIds"] = new JsonArray(ids.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
+        await f.EnrolledAsync();
+        var success = f.Engine.LocalStatus().LastScanAt;
+        Assert.NotNull(success);
+        f.Advance(TimeSpan.FromMinutes(2));
+        var request = f.Server.PendingScanRequestId = Guid.NewGuid().ToString("D");
+        f.Server.ConfigurationOverrides[limit] = 128;
+        Assert.True(f.Engine.RequestLocalVerification());
+        await f.StepAsync();
+        f.Restart();
+        Assert.Equal(expected, f.State.Get(StateKeys.ScanFailure));
+        var attempt = f.State.GetTime(StateKeys.LastScanAttemptAt);
+        await f.StepAsync(2);
+        Assert.Equal(attempt, f.State.GetTime(StateKeys.LastScanAttemptAt));
+        Assert.Equal(success, f.Engine.LocalStatus().LastScanAt);
+        Assert.Equal("runtimeerror", f.Engine.LocalStatus().State);
+        Assert.Equal(request, f.State.Get(StateKeys.ScanRequestId));
+        Assert.Single(f.Server.Accepted);
+        f.Server.ConfigurationOverrides.Remove(limit);
+        f.Advance(TimeSpan.FromMinutes(6));
+        Assert.True(f.Engine.RequestLocalVerification());
+        await f.StepAsync(2);
+        Assert.Equal(2, f.Server.Accepted.Count);
+        Assert.Equal(request, f.Server.Accepted.Last()["scanRequestId"]!.GetValue<string>());
+        Assert.Null(f.State.Get(StateKeys.ScanFailure));
+        Assert.True(f.State.GetTime(StateKeys.LastReceiptAt) > success);
+    }
+
     [Fact]
     public async Task Exact_frozen_012_schema_rejection_retains_the_new_batch_until_current_server_acknowledges_it()
     {

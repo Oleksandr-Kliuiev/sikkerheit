@@ -161,7 +161,8 @@ internal sealed partial class PaperReport
             .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
             .Append("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:\">\n")
             .Append("<meta name=\"referrer\" content=\"no-referrer\">\n<title>").Append(E(title)).Append("</title>\n<style>")
-            .Append(Css).Append(ReportHtml.TableStyle).Append(Plain ? PlainCss : "").Append(PageStyle()).Append("</style>\n</head>\n<body>\n<main>\n<article class=\"paper ")
+            .Append(Css).Append(ReportHtml.TableStyle).Append(Plain ? PlainCss : "")
+            .Append(_s.SnapshotVersion >= 17 ? ReportHtml.CardStyle.ReplaceLineEndings("\n") : "").Append(PageStyle()).Append("</style>\n</head>\n<body>\n<main>\n<article class=\"paper ")
             .Append(Weekly ? "weekly" : "monthly").Append("\">\n");
         Cover();
         foreach (var block in Plain && Weekly ? _composition.Blocks.OrderBy(b => PlainWeeklyOrder.IndexOf(b.Id)).ToList() : _composition.Blocks) Block(block);

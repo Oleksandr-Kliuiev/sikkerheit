@@ -34,14 +34,16 @@ function Workspace({ id }: { id: string }) {
     queryFn: () => get<Capabilities>(`${externalPath(id)}/managed-profiles`), staleTime: 60_000 });
   function review(next: Action) { setMessage(null); setReceipt(null); setAction(next); }
   return <div className="stack external-checks">
-    <Section title={t('external.title')}>
-      <p className="external-copy">{t('external.intro')}</p>
-      <p className="external-copy"><Link to={`/organizations/${id}/policy#domain-settings`}>{t('external.policyLink')}</Link></p>
+    <Section icon="external" title={t('external.title')}>
+      {capabilities.data && !capabilities.data.enabled && <Notice>{t('ux.manualMode')} <Link to="?view=runs">{t('external.runs')}</Link></Notice>}
+      <details><summary>{t('common.details')}</summary>
+        <p className="external-copy">{t('external.intro')}</p>
+        <p className="external-copy"><Link to={`/organizations/${id}/policy#domain-settings`}>{t('external.policyLink')}</Link></p>
+      </details>
       {!active && <Notice tone="warn">{t('external.inactiveOrganization')}</Notice>}
       {!canWork && <Notice>{t('external.readOnly')}</Notice>}
       {canWork && !isAdmin && <Notice>{t('external.technician')}</Notice>}
       <ErrorMessage error={capabilities.error} />
-      {capabilities.data && !capabilities.data.enabled && <Notice>{t('external.disabled')}</Notice>}
       <nav className="external-sections" aria-label={t('external.title')}>{sections.map(section => <Button key={section}
         aria-current={view === section ? 'page' : undefined} onClick={() => setSearch(previous => {
           const next = new URLSearchParams(previous); next.set('view', section); return next;
@@ -51,7 +53,11 @@ function Workspace({ id }: { id: string }) {
     {receipt && <Notice>{t('external.receipt', { executed: receipt.coverage.executed, expected: receipt.coverage.expected,
       skipped: receipt.coverage.skipped, unsupported: receipt.coverage.unsupported, errors: receipt.coverage.errored })}
       {' '}{t('external.operatorUnverified')}</Notice>}
-    {view === 'audit' && <Audit id={id} active={active} capabilities={capabilities.data} />}
+    {view === 'audit' && capabilities.data?.enabled === false && <Section title={t('ux.monitoring')}>
+      <div className="jump-links"><Link to="?view=assets">{t('external.assets')}</Link>
+        <Link to="?view=runs">{t('external.runs')}</Link><Link to="?view=schedules">{t('external.schedules')}</Link></div>
+    </Section>}
+    {view === 'audit' && capabilities.data?.enabled && <Audit id={id} active={active} capabilities={capabilities.data} />}
     {view === 'assets' && <Assets id={id} review={review} active={active} />}
     {view === 'profiles' && <Profiles id={id} review={review} active={active} capabilities={capabilities.data} />}
     {view === 'scopes' && <Scopes id={id} review={review} active={active} />}

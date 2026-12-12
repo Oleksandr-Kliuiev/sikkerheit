@@ -158,6 +158,10 @@ public static class StateKeys
     public const string DeliverySchemaBlocked = "deliverySchemaBlocked";
     public const string LastCheckInAt = "lastCheckInAt";
     public const string ConfigurationRetryAfter = "configurationRetryAfter";
+    public const string LastScanAttemptAt = "lastScanAttemptAt";
+    public const string LastReceiptAt = "lastReceiptAt";
+    public const string ScanFailure = "scanFailure";
+    public const string ScanRequestId = "pendingScanRequestId";
     public const string LastScanAt = "lastScanAt";
     public const string LastEnrollAttemptAt = "lastEnrollAttemptAt";
     public const string PendingEnrollment = "pendingEnrollment";

@@ -137,7 +137,9 @@ for (const cloud of [false,true]) {
     assert.match(reason,cloud?/uønskede apper/:/Skybeskyttelsen/);
     await s.capture(cloud?'defender-pua':'defender-cloud');
     return await action.innerText();
-  },{prepare:({api,assessments})=>{ const a=assessments.get(api.findings[13].id); a.evidence={...a.evidence, cloudProtection:cloud,puaProtection:!cloud}; }});
+  },{prepare:({api,assessments})=>{ const a=assessments.get(api.findings[13].id); a.evidence={...a.evidence, cloudProtection:cloud,puaProtection:!cloud};
+    const field = cloud ? 'puaProtection' : 'cloudProtection';
+    a.reasons = [{code:field,subject:field,actual:'off',required:'on'}]; }});
 }
 for (const strict of [true,false]) {
   await scenario(strict?'mfa-resistant':'mfa-standard',async s=>{
@@ -176,7 +178,7 @@ await scenario('software-ticket',async s=>{
   assert.equal(s.requests.filter(r=>r.method==='POST' && r.path.endsWith('/atera-link')).length,1);
   const back=findingLinkIn(text);
   await p.goto(back,{waitUntil:'networkidle'}); await d.getByText(/156.0.8078.48/).first().waitFor();
-  assert.deepEqual(await d.locator('tbody th').allTextContents(),['KONTOR-01']);
+  assert.deepEqual(await d.locator('tbody th > span').allTextContents(),['KONTOR-01']);
   return {linked:1,risk};
 });
 for(const [kind,explanation] of [['cve','Katalogen knytter CVE-2026-12345 til Google Chrome.'],['kev','CVE-2026-12345 er oppført som kjent utnyttet i den ferske katalogen.']]) {
@@ -216,7 +218,7 @@ await scenario('device-recheck',async s=>{
   await s.capture('device-requested-reloaded');
   s.devices[0].latestScanRequest.state='completed';
   s.devices[1].latestScanRequest.state='expired';
-  await d.getByText(/Ny innsamling fullført/).waitFor({timeout:12000});
+  await d.getByText(/Nye data mottatt/).waitFor({timeout:12000});
   await d.getByText(/Forespørselen er utløpt/).waitFor();
   assert.equal(await request.isEnabled(),true);
   assert.equal(s.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/scan-requests')).length,2);
@@ -225,7 +227,7 @@ await scenario('device-recheck',async s=>{
 
 async function search(s, value) {
   await s.page.getByRole('button',{name:/Søk eller gå til/}).first().click();
-  const box=s.page.getByRole('combobox'); await box.fill(value);
+  const box=s.page.getByRole('combobox',{name:'Søk og gå til'}); await box.fill(value);
   const option=s.page.getByRole('option').filter({hasText:value}).first(); await option.waitFor();
   const text=await option.innerText(); await box.press('Enter'); return text;
 }
@@ -239,14 +241,14 @@ await scenario('account-and-pc-search',async s=>{
   for(const check of ['M365-002','SYS-007']){
     await p.locator('#finding-group-'+check).click();
     await s.dialog().getByRole('rowheader',{name:'Liv Nord'}).waitFor();
-    assert.deepEqual(await s.dialog().locator('tbody th').allTextContents(),['Liv Nord']);
+    assert.deepEqual(await s.dialog().locator('tbody th > span').allTextContents(),['Liv Nord']);
     await p.keyboard.press('Escape'); await s.dialog().waitFor({state:'hidden'});
   }
   await search(s,'KONTOR-01');
   const pc=p.getByRole('dialog',{name:/KONTOR-01/}); await pc.waitFor();
   await pc.getByRole('button',{name:/Utdatert eller sårbar programvare/}).click();
   await s.dialog().getByText(/156.0.8078.48/).first().waitFor();
-  assert.deepEqual(await s.dialog().locator('tbody th').allTextContents(),['KONTOR-01']);
+  assert.deepEqual(await s.dialog().locator('tbody th > span').allTextContents(),['KONTOR-01']);
   return ['M365-002','SYS-007'];
 });
 await scenario('verified-week-and-reports',async s=>{
@@ -269,11 +271,17 @@ await scenario('verified-week-and-reports',async s=>{
 for (const [width,height] of [[320,640],[390,844],[768,1024]]) {
   await scenario('mobile-'+width,async s=>{
     const p=s.page; await s.visit('/overview');
-    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
+    // The stable scrollbar gutter can reserve space even when the headless browser hides scrollbars.
+    const viewport = await p.evaluate(() => ({
+      width: innerWidth, content: document.documentElement.getBoundingClientRect().width,
+      scroll: document.documentElement.scrollWidth,
+    }));
+    assert.equal(viewport.width, width);
+    assert.ok(viewport.scroll >= Math.floor(viewport.content) && viewport.scroll <= width, JSON.stringify(viewport));
     await p.getByRole('link',{name:/^Kritiske avvik/}).click();
     await p.locator('.finding-row').filter({hasText:'Defender-beskyttelsen trenger gjennomgang'}).first().click();
-    const cell=s.dialog().locator('td[data-label="Manipuleringsbeskyttelse"]');
-    await cell.waitFor(); assert.equal(await cell.textContent(),'På'); await cell.scrollIntoViewIfNeeded();
+    const cell=s.dialog().locator('td[data-label="Resultat"]');
+    await cell.waitFor(); assert.match(await cell.textContent(), /Skybeskyttelse · Av · Krav På/); await cell.scrollIntoViewIfNeeded();
     const layout=await cell.evaluate(td=>{
       const range=document.createRange(); range.selectNodeContents(td);
       const value=range.getBoundingClientRect(), bounds=td.getBoundingClientRect(), before=getComputedStyle(td,'::before');
@@ -282,7 +290,7 @@ for (const [width,height] of [[320,640],[390,844],[768,1024]]) {
         dialogScrollWidth:td.closest('.dialog-body').scrollWidth,valueOffsetY:value.top-bounds.top-parseFloat(css.paddingTop),
         valueHeight:value.height, labelLineHeight:parseFloat(before.lineHeight),columns:css.gridTemplateColumns};
     });
-    assert.equal(layout.documentWidth,width); assert.ok(layout.dialogScrollWidth<=layout.dialogBodyWidth+1);
+    assert.equal(layout.documentWidth,viewport.scroll); assert.ok(layout.dialogScrollWidth<=layout.dialogBodyWidth+1);
     if(width<=390) assert.ok(layout.valueOffsetY>=layout.labelLineHeight,JSON.stringify(layout));
     await s.capture('mobile-facts-'+width);
     await s.dialog().getByRole('heading',{name:'Tiltak'}).scrollIntoViewIfNeeded();

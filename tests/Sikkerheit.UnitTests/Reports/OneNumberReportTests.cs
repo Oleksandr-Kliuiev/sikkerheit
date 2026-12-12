@@ -11,7 +11,22 @@ namespace Sikkerheit.UnitTests.Reports;
 /// </summary>
 public sealed class OneNumberReportTests
 {
-    private const int Current = 16;
+    private const int Current = 17;
+
+    [Fact]
+    public void Technical_appendix_freezes_the_reason_and_policy_only_from_v17()
+    {
+        foreach (var snapshot in new[] { OneNumberReportFixture.Week("en", 17), OneNumberReportFixture.Month("en", 17) })
+        {
+            var details = new FindingExplanation(12, snapshot.PeriodStart, [new AssessmentReason("admin", "S-1-5-21-9999")]);
+            var sample = snapshot with { OpenAtEnd = snapshot.OpenAtEnd.Select(o =>
+                o.CheckId == "WIN-008" ? o with { Explanation = details } : o).ToList() };
+            var html = ReportHtml.Render(sample);
+            Assert.Contains("Policy v12", html, StringComparison.Ordinal);
+            Assert.Contains("Unexpected administrator", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("S-1-5-21-9999", ReportHtml.Render(sample with { SnapshotVersion = 16 }), StringComparison.Ordinal);
+        }
+    }
 
     private static string Text(string html) => Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]+>", " ")), @"\s+", " ");
 
@@ -26,7 +41,7 @@ public sealed class OneNumberReportTests
     private static string Month(string language = "nb", int version = Current) => ReportHtml.Render(OneNumberReportFixture.Month(language, version));
 
     [Fact]
-    public void The_current_snapshot_is_v16() => Assert.Equal(Current, ReportSnapshot.CurrentVersion);
+    public void The_current_snapshot_is_v17() => Assert.Equal(Current, ReportSnapshot.CurrentVersion);
 
     /// <summary>With SIKKERHEIT_ONE_NUMBER_REPORT_ROOT set, the week and the month of the fixture are written there for a look in a browser.</summary>
     [Theory]

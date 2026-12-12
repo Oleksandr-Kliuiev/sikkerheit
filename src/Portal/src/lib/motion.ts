@@ -13,14 +13,32 @@ export function prefersReducedMotion(): boolean {
   }
 }
 
-/** Runs a state change inside a View Transition when the browser has one and motion is allowed. */
-export function withViewTransition(update: () => void): void {
-  const doc = document as Document & { startViewTransition?: (callback: () => void) => unknown };
-  if (!doc.startViewTransition || prefersReducedMotion()) {
+let currentReveal: ViewTransition | undefined;
+
+/** Reveal the new theme from the button that changed it. Other page transitions keep their own timing. */
+export function withThemeTransition(origin: HTMLElement, update: () => void): void {
+  if (!document.startViewTransition || prefersReducedMotion()) {
     update();
     return;
   }
-  doc.startViewTransition(() => flushSync(update));
+  const box = origin.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  const root = document.documentElement;
+  root.style.setProperty('--theme-origin', `${x}px ${y}px`);
+  root.style.setProperty('--theme-radius', `${Math.ceil(radius)}px`);
+  root.dataset.themeReveal = '';
+  const transition = document.startViewTransition(() => flushSync(update));
+  currentReveal = transition;
+  const reset = () => {
+    if (currentReveal !== transition) return;
+    currentReveal = undefined;
+    delete root.dataset.themeReveal;
+    root.style.removeProperty('--theme-origin');
+    root.style.removeProperty('--theme-radius');
+  };
+  void transition.finished.then(reset, reset);
 }
 
 const easeOut = (p: number) => 1 - (1 - p) ** 3;
@@ -31,15 +49,13 @@ export function useCountUp(target: number, duration = 900): number {
   const from = useRef(0);
   const animate = !prefersReducedMotion() && typeof requestAnimationFrame === 'function';
   useEffect(() => {
-    if (!animate) {
-      from.current = target;
-      return;
-    }
+    if (typeof requestAnimationFrame !== 'function') return;
     const start = from.current;
     const began = performance.now();
     let frame = 0;
     const step = (now: number) => {
-      const p = Math.min(1, (now - began) / duration);
+      // Also settle the stored value on pause, so returning to motion cannot replay an old count.
+      const p = !animate || prefersReducedMotion() ? 1 : Math.min(1, (now - began) / duration);
       const value = Math.round(start + (target - start) * easeOut(p));
       from.current = value;
       setShown(value);
@@ -60,22 +76,26 @@ export function useFlip(container: RefObject<HTMLElement | null>, order: string)
   useLayoutEffect(() => {
     const root = container.current;
     if (!root) {
+      positions.current.clear();
       return;
     }
     const origin = root.getBoundingClientRect().top;
     const reduce = prefersReducedMotion();
     const next = new Map<string, number>();
+    const animations: Animation[] = [];
     for (const element of root.querySelectorAll<HTMLElement>('[data-flip]')) {
       const key = element.dataset.flip ?? '';
       const top = element.getBoundingClientRect().top - origin;
       next.set(key, top);
       const before = positions.current.get(key);
       if (!reduce && before !== undefined && Math.abs(before - top) > 1 && typeof element.animate === 'function') {
-        element.animate([{ transform: `translateY(${before - top}px)` }, { transform: 'none' }],
-          { duration: 340, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+        const shift = Math.max(-360, Math.min(360, before - top));
+        animations.push(element.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }],
+          { duration: 460, easing: 'cubic-bezier(.2, 0, 0, 1)' }));
       }
     }
     positions.current = next;
+    return () => animations.forEach((animation) => animation.cancel());
   }, [container, order]);
 }
 

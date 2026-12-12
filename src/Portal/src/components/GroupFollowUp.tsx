@@ -1,14 +1,16 @@
+import { useDraftAction } from './DraftGuard';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link } from 'react-router';
-import { post, request } from '../api/client';
+import { complete, reviewDates, writeGroup } from '../lib/finding-batch';
+import { BatchStatus } from './BatchStatus';
 import { all, org, useStaff } from '../api/hooks';
 import type { Finding, FindingEvent } from '../api/types';
 import { useI18n } from '../i18n/i18n';
-import { isDecided, needsTicket } from '../lib/atera-ticket';
+import { isDecided, needsTicket, previousTicket } from '../lib/atera-ticket';
 import { useAuth } from '../lib/auth';
 import type { FindingGroup } from '../lib/finding-groups';
-import { formatDate, formatDateTime, toLocalInput } from '../lib/format';
+import { formatDate, formatDateTime } from '../lib/format';
 import { decisionLines, extendable, mergeHistory, subjectsLine, subjectsShort, ticketLines, type TicketLine } from '../lib/group-follow-up';
 import { historyText } from '../lib/history';
 import { useNow } from '../lib/use-now';
@@ -18,14 +20,12 @@ import { Icon } from './Icon';
 import { useToast } from './Toasts';
 import { Badge, Button, ErrorMessage, Field, Loading } from './ui';
 
-const DAY = 86_400_000;
-const dateInput = (time: number) => toLocalInput(new Date(time).toISOString()).slice(0, 10);
-
 /**
  * «Arbeid» of a deviation, for all its PCs or accounts at once: the Atera tickets that follow it and the risk decisions.
  * What the side panel held per PC or account is here per deviation (owner review 2026-12-09: one dialog, no panel).
  */
-export function GroupFollowUp({ group, onChangeTicket }: {
+export function GroupFollowUp({ group, onChangeTicket, onDraft }: {
+  onDraft?: (dirty: boolean) => void;
   group: FindingGroup;
   /** Opens the dialog that changes or removes the link of one ticket on every finding it follows. */
   onChangeTicket: (line: TicketLine, event: MouseEvent<HTMLElement>) => void;
@@ -49,6 +49,7 @@ export function GroupFollowUp({ group, onChangeTicket }: {
               <li key={line.url}>
                 <span>
                   <AteraTicketLink url={line.url} />
+                  {line.findings.some(previousTicket) && <strong> {t('ateraLink.recurrence')}</strong>}
                   {several && <> · {subjectsLine(group.area, line.findings, name, t)}</>}
                   <span className="muted"> · {t('groupFollow.linked', { time: formatDate(line.linkedAt, locale) })}</span>
                 </span>
@@ -60,7 +61,7 @@ export function GroupFollowUp({ group, onChangeTicket }: {
         )}
         <p className="help">{t('groupFollow.ticketHelp')}</p>
       </div>
-      <GroupDecision group={group} />
+      <GroupDecision group={group} onDraft={onDraft} />
     </section>
   );
 }
@@ -71,7 +72,7 @@ type Decision = { findings: Finding[]; body: { decision: 'risk_accepted'; reason
  * Accepted risk for a deviation: one reason and one review date for the PCs or accounts chosen, all of them by default.
  * The service keeps one decision per finding, so each is saved with its own revision, read just before.
  */
-function GroupDecision({ group }: { group: FindingGroup }) {
+function GroupDecision({ group, onDraft }: { group: FindingGroup; onDraft: ((dirty: boolean) => void) | undefined }) {
   const { t, locale } = useI18n();
   const { isAdmin, canWork } = useAuth();
   const client = useQueryClient();
@@ -79,18 +80,21 @@ function GroupDecision({ group }: { group: FindingGroup }) {
   const name = (finding: Finding) => subjectText(finding, t);
   const several = group.findings.length > 1;
   const decisions = decisionLines(group.findings);
-  const undecided = group.findings.filter((finding) => !isDecided(finding));
+  const available = group.findings.filter((finding) => !isDecided(finding));
   const now = useNow();
 
-  const [form, setForm] = useState(false);
+  const [form, setForm] = useState<Finding[] | null>(null);
+  const undecided = form ?? available;
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   const [reason, setReason] = useState('');
   // Reviewed in half a year unless the administrator picks another date; the service allows at most one year.
-  const [dates] = useState(() => {
-    const now = Date.now();
-    return { preset: dateInput(now + 182 * DAY), min: dateInput(now + DAY), max: dateInput(now + 365 * DAY) };
-  });
+  const dates = reviewDates(now);
   const [reviewAt, setReviewAt] = useState(dates.preset);
+  const dirty = !!form && (!!reason || excluded.size > 0 || reviewAt !== dates.preset);
+  const guard = useDraftAction(dirty);
+  useLayoutEffect(() => { onDraft?.(dirty); }, [onDraft, dirty]);
+  const reviewEnd = new Date(`${reviewAt}T23:59`).getTime();
+  const validDate = reviewAt >= dates.min && reviewAt <= dates.max && reviewEnd > now && reviewEnd <= dates.limit;
   const chosen = undecided.filter((finding) => !excluded.has(finding.id));
   const master = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -106,16 +110,9 @@ function GroupDecision({ group }: { group: FindingGroup }) {
   const decide = useMutation({
     mutationFn: async ({ findings, body }: Decision) => {
       const accept = body.decision === 'risk_accepted';
-      let saved = 0;
       try {
-        for (const finding of findings) {
-          const path = `${org(finding.organizationId)}/findings/${encodeURIComponent(finding.id)}`;
-          const current = await request<Finding>(path);
-          // Closed meanwhile, or someone else already decided (or withdrew): nothing to save on this one.
-          if (current.data.technicalState !== 'open' || isDecided(current.data) === accept) continue;
-          await post(`${path}/risk-decisions`, body, current.etag);
-          saved += 1;
-        }
+        const result = await writeGroup(findings, 'risk-decisions', body, row => isDecided(row) !== accept);
+        return { accept, result };
       } finally {
         // Also after an error half-way: the list shows which PCs or accounts the decision reached.
         await Promise.all([
@@ -125,11 +122,19 @@ function GroupDecision({ group }: { group: FindingGroup }) {
           client.invalidateQueries({ queryKey: ['organizations'] }),
         ]);
       }
-      return { accept, saved };
     },
-    onSuccess: ({ accept, saved }) => {
+    onSuccess: ({ accept, result }) => {
+      if (!complete(result)) {
+        if (accept && form) {
+          const pending = [...result.failed, ...result.remaining];
+          setForm(pending.length ? pending : null);
+          setExcluded(new Set());
+        }
+        return;
+      }
+      const saved = result.saved.length;
       if (accept) {
-        setForm(false);
+        setForm(null);
         setReason('');
         setExcluded(new Set());
       }
@@ -141,13 +146,16 @@ function GroupDecision({ group }: { group: FindingGroup }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!reason.trim() || !reviewAt || chosen.length === 0) return;
+    if (!reason.trim() || !validDate || chosen.length === 0) return;
     // The end of the chosen day, local time.
-    decide.mutate({ findings: chosen, body: { decision: 'risk_accepted', reason: reason.trim(), reviewAt: new Date(`${reviewAt}T23:59`).toISOString() } });
+    decide.mutate({ findings: chosen, body: { decision: 'risk_accepted', reason: reason.trim(), reviewAt: new Date(reviewEnd).toISOString() } });
   }
 
   function cancel() {
-    setForm(false);
+    setForm(null);
+    setExcluded(new Set());
+    setReason('');
+    setReviewAt(dates.preset);
     decide.reset();
     window.requestAnimationFrame(() => opener.current?.focus());
   }
@@ -187,11 +195,12 @@ function GroupDecision({ group }: { group: FindingGroup }) {
       {decisions.length > 0 && undecided.length > 0 && (
         <p className="group-follow-undecided">{t('groupFollow.undecided', { scope: subjectsLine(group.area, undecided, name, t) })}</p>
       )}
+      <BatchStatus result={decide.data?.result} />
       {!form && <ErrorMessage error={decide.error} />}
       {!isAdmin && canWork && undecided.length > 0 && <p className="hint"><Icon name="info" />{t('finding.decisionAdminOnly')}</p>}
       {isAdmin && undecided.length > 0 && !form && (
         <div className="actions-row group-follow-open">
-          <Button ref={opener} disabled={decide.isPending} onClick={() => setForm(true)}>{t('groupFollow.open')}</Button>
+          <Button ref={opener} disabled={decide.isPending} onClick={() => { decide.reset(); setForm([...available]); }}>{t('groupFollow.open')}</Button>
         </div>
       )}
       {isAdmin && undecided.length > 0 && form && (
@@ -227,12 +236,14 @@ function GroupDecision({ group }: { group: FindingGroup }) {
           </Field>
           <Field label={t('finding.reviewAt')} help={t('groupFollow.reviewHelp')}>
             {(id) => <input id={id} type="date" value={reviewAt} min={dates.min} max={dates.max}
-              disabled={decide.isPending} onChange={(event) => setReviewAt(event.target.value)} />}
+              aria-invalid={!validDate} disabled={decide.isPending} onChange={(event) => setReviewAt(event.target.value)} />}
           </Field>
+          {!validDate && <p role="alert">{t('batch.date', { min: dates.min, max: dates.max })}</p>}
           <ErrorMessage error={decide.error} />
+          {guard.question}
           <div className="button-row">
-            <Button disabled={decide.isPending} onClick={cancel}>{t('common.cancel')}</Button>
-            <Button variant="primary" type="submit" busy={decide.isPending} disabled={!reason.trim() || !reviewAt || chosen.length === 0}>
+            <Button disabled={decide.isPending} onClick={() => guard.ask(cancel)}>{t('common.cancel')}</Button>
+            <Button variant="primary" type="submit" busy={decide.isPending} disabled={!reason.trim() || !validDate || chosen.length === 0}>
               {t(`groupFollow.submit.${chosen.length === 1 ? 'one' : 'other'}`, { count: chosen.length })}
             </Button>
           </div>
@@ -255,7 +266,7 @@ export function GroupHistory({ group, closedHistoryHref }: { group: FindingGroup
   const results = useQueries({
     queries: group.findings.map((finding) => ({
       queryKey: ['finding-events', finding.organizationId, finding.id],
-      queryFn: () => all<FindingEvent>(`${org(finding.organizationId)}/findings/${encodeURIComponent(finding.id)}/events`, 5),
+      queryFn: ({ signal }) => all<FindingEvent>(`${org(finding.organizationId)}/findings/${encodeURIComponent(finding.id)}/events`, signal),
       enabled: open,
     })),
   });

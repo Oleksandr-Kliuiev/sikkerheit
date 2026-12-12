@@ -44,6 +44,20 @@ public sealed class StaffSignInTests(PostgresFixture postgres) : IAsyncLifetime
     private async Task<StaffClient.Answer> MeAsync(HttpClient browser) =>
         await StaffClient.Answer.ReadAsync(await browser.GetAsync("/api/v1/me", Ct), "CurrentStaff");
 
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("?switchAccount=1", "select_account")]
+    [InlineData("?switchAccount=0", "")]
+    public async Task Only_an_explicit_account_switch_asks_for_the_account_picker(string query, string prompt)
+    {
+        using var browser = Browser();
+        using var login = await browser.GetAsync("/auth/login" + query, Ct);
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        var authorize = QueryHelpers.ParseQuery(login.Headers.Location!.Query);
+        Assert.Equal(prompt, authorize.GetValueOrDefault("prompt").ToString());
+        Assert.False(string.IsNullOrEmpty(authorize["state"].ToString()));
+    }
+
     [Fact]
     public async Task Sign_in_creates_a_server_session_and_returns_to_the_local_page()
     {

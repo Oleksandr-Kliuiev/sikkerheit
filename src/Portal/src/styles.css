@@ -1,9 +1,3 @@
-/*
- * Vardahei IT tokens for the portal. Brand anchors: Fjord #236e91, Granitt #3f3f42, Skifer #6b6e70.
- * Signals: Varde (critical), Rav (warning), Lav (passed), Tåke (unknown); colour is never the only channel.
- * Token names of the earlier portal are kept, so every page follows the new palette.
- * Contrast (text 4.5:1, field edges and marks 3:1) is measured for light and dark.
- */
 /* Manrope as in the concept (OFL, files and licence in assets/fonts); Norwegian letters are in the latin subset. */
 @font-face {
   font-family: 'Manrope';
@@ -42,170 +36,6 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-:root {
-  --page: #f4f6f7;
-  --surface: #ffffff;
-  --surface-2: #f8f9fa;
-  --sunken: #eef1f3;
-  --rail: #ffffff;
-  --line: #e2e6e9;
-  --line-2: #d0d6da;
-  --field: #7c8186;
-  --ink: #1f2124;
-  --ink-2: #3f3f42;
-  --muted: #6b6e70;
-  --accent: #236e91;
-  --accent-hover: #1b5876;
-  --accent-ink: #ffffff;
-  --accent-text: #1b5876;
-  --accent-soft: #ebf3f8;
-  --focus: #236e91;
-  --good: #1d6a49;
-  --good-mark: #2e8b62;
-  --good-soft: #e5f3ec;
-  --warn: #8a5700;
-  --warn-mark: #c98510;
-  --warn-soft: #fdf3dc;
-  --bad: #b4391a;
-  --bad-mark: #d4502b;
-  /* Chart series: categorical identity, not status; «Åpnet» and «Verifisert løst», CVD-checked on the surface. */
-  --series-opened: #c2477e;
-  --series-verified: #1f7cad;
-  /* The report sheet keeps the colours of the printed report in both themes. */
-  --paper: #ffffff;
-  --paper-ink: #3f3f42;
-  --paper-muted: #626568;
-  --paper-line: #e2e6e9;
-  --paper-note: #f1f3f5;
-  --shadow-paper: 0 1px 2px rgb(0 0 0 / 10%), 0 14px 36px rgb(0 0 0 / 14%);
-  --bad-soft: #fdeee8;
-  --info: #1b5876;
-  --info-soft: #ebf3f8;
-  --unknown: #55585b;
-  --unknown-mark: #8b9094;
-  --unknown-soft: #eef0f2;
-  --neutral-soft: #eef1f3;
-  --inverse: #1f2124;
-  --on-inverse: #ffffff;
-  --scrim: rgb(16 28 36 / 32%);
-  --radius: 14px;
-  --shadow: 0 1px 2px rgb(23 33 40 / 6%);
-  --shadow-2: 0 2px 6px rgb(23 33 40 / 6%), 0 10px 28px rgb(23 33 40 / 8%);
-  --shadow-3: 0 24px 64px rgb(12 30 42 / 22%), 0 4px 16px rgb(12 30 42 / 10%);
-  --font-ui: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  /* Motion: durations, curves and distances (see the Motion board of the concept). */
-  --t-1: 90ms;
-  --t-2: 160ms;
-  --t-3: 240ms;
-  --t-4: 360ms;
-  --t-5: 700ms;
-  --e-std: cubic-bezier(0.2, 0, 0, 1);
-  --e-in: cubic-bezier(0.16, 1, 0.3, 1);
-  --e-out: cubic-bezier(0.4, 0, 1, 1);
-  --e-spring: linear(0, 0.26 5%, 0.64 12%, 0.9 19%, 1.03 26%, 1.07 32%, 1.06 39%, 1.02 50%, 1 62%, 0.995 75%, 1);
-  --shift-1: 4px;
-  --shift-2: 8px;
-  --shift-3: 24px;
-  color-scheme: light;
-  font: 15px/1.5 var(--font-ui);
-  color: var(--ink-2);
-  background: var(--page);
-  -webkit-font-smoothing: antialiased;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --page: #0f1316;
-    --surface: #161b1f;
-    --surface-2: #1b2125;
-    --sunken: #12171a;
-    --rail: #12171a;
-    --line: #252d33;
-    --line-2: #313a41;
-    --field: #6e7880;
-    --ink: #eef1f3;
-    --ink-2: #d3d8dc;
-    --muted: #9ba3a9;
-    --accent: #63b3d8;
-    --accent-hover: #86c6e4;
-    --accent-ink: #08212e;
-    --accent-text: #8fcbe8;
-    --accent-soft: #15303d;
-    --focus: #6cb6d9;
-    --series-opened: #d0628f;
-    --series-verified: #3a96cb;
-    --shadow-paper: 0 1px 2px rgb(0 0 0 / 40%), 0 14px 36px rgb(0 0 0 / 45%);
-    --good: #6fd3a4;
-    --good-mark: #4cc28c;
-    --good-soft: #12301f;
-    --warn: #f5c46a;
-    --warn-mark: #f0b445;
-    --warn-soft: #33270f;
-    --bad: #ff9b7d;
-    --bad-mark: #ff7a52;
-    --bad-soft: #3a1d16;
-    --info: #8fcbe8;
-    --info-soft: #15303d;
-    --unknown: #b3bbc0;
-    --unknown-mark: #8d969c;
-    --unknown-soft: #22292e;
-    --neutral-soft: #22292e;
-    --inverse: #eef1f3;
-    --on-inverse: #161b1f;
-    --scrim: rgb(0 0 0 / 52%);
-    --shadow: 0 1px 2px rgb(0 0 0 / 30%);
-    --shadow-2: 0 2px 8px rgb(0 0 0 / 30%), 0 12px 28px rgb(0 0 0 / 26%);
-    --shadow-3: 0 24px 64px rgb(0 0 0 / 55%), 0 4px 16px rgb(0 0 0 / 32%);
-    color-scheme: dark;
-  }
-}
-
-:root[data-theme='dark'] {
-  --page: #0f1316;
-  --surface: #161b1f;
-  --surface-2: #1b2125;
-  --sunken: #12171a;
-  --rail: #12171a;
-  --line: #252d33;
-  --line-2: #313a41;
-  --field: #6e7880;
-  --ink: #eef1f3;
-  --ink-2: #d3d8dc;
-  --muted: #9ba3a9;
-  --accent: #63b3d8;
-  --accent-hover: #86c6e4;
-  --accent-ink: #08212e;
-  --accent-text: #8fcbe8;
-  --accent-soft: #15303d;
-  --focus: #6cb6d9;
-  --series-opened: #d0628f;
-  --series-verified: #3a96cb;
-  --shadow-paper: 0 1px 2px rgb(0 0 0 / 40%), 0 14px 36px rgb(0 0 0 / 45%);
-  --good: #6fd3a4;
-  --good-mark: #4cc28c;
-  --good-soft: #12301f;
-  --warn: #f5c46a;
-  --warn-mark: #f0b445;
-  --warn-soft: #33270f;
-  --bad: #ff9b7d;
-  --bad-mark: #ff7a52;
-  --bad-soft: #3a1d16;
-  --info: #8fcbe8;
-  --info-soft: #15303d;
-  --unknown: #b3bbc0;
-  --unknown-mark: #8d969c;
-  --unknown-soft: #22292e;
-  --neutral-soft: #22292e;
-  --inverse: #eef1f3;
-  --on-inverse: #161b1f;
-  --scrim: rgb(0 0 0 / 52%);
-  --shadow: 0 1px 2px rgb(0 0 0 / 30%);
-  --shadow-2: 0 2px 8px rgb(0 0 0 / 30%), 0 12px 28px rgb(0 0 0 / 26%);
-  --shadow-3: 0 24px 64px rgb(0 0 0 / 55%), 0 4px 16px rgb(0 0 0 / 32%);
-  color-scheme: dark;
-}
-
 * {
   box-sizing: border-box;
 }
@@ -222,7 +52,7 @@ a {
 h1 {
   margin: 0 0 0.25rem;
   color: var(--ink);
-  font-size: 28px;
+  font-size: var(--text-display);
   line-height: 1.2;
   font-weight: 800;
   letter-spacing: -0.015em;
@@ -235,7 +65,7 @@ h1:focus {
 h2 {
   margin: 0;
   color: var(--ink);
-  font-size: 16px;
+  font-size: var(--text-section);
   line-height: 1.35;
   font-weight: 700;
 }
@@ -243,14 +73,14 @@ h2 {
 h3 {
   margin: 1.25rem 0 0.5rem;
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--text-body);
   font-weight: 700;
 }
 
 code,
 .mono {
   font-family: var(--font-mono);
-  font-size: max(12px, 0.88em);
+  font-size: max(var(--text-meta), 0.9em);
   overflow-wrap: anywhere;
   /* Only Regular and Medium are hosted: inside bold text Medium is used instead of a smeared synthetic bold. */
   font-synthesis-weight: none;
@@ -261,7 +91,7 @@ code,
 }
 
 .small {
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 
 .visually-hidden {
@@ -305,28 +135,6 @@ code,
 
 .skip-link:focus {
   top: 12px;
-}
-
-/* Shell: rail on wide screens, top bar and tabs on phones */
-.shell {
-  display: flex;
-  min-height: 100vh;
-}
-
-.rail {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  flex: none;
-  width: 256px;
-  height: 100vh;
-  padding: 20px 14px 14px;
-  overflow-y: auto;
-  background: var(--rail);
-  border-right: 1px solid var(--line);
 }
 
 .brand {
@@ -382,147 +190,12 @@ code,
   align-items: center;
   padding: 2px 8px;
   border-radius: 6px;
-  /* --sunken equals the rail in the dark theme; the chip must stay visible on it. */
   background: var(--neutral-soft);
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 800;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-}
-
-.rail-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.rail-link {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 40px;
-  padding: 0 10px 0 12px;
-  border-radius: 10px;
-  color: var(--ink-2);
-  font-size: 14.5px;
-  font-weight: 600;
-  text-decoration: none;
-  transition: color var(--t-2), background-color var(--t-2);
-}
-
-.rail-link:hover {
-  background: var(--sunken);
-}
-
-.rail-link.active {
-  color: var(--accent-text);
-  font-weight: 700;
-}
-
-.rail-link.active:hover {
-  background: transparent;
-}
-
-.rail-pill {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 10px;
-  background: var(--accent-soft);
-  opacity: 0;
-}
-
-.rail-pill::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
-}
-
-.rail-link.active .rail-pill {
-  opacity: 1;
-  view-transition-name: nav-pill;
-}
-
-.rail-label {
-  flex: 1;
-}
-
-.rail-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 11px;
-  background: var(--sunken);
-  color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-}
-
-.rail-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--bad-mark);
-}
-
-.rail-group {
-  margin: 12px 0 0;
-  padding: 0 12px 2px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-.rail-account {
-  margin-top: auto;
-}
-
-.account-button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 44px;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--t-2);
-}
-
-.account-button:hover {
-  background: var(--sunken);
-}
-
-.avatar {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 12.5px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
 }
 
 .account-text {
@@ -535,7 +208,7 @@ code,
 .account-name {
   overflow: hidden;
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--text-label);
   font-weight: 700;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -543,30 +216,7 @@ code,
 
 .account-role {
   color: var(--muted);
-  font-size: 12.5px;
-}
-
-.shell-main {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.topbar {
-  display: none;
-}
-
-.tabbar {
-  display: none;
-}
-
-.content {
-  flex: 1;
-  width: 100%;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 28px 40px 72px;
+  font-size: var(--text-meta);
 }
 
 .content:focus {
@@ -589,7 +239,7 @@ code,
 .page-sub {
   margin-top: 6px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--text-label);
 }
 
 /* Tabs of the customer page */
@@ -658,6 +308,7 @@ code,
 
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -695,7 +346,7 @@ code,
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-label);
   font-weight: 650;
   text-decoration: none;
   white-space: normal;
@@ -823,7 +474,7 @@ code,
   border-radius: 12px;
   background: var(--neutral-soft);
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: var(--text-meta);
   font-weight: 700;
   white-space: nowrap;
   transition: background-color var(--t-3), color var(--t-3);
@@ -902,7 +553,7 @@ code,
 .id {
   display: block;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--text-meta);
   font-weight: 400;
 }
 
@@ -929,48 +580,6 @@ code,
   border-bottom: 1px solid var(--line);
 }
 
-/* Sign-in */
-.signin {
-  display: grid;
-  place-items: center;
-  min-height: 100vh;
-  padding: 24px;
-}
-
-.signin-card {
-  display: grid;
-  gap: 12px;
-  width: min(420px, 100%);
-  padding: 28px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow-2);
-}
-
-.signin-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  /* On a narrow phone the language choice moves under the logo instead of pushing the page sideways. */
-  gap: 12px 16px;
-}
-
-.signin-card h1 {
-  margin-top: 12px;
-}
-
-@media (max-width: 400px) {
-  .signin {
-    padding: 16px;
-  }
-
-  .signin-card {
-    padding: 20px;
-  }
-}
-
 .dev-signin {
   display: grid;
   gap: 8px;
@@ -980,7 +589,7 @@ code,
 
 .dev-signin h2 {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-meta);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -988,148 +597,10 @@ code,
 /* Customer tabs wrap their counts; the user name of the old top bar is gone */
 .user {
   color: var(--muted);
-  font-size: 14px;
-}
-
-@media (max-width: 1179px) {
-  .rail {
-    width: 76px;
-    padding: 18px 10px 12px;
-  }
-
-  .rail .brand {
-    align-items: center;
-    padding: 4px 0;
-  }
-
-  /* The collapsed rail keeps the mark only; the sign-in card has room for the whole logo. */
-  .rail .brand-logo {
-    width: 43px;
-    height: 27px;
-  }
-
-  .rail .brand-product,
-  .rail .account-text {
-    display: none;
-  }
-
-  .rail-link {
-    justify-content: center;
-    padding: 0;
-  }
-
-  .rail-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .rail-count {
-    position: absolute;
-    top: 1px;
-    right: 4px;
-    min-width: 20px;
-    height: 18px;
-    padding: 0 5px;
-    justify-content: center;
-    background: var(--bad-soft);
-    color: var(--bad);
-    font-size: 12px;
-  }
-
-  .rail-dot {
-    display: none;
-  }
-
-  /* Icon-only rail: the group name becomes a divider; every link keeps its own name. */
-  .rail-group {
-    height: 1px;
-    margin: 12px 8px;
-    padding: 0;
-    background: var(--line);
-  }
-
-  .rail-group-text {
-    display: none;
-  }
-
-  .account-button {
-    justify-content: center;
-  }
-
-  .content {
-    padding: 24px 28px 72px;
-  }
+  font-size: var(--text-label);
 }
 
 @media (max-width: 759px) {
-  :root {
-    scroll-padding-top: 64px;
-    scroll-padding-bottom: 84px;
-  }
-
-  .rail {
-    display: none;
-  }
-
-  .topbar {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    height: 56px;
-    padding: 0 8px 0 14px;
-    border-bottom: 1px solid var(--line);
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    backdrop-filter: saturate(1.4) blur(14px);
-  }
-
-  .topbar .brand {
-    flex-direction: row;
-    align-items: center;
-    gap: 10px;
-    padding: 0;
-  }
-
-  .topbar .brand-logo {
-    width: 43px;
-    height: 27px;
-  }
-
-  .topbar-account {
-    width: auto;
-  }
-
-  .tabbar {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 25;
-    display: grid;
-    /* One column per tab, however many the menu has: a fifth tab never wraps onto a second row. */
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    height: 66px;
-    padding: 0 4px env(safe-area-inset-bottom);
-    border-top: 1px solid var(--line);
-    background: var(--surface);
-  }
-
-  .content {
-    padding: 18px 16px 104px;
-  }
-
-  h1 {
-    font-size: 24px;
-  }
-
   .grid-2 {
     grid-template-columns: 1fr;
   }

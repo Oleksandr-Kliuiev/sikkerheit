@@ -1,15 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setApiLanguage } from '../api/client';
-import en from './en.json';
-import nb from './nb.json';
-import nn from './nn.json';
 
 export type Language = 'nb' | 'nn' | 'en';
 
 export const languages: readonly Language[] = ['nb', 'nn', 'en'];
 
 /** Portal strings live in external resources per language (02 «Компоненты»); bokmål is the default. */
-export const dictionaries: Record<Language, Record<string, string>> = { nb, nn, en };
+export const dictionaries: Record<Language, Record<string, string>> = { nb: {}, nn: {}, en: {} };
+const loaders = { nb: () => import('./nb.json'), nn: () => import('./nn.json'), en: () => import('./en.json') };
+async function load(language: Language) {
+  dictionaries[language] = (await loaders[language]()).default;
+}
 
 const storageKey = 'sikkerheit.language';
 const locales: Record<Language, string> = { nb: 'nb-NO', nn: 'nn-NO', en: 'en-GB' };
@@ -34,6 +35,11 @@ function stored(): Language {
   return 'nb';
 }
 
+// Load before the first render. The development environment also validates parity across all languages.
+const first = stored();
+await Promise.all((import.meta.env.DEV ? languages : [first]).map(load));
+export const messageKeys = Object.keys(dictionaries[first]);
+
 export function translate(language: Language, key: string, values?: Record<string, string | number>): string {
   const text = dictionaries[language][key] ?? dictionaries.nb[key] ?? key;
   return values ? text.replace(/\{(\w+)\}/g, (match, name: string) => (name in values ? String(values[name]) : match)) : text;
@@ -54,7 +60,18 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
-  const setLanguage = useCallback((next: Language) => {
+  const desired = useRef(language);
+  const [failed, setFailed] = useState<Language | null>(null);
+  const setLanguage = useCallback(async (next: Language) => {
+    desired.current = next;
+    setFailed(null);
+    try {
+      if (Object.keys(dictionaries[next]).length === 0) await load(next);
+    } catch {
+      if (desired.current === next) setFailed(next);
+      return;
+    }
+    if (desired.current !== next) return;
     setLanguageState(next);
     try {
       window.localStorage.setItem(storageKey, next);
@@ -71,7 +88,9 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
     }),
     [language, setLanguage],
   );
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+  return <I18nContext.Provider value={value}>
+    {failed && <button type="button" onClick={() => void setLanguage(failed)}>{translate(language, 'common.retry')} ({failed})</button>}
+    {children}</I18nContext.Provider>;
 }
 
 export function useI18n(): I18n {

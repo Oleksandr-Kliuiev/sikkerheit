@@ -1,5 +1,6 @@
+import { CopyButton } from '../../components/CopyButton';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router';
 import { patch, post } from '../../api/client';
 import { org, useDevices, useEnrollmentKeys, useOpenFindings, usePolicyRevisions } from '../../api/hooks';
@@ -55,6 +56,8 @@ function DevicesCard({ organization }: { organization: Organization }) {
   const open = useOpenFindings(id, language);
   const counts = countsByDevice(open.data ?? []);
   const keys = useEnrollmentKeys(id, isAdmin);
+  const [search, setSearch] = useState('');
+  const [focus, setFocus] = useState('');
   const [keyId, setKeyId] = useState('');
   const [status, setStatus] = useState('');
   // ?device=<id> opens the PC (a link from «Søk eller gå til»); the deviation shown on top of it is not part of the address.
@@ -78,12 +81,13 @@ function DevicesCard({ organization }: { organization: Organization }) {
     .sort((a, b) => Number(b.device.status === 'active' && !isDeviceFresh(b.device, policy, now))
       - Number(a.device.status === 'active' && !isDeviceFresh(a.device, policy, now)) || a.index - b.index)
     .map(({ device }) => device);
+  const filtered = items.filter(device =>
+    device.displayName.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
+    && (!focus || (focus === 'open' ? counts.has(device.id) : device.status === 'active' && !isDeviceFresh(device, policy, now))));
   const current = items.find((device) => device.id === selected) ?? null;
   const currentId = current?.id ?? null;
   // What is wrong on this PC: its open deviations, one row per check, its volumes included.
-  const deviations = useMemo(
-    () => (currentId ? groupFindings(findingsOfDevice(open.data ?? [], currentId), (item) => subjectText(item, t)) : []),
-    [open.data, currentId, t]);
+  const deviations = currentId ? groupFindings(findingsOfDevice(open.data ?? [], currentId), (item) => subjectText(item, t)) : [];
   const shown = check ? deviations.findIndex((group) => group.checkId === check) : -1;
   // Back to the row of the deviation shown last. The PC is not drawn while a deviation covers it, so the browser has
   // dropped the focus its row had; it is set again once the deviation has left the page.
@@ -98,7 +102,19 @@ function DevicesCard({ organization }: { organization: Organization }) {
     setCheck(null);
   }
   return (
-    <Section title={t('devices.title')} id="devices-title">
+    <Section icon="laptop" title={t('devices.title')} id="devices-title">
+      <div className="tool-filters">
+        <label>{t('ux.deviceSearch')}<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
+        <label>{t('ux.filters')}<select value={focus} onChange={e => setFocus(e.target.value)}>
+          <option value="">{t('common.all')}</option>
+          <option value="stale">{t('devices.stale')}</option>
+          <option value="open">{t('devices.openFindings')}</option>
+        </select></label>
+        <Button onClick={() => { setFocus(''); setSearch(''); setKeyId(''); setStatus(''); }}>{t('ux.clear')}</Button>
+      </div>
+      <details className="device-more">
+        <summary>{t('devices.filterStatus')}{isAdmin && ` · ${t('devices.filterKey')}`}
+          {status && ` · ${t(`deviceStatus.${status}`)}`} {keys.data?.find(key => key.id === keyId)?.label}</summary>
       <p className="muted">{t('devices.lead')}</p>
       <div className="form-row align-end">
         <Field label={t('devices.filterStatus')}>
@@ -119,11 +135,15 @@ function DevicesCard({ organization }: { organization: Organization }) {
         {isAdmin && keyId && <RevokeDevicesByKey key={keyId} organizationId={id} keyId={keyId} devices={items}
           incomplete={Boolean(devices.hasNextPage) || devices.isFetching || Boolean(devices.error)} />}
       </div>
+      </details>
+      {devices.hasNextPage && <p role="status">{t('ux.part')}</p>}
+      {focus === 'open' && open.isPending && <Loading />}
+      {focus === 'open' && <ErrorMessage error={open.error} onRetry={() => void open.refetch()} />}
       <ErrorMessage error={keys.error} />
       {devices.isPending && <Loading />}
       <ErrorMessage error={devices.error} onRetry={() => void devices.refetch()} />
-      {devices.data && items.length === 0 && <Empty>{t('devices.empty')}</Empty>}
-      {items.length > 0 && (
+      {devices.data && !devices.hasNextPage && (focus !== 'open' || open.isSuccess) && filtered.length === 0 && <Empty>{t(items.length ? 'ux.none' : 'devices.empty')}</Empty>}
+      {filtered.length > 0 && (
         <div className="table-wrap device-table">
           <table className="table">
             <thead>
@@ -137,14 +157,17 @@ function DevicesCard({ organization }: { organization: Organization }) {
               </tr>
             </thead>
             <tbody>
-              {items.map((device) => {
+              {filtered.map((device) => {
                 const active = device.status === 'active';
                 const fresh = isDeviceFresh(device, policy, now);
                 const count = counts.get(device.id);
                 return (
-                  <tr key={device.id} className="clickable" onClick={() => select(device.id)}>
+                  <tr key={device.id} className="clickable" onClick={event => {
+                    event.currentTarget.querySelector<HTMLButtonElement>('.link-button')?.focus({ preventScroll: true });
+                    select(device.id);
+                  }}>
                     <th scope="row" className="wrap">
-                      <button type="button" className="link-button" onClick={(event) => { event.stopPropagation(); select(device.id); }}>
+                      <button type="button" className="link-button" onClick={(event) => { event.stopPropagation(); event.currentTarget.focus({ preventScroll: true }); select(device.id); }}>
                         {device.displayName}
                       </button> <span className="muted">{platformName(device.platform)}</span>
                     </th>
@@ -239,7 +262,7 @@ function DeviceDialog({ device, organization, onClose, deviations, deviationsPen
   const decisions = decisionsFor(device.identityConflict);
   const deviationsId = useId();
   return (
-    <Dialog open onClose={onClose} wide title={`${device.displayName} · ${platformName(device.platform)}`}
+    <Dialog open onClose={onClose} wide title={`${device.displayName} · ${organization.name} · ${platformName(device.platform)}`}
       className={covered ? 'dialog-covered' : undefined}
       footer={<Button onClick={onClose}>{t('common.close')}</Button>}>
       <section className="stack device-deviations" aria-labelledby={deviationsId}>
@@ -366,7 +389,7 @@ function KeysCard({ organization }: { organization: Organization }) {
   const items = keys.data ?? [];
   const activeCount = items.filter((key) => !key.revokedAt).length;
   return (
-    <Section title={t('keys.title')} id="keys-title">
+    <Section icon="lock" title={t('keys.title')} id="keys-title">
       <p className="muted">{t('keys.lead')}</p>
       {organization.status === 'active' && (
         <div className="form-row align-end">
@@ -435,7 +458,7 @@ function KeysCard({ organization }: { organization: Organization }) {
                 {created.enrollmentKey}
               </code>
             </p>
-            <Button onClick={() => void navigator.clipboard?.writeText(created.enrollmentKey)}>{t('common.copy')}</Button>
+            <CopyButton text={created.enrollmentKey} />
           </>
         )}
       </Dialog>

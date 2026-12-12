@@ -30,7 +30,7 @@ export function areaOf(finding: Pick<Finding, 'checkId' | 'subject'>): FindingAr
 
 const severityRank: Record<string, number> = { critical: 0, warning: 1 };
 
-const groupKey = (finding: Pick<Finding, 'organizationId' | 'checkId'>) => `${finding.organizationId}:${finding.checkId}`;
+export const groupKey = (finding: Pick<Finding, 'organizationId' | 'checkId'>) => `${finding.organizationId}:${finding.checkId}`;
 
 /**
  * Groups findings by customer and check. Order: deviations someone has to fix before those where the risk is accepted for
@@ -75,4 +75,21 @@ export function findingsOfDevice<T extends Pick<Finding, 'subject'>>(findings: r
 /** Whole days between an opening and now, never negative. */
 export function ageInDays(openedAt: string, now = Date.now()): number {
   return Math.max(0, Math.floor((now - Date.parse(openedAt)) / 86_400_000));
+}
+
+export function countsByCustomer(groups: readonly FindingGroup[] | undefined) {
+  if (!groups) return undefined;
+  const counts = new Map<string, { critical: number; warning: number; rows: number }>();
+  for (const group of groups) {
+    const count = counts.get(group.organizationId) ?? { critical: 0, warning: 0, rows: 0 };
+    if (group.severity === 'critical') count.critical++;
+    else count.warning++;
+    count.rows += group.findings.length;
+    counts.set(group.organizationId, count);
+  }
+  return counts;
+}
+
+export function rowCountText(t: (key: string, values?: Record<string, number>) => string, n: number) {
+  return n === 1 ? t('ux.rowOne') : t('ux.rows', { n });
 }

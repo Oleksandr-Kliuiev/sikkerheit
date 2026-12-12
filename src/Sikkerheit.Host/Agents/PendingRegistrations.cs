@@ -107,22 +107,40 @@ public static class PendingRegistrations
             ApiJson.Options, statusCode: StatusCodes.Status201Created);
     }
 
-    private static async Task<IResult> List(DbScopes scopes, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> List(DbScopes scopes, TimeProvider clock, Cursors cursors,
+        string? cursor, string? limit, CancellationToken ct)
     {
+        var size = OrganizationEndpoints.Limit(limit);
+        var position = cursors.Read(cursor, "listPendingRegistrations", null, "");
         var rows = new List<object>();
         await using var scope = await scopes.PlatformAsync(ct);
         await using var command = new NpgsqlCommand("""
             select id,display_name,key_protection,created_at,expires_at
             from agent_pending_registration where status='pending' and expires_at>@now
-            order by created_at desc limit 100
+                and (@at::timestamptz is null or (created_at,id) < (@at,@id))
+            order by created_at desc,id desc limit @take
             """, scope.Connection, scope.Transaction);
         command.Parameters.AddWithValue("now", clock.GetUtcNow());
+        command.Parameters.AddWithValue("take", size + 1);
+        command.Parameters.AddWithValue("at", NpgsqlDbType.TimestampTz, position is null ? DBNull.Value
+            : DateTimeOffset.Parse(position[0], System.Globalization.CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, position is null ? DBNull.Value : Guid.Parse(position[1]));
         await using var reader = await command.ExecuteReaderAsync(ct);
+        string? next = null;
+        var last = (At: DateTimeOffset.MinValue, Id: Guid.Empty);
         while (await reader.ReadAsync(ct))
-            rows.Add(new { requestId = reader.GetGuid(0), displayName = reader.GetString(1),
-                keyProtection = reader.GetString(2), createdAt = reader.GetFieldValue<DateTimeOffset>(3),
-                expiresAt = reader.GetFieldValue<DateTimeOffset>(4) });
-        return Results.Json(new { items = rows }, ApiJson.Options);
+        {
+            if (rows.Count == size)
+            {
+                next = cursors.Create("listPendingRegistrations", null, "",
+                    [last.At.ToString("O", System.Globalization.CultureInfo.InvariantCulture), last.Id.ToString()]);
+                break;
+            }
+            last = (reader.GetFieldValue<DateTimeOffset>(3), reader.GetGuid(0));
+            rows.Add(new { requestId = last.Id, displayName = reader.GetString(1),
+                keyProtection = reader.GetString(2), createdAt = last.At, expiresAt = reader.GetFieldValue<DateTimeOffset>(4) });
+        }
+        return Results.Json(new Page<object>(rows, next), ApiJson.Options);
     }
 
     private static async Task<IResult> Approve(Guid organizationId, Guid requestId, HttpContext http,

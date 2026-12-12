@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import type { Assessment, Finding } from '../api/types';
 import { translate } from '../i18n/i18n';
-import type { FactInput } from './finding-facts';
-import { guidanceFor } from './finding-guidance';
+import { factTable, type FactInput } from './finding-facts';
+import { guidanceFor, ticketFacts } from './finding-guidance';
 
 function input(checkId: Finding['checkId'], evidence: object, parameters: Record<string, unknown>): FactInput {
   const finding = { id: 'one', checkId, recommendation: '', subject: { displayName: 'Desk 1' } } as Finding;
@@ -45,4 +45,26 @@ it('a guest with a privileged role has its own action even under a strict MFA re
   expect(help.steps[0]).toMatch(/guest/i);
   expect(help.steps[0]).not.toMatch(/register|authenticator/i);
   expect(help.note).not.toMatch(/phone/i);
+});
+
+it('keeps the evaluated login limits in both facts and ticket when the policy changes', () => {
+  const data = input('WIN-018', {}, { minimumPasswordLength: 14, maxInactivitySeconds: 1000 });
+  Object.assign(data.assessments.get('one')!, { evaluatedPolicyVersion: 9, reasons: [
+    {code:'minimumPasswordLength', subject:'minimumPasswordLength', actual:'14', required:'16'},
+    {code:'inactivitySeconds', subject:'inactivitySeconds', actual:'901', required:'900'},
+  ] });
+  const table = factTable('WIN-018', data);
+  const facts = ticketFacts('WIN-018', table).join(' ');
+  expect(facts).toContain('14 · Required ≥ 16');
+  expect(facts).toContain('901 s · Required ≤ 900 s');
+  expect(facts).toContain('Policy v9');
+  expect(guidanceFor('WIN-018', data, true).steps.join(' ')).not.toContain('14 characters');
+});
+
+it('does not suggest setting a missing password for an enabled Guest with a required password', () => {
+  const data = input('WIN-020', {}, {});
+  Object.assign(data.assessments.get('one')!, {reasons:[{code:'guest', subject:'S-1-5-21-501'}]});
+  const help = guidanceFor('WIN-020', data, true);
+  expect(help.steps).toEqual(['Desk 1 — Disable the Guest account S-1-5-21-501.']);
+  expect(help.risk).not.toMatch(/password/i);
 });

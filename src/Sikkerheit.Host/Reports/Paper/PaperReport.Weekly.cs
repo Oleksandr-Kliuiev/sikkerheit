@@ -36,7 +36,7 @@ internal sealed partial class PaperReport
             sentence = T(_f.StillOpen.Count == 1 ? "paper.w.sentence.one" : "paper.w.sentence", ("new", opened), ("improved", _f.Improved.Count), ("open", _f.StillOpen.Count));
         }
         if (_f.OpenedByChange.Count > 0) sentence += " " + Count("paper.w.byChange", _f.OpenedByChange.Count);
-        if (_f.BackupsNotInOrder.Count > 0) sentence += " " + Count("paper.w.backupNotInOrder", _f.BackupsNotInOrder.Count);
+        if (_f.BackupsNotInOrder.Count > 0) sentence += " " + Count("paper.w.backupNotInOrder", _s.Backups!.Failed);
         if (_f.Unknown.Count > 0)
             sentence += " " + T("paper.w.unknownSentence", ("what", _f.Unknown.Count == 1 ? UnknownName(_f.Unknown[0]) : Count("paper.w.things", _f.UnknownPoints)));
         return sentence;
@@ -204,7 +204,7 @@ internal sealed partial class PaperReport
             foreach (var job in _f.BackupsNotInOrder)
                 Tick("warning", "t-open-warn", T("paper.unknown.backup", ("name", job.Job + " (" + job.ServerText + ")")),
                     $"<span class=\"state st-warn\">{E(T("paper.backup.notInOrder"))}</span>",
-                    job.LastSuccessAt is { } success ? T("paper.backup.lastOk", ("date", DateLong(success))) : T("paper.backup.noOk"), null);
+                    (job.LastSuccessAt is { } success ? T("paper.backup.lastOk", ("date", DateLong(success))) : T("paper.backup.noOk")) + BackupDetail(job), null);
             foreach (var unknown in _f.Unknown)
             {
                 var (what, why) = UnknownText(unknown);
@@ -237,13 +237,19 @@ internal sealed partial class PaperReport
     }
 
     /// <summary>The backup line of «Datagrunnlag»: from v10 it also says how many jobs failed and how many nobody could judge.</summary>
+    private string RestoreLine(RestoreTotals restore) =>
+        T("paper.src.restore.totals", ("ok", restore.Ok), ("total", restore.Total), ("failed", restore.Failed), ("unknown", restore.Unknown));
+
     private string BackupLine(ReportBackups backups)
     {
         var at = backups.ObservedAt is { } observed ? DateTimeLong(observed) : T("paper.src.backup.never");
-        if (_s.SnapshotVersion < EveryOpenIssueVersion) return T("paper.src.backup", ("ok", backups.Ok), ("total", backups.Jobs.Count), ("at", at));
-        var parts = new List<string> { T("paper.src.backup.ok", ("ok", backups.Ok), ("total", backups.Jobs.Count)) };
+        if (_s.SnapshotVersion < EveryOpenIssueVersion) return T("paper.src.backup", ("ok", backups.Ok), ("total", backups.Total), ("at", at));
+        var parts = new List<string> { T("paper.src.backup.ok", ("ok", backups.Ok), ("total", backups.Total)) };
         if (backups.Failed > 0) parts.Add(T("paper.src.backup.failed", ("n", backups.Failed)));
         if (backups.Unknown > 0) parts.Add(T("paper.src.backup.unknown", ("n", backups.Unknown)));
+        if (_s.SnapshotVersion >= 17 && backups.Restore is { } restore) parts.Add(RestoreLine(restore));
+        if (backups.Total > backups.Jobs.Count)
+            parts.Add(T("paper.src.backup.hidden", ("n", backups.Total - backups.Jobs.Count)));
         return T("paper.src.backup.line", ("parts", string.Join(", ", parts)), ("at", at));
     }
 

@@ -1,5 +1,6 @@
+import { CustomerMark } from '../components/CustomerMark';
 import { useStaff } from '../api/hooks';
-import { Badge, ErrorMessage, Loading } from '../components/ui';
+import { PageHeading, Badge, ErrorMessage, Loading } from '../components/ui';
 import { useI18n } from '../i18n/i18n';
 import { formatDateTime } from '../lib/format';
 
@@ -8,16 +9,11 @@ export function StaffPage() {
   const staff = useStaff();
   return (
     <>
-      <div className="page-header">
-        <div>
-          <h1>{t('staff.title')}</h1>
-          <p className="muted">{t('staff.lead')}</p>
-        </div>
-      </div>
+      <PageHeading title={t('staff.title')} lead={t('staff.lead')} icon="staff" />
       {staff.isPending && <Loading />}
       <ErrorMessage error={staff.error} onRetry={() => void staff.refetch()} />
       {staff.data && (
-        <div className="table-wrap">
+        <div className="table-wrap record-table staff-table">
           <table className="table">
             <thead>
               <tr>
@@ -30,10 +26,15 @@ export function StaffPage() {
             <tbody>
               {staff.data.map((member) => (
                 <tr key={member.entraUserId}>
-                  <th scope="row">{member.displayName ?? member.entraUserId}</th>
-                  <td>{member.roles.map((role) => t(`role.${role}`)).join(', ')}</td>
-                  <td>{formatDateTime(member.lastSignInAt, locale)}</td>
-                  <td>
+                  <th scope="row">
+                    <span className="person-name">
+                      <CustomerMark name={member.displayName ?? member.entraUserId} />
+                      {member.displayName ?? member.entraUserId}
+                    </span>
+                  </th>
+                  <td data-label={t('staff.roles')}>{member.roles.map((role) => t(`role.${role}`)).join(', ')}</td>
+                  <td data-label={t('staff.lastSignIn')}>{formatDateTime(member.lastSignInAt, locale)}</td>
+                  <td data-label={t('staff.status')}>
                     <Badge tone={member.active ? 'good' : 'neutral'}>{t(member.active ? 'staff.active' : 'staff.inactive')}</Badge>
                   </td>
                 </tr>

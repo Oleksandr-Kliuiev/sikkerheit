@@ -4,11 +4,12 @@ import { Icon } from './Icon';
 
 const storageKey = (page: string) => `sikkerheit.intro.${page}`;
 
-function storedHidden(page: string): boolean {
+function storedHidden(page: string, compact: boolean): boolean {
   try {
-    return window.localStorage.getItem(storageKey(page)) === 'hidden';
+    const saved = window.localStorage.getItem(storageKey(page));
+    return saved === null ? compact : saved === 'hidden';
   } catch {
-    return false;
+    return compact;
   }
 }
 
@@ -16,9 +17,9 @@ function storedHidden(page: string): boolean {
  * What a page is for, in one line and a few points, for someone who opens it for the first time. Hidden per page and
  * remembered in this browser; a small link brings it back. Focus follows the button that replaces the one pressed.
  */
-export function PageIntro({ page, title, lines }: { page: string; title: string; lines: ReactNode[] }) {
+export function PageIntro({ page, title, lines, compact = false }: { compact?: boolean; page: string; title: string; lines: ReactNode[] }) {
   const { t } = useI18n();
-  const [hidden, setHidden] = useState(() => storedHidden(page));
+  const [hidden, setHidden] = useState(() => storedHidden(page, compact));
   const show = useRef<HTMLButtonElement>(null);
   const hide = useRef<HTMLButtonElement>(null);
   const moved = useRef(false);
@@ -31,7 +32,7 @@ export function PageIntro({ page, title, lines }: { page: string; title: string;
     moved.current = true;
     setHidden(next);
     try {
-      if (next) window.localStorage.setItem(storageKey(page), 'hidden');
+      if (next || compact) window.localStorage.setItem(storageKey(page), next ? 'hidden' : 'shown');
       else window.localStorage.removeItem(storageKey(page));
     } catch {
       // Without storage the choice lasts for this visit.

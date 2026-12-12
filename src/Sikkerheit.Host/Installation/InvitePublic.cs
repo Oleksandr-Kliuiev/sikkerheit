@@ -123,6 +123,8 @@ public static class InvitePublic
         await using var scope = await scopes.PlatformAsync(ct);
         var (row, _, _) = await FindAsync(scope, http, key, campaigns, codes, ct);
         if (row is null) throw new ApiProblemException(ProblemCodes.NotFound);
+        if (row.InstalledAt is null && row.ExpiresAt <= clock.GetUtcNow())
+            return Results.StatusCode(StatusCodes.Status410Gone);
         var state = row.InstalledAt is not null ? "installed" : row.HelpRequestedAt is not null ? "help"
             : row.DownloadedAt is not null ? "downloaded" : "waiting";
         return Results.Json(new { state, machineName = row.InstalledAt is null ? null : row.MachineName,

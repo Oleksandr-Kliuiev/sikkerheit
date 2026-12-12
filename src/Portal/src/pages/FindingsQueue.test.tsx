@@ -105,7 +105,7 @@ it('shows one row per check at a customer, in the order of the reports, and open
   expect(within(rows[3]!).getByText('Atera ticket #48213')).toBeTruthy();
 
   // Nobody follows three of the four yet.
-  await userEvent.click(screen.getByRole('button', { name: /No Atera ticket/ }));
+  await userEvent.click(screen.getByRole('button', { name: /No current ticket/ }));
   expect(screen.getByRole('status', { name: 'address' }).textContent).toBe('?view=untracked');
   expect(within(screen.getByRole('list', { name: 'Open deviations at all customers' })).getAllByRole('button')).toHaveLength(3);
 
@@ -113,7 +113,15 @@ it('shows one row per check at a customer, in the order of the reports, and open
   const dialog = await screen.findByRole('dialog', { name: 'Login policy does not meet the standard' });
   // The dialog counts the rows of the list as shown, not single findings.
   expect(within(dialog).getByText('3 of 3')).toBeTruthy();
-  expect(within(dialog).getByText(/3 PCs: PC-1, PC-2, PC-3 · Berg Regnskap/)).toBeTruthy();
+  expect(within(dialog).getByText('Berg Regnskap')).toBeTruthy();
+  expect(within(dialog).getByText('3 PCs: PC-1, PC-2, PC-3')).toBeTruthy();
+  // jsdom's showModal stub only sets the open attribute.
+  within(dialog).getAllByRole('button', { name: 'Close' })[0]!.focus();
+  await userEvent.keyboard('{ArrowLeft}');
+  const previous = await screen.findByRole('dialog', { name: 'Pending restart' });
+  within(previous).getAllByRole('button', { name: 'Close' })[0]!.focus();
+  await userEvent.keyboard('{ArrowRight}');
+  expect(await screen.findByRole('dialog', { name: 'Login policy does not meet the standard' })).toBeTruthy();
 });
 
 it('puts the deviations under their customers on request', async () => {

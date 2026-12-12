@@ -19,7 +19,7 @@ export function Schedules({ id, review, active, capabilities }: { id: string; re
   const [scopeKey, setScopeKey] = useState(''), [runId, setRunId] = useState<string | null>(null);
   const scope = scopes.find(s => `${s.id}:${s.revision}` === scopeKey);
   return <div className="external-columns">
-    {isAdmin && <Section title={t('external.addSchedule')}>
+    {isAdmin && capabilities?.enabled && <Section title={t('external.addSchedule')}>
       <p className="external-copy">{t('external.scheduleHelp')}</p><ErrorMessage error={scopesQuery.error} />
       <Field label={t('external.authorization')}>{field => <select id={field} value={scopeKey} onChange={e => setScopeKey(e.target.value)}>
         <option value="">{t('external.choose')}</option>{scopes.map((row, index) => <option key={`${row.id}:${row.revision}`} value={`${row.id}:${row.revision}`}>

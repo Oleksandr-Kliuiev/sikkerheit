@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 type Pending = { to: string } | { delta: number };
@@ -12,7 +12,35 @@ interface Guard {
 let current: Guard | null = null;
 
 // Listeners of window run in the order they were added, and the router adds its own when it mounts: this one has to be there first.
-window.addEventListener('popstate', (event) => current?.popState(event));
+// Close one layer per Back gesture. The URL stays on the underlying list until the dialog accepts dismissal.
+let restoring = false;
+let position = 0;
+let routedDialog = false;
+export function rememberPosition() {
+  const search = new URLSearchParams(window.location.search);
+  routedDialog = search.has('finding') || search.has('device');
+  position = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+}
+window.addEventListener('popstate', (event) => {
+  if (restoring) {
+    restoring = false;
+    event.stopImmediatePropagation();
+    return;
+  }
+  const target = (event.state as { idx?: number } | null)?.idx;
+  const dialogs = document.querySelectorAll<HTMLDialogElement>('dialog[open]');
+  const top = dialogs.item(dialogs.length - 1);
+  if (!current && routedDialog && dialogs.length === 1 && !top?.matches('.palette')) return;
+  if (top && target !== undefined && target < position) {
+    event.stopImmediatePropagation();
+    restoring = true;
+    window.history.go(position - target);
+    const active = document.activeElement?.closest('dialog[open]') ?? top;
+    active.dispatchEvent(new Event('cancel', { cancelable: true }));
+    return;
+  }
+  current?.popState(event);
+});
 
 /** Takes over a navigation made in code while a page has unsaved work; false when nothing guards it. */
 export function interceptLeave(to: string): boolean {
@@ -29,12 +57,21 @@ export function useLeaveGuard(active: boolean) {
   const navigate = useNavigate();
   const [pending, setPending] = useState<Pending | null>(null);
   const released = useRef(false);
+  const lastField = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!active) return;
     released.current = false;
+    lastField.current = null;
+    const rememberField = () => {
+      const field = document.activeElement;
+      if (field instanceof HTMLElement && field.matches('main input, main textarea, main select') &&
+          !field.closest('.palette, dialog')) lastField.current = field;
+    };
+    rememberField();
+    document.addEventListener('focusin', rememberField);
     // React Router numbers the history entries it writes; a step back or forward is the difference.
-    const here = (window.history.state as { idx?: number } | null)?.idx;
+    const initialPosition = (window.history.state as { idx?: number } | null)?.idx;
     let undoing = false;
 
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -60,6 +97,7 @@ export function useLeaveGuard(active: boolean) {
         return;
       }
       const to = (event.state as { idx?: number } | null)?.idx;
+      const here = position || initialPosition;
       if (here === undefined || to === undefined || to === here) return;
       // The router never learns of this step, and the address goes back.
       event.stopImmediatePropagation();
@@ -75,10 +113,17 @@ export function useLeaveGuard(active: boolean) {
       current = null;
       window.removeEventListener('beforeunload', beforeUnload);
       document.removeEventListener('click', click, true);
+      document.removeEventListener('focusin', rememberField);
     };
   }, [active]);
 
-  const stay = useCallback(() => setPending(null), []);
+  const stay = useCallback(() => {
+    setPending(null);
+    const field = lastField.current;
+    if (field) requestAnimationFrame(() => {
+      if (field.isConnected && !document.querySelector('dialog[open]')) field.focus();
+    });
+  }, []);
   const leave = useCallback(() => {
     if (!pending) return;
     released.current = true;

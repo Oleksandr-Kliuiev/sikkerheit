@@ -194,7 +194,7 @@ public sealed partial class AgentEngine
         }
         if (configuration.PendingScanRequestId is { } id)
         {
-            _pendingScanRequestId = id;
+            _s.State.Set(StateKeys.ScanRequestId, id);
         }
         if (_position.State == AgentState.Active && AgentVersion.Compare(configuration.MinimumAgentVersion, _s.AgentVersion) > 0)
         {
@@ -217,14 +217,10 @@ public sealed partial class AgentEngine
                 return;
             }
             var result = await _s.Api.SubmitScanAsync(batch.ScanId, batch.Body, _token!, Now, ct).ConfigureAwait(false);
-            if (HoldUnacknowledgedSchemaBatch(batch, result)) return;
+            if (HoldUnacknowledgedBatch(batch, result)) return;
             if (result.IsSuccess)
             {
-                if (result.Body is { } receipt && !_s.Api.Matches("ScanReceipt", receipt))
-                {
-                    _log.LogWarning("The receipt does not match the ScanReceipt schema; the batch is considered accepted");
-                }
-                Buffer.Remove(batch.ScanId);
+                Buffer.Remove(batch.ScanId, Now);
                 _s.State.SetBool(StateKeys.DeliverySchemaBlocked, false);
                 sent++;
                 _checkInPassedSinceServerError = true;
@@ -316,7 +312,10 @@ public sealed partial class AgentEngine
         {
             return false;
         }
-        if (_pendingScanRequestId is not null)
+        if (c.ActiveCheckIds.Count == 0 || now < _scanRetryAfter) return false;
+        if (_s.State.Get(StateKeys.ScanFailure) is not null)
+            return _s.State.GetTime(StateKeys.LastScanAttemptAt) is not { } attempt || now >= attempt.AddMinutes(5);
+        if (_s.State.Get(StateKeys.ScanRequestId) is not null)
         {
             return true;
         }
@@ -342,6 +341,9 @@ public sealed partial class AgentEngine
     {
         var c = _configuration!;
         var started = Now;
+        _scanRetryAfter = started.AddMinutes(5);
+        _s.State.SetTime(StateKeys.LastScanAttemptAt, started);
+        _s.State.Set(StateKeys.ScanFailure, "interrupted");
         var volume = _s.OsVolume.Resolve();
         var active = _s.Collectors.Where(x => c.ActiveCheckIds.Contains(x.CheckId)).ToList();
         var items = await _s.Runner.RunAsync(active, new CollectionContext(started, volume, ct), _s.Limits).ConfigureAwait(false);
@@ -353,19 +355,23 @@ public sealed partial class AgentEngine
         }
         catch (Exception exception)
         {
+            _s.State.Set(StateKeys.ScanFailure, "fingerprint");
             _log.LogError(exception, "The scan is dropped: the machine fingerprint is unavailable");
             return;
         }
-        var requestId = _pendingScanRequestId;
+        var requestId = _s.State.Get(StateKeys.ScanRequestId);
         var sequence = Buffer.NextSequence(c.LastAcceptedSequence);
-        var built = _s.Builder.Build(c, items, volume, fingerprint, _s.AgentVersion, sequence, started, completed, requestId);
-        _s.State.SetTime(StateKeys.LastScanAt, completed);
-        _jitterMinutes = NextJitter();
-        _pendingScanRequestId = null;
+        var built = _s.Builder.Build(c, items, volume, fingerprint, _s.AgentVersion, sequence, started, completed, requestId, out var failure);
         if (built is null)
         {
+            _s.State.Set(StateKeys.ScanFailure, failure ?? "batch_build");
+            _log.LogWarning("Scan was not queued ({Failure}), retaining the pending request", failure);
             return;
         }
-        Buffer.Enqueue(new BufferedBatch(built.ScanId, built.Sequence, built.CompletedAt, built.Body, 0), c.MaxBufferBytes, c.MaxBufferDays, completed);
+        _s.State.Set(StateKeys.ScanFailure, "queue_write");
+        Buffer.Enqueue(new BufferedBatch(built.ScanId, built.Sequence, built.CompletedAt, built.Body, 0),
+            c.MaxBufferBytes, c.MaxBufferDays, completed, recordScan: true);
+        _scanRetryAfter = default;
+        _jitterMinutes = NextJitter();
     }
 }

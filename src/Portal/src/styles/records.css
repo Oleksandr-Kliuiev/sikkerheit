@@ -1,0 +1,89 @@
+/* Staff, release history, assessments and the audit log share a row with a primary label. */
+.record-table, .card .record-table { border-radius: var(--radius); }
+.record-table :is(td, th) { overflow-wrap: anywhere; vertical-align: middle; padding: 14px 16px; }
+.record-table .table thead th { padding-block: 12px; }
+.record-table th[scope="row"] { color: var(--ink); font-weight: 700; }
+.record-table .table td { line-height: 1.55; }
+.record-table tr:hover td, .record-table tr:hover th[scope="row"] { background: var(--surface-2); }
+.record-table .table .wrap { min-width: 0; }
+.record-table .badge { max-width: 100%; white-space: normal; }
+.staff-table { box-shadow: var(--shadow); }
+.staff-table .table td:nth-child(3), .release-table .table td:nth-child(5) { color: var(--muted); }
+.release-table tbody th, .release-table tbody td:nth-child(2) {
+  font: 500 var(--text-meta)/1.5 var(--font-mono);
+  color: var(--ink);
+}
+.assessment-table th[scope="row"] { width: 22%; }
+.assessment-table td:nth-child(2) { width: 18%; }
+.assessment-table td:nth-child(3) { width: 19%; }
+.assessment-table td:last-child { width: 16%; color: var(--muted); font-size: var(--text-meta); }
+.assessment-scope { max-width: 100%; flex-wrap: wrap; margin-bottom: 16px; }
+.assessment-scope .segment { white-space: normal; }
+.audit-table .table td { font-size: var(--text-meta); vertical-align: top; }
+.audit-table td:first-child { color: var(--muted); }
+@media (max-width: 939px) {
+  .record-table, .card .record-table {
+    border: 0;
+    background: transparent;
+    margin-bottom: 0;
+    overflow: visible;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .record-table .table, .record-table tbody { display: block; }
+  /* Keep the column headings accessible when each row is presented as a card. */
+  .record-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .record-table tbody { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+  .record-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    padding: 14px;
+    gap: 12px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .card .record-table tbody tr { background: var(--surface-2); }
+  .record-table .table tbody > tr > * {
+    padding: 0;
+    border: none;
+    min-width: 0;
+    width: 100%;
+    vertical-align: top;
+  }
+  .record-table .table tbody > tr > th {
+    grid-column: 1 / -1;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+    font-size: var(--text-body);
+  }
+  .record-table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font: 650 var(--text-meta)/1.4 var(--font-ui);
+    margin-bottom: 3px;
+  }
+  .assessment-table tr td:nth-child(n+4), .release-table tr td:nth-child(3) { grid-column: 1 / -1; }
+  .release-table tr td:nth-child(2) { order: -1; }
+  .release-table tr th { order: -2; }
+  .release-table tr td:nth-child(4) { order: -1; }
+  .audit-table .table tbody td:last-child { grid-column: 1 / -1; }
+  .staff-table tr td:last-child { grid-column: 2; grid-row: 2; }
+  .staff-table tr td:nth-child(3) { grid-column: 1/-1; grid-row: 3; }
+}
+@media (min-width: 630px) and (max-width: 939px) {
+  .staff-table tbody, .release-table tbody, .assessment-table tbody { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 440px) {
+  .assessment-table .table tbody > tr > td { grid-column: 1/-1; }
+  .assessment-scope { display: flex; width: 100%; }
+  .assessment-scope .segment { flex: 1 1 7rem; min-height: 44px; }
+}

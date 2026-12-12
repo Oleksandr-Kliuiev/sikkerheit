@@ -47,6 +47,25 @@ public sealed class AgentMetricsTests
     }
 
     [Fact]
+    public void Counters_are_deltas_of_persisted_samples_and_expire_even_without_another_check_in()
+    {
+        var previous = "{}";
+        var seen = Record(() =>
+        {
+            foreach (var total in new[] { 4, 4, 5, 1, 1 })
+            {
+                var input = JsonDocument.Parse(Body(null).GetRawText().Replace("Starts\":1", "Starts\":" + total, StringComparison.Ordinal));
+                var (stored, delta) = AgentCounters.Observe(previous, input.RootElement, Now);
+                previous = stored;
+                AgentMetrics.CheckIn(Guid.Empty, Guid.Empty, input.RootElement, false, Now, delta);
+            }
+        });
+        Assert.Equal(1, seen["agent.service_starts"].Sum(item => item.Value));
+        Assert.Equal(1, AgentCounters.Recent(previous, Now).Starts);
+        Assert.Equal(0, AgentCounters.Recent(previous, Now.AddDays(1)).Starts);
+    }
+
+    [Fact]
     public void Check_in_reports_the_budget_metrics_by_agent_version()
     {
         var seen = Record(() => AgentMetrics.CheckIn(Guid.NewGuid(), Guid.NewGuid(), Body(null, workingSetMb: 140, cpuSeconds: 33), false, Now));

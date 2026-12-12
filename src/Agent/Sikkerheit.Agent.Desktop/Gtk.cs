@@ -48,6 +48,8 @@ internal static class Gtk
     [DllImport(Lib)] internal static extern void gtk_menu_shell_append(IntPtr menu, IntPtr item);
     [DllImport(Lib)] internal static extern void gtk_menu_popup_at_pointer(IntPtr menu, IntPtr e);
     [DllImport(Lib)] internal static extern void gtk_widget_show_all(IntPtr widget);
+    [DllImport(Lib)] internal static extern void gtk_widget_set_can_focus(IntPtr widget, int canFocus);
+    [DllImport(Lib)] internal static extern void gtk_widget_grab_focus(IntPtr widget);
     [DllImport(Lib)] internal static extern void gtk_widget_hide(IntPtr widget);
     [DllImport(Lib)] internal static extern int gtk_widget_get_allocated_width(IntPtr widget);
     [DllImport(Lib)] internal static extern int gtk_widget_get_allocated_height(IntPtr widget);

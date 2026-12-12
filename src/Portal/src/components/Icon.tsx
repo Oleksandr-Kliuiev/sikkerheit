@@ -2,7 +2,14 @@ import type { ReactNode } from 'react';
 
 /** Stroke icons drawn for the portal; colour follows the text (currentColor), size comes from the class. */
 const paths = {
-  overview: <><path d="M3.5 10.5 12 3.5l8.5 7" /><path d="M5.5 9v11h13V9" /><path d="M10 20v-5.5h4V20" /></>,
+  settings: <><path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h9m4 0h3" /><circle cx="13" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="15" cy="18" r="2" /></>,
+  overview: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
+  sun: <><circle cx="12" cy="12" r="5" /><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" /></>,
+  moon: <path d="M20.7 14.5A9 9 0 0 1 9.5 3.3 9 9 0 1 0 20.7 14.5Z" />,
+  pulse: <path d="M2 12H7L10 4L14 20L17 12H22" />,
+  pause: <path d="M8 5V19M16 5V19" />,
+  play: <path d="M6 4 20 12 6 20Z" />,
+  arrow: <path d="M4 12H20M14 6L20 12L14 18" />,
   queue: <><path d="M3.5 13.5h4.5l1.5 2.5h5l1.5-2.5h4.5" /><path d="M6 5h12l2.5 8.5V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-5.5z" /></>,
   customers: <><path d="M4.5 20.5V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v15.5" /><path d="M14.5 9.5h4a1 1 0 0 1 1 1v10" /><path d="M3 20.5h18" /><path d="M8 8h3M8 11.5h3M8 15h3" /></>,
   templates: <><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z" /><path d="m3.5 12.5 8.5 4.5 8.5-4.5" /><path d="m3.5 16.5 8.5 4.5 8.5-4.5" /></>,

@@ -1922,6 +1922,7 @@ export interface components {
         };
         PendingRegistrationList: {
             items: components["schemas"]["PendingRegistrationSummary"][];
+            nextCursor: string | null;
         };
         /** @description signature — подпись ключом устройства строки "sikkerheit-session-v1\n<nonce>\n<deviceId>" в UTF-8. */
         SessionRequest: {
@@ -2021,6 +2022,12 @@ export interface components {
             lastDeviceDataAt: string | null;
             /** @description Платформы активных устройств в порядке windows, macos, linux; пусто — устройств нет. */
             devicePlatforms: ("windows" | "macos" | "linux")[];
+            /** @enum {string|null} */
+            lastCollectionState?: "completed" | "partial" | "failed" | null;
+            /** Format: date-time */
+            lastCollectionAttemptAt?: string | null;
+            /** Format: date-time */
+            lastFullCollectionAt?: string | null;
             /** @description Числитель coverageAt: обязательные применимые пары активных субъектов со свежим pass или fail на момент запроса; устаревший ответ, unknown и пара без данных сюда не входят. Сервис передаёт поле всегда. */
             freshPairs: number;
             /** @description Знаменатель coverageAt: все обязательные применимые пары активных субъектов на момент запроса; 0 — пар нет, и coverageAt равен null. Оба числа даёт та же функция, что строку отчёта о парах со свежим ответом (05, «Отчёт и покрытие»). Сервис передаёт поле всегда. */
@@ -4348,6 +4355,7 @@ export interface components {
             /** @enum {string} */
             evidenceAvailability: "available" | "expired";
             explanation: string;
+            reasons?: components["schemas"]["AssessmentReason"][];
         } & (unknown & unknown & unknown);
         Finding: {
             /** Format: uuid */
@@ -4753,6 +4761,12 @@ export interface components {
             expiresAt: string;
             /** Format: date-time */
             createdAt?: string;
+        };
+        AssessmentReason: {
+            code: string;
+            subject: string;
+            actual: string | null;
+            required: string | null;
         };
         PolicyTemplateContent: {
             /** @constant */
@@ -14059,7 +14073,11 @@ export interface operations {
     };
     listPendingRegistrations: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Непрозрачный cursor, связанный с запросом и фильтром; иначе 400 invalid_cursor. */
+                cursor?: string;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;

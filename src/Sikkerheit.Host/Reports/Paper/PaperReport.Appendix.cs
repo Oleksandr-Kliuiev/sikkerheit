@@ -56,7 +56,7 @@ internal sealed partial class PaperReport
             foreach (var o in rows)
             {
                 _html.Append("<tr><td>").Append(E(CheckName(o.CheckId))).Append("<span class=\"sub id\">").Append(E(o.CheckId)).Append("</span></td><td>").Append(E(Title(o.CheckId)))
-                    .Append("<span class=\"sub\">").Append(E(SubjectName(o.Subject))).Append("</span></td><td>").Append(SeverityTag(o.Severity)).Append("</td><td class=\"num\">")
+                    .Append("<span class=\"sub\">").Append(E(SubjectName(o.Subject))).Append("</span>").Append(Explanation(o)).Append("</td><td>").Append(SeverityTag(o.Severity)).Append("</td><td class=\"num\">")
                     .Append(E(DayMonth(Automatic ? _f.FirstSeen(o) : o.OpenedAt)));
                 if (!Automatic)
                     _html.Append("</td><td class=\"num\">").Append(E(o.AteraTicket is { Length: > 0 } t ? "#" + t : o.AteraTicket is null ? "–" : T("paper.ap.ticketLinked")));
@@ -114,13 +114,60 @@ internal sealed partial class PaperReport
     private void Backups()
     {
         if (_s.Backups is not { Jobs.Count: > 0 } backups) return;
-        Table(T("backups.title"), null, [T("backups.job"), T("paper.ap.col.product"), T("backups.lastSuccess"), T("backups.state")], () =>
+        Table(T("backups.title"), backups.Total > backups.Jobs.Count ? BackupLine(backups) : null, [T("backups.job"), T("paper.ap.col.product"), T("backups.lastSuccess"), T("backups.state")], () =>
         {
-            foreach (var job in backups.Jobs)
+            var jobs = _s.SnapshotVersion < 17 ? backups.Jobs.AsEnumerable() :
+                backups.Jobs.OrderBy(job => job.State == "fail" || job.RestoreState == "fail" ? 0
+                    : job.State == "unknown" || job.RestoreState == "unknown" ? 1 : 2);
+            foreach (var job in jobs)
                 _html.Append("<tr><td><b>").Append(E(job.Job)).Append("</b></td><td>").Append(E(job.Product + (job.ServerText.Length > 0 ? " · " + job.ServerText : "")))
                     .Append("</td><td class=\"num\">").Append(E(job.LastSuccessAt is { } at ? DateTimeLong(at) : T("value.none"))).Append("</td><td>")
-                    .Append("<span class=\"state ").Append(job.State switch { "ok" => "st-ok", "fail" => "st-bad", _ => "st-unknown" }).Append("\">").Append(E(T("backups.state." + job.State))).Append("</span></td></tr>");
+                    .Append("<span class=\"state ").Append(job.State switch { "ok" => "st-ok", "fail" => "st-bad", _ => "st-unknown" }).Append("\">").Append(E(T("backups.state." + job.State))).Append("</span>")
+                    .Append(E(BackupDetail(job, includeRestore: true))).Append("</td></tr>");
         });
+    }
+
+    private string Explanation(ReportOpenFinding row)
+    {
+        if (_s.SnapshotVersion < 17 || row.Explanation is not { } details) return "";
+        string Format(Assessment.AssessmentReason reason)
+        {
+            var target = reason.Subject == row.CheckId || reason.Code == reason.Subject ? "" : reason.Subject + " · ";
+            var observed = reason.Actual;
+            var expected = reason.Required;
+            if (observed is "off" && expected is "on")
+                return target + T("paper.reason." + reason.Code) + " · " + T("paper.reason.off");
+            var comparison = reason.Code switch
+            {
+                "exclusionCount" or "inactivitySeconds" or "lockoutThreshold" => "≤ ",
+                "minimumPasswordLength" => "≥ ",
+                _ => "",
+            };
+            return target + T("paper.reason." + reason.Code) + (observed == null ? "" : " · " + observed)
+                + (expected == null ? "" : " · " + T("paper.reason.requirement") + " " + comparison + expected);
+        }
+        var stamp = DateTimeLong(details.ObservedAt) + " · " + T("paper.reason.policy") + " v" + details.PolicyVersion;
+        return "<span class=\"sub\">" + E(stamp) + "<br>" + string.Join("<br>", details.Reasons.Select(r => E(Format(r)))) + "</span>";
+    }
+
+    private string BackupDetail(ReportBackupJob job, bool includeRestore = false)
+    {
+        if (_s.SnapshotVersion < 17) return "";
+        var lines = new List<string>();
+        void AddReasons(IReadOnlyList<Assessment.AssessmentReason>? reasons)
+        {
+            foreach (var reason in reasons ?? [])
+                lines.Add(T("paper.backup." + reason.Code, ("limit", reason.Required ?? ""), ("actual", reason.Actual ?? "")));
+        }
+        if (job.LastAttemptAt is { } attempt) lines.Add(T("paper.backup.attempt", ("date", DateTimeLong(attempt))));
+        AddReasons(job.Reasons);
+        if (includeRestore && job.RestoreState is { } state)
+        {
+            lines.Add(T("paper.backup.restore") + " · " + T("backups.state." + state)
+                + (job.RestoreTestedAt is { } at ? " · " + DateTimeLong(at) : ""));
+            AddReasons(job.RestoreReasons);
+        }
+        return lines.Count == 0 ? "" : " · " + string.Join(" · ", lines);
     }
 
     private void DataSources()

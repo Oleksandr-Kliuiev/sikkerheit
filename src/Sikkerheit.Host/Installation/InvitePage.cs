@@ -41,8 +41,8 @@ public static partial class InvitePage
         <meta name="robots" content="noindex, nofollow">
         <meta name="referrer" content="no-referrer">
         <title>Installer IT-tilsynet · Vardahei IT</title>
-        <link rel="stylesheet" href="/i/assets/invite.css?v=4">
-        <script src="/i/assets/invite.js?v=4" defer></script>
+        <link rel="stylesheet" href="/i/assets/invite.css?v=5">
+        <script src="/i/assets/invite.js?v=5" defer></script>
         </head>
         <body{{(basePath is null ? "" : $" data-base=\"{basePath}\" data-state=\"{state}\"")}}>
         <header class="bar"><div class="wrap bar-row">
@@ -103,11 +103,15 @@ public static partial class InvitePage
             body.Append($"""
                 <div class="other-os" id="other-os" hidden>
                 <p><strong>{T("Opna du lenkja på telefon eller Mac?", "Did you open the link on a phone or a Mac?")}</strong>
-                {T("Programmet må installerast på Windows-PC-en din. Opne e-posten frå Vardahei IT på PC-en og trykk på same lenkje der.",
-                   "The program has to be installed on your Windows PC. Open the e-mail from Vardahei IT on the PC and press the same link there.")}</p>
+                {(basePath.StartsWith("/k/", StringComparison.Ordinal)
+                    ? T("Skriv heile adressa frå SMS-en i adressefeltet på Windows-PC-en på jobb. Hald koden for deg sjølv.",
+                        "Type the full address from the SMS into the address bar on your Windows work PC. Keep the code private.")
+                    : T("Opne e-posten frå Vardahei IT på Windows-PC-en på jobb og trykk på same lenkje der. Ikkje del lenkja med andre.",
+                        "Open the Vardahei IT e-mail on your Windows work PC and follow this link there. Keep the link private."))}</p>
+                <a href="#help">{T("Be om hjelp", "Get help")}</a>
                 </div>
                 <div class="download" id="download">
-                <a class="button primary" id="download-link" href="{basePath}/fil" download>
+                <a class="button primary" id="download-link" href="{basePath}/fil" download="{E(campaign.InstallerFileName)}">
                 <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v10m0 0l-4-4m4 4l4-4M4 16h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 {T("Last ned installasjonsfila", "Download the installer")}</a>
                 <p class="hint">{T("Berre for 64-bits Windows · fila er signert av Atera Networks Ltd", "64-bit Windows only · the file is signed by Atera Networks Ltd")}</p>
@@ -124,7 +128,7 @@ public static partial class InvitePage
                 <h2 id="steps-h">{T("Slik gjer du det", "How to do it")}</h2>
                 <ol class="steps">
                 <li class="card step"><span class="num" aria-hidden="true">1</span><strong>{T("Last ned fila", "Download the file")}</strong>
-                <span>{T("Trykk på knappen over. Fila hamnar i mappa Nedlastingar.", "Press the button above. The file is saved in your Downloads folder.")}</span></li>
+                <span>{T("Trykk på knappen over. Sjå etter fila i Nedlastingar.", "Press the button above. Look for the file in Downloads.")}</span></li>
                 <li class="card step"><span class="num" aria-hidden="true">2</span><strong>{T("Opne fila og trykk Ja", "Open the file and press Yes")}</strong>
                 <span>{T("Windows spør om appen kan gjere endringar. Sjå at utgjevaren er Atera Networks Ltd, og trykk Ja.",
                          "Windows asks whether the app may make changes. Check that the publisher is Atera Networks Ltd and press Yes.")}</span></li>
@@ -184,8 +188,14 @@ public static partial class InvitePage
             <p class="eyebrow">Status</p>
             <div data-s="waiting"{(done || row.DownloadedAt is not null ? " hidden" : "")}><strong>{T("Vi ventar på PC-en din", "We’re waiting for your PC")}</strong>
             <span>{T("Sida oppdaterer seg sjølv når PC-en har meldt seg. Du kan òg lukke sida, vi ser det uansett.", "This page updates by itself when your PC checks in. You can also close it, we’ll see it anyway.")}</span></div>
-            <div data-s="downloaded"{(done || row.DownloadedAt is null ? " hidden" : "")}><strong>{T("Fila er lasta ned", "The file is downloaded")}</strong>
-            <span>{T("Opne fila i Nedlastingar og trykk Ja når Windows spør. Det kan ta nokre minutt før PC-en melder seg.", "Open it in Downloads and press Yes when Windows asks. It can take a few minutes before your PC checks in.")}</span></div>
+            <div data-s="offline" hidden>{T("Vi får ikkje sjekka statusen. Kontroller tilkoplinga. Vi prøver igjen.", "Status unavailable. Check your connection. We will retry.")}</div>
+            <div data-s="paused" hidden>{T("Automatisk oppdatering er sett på pause.", "Automatic updates have paused.")}</div>
+            <div data-s="requesting" hidden>{T("Hentar installasjonsfila …", "Requesting the installer …")}</div>
+            <div data-s="failed" hidden>{T("Kunne ikkje hente fila. Prøv på nytt eller be om hjelp.", "Could not fetch the file. Try again or ask for help.")}</div>
+            <div data-s="expired" hidden>{T("Lenkja er ikkje gyldig lenger. Be om ei ny lenkje.", "This link is no longer valid. Ask for a new link.")}</div>
+            <div data-s="downloaded"{(done || row.DownloadedAt is null ? " hidden" : "")}><strong>{T("Nedlastinga er starta", "Download started")}</strong>
+            <span>{T("Sjå etter fila i Nedlastingar. Dersom ho manglar, prøv på nytt. Vi ventar på kontakt frå PC-en.", "Check Downloads and try again if the file is missing. We are waiting for the PC to check in.")}</span></div>
+            <button class="button" id="status-retry" type="button" hidden>{T("Sjekk status på nytt", "Check status again")}</button>
             <div data-s="installed"{(done ? "" : " hidden")}><strong>{T("Ferdig, PC-en din er registrert", "Done, your PC is registered")}</strong>
             <span id="done-text">{(done ? T($"Vi fekk kontakt med {machine} {DateNn(at)} kl. {Time(at)}. Du treng ikkje gjere noko meir, og du kan lukke sida.",
                 $"We reached {machine} on {DateEn(at)} at {Time(at)}. You don’t need to do anything else, and you can close this page.")

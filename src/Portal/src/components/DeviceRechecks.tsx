@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { idempotencyKey, post } from '../api/client';
 import { all, org } from '../api/hooks';
 import type { Device, ScanRequest } from '../api/types';
@@ -15,29 +15,36 @@ export function useDeviceRechecks(organizationId: string, ids: string[]) {
   const client = useQueryClient();
   const key = ['devices', organizationId, 'scan-status'];
   const query = useQuery({
-    queryKey: key, queryFn: () => all<Device>(org(organizationId) + '/devices'), enabled: ids.length > 0,
+    queryKey: key, queryFn: ({ signal }) => all<Device>(org(organizationId) + '/devices', signal), enabled: ids.length > 0,
     staleTime: 0, refetchOnMount: 'always',
     refetchInterval: q => q.state.data?.some(d => ids.includes(d.id) && pending(d.latestScanRequest)) ? 5000 : false,
   });
   const devices = (query.data ?? []).filter(d => ids.includes(d.id));
-  const previous = useRef(new Map<string, ScanRequest['state']>());
   useEffect(() => {
-    const completed = devices.some(d => d.latestScanRequest?.state === 'completed'
-      && ['requested', 'delivered'].includes(previous.current.get(d.latestScanRequest.id) ?? ''));
+    let completed = false;
     for (const d of devices) {
-      if (d.latestScanRequest) previous.current.set(d.latestScanRequest.id, d.latestScanRequest.state);
+      const latest = d.latestScanRequest;
+      if (latest?.state !== 'completed') continue;
+      const mark = ['scan-received', organizationId, d.id];
+      if (client.getQueryData(mark) === latest.id) continue;
+      client.setQueryData(mark, latest.id);
+      completed = true;
     }
     if (completed) {
-      for (const prefix of [['findings'], ['finding', organizationId], ['finding-events', organizationId],
+      for (const prefix of [['findings'], ['weekly-summary'], ['organizations'], ['finding', organizationId], ['finding-events', organizationId],
         ['assessments-check', organizationId], ['device-check-review', organizationId]]) {
         void client.invalidateQueries({ queryKey: prefix });
       }
     }
   }, [client, devices, organizationId]);
   const waiting = ids.length > 0 && ids.every(id => pending(devices.find(d => d.id === id)?.latestScanRequest));
+  const targets = devices.filter(d => !pending(d.latestScanRequest));
+  const mutationKey = ['start-scans', organizationId];
+  const starting = useIsMutating({ mutationKey });
   const request = useMutation({
+    mutationKey,
     mutationFn: async () => {
-      const results = await Promise.allSettled(ids.filter(id => !pending(devices.find(d => d.id === id)?.latestScanRequest)).map(async id => {
+      const results = await Promise.allSettled(targets.map(async ({ id }) => {
         const latestScanRequest = await post<ScanRequest>(org(organizationId) + '/devices/' + encodeURIComponent(id) + '/scan-requests',
           { idempotencyKey: idempotencyKey(), reason: 'verify_remediation' });
         client.setQueryData<Device[]>(key, rows => rows?.map(d => d.id === id ? { ...d, latestScanRequest } : d));
@@ -47,7 +54,7 @@ export function useDeviceRechecks(organizationId: string, ids: string[]) {
     },
     onSettled: () => client.invalidateQueries({ queryKey: ['devices', organizationId] }),
   });
-  return { devices, waiting, request, query };
+  return { devices, waiting, request, query, targets, checking: Boolean(starting || !query.isFetchedAfterMount || query.isError || !targets.length) };
 }
 
 export function DeviceRecheckStatus({ status }: { status: ReturnType<typeof useDeviceRechecks> }) {

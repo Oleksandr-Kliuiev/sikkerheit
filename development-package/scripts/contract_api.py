@@ -19,6 +19,13 @@ def api_schemas(observation, batch):
                        ['type', 'title', 'status', 'code', 'correlationId']),
         **_agent_schemas(), **_portal_schemas(),
     }
+    # Optional for consumers of older responses. Reasons are bound to the evaluation, never to today's policy.
+    schemas['OrganizationOverview']['properties']['lastCollectionState'] = nullable(enum('completed', 'partial', 'failed'))
+    schemas['OrganizationOverview']['properties']['lastCollectionAttemptAt'] = nullable(TIME)
+    schemas['OrganizationOverview']['properties']['lastFullCollectionAt'] = nullable(TIME)
+    schemas['AssessmentReason'] = obj({'code': string(64), 'subject': string(256),
+                                       'actual': nullable(string(256)), 'required': nullable(string(256))})
+    schemas['Assessment']['properties']['reasons'] = array(ref('AssessmentReason'), 10000)
     from contract_policy_templates import schemas as template_schemas
     schemas.update(template_schemas(policy_configuration(), obj, array, enum, integer, ref, string, nullable,
                                     safe_text, UUID, TIME, BOOL, [code for code, _, _ in PROBLEM_CODES]))

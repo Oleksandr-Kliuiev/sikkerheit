@@ -47,7 +47,7 @@ export function byCustomer(groups: readonly FindingGroup[], name: (organizationI
 /** Where the work on a deviation is followed, for its row: the tickets of the PCs or accounts someone has to fix. */
 export function ticketCoverage(findings: readonly Pick<Finding, 'technicalState' | 'workflowState' | 'ateraTicket'>[]): { linked: number; total: number; url: string | null } {
   const toFix = findings.filter((finding) => !isDecided(finding));
-  const linked = toFix.filter((finding) => finding.ateraTicket);
+  const linked = toFix.filter((finding) => !needsTicket(finding));
   const urls = new Set(linked.map((finding) => finding.ateraTicket!.url));
   return { linked: linked.length, total: toFix.length, url: urls.size === 1 ? [...urls][0]! : null };
 }

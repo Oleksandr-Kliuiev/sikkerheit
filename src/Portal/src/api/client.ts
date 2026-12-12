@@ -28,6 +28,7 @@ export interface ApiResult<T> {
 }
 
 export interface RequestOptions {
+  signal?: AbortSignal;
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
   /** Already encoded JSON, e.g. an exact operator report whose bytes and duplicate keys the server must inspect. */
@@ -54,10 +55,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     response = await fetch(path, {
       method,
       headers,
+      signal: options.signal,
       credentials: 'same-origin',
       body: options.rawJson ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     });
   } catch {
+    options.signal?.throwIfAborted();
     throw new ApiError(0, 'temporarily_unavailable');
   }
   if (!response.ok) {
@@ -77,8 +80,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   };
 }
 
-export async function get<T>(path: string): Promise<T> {
-  return (await request<T>(path)).data;
+export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return (await request<T>(path, { signal })).data;
 }
 
 export async function post<T>(path: string, body: unknown, ifMatch?: string | null): Promise<T> {

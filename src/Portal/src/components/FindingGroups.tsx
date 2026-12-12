@@ -1,3 +1,6 @@
+import { CustomerMark } from './CustomerMark';
+import { useFlip } from '../lib/motion';
+import { Segments } from './Segments';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useOpenFindings } from '../api/hooks';
@@ -17,8 +20,7 @@ type AreaFilter = 'all' | FindingArea;
 const rowId = (checkId: string) => `finding-group-${checkId}`;
 
 /**
- * One deviation as a row: what is wrong, a second line (where, or what to do), severity and age. The whole row is the
- * button; hovering or focusing it darkens it and says what it does.
+ * One deviation as a row: what is wrong, a second line (where, or what to do), severity and age. The whole row opens the dialog.
  */
 export function FindingGroupRow({ group, scope, customer, id, onOpen }: {
   group: FindingGroup;
@@ -34,39 +36,45 @@ export function FindingGroupRow({ group, scope, customer, id, onOpen }: {
   const days = ageInDays(group.openedAt);
   const decided = group.findings.filter(isDecided).length;
   return (
-    <button type="button" id={id} className={`finding-row finding-row-${group.severity}`} onClick={onOpen}>
-      <span className="finding-row-bar" aria-hidden="true" />
+    <button type="button" id={id} className={`finding-row finding-row-${group.severity}`} onClick={event => {
+      // Safari does not focus a button on pointer activation. Preserve the return target.
+      event.currentTarget.focus({ preventScroll: true });
+      onOpen();
+    }}>
+      {customer ? <CustomerMark name={customer} /> : (
+        <span className="finding-row-bar" aria-hidden="true"><Icon name={group.area === 'pc' ? 'laptop' : group.area === 'm365' ? 'cloud' : 'shield'} /></span>
+      )}
       <span className="finding-row-main">
         <span className="finding-row-title">{group.title}</span>
-        <span className="finding-row-scope">
-          {/* Accepted for every PC or account: nobody is going to fix it before the review date. */}
-          {allDecided(group.findings) && <><Badge tone="info">{t('workflow.risk_accepted')}</Badge>{' '}</>}
-          {/* Accepted for some: the rest came later or were left out, and still wait for a fix or a decision. */}
-          {decided > 0 && decided < group.findings.length && (
-            <><Badge tone="info">{t('groups.partlyAccepted', { decided, total: group.findings.length })}</Badge>{' '}</>
-          )}
-          {/* Someone follows the work already: the ticket, or how many of the PCs to fix have one. */}
-          {tickets.linked > 0 && (
-            <><Badge>{tickets.linked < tickets.total ? t('groups.ticketSome', { linked: tickets.linked, total: tickets.total })
-              : number ? t('ateraLink.ticket', { number }) : t('groups.ticketAll')}</Badge>{' '}</>
-          )}
-          {customer && <><strong className="finding-row-customer">{customer}</strong>{' · '}</>}
-          {scope}
-        </span>
+        {customer && <strong className="finding-row-customer">{customer}</strong>}
+      </span>
+      <span className="finding-row-scope">{scope}</span>
+      <span className="finding-row-work">
+        {tickets.total > 0 && tickets.linked === 0 && decided === 0 && t('ateraLink.noTicketShort')}
+        {/* Accepted for every PC or account: nobody is going to fix it before the review date. */}
+        {allDecided(group.findings) && <><Badge tone="info">{t('workflow.risk_accepted')}</Badge>{' '}</>}
+        {/* Accepted for some: the rest came later or were left out, and still wait for a fix or a decision. */}
+        {decided > 0 && decided < group.findings.length && (
+          <><Badge tone="info">{t('groups.partlyAccepted', { decided, total: group.findings.length })}</Badge>{' '}</>
+        )}
+        {/* Someone follows the work already: the ticket, or how many of the PCs to fix have one. */}
+        {tickets.linked > 0 && (
+          <><Badge>{tickets.linked < tickets.total ? t('groups.ticketSome', { linked: tickets.linked, total: tickets.total })
+            : number ? t('ateraLink.ticket', { number }) : t('groups.ticketAll')}</Badge>{' '}</>
+        )}
       </span>
       <span className="finding-row-severity"><SeverityBadge severity={group.severity} /></span>
       <span className="finding-row-age" title={new Date(group.openedAt).toLocaleString(locale)}>
         {t(`groups.age.${days === 0 ? 'today' : days === 1 ? 'one' : 'other'}`, { count: days })}
       </span>
-      <Icon name="chevron" className="finding-row-chevron" />
-      <span className="finding-row-overlay" aria-hidden="true">{t('groups.action')}<Icon name="chevron" /></span>
+      <span className="finding-row-chevron" aria-hidden="true"><Icon name="chevron" /></span>
     </button>
   );
 }
 
 /**
  * The open deviations of one customer, one row per check (owner review 2026-12-07): what is wrong, where, and since when.
- * The whole row is the button; hovering or focusing it darkens it and says what it does. The dialog has the facts and steps.
+ * The entire row is a button. The dialog has the facts and steps.
  */
 export function FindingGroups({ organizationId, organizationName, account }: { organizationId: string; organizationName?: string; account?: string }) {
   const { t, language } = useI18n();
@@ -78,6 +86,9 @@ export function FindingGroups({ organizationId, organizationName, account }: { o
   const groups = useMemo(() => groupFindings(scoped, item => subjectText(item, t)), [scoped, t]);
   const visible = area === 'all' ? groups : groups.filter((group) => group.area === area);
   const counts = new Map<AreaFilter, number>([['all', groups.length], ...findingAreas.map((value) => [value, groups.filter((group) => group.area === value).length] as const)]);
+
+  const list = useRef<HTMLUListElement>(null);
+  useFlip(list, visible.map((group) => group.key).join('|'));
 
   // ?check=WIN-018 opens the dialog (a link from an Atera ticket or a report); the walk follows the list as filtered.
   const check = params.get('check');
@@ -123,13 +134,13 @@ export function FindingGroups({ organizationId, organizationName, account }: { o
       <div className="list-tools">
         <span className="visually-hidden" id={filterLabel}>{t('groups.filterLabel')}</span>
         <div className="filter-scroll">
-          <div className="segmented-control segmented-auto" role="group" aria-labelledby={filterLabel}>
+          <Segments className="segmented-auto" aria-labelledby={filterLabel}>
             {(['all', ...findingAreas] as AreaFilter[]).map((value) => (
               <button key={value} type="button" className="segment" aria-pressed={area === value} onClick={() => setArea(value)}>
                 {t(`groups.area.${value}`)}<span className="count-pill">{counts.get(value) ?? 0}</span>
               </button>
             ))}
-          </div>
+          </Segments>
         </div>
       </div>
       {open.isPending && <Loading />}
@@ -141,9 +152,9 @@ export function FindingGroups({ organizationId, organizationName, account }: { o
         </div>
       )}
       {visible.length > 0 && (
-        <ul className="finding-rows" aria-label={t('groups.listLabel')}>
+        <ul ref={list} className="finding-rows" aria-label={t('groups.listLabel')}>
           {visible.map((group) => (
-            <li key={group.key}>
+            <li key={group.key} data-flip={group.key}>
               <FindingGroupRow group={group} id={rowId(group.checkId)} scope={scopeText(group, t)} onOpen={() => show(group.checkId, false)} />
             </li>
           ))}

@@ -11,7 +11,8 @@ internal static class LinuxDesktop
     private static IntPtr _window, _content, _tray, _menu;
     private static Presentation _view = null!;
     private static string _page = "status", _locale = "nb";
-    private static bool _preview, _reading, _copied;
+    private static bool _preview, _reading;
+    private static string _copyReceipt = "";
     private static int _width = 412;
     private static bool _dark;
     private static string? _liveOutput;
@@ -43,9 +44,9 @@ internal static class LinuxDesktop
         Gtk.gtk_window_set_decorated(_window, 0); Gtk.gtk_window_set_resizable(_window, 0);
         Gtk.gtk_window_set_icon_from_file(_window, Path.Combine(Brand, "app.png"), IntPtr.Zero);
         On(app, "activate", Show);
-        Gtk.Event hide = (_, _, _) => { Gtk.gtk_widget_hide(_window); return 1; };
+        Gtk.Event hide = (_, _, _) => { Hide(); return 1; };
         Connect(_window, "delete-event", hide);
-        Gtk.Event key = (_, e, _) => { if (Gtk.gdk_event_get_keyval(e, out var value) != 0 && value == 0xff1b) { Gtk.gtk_widget_hide(_window); return 1; } return 0; };
+        Gtk.Event key = (_, e, _) => { if (Gtk.gdk_event_get_keyval(e, out var value) != 0 && value == 0xff1b) { Hide(); return 1; } return 0; };
         Connect(_window, "key-press-event", key);
         _tray = Gtk.gtk_status_icon_new_from_file(Path.Combine(Brand, "hicolor/32x32/apps/no.vardahei.sikkerheit.png"));
         Gtk.gtk_status_icon_set_visible(_tray, 1); On(_tray, "activate", Show);
@@ -69,7 +70,12 @@ internal static class LinuxDesktop
         _pending = Task.Run(() => Presentation.Read(_locale));
         _pending.ContinueWith(_ => Gtk.g_idle_add(ApplyRefresh, IntPtr.Zero), TaskScheduler.Default);
     }
-    private static int ApplyPending(IntPtr unused) { _view = _pending is { IsCompletedSuccessfully: true } ? _pending.Result : Presentation.Read(_locale, "stale"); Render(); _pending = null; _reading = false; return 0; }
+    private static int ApplyPending(IntPtr unused)
+    {
+        var next = _pending is { IsCompletedSuccessfully: true } ? _pending.Result : Presentation.Read(_locale, "stale");
+        if (next.Diagnostic != _view.Diagnostic) _copyReceipt = "";
+        _view = next; Render(); _pending = null; _reading = false; return 0;
+    }
 
     private static void Menu()
     {
@@ -96,8 +102,9 @@ internal static class LinuxDesktop
         File.WriteAllText(Path.Combine(_liveOutput!, "live.json"), System.Text.Json.JsonSerializer.Serialize(new { pid = Environment.ProcessId, visible = Gtk.gtk_widget_get_visible(_window) != 0, width, height, statusNotifier = notifier, xEmbed = Gtk.gtk_status_icon_is_embedded(_tray) != 0, screenshot = saved, compactAgain }));
     }
 
-    private static void Show() { Gtk.gtk_widget_show_all(_window); Gtk.gtk_window_present(_window); }
-    private static void Page(string page) { _page = page; _preview = false; _copied = false; Render(); Show(); }
+    private static void Hide() { _copyReceipt = ""; _preview = false; Gtk.gtk_widget_hide(_window); }
+    private static void Show() { Render(); Gtk.gtk_widget_show_all(_window); Gtk.gtk_window_present(_window); }
+    private static void Page(string page) { _page = page; _preview = false; _copyReceipt = ""; Show(); }
     private static void On(IntPtr widget, string name, Action action)
     {
         Gtk.Signal signal = (_, _) => action(); Connect(widget, name, signal);
@@ -127,14 +134,15 @@ internal static class LinuxDesktop
         Gtk.gtk_widget_set_margin_top(widget, value); Gtk.gtk_widget_set_margin_bottom(widget, value);
     }
 
-    private static void Render()
+    private static void Render(bool announceCopy = false)
     {
+        var receipt = IntPtr.Zero;
         if (_content != IntPtr.Zero) Gtk.gtk_container_remove(_window, _content);
         ViewCallbacks.Clear();
         _content = Box(); Class(_content, "sikkerheit"); Gtk.gtk_container_add(_window, _content);
         var header = Box(0, 8); Pad(header, 12); var image = Gtk.gdk_pixbuf_new_from_file_at_scale(Path.Combine(Brand, _dark ? "mark-dark.png" : "mark.png"), 24, 24, 1, IntPtr.Zero);
         Add(header, Gtk.gtk_image_new_from_pixbuf(image)); Gtk.g_object_unref(image); Add(header, Text("Sikkerheit", "brand"), true);
-        Add(header, Button("×", () => Gtk.gtk_widget_hide(_window), "close")); Add(_content, header);
+        Add(header, Button("×", Hide, "close")); Add(_content, header);
         var body = Box(1, 16); Pad(body, 24); Add(_content, body);
         if (_page != "status") Add(body, Button("← " + _view.Status, () => Page("status"), "link"));
         if (_page == "status")
@@ -162,8 +170,24 @@ internal static class LinuxDesktop
             {
                 var diagnostic = Text(_view.Diagnostic); Gtk.gtk_label_set_selectable(diagnostic, 1); Pad(diagnostic, 12);
                 var preview = Box(); Class(preview, "facts"); Add(preview, diagnostic); Add(body, preview);
-                Add(body, Button(_view.Copy, () => { Gtk.gtk_clipboard_set_text(Gtk.gtk_clipboard_get(Gtk.gdk_atom_intern_static_string("CLIPBOARD")), _view.Diagnostic, -1); _copied = true; Render(); }, "soft"));
-                if (_copied) Add(body, Text(_view.Copied, "muted small"));
+                Add(body, Button(_view.Copy, () =>
+                {
+                    var clipboard = Gtk.gtk_clipboard_get(Gtk.gdk_atom_intern_static_string("CLIPBOARD"));
+                    _copyReceipt = _view.CopyFailed;
+                    if (clipboard != IntPtr.Zero)
+                    {
+                        // GTK returns void. Let the user verify the paste without reading their clipboard.
+                        Gtk.gtk_clipboard_set_text(clipboard, _view.Diagnostic, -1);
+                        _copyReceipt = _view.CopyAttempt;
+                    }
+                    Render(announceCopy: true);
+                }, "soft"));
+                if (_copyReceipt.Length > 0)
+                {
+                    receipt = Text(_copyReceipt, "muted small");
+                    Gtk.gtk_widget_set_can_focus(receipt, 1);
+                    Add(body, receipt);
+                }
             }
             Add(body, Button(_view.Exit, Gtk.gtk_main_quit, "link"));
         }
@@ -171,6 +195,8 @@ internal static class LinuxDesktop
         Add(footer, Text(_view.Updated, "muted small"), true); Add(footer, Text("Linux", "muted small")); Add(_content, footer);
         if (_tray != IntPtr.Zero) Gtk.gtk_status_icon_set_tooltip_text(_tray, "Sikkerheit: " + _view.Title);
         Gtk.gtk_widget_show_all(_content);
+        // Focus the new result for keyboard and assistive technology only on an explicit copy.
+        if (announceCopy && receipt != IntPtr.Zero) Gtk.gtk_widget_grab_focus(receipt);
         Gtk.gtk_window_resize(_window, _width, 1); // shrink again after leaving a taller scope/diagnostic page
     }
 

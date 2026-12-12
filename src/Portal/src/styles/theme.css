@@ -1,0 +1,185 @@
+/* Sikkerheit. The printable report keeps its own light palette in both themes. */
+:root {
+  --page: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #fbfcfe;
+  --sunken: #f1f4f8;
+  --line: #e0e6ef;
+  --line-2: #cdd7e6;
+  --field: #77849b;
+  --ink: #112039;
+  --ink-2: #334661;
+  --muted: #50617b;
+  --accent: #205ada;
+  --accent-hover: #1546b8;
+  --accent-ink: #ffffff;
+  --accent-text: #174fc7;
+  --accent-soft: #eaf1ff;
+  --focus: #205ada;
+  --good: #08745d;
+  --good-mark: #0a937b;
+  --good-soft: #dff8ef;
+  --warn: #935203;
+  --warn-mark: #c77908;
+  --warn-soft: #fff3da;
+  --bad: #bc3048;
+  --bad-mark: #e74760;
+  /* Chart series: categorical identity, not status; «Åpnet» and «Verifisert løst», also labelled in the legend and table. */
+  --series-opened: #376df1;
+  --series-verified: #00957b;
+  /* The report sheet keeps the colours of the printed report in both themes. */
+  --paper: #ffffff;
+  --paper-ink: #3f3f42;
+  --paper-muted: #626568;
+  --paper-line: #e2e6e9;
+  --paper-note: #f1f3f5;
+  --shadow-paper: 0 1px 2px rgb(0 0 0 / 10%), 0 14px 36px rgb(0 0 0 / 14%);
+  --bad-soft: #ffedf0;
+  --info: #174fc7;
+  --info-soft: #eaf1ff;
+  --unknown: #50617b;
+  --unknown-mark: #75859f;
+  --unknown-soft: #eef1f6;
+  --neutral-soft: #f1f4f8;
+  --inverse: #112039;
+  --on-inverse: #ffffff;
+  --scrim: rgb(7 24 48 / 46%);
+  --radius: 14px;
+  --shadow: 0 2px 3px rgb(16 44 82 / 4%);
+  --shadow-2: 0 2px 6px rgb(23 33 40 / 6%), 0 10px 28px rgb(23 33 40 / 8%);
+  --shadow-3: 0 24px 64px rgb(12 30 42 / 22%), 0 4px 16px rgb(12 30 42 / 10%);
+  --font-ui: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Motion: durations, curves and distances (see the Motion board of the concept). */
+  --t-1: 90ms;
+  --t-2: 160ms;
+  --t-3: 240ms;
+  --t-4: 360ms;
+  --t-5: 700ms;
+  --e-std: cubic-bezier(0.2, 0, 0, 1);
+  --e-in: cubic-bezier(0.16, 1, 0.3, 1);
+  --e-out: cubic-bezier(0.4, 0, 1, 1);
+  --e-spring: linear(0, 0.26 5%, 0.64 12%, 0.9 19%, 1.03 26%, 1.07 32%, 1.06 39%, 1.02 50%, 1 62%, 0.995 75%, 1);
+  --shift-1: 4px;
+  --shift-2: 8px;
+  --shift-3: 24px;
+  color-scheme: light;
+  /* Scale the hierarchy from the browser's preferred text size. 15px at its usual 16px default. */
+  font: 93.75%/1.5 var(--font-ui);
+  --text-display: clamp(1.6667rem, 3vw, 2.1333rem);
+  --text-title: calc(4rem / 3);
+  --text-section: 1.1333rem;
+  --text-subheading: 1.0667rem;
+  --text-body: 1rem;
+  --text-label: .9333rem;
+  --text-meta: .8667rem;
+  --text-caption: .8rem;
+  font-synthesis-weight: none;
+  font-variant-numeric: lining-nums;
+  color: var(--ink-2);
+  background: var(--page);
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --page: #0a1423;
+    --surface: #111f32;
+    --surface-2: #142339;
+    --sunken: #1c2e45;
+    --line: #273952;
+    --line-2: #3a4e69;
+    --field: #798eab;
+    --ink: #edf4ff;
+    --ink-2: #d6e1f4;
+    --muted: #b6c5df;
+    --accent: #91b8ff;
+    --accent-hover: #b6d0ff;
+    --accent-ink: #0a2148;
+    --accent-text: #a1c3ff;
+    --accent-soft: #213a60;
+    --focus: #91b8ff;
+    --series-opened: #78a4ff;
+    --series-verified: #34d4b7;
+    --shadow-paper: 0 1px 2px rgb(0 0 0 / 40%), 0 14px 36px rgb(0 0 0 / 45%);
+    --good: #67e2c2;
+    --good-mark: #34d4b7;
+    --good-soft: #133c39;
+    --warn: #ffca70;
+    --warn-mark: #ffbd4f;
+    --warn-soft: #3a2e21;
+    --bad: #ff98a4;
+    --bad-mark: #ff7385;
+    --bad-soft: #402335;
+    --info: #a1c3ff;
+    --info-soft: #213a60;
+    --unknown: #b6c5df;
+    --unknown-mark: #9aaec9;
+    --unknown-soft: #213248;
+    --neutral-soft: #1c2e45;
+    --inverse: #edf4ff;
+    --on-inverse: #111f32;
+    --scrim: rgb(3 13 29 / 70%);
+    --shadow: 0 1px 2px rgb(0 0 0 / 30%);
+    --shadow-2: 0 2px 8px rgb(0 0 0 / 30%), 0 12px 28px rgb(0 0 0 / 26%);
+    --shadow-3: 0 24px 64px rgb(0 0 0 / 55%), 0 4px 16px rgb(0 0 0 / 32%);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --page: #0a1423;
+  --surface: #111f32;
+  --surface-2: #142339;
+  --sunken: #1c2e45;
+  --line: #273952;
+  --line-2: #3a4e69;
+  --field: #798eab;
+  --ink: #edf4ff;
+  --ink-2: #d6e1f4;
+  --muted: #b6c5df;
+  --accent: #91b8ff;
+  --accent-hover: #b6d0ff;
+  --accent-ink: #0a2148;
+  --accent-text: #a1c3ff;
+  --accent-soft: #213a60;
+  --focus: #91b8ff;
+  --series-opened: #78a4ff;
+  --series-verified: #34d4b7;
+  --shadow-paper: 0 1px 2px rgb(0 0 0 / 40%), 0 14px 36px rgb(0 0 0 / 45%);
+  --good: #67e2c2;
+  --good-mark: #34d4b7;
+  --good-soft: #133c39;
+  --warn: #ffca70;
+  --warn-mark: #ffbd4f;
+  --warn-soft: #3a2e21;
+  --bad: #ff98a4;
+  --bad-mark: #ff7385;
+  --bad-soft: #402335;
+  --info: #a1c3ff;
+  --info-soft: #213a60;
+  --unknown: #b6c5df;
+  --unknown-mark: #9aaec9;
+  --unknown-soft: #213248;
+  --neutral-soft: #1c2e45;
+  --inverse: #edf4ff;
+  --on-inverse: #111f32;
+  --scrim: rgb(3 13 29 / 70%);
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow-2: 0 2px 8px rgb(0 0 0 / 30%), 0 12px 28px rgb(0 0 0 / 26%);
+  --shadow-3: 0 24px 64px rgb(0 0 0 / 55%), 0 4px 16px rgb(0 0 0 / 32%);
+  color-scheme: dark;
+}
+
+/* Only the root participates in a theme change. The source and destination are full snapshots. */
+:root[data-theme-reveal] * { view-transition-name: none !important; }
+:root[data-theme-reveal]::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+:root[data-theme-reveal]::view-transition-new(root) {
+  animation: theme-reveal 780ms var(--e-std) both;
+  mix-blend-mode: normal;
+}
+
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--theme-origin)); }
+  to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
+}

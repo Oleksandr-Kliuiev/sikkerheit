@@ -1,4 +1,4 @@
-/* Deviations by check: one clickable row per check, a dark overlay with the action on hover or focus, and the dialog. */
+/* The single-finding table keeps its action overlay. Grouped rows live in lists.css. */
 :root {
   --row-overlay: rgb(19 75 97 / 90%);
   --row-overlay-ink: #ffffff;
@@ -20,81 +20,6 @@
 
 .finding-groups .list-tools {
   margin-bottom: 0.75rem;
-}
-
-.finding-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.5rem;
-}
-
-.finding-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: 6px minmax(0, 1fr) auto 11rem 1.5rem;
-  align-items: center;
-  gap: 1rem;
-  width: 100%;
-  min-height: 4.25rem;
-  padding: 0.75rem 1rem 0.75rem 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: var(--shadow);
-}
-
-.finding-row:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.finding-row-bar {
-  align-self: stretch;
-  margin: -0.75rem 0;
-  background: var(--warn-mark);
-}
-
-.finding-row-critical .finding-row-bar {
-  background: var(--bad-mark);
-}
-
-.finding-row-main {
-  display: grid;
-  gap: 0.2rem;
-  min-width: 0;
-}
-
-.finding-row-title {
-  font-size: 1rem;
-  font-weight: 650;
-  line-height: 1.35;
-}
-
-.finding-row-scope {
-  color: var(--muted);
-  font-size: 0.9rem;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.finding-row-age {
-  color: var(--muted);
-  font-size: 0.875rem;
-  white-space: nowrap;
-}
-
-.finding-row-chevron {
-  justify-self: end;
-  width: 1.25rem;
-  height: 1.25rem;
-  color: var(--muted);
 }
 
 /* The action is written on the darkened row: no button per row, the whole row is the target. */
@@ -119,11 +44,6 @@
   height: 1.25rem;
 }
 
-.finding-row:hover .finding-row-overlay,
-.finding-row:focus-visible .finding-row-overlay {
-  opacity: 1;
-}
-
 /* Touch screens have no hover: the chevron carries the hint and a tap opens the dialog at once. */
 /* A dialog with another one opened from it: kept for its state and for the focus to return to, not drawn, its dimming
    included, so there is one dialog on screen at a time. */
@@ -145,17 +65,6 @@
 
 .device-deviations h3 {
   margin-top: 8px;
-}
-
-/* The queue of all customers: the customer stands before the PCs or accounts, in the colour of the text. */
-.finding-row-customer {
-  color: var(--ink);
-  font-weight: 650;
-}
-
-.finding-row-scope .badge {
-  margin-right: 0.15rem;
-  vertical-align: 1px;
 }
 
 .queue-groups .queue-scope {
@@ -214,80 +123,6 @@
   }
 }
 
-@media (max-width: 720px) {
-  .finding-row {
-    grid-template-columns: 6px minmax(0, 1fr) 1.25rem;
-    grid-template-areas:
-      'bar main chevron'
-      'bar meta chevron';
-    row-gap: 0.4rem;
-  }
-
-  .finding-row-bar {
-    grid-area: bar;
-    grid-row: 1 / span 2;
-  }
-
-  .finding-row-main {
-    grid-area: main;
-  }
-
-  .finding-row-severity {
-    grid-area: meta;
-  }
-
-  .finding-row-age {
-    grid-area: meta;
-    justify-self: end;
-    align-self: center;
-  }
-
-  .finding-row-chevron {
-    grid-area: chevron;
-    grid-row: 1 / span 2;
-  }
-}
-
-/* The dialog: the header and the actions stay, the body between them scrolls. */
-.group-dialog.dialog-wide {
-  width: min(960px, calc(100vw - 2rem));
-}
-
-.group-dialog[open] {
-  display: flex;
-  flex-direction: column;
-}
-
-.group-dialog .dialog-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.group-dialog .dialog-footer {
-  flex: none;
-}
-
-.group-dialog-footer .button-row {
-  margin-top: 0;
-}
-
-.group-dialog .dialog-header .icon-button {
-  min-width: 40px;
-  min-height: 40px;
-}
-
-.group-dialog-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
-}
-
-.group-dialog-scope {
-  margin: 0;
-  color: var(--ink-2);
-}
-
 .group-section h3 {
   margin: 0 0 0.5rem;
   font-size: 0.8125rem;
@@ -324,6 +159,7 @@
 }
 
 .group-steps {
+  overflow-wrap: anywhere;
   margin: 0 0 0.5rem;
   padding-left: 1.4rem;
   display: grid;
@@ -390,22 +226,7 @@
   padding: 0.75rem;
   border-radius: 8px;
   background: var(--sunken);
-  font-size: 0.75rem;
-}
-
-.group-dialog-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  width: 100%;
-}
-
-.group-dialog-nav {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  font-size: var(--text-caption);
 }
 
 .icon-flip {
@@ -490,18 +311,6 @@
   /* A further row of the same finding repeats nothing. */
   .facts-table .fact-work-same {
     display: none;
-  }
-}
-
-@media (max-width: 720px) {
-  .group-dialog-footer,
-  .group-dialog-footer .button-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .group-dialog-nav {
-    justify-content: space-between;
   }
 }
 

@@ -39,17 +39,22 @@ export function useMe() {
 }
 
 /** All pages of a cursor list; the service caps a page at 100 records. */
-export async function all<T>(path: string, maxPages = 20): Promise<T[]> {
+export async function all<T>(path: string, signal?: AbortSignal, serverDefault = false): Promise<T[]> {
   const items: T[] = [];
   let cursor: string | null = null;
-  for (let pageNo = 0; pageNo < maxPages; pageNo++) {
-    const separator = path.includes('?') ? '&' : '?';
-    const page: Page<T> = await get<Page<T>>(`${path}${separator}limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+  const seen = new Set<string>();
+  for (;;) {
+    signal?.throwIfAborted();
+    const params = new URLSearchParams();
+    if (!serverDefault) params.set('limit', '100');
+    if (cursor) params.set('cursor', cursor);
+    const url = params.size ? path + (path.includes('?') ? '&' : '?') + params.toString() : path;
+    const page: Page<T> = await get<Page<T>>(url, signal);
     items.push(...page.items);
     cursor = page.nextCursor;
-    if (!cursor) {
-      break;
-    }
+    if (!cursor) break;
+    if (seen.has(cursor)) throw new Error('Repeated pagination cursor');
+    seen.add(cursor);
   }
   return items;
 }
@@ -60,16 +65,16 @@ export function usePaged<T>(key: readonly unknown[], path: string, enabled = tru
     queryKey: key,
     enabled,
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       const separator = path.includes('?') ? '&' : '?';
-      return get<Page<T>>(`${path}${separator}limit=100${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`);
+      return get<Page<T>>(`${path}${separator}limit=100${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`, signal);
     },
     getNextPageParam: (last) => last.nextCursor,
   });
 }
 
 export function useOrganizations() {
-  return useQuery({ queryKey: ['organizations'], queryFn: () => all<OrganizationOverview>('/api/v1/organizations') });
+  return useQuery({ queryKey: ['organizations'], queryFn: ({ signal }) => all<OrganizationOverview>('/api/v1/organizations', signal) });
 }
 
 export function useOrganization(id: string, enabled = true) {
@@ -86,6 +91,8 @@ export function useRuns(id: string, enabled = true) {
   return useQuery({
     queryKey: ['runs', id],
     enabled,
+    refetchOnMount: 'always',
+    retry: false,
     queryFn: async () => {
       const previous = client.getQueryData<Page<CollectionRun>>(['runs', id]);
       const page = await get<Page<CollectionRun>>(`${org(id)}/collection-runs?limit=20`);
@@ -110,9 +117,9 @@ export interface FindingFilters {
   checkId?: string[];
 }
 
-export function useFindings(organizationId: string | null, filters: FindingFilters, language: string) {
+export function useFindings(organizationId: string | null, filters: FindingFilters, language: string, enabled = true) {
   const base = organizationId ? `${org(organizationId)}/findings` : '/api/v1/findings';
-  return usePaged<Finding>(['findings', organizationId ?? 'all', filters, language], base + query({ ...filters }));
+  return usePaged<Finding>(['findings', organizationId ?? 'all', filters, language], base + query({ ...filters }), enabled);
 }
 
 /** poll: re-read while a scan request waits for the device's next check-in. */
@@ -131,24 +138,24 @@ export function useFindingEvents(organizationId: string, findingId: string, poll
   return useQuery({
     queryKey: ['finding-events', organizationId, findingId],
     refetchInterval: poll,
-    queryFn: () => all<FindingEvent>(`${org(organizationId)}/findings/${encodeURIComponent(findingId)}/events`, 5),
+    queryFn: ({ signal }) => all<FindingEvent>(`${org(organizationId)}/findings/${encodeURIComponent(findingId)}/events`, signal),
   });
 }
 
-/** Every open finding of a customer (up to 2 000): counts per PC and the summary on the customer overview. */
+/** Every open finding of a customer: counts per PC and the summary on the customer overview. */
 export function useOpenFindings(organizationId: string, language: string, enabled = true) {
   return useQuery({
     queryKey: ['findings', organizationId, 'open-all', language],
-    queryFn: () => all<Finding>(`${org(organizationId)}/findings${query({ technicalState: ['open'] })}`),
+    queryFn: ({ signal }) => all<Finding>(`${org(organizationId)}/findings${query({ technicalState: ['open'] })}`, signal),
     enabled,
   });
 }
 
-/** Every open finding of every customer, one paged list: the queue by check. «Søk eller gå til» reads the same list. */
+/** Every open finding of every customer. Totals, filters and search must follow the cursor to the end. */
 export function useAllOpenFindings(language: string, enabled = true) {
   return useQuery({
     queryKey: ['findings', 'all', 'open-all', language],
-    queryFn: () => all<Finding>(`/api/v1/findings${query({ technicalState: ['open'] })}`),
+    queryFn: ({ signal }) => all<Finding>(`/api/v1/findings${query({ technicalState: ['open'] })}`, signal),
     enabled,
   });
 }
@@ -160,24 +167,47 @@ export function useAllOpenFindings(language: string, enabled = true) {
 export function useSubjectIndex(organizationIds: readonly string[], language: string, enabled: boolean) {
   const staleTime = 5 * 60_000;
   const findings = useQuery({
-    queryKey: ['findings', 'all', 'open-all', language],
-    queryFn: () => all<Finding>(`/api/v1/findings${query({ technicalState: ['open'] })}`),
+    queryKey: enabled ? ['findings', 'all', 'open-all', language] : ['palette-idle'],
+    queryFn: ({ signal }) => all<Finding>(`/api/v1/findings${query({ technicalState: ['open'] })}`, signal),
     enabled,
     staleTime,
   });
   const devices = useQueries({
-    queries: organizationIds.map((id) => ({
+    queries: (enabled ? organizationIds : []).map((id) => ({
       queryKey: ['devices', id, 'search'],
-      queryFn: async () => ({ organizationId: id, devices: await all<Device>(`${org(id)}/devices${query({ status: 'active' })}`, 5) }),
-      enabled,
+      queryFn: ({ signal }: { signal: AbortSignal }) => readDevices(id, signal),
       staleTime,
+      retry: false,
     })),
   });
   return {
     findings: findings.data,
     devices: devices.flatMap((result) => result.data ?? []),
-    loading: enabled && (findings.isPending || devices.some((result) => result.isPending)),
+    unknown: !findings.data || findings.isError,
+    unavailable: organizationIds.filter((_, i) => devices[i]?.isError),
+    incomplete: enabled && (findings.isError || devices.some((result) => result.isError)),
+    loading: enabled && (findings.isFetching || devices.some((result) => result.isFetching)),
+    retry: () => {
+      if (findings.isError) void findings.refetch();
+      devices.forEach((result) => { if (result.isError) void result.refetch(); });
+    },
   };
+}
+
+// Keep capacity for the open-findings query and navigation while indexing many customers.
+let activeReads = 0;
+const waiting: Array<() => void> = [];
+async function readDevices(id: string, signal: AbortSignal) {
+  if (activeReads >= 4) await new Promise<void>((resolve) => waiting.push(resolve));
+  else activeReads++;
+  try {
+    signal.throwIfAborted();
+    return { organizationId: id, devices: await all<Device>(`${org(id)}/devices${query({ status: 'active' })}`, signal) };
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else activeReads--;
+  }
 }
 
 export function useAssessments(organizationId: string, scope: 'current' | 'all', language: string) {
@@ -202,7 +232,7 @@ export function useCheckAssessments(organizationId: string, checkId: string, lan
   return useQuery({
     queryKey: ['assessments-check', organizationId, checkId, language],
     enabled,
-    queryFn: () => all<Assessment>(`${org(organizationId)}/assessments${query({ scope: 'current', checkId })}`, 5),
+    queryFn: ({ signal }) => all<Assessment>(`${org(organizationId)}/assessments${query({ scope: 'current', checkId })}`, signal),
   });
 }
 
@@ -244,7 +274,7 @@ export interface PendingRegistration {
 export function usePendingRegistrations(enabled = true) {
   return useQuery({
     queryKey: ['pending-registrations'],
-    queryFn: () => get<{ items: PendingRegistration[] }>('/api/v1/pending-registrations'),
+    queryFn: async ({ signal }) => ({ items: await all<PendingRegistration>('/api/v1/pending-registrations', signal, true) }),
     refetchInterval: 60_000,
     enabled,
   });
@@ -263,7 +293,7 @@ export function useWeeklySummary(weeks = 8) {
 export function usePeriodReports(kind: 'week' | 'month', key: string) {
   return useQuery({
     queryKey: [`${kind}-reports`, key],
-    queryFn: () => all<OrganizationWeekReports>(`/api/v1/reports?${kind}=${encodeURIComponent(key)}`),
+    queryFn: ({ signal }) => all<OrganizationWeekReports>(`/api/v1/reports?${kind}=${encodeURIComponent(key)}`, signal),
     refetchInterval: (q) => (q.state.data?.some((row) => row.reports.some((report) => report.state === 'queued')) ? 5000 : false),
   });
 }
@@ -276,7 +306,7 @@ export function usePolicyRevisions(organizationId: string) {
 }
 
 export function useStaff() {
-  return useQuery({ queryKey: ['staff'], queryFn: () => all<StaffUser>('/api/v1/staff') });
+  return useQuery({ queryKey: ['staff'], queryFn: ({ signal }) => all<StaffUser>('/api/v1/staff', signal) });
 }
 
 export function useAudit(organizationId: string, enabled: boolean) {
@@ -305,7 +335,7 @@ export function useEnrollmentKeys(organizationId: string, enabled: boolean) {
   return useQuery({
     queryKey: ['enrollment-keys', organizationId],
     enabled,
-    queryFn: () => all<EnrollmentKeySummary>(`${org(organizationId)}/enrollment-keys`, 5),
+    queryFn: ({ signal }) => all<EnrollmentKeySummary>(`${org(organizationId)}/enrollment-keys`, signal),
   });
 }
 

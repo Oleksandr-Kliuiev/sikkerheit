@@ -52,3 +52,13 @@ it('puts the deviations under their customers by name and keeps their order insi
     ['Berg Regnskap', ['M365-002', 'WIN-018']], ['Åsen Bygg', ['WIN-018']],
   ]);
 });
+
+it('keeps an older ticket visible without counting it for a new episode', () => {
+  const rows = [
+    finding('before', 'test', 'WIN-018', { ateraTicket: ticket, reopenedAt: '2026-12-09T09:00:00Z' }),
+    finding('after', 'test', 'WIN-018', { ateraTicket: ticket, reopenedAt: '2026-12-07T09:00:00Z' }),
+    finding('accepted', 'test', 'WIN-018', { workflowState: 'risk_accepted' }),
+  ];
+  expect(ticketCoverage(rows)).toMatchObject({ linked: 1, total: 2 });
+  expect(inScope(groupFindings(rows, f => f.id)[0]!, 'untracked')).toBe(true);
+});

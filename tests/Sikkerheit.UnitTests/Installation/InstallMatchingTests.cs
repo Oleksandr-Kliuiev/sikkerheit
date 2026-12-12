@@ -11,6 +11,19 @@ public sealed class InstallMatchingTests
         new(Guid.NewGuid(), "sogn-elektro", "Kari", "kari@example.no", null, T0, T0, T0.AddDays(14), revoked, null, downloaded,
             downloaded is null ? 0 : 1, null, null, installed, installed is null ? null : 1, installed is null ? null : "PC", installed is null ? null : "automatic");
 
+    [Fact]
+    public void Short_link_uses_SMS_instructions_and_offer_of_help_in_both_languages()
+    {
+        var campaign = new InstallCampaign("demo", "Example", 1, null, "/test", "example.msi", 7, null);
+        var sms = InvitePage.Active("/k/TEST-TEST", Invitation(null), campaign, T0);
+        Assert.Contains("adressa frå SMS-en", sms);
+        Assert.Contains("full address from the SMS", sms);
+        Assert.DoesNotContain("Open the Vardahei IT e-mail", sms);
+        Assert.Contains("href=\"#help\"", sms);
+        Assert.Contains("id=\"status-retry\"", sms);
+        Assert.Contains("Open the Vardahei IT e-mail", InvitePage.Active("/i/test", Invitation(null), campaign, T0));
+    }
+
     private static CampaignAgentRow Agent(long id, DateTimeOffset registered) => new(id, "PC-" + id, registered);
 
     [Fact]

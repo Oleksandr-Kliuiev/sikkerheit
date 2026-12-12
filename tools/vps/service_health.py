@@ -35,6 +35,15 @@ select json_build_object(
   'tenants_fresh', (select count(*) from tenant_connection t join active a on a.id = t.organization_id
       where t.status = 'active' and t.last_collection_state in ('completed', 'partial')
         and t.last_collected_at > now() - interval '30 hours'),
+  'tenants_overdue', (select count(*) from tenant_connection t join active a on a.id = t.organization_id
+      where t.status = 'active' and coalesce(t.connected_at, a.created_at) < now() - interval '48 hours'
+        and not exists (select 1 from collection_run r where r.organization_id = t.organization_id
+          and r.state = 'completed' and r.completed_at >= now() - interval '48 hours'
+          and r.queued_at >= coalesce(t.connected_at, a.created_at))),
+  -- A recent check-in without a full scan differs from an offline or sleeping device.
+  'devices_no_scan', (select count(*) from device d join active a on a.id = d.organization_id
+      where d.status = 'active' and d.last_seen_at > now() - interval '8 hours'
+        and coalesce(d.last_full_scan_at, d.enrolled_at) < now() - interval '72 hours'),
   -- PCs are off at night, at weekends and on holidays: only a silence longer than a long weekend counts.
   'devices_recent', (select count(*) from device d join active a on a.id = d.organization_id
       where d.status = 'active' and d.last_seen_at > now() - interval '30 days'),
@@ -56,7 +65,7 @@ select json_build_object(
 """
 
 COUNTS = ('report_failed', 'report_stuck', 'job_failed', 'job_backlog', 'tenants_active', 'tenants_fresh',
-          'devices_recent', 'devices_live', 'weekly_missing', 'monthly_missing')
+          'devices_recent', 'devices_live', 'weekly_missing', 'monthly_missing', 'tenants_overdue', 'devices_no_scan')
 
 
 def read(operations, attempts=2, pause=5):
@@ -91,6 +100,10 @@ def problems(counts):
         found.append('service_job_failed')
     if counts['tenants_active'] and not counts['tenants_fresh']:
         found.append('service_collection_stale')
+    elif counts.get('tenants_overdue'):
+        found.append('service_tenant_overdue')
+    if counts.get('devices_no_scan'):
+        found.append('service_agent_scans_stale')
     if counts['devices_recent'] and not counts['devices_live']:
         found.append('service_agents_silent')
     return found

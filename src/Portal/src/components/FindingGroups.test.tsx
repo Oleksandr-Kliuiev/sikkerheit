@@ -34,7 +34,11 @@ beforeEach(() => {
       const check = new URL(url, 'http://x').searchParams.get('checkId');
       return Response.json({ items: findings.filter((item) => item.checkId === check).map((item) => ({
         id: `a-${item.id}`, subject: item.subject, checkId: check, evidence: check === 'WIN-018' ? login : { rebootRequired: true, lastBootAt: '2026-11-11T10:40:00Z' },
-        explanation: 'Explained.' })), nextCursor: null });
+        result: 'fail', evaluatedPolicyVersion: 2, reasons: check === 'WIN-018' ? [
+          { code: 'inactivitySeconds', subject: 'inactivitySeconds', actual: '0', required: '900' },
+          { code: 'minimumPasswordLength', subject: 'minimumPasswordLength', actual: '7', required: '14' },
+          { code: 'lockoutThreshold', subject: 'lockoutThreshold', actual: '0', required: '10' },
+        ] : [], explanation: 'Explained.' })), nextCursor: null });
     }
     if (url.includes('/policy-revisions')) return Response.json({ items: [], nextCursor: null });
     if (url.includes('/findings?')) return Response.json({ items: findings, nextCursor: null });
@@ -57,8 +61,8 @@ it('shows one row per check with its scope and the action hidden from assistive 
   const row = await screen.findByRole('button', { name: /Login policy does not meet the standard/ });
   expect(row.textContent).toContain('2 PCs: GLENN, NILS2022');
   expect(screen.getAllByRole('listitem')).toHaveLength(2);
-  // The overlay text is decoration: the row's name is its content, not «Show actions».
-  expect(row.querySelector('.finding-row-overlay')?.getAttribute('aria-hidden')).toBe('true');
+  // The chevron is decorative. The button name comes from its content.
+  expect(row.querySelector('.finding-row-chevron')?.getAttribute('aria-hidden')).toBe('true');
   expect(row.getAttribute('aria-label')).toBeNull();
 });
 
@@ -69,8 +73,9 @@ it('opens the dialog with the facts per PC, walks to the other deviation and ret
   expect(screen.getByLabelText('address').textContent).toBe('?check=WIN-018');
   const table = await within(dialog).findByRole('table');
   await within(table).findByRole('rowheader', { name: 'GLENN' });
-  expect(within(table).getAllByText('Not set')).toHaveLength(4);
-  expect(within(table).getAllByText('7 characters')[0]!.className).toContain('fact-bad');
+  expect(await within(table).findAllByText(/0 s · Required ≤ 900 s/)).toHaveLength(2);
+  expect(within(table).getAllByText(/7 · Required ≥ 14/)[0]!.className).toContain('fact-bad');
+  expect(within(table).getAllByText(/Policy v2/)).toHaveLength(2);
   expect(within(dialog).getByText('Risk')).toBeTruthy();
   expect(within(dialog).getByText('net accounts').tagName).toBe('CODE');
   // A pending restart comes before the sign-in settings, as in the reports, although it is younger.

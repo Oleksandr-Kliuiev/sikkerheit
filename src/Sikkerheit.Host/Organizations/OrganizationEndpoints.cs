@@ -97,6 +97,8 @@ public static class OrganizationEndpoints
             items[i] = items[i] with
             {
                 M365Status = connection?.Status ?? "not_connected", LastCollectedAt = connection?.LastCollectedAt,
+                LastCollectionState = connection?.LastCollectionState,
+                LastCollectionAttemptAt = connection?.LastCollectionAttemptAt, LastFullCollectionAt = connection?.LastFullCollectionAt,
                 OpenCritical = counts?.Critical ?? 0, OpenWarning = counts?.Warning ?? 0,
             };
         }

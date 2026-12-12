@@ -1,6 +1,6 @@
-import { dictionaries } from '../i18n/i18n';
+import { messageKeys } from '../i18n/i18n';
 
-const keys = new Set(Object.keys(dictionaries.nb));
+const keys = new Set(messageKeys);
 /** Contract codes a reader must never see as such: why there is no answer, what happened to a finding, its work state. */
 const codes = new Set([...keys].flatMap((key) => {
   const match = /^(?:reason|cause|event|workflow|audit\.action)\.(.+)$/.exec(key);

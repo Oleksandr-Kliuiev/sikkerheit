@@ -490,7 +490,8 @@ def _agent_schemas():
         'PendingApprovalRequest': obj({'verificationCode': {'type': 'string', 'pattern': '^[0-9a-f]{8}-[A-Za-z0-9_-]{16}$'}}),
         'PendingRegistrationSummary': obj({'requestId': UUID, 'displayName': safe_text(120),
             'keyProtection': enum('tpm', 'software'), 'createdAt': TIME_UTC, 'expiresAt': TIME_UTC}),
-        'PendingRegistrationList': obj({'items': array(ref('PendingRegistrationSummary'), 100, 0)}),
+        'PendingRegistrationList': obj({'items': array(ref('PendingRegistrationSummary'), 100, 0),
+                                        'nextCursor': nullable(string(2048))}),
         'SessionRequest': {
             **obj({'deviceId': UUID, 'nonce': NONCE, 'signature': SIGNATURE}),
             'description': 'signature — подпись ключом устройства строки "sikkerheit-session-v1\\n<nonce>\\n'

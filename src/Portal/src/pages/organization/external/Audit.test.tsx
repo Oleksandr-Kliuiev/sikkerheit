@@ -138,9 +138,9 @@ it.each([{ revokedAt: new Date().toISOString() }, { assetRevision: 99 }, { expir
 
 it.each(['Reader', 'disabled-server', 'disabled-organization'] as const)('does not expose a runnable action to %s', async condition => {
   const f = setup({ role: condition === 'Reader' ? 'Reader' : 'Admin', enabled: condition !== 'disabled-server', active: condition !== 'disabled-organization' });
-  await chooseAsset(f.asset.id);
+  if (condition !== 'disabled-server') await chooseAsset(f.asset.id);
   if (condition === 'Reader') await userEvent.click(await screen.findByRole('checkbox', { name: /^TLS/ }));
-  else if (condition === 'disabled-server') await screen.findByText(/No compatible approved profile/);
+  else if (condition === 'disabled-server') await screen.findByText(/Managed runs and schedules are disabled/);
   else expect((await screen.findByRole('checkbox', { name: /^TLS/ })).hasAttribute('disabled')).toBe(true);
   expect(screen.queryByRole('button', { name: 'Start managed check' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Review new authorization' })).toBeNull(); expect(f.posts).toHaveLength(0);

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
-import { withViewTransition } from './motion';
+import { withThemeTransition } from './motion';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 export type MotionChoice = 'system' | 'reduced';
@@ -49,7 +49,7 @@ export function bootPreferences(): void {
 interface Preferences {
   theme: ThemeChoice;
   motion: MotionChoice;
-  setTheme: (theme: ThemeChoice) => void;
+  setTheme: (theme: ThemeChoice, origin: HTMLElement) => void;
   setMotion: (motion: MotionChoice) => void;
 }
 
@@ -59,10 +59,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeChoice>(() => readTheme(stored(themeKey)));
   const [motion, setMotionState] = useState<MotionChoice>(() => readMotion(stored(motionKey)));
   useLayoutEffect(() => applyPreferences(theme, motion), [theme, motion]);
-  const setTheme = useCallback((next: ThemeChoice) => {
+  const setTheme = useCallback((next: ThemeChoice, origin: HTMLElement) => {
     store(themeKey, next);
-    // The whole page changes colour at once; a cross-fade keeps it calm.
-    withViewTransition(() => {
+    withThemeTransition(origin, () => {
       applyPreferences(next, readMotion(stored(motionKey)));
       setThemeState(next);
     });

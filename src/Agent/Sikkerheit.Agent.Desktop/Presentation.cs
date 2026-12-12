@@ -8,7 +8,7 @@ namespace Sikkerheit.Agent.Desktop;
 internal sealed record ScopeItem(string Title, string Description);
 internal sealed record Presentation(string Title, string Description, string Tone, string ContactLabel, string Contact,
     string CollectionLabel, string Collection, string Updated, string Note, string Help, string Scope, string Status,
-    string Exit, string HelpText, string ShowDiagnostic, string Copy, string Copied, string Diagnostic,
+    string Exit, string HelpText, string ShowDiagnostic, string Copy, string Copied, string CopyFailed, string CopyAttempt, string Diagnostic,
     string ScopeIntro, string ScopeNote, ScopeItem[] Groups, string Platform)
 {
     internal static Presentation Read(string locale, string? sample = null)
@@ -38,7 +38,9 @@ internal sealed record Presentation(string Title, string Description, string Ton
             new(Pick("Installerte programmer", "Installerte program"), Pick("Programnavn og versjoner for aktualitetskontroll.", "Programnamn og versjonar for aktualitetskontroll."))];
         return new(view.Title, view.Description, view.Tone.ToString().ToLowerInvariant(), text.Contact, text.Time(view.Snapshot?.LastCheckInAt),
             text.Collection, text.Time(view.Snapshot?.LastScanAt), text.Updated(view.Snapshot?.PublishedAt), text.AssessmentNote,
-            text.Help, text.Scope, text.StatusLabel, text.Exit, text.HelpText, text.ShowDiagnostic, text.Copy, text.Copied, text.Diagnostic(view),
+            text.Help, text.Scope, text.StatusLabel, text.Exit, text.HelpText, text.ShowDiagnostic, text.Copy, text.Copied,
+            OperatingSystem.IsMacOS() ? text.CopyFailed.Replace("Ctrl+C", "⌘C", StringComparison.Ordinal) : text.CopyFailed,
+            text.CopyAttempt, text.Diagnostic(view),
             text.ScopeIntro, text.ScopeNote, groups, platform);
     }
 

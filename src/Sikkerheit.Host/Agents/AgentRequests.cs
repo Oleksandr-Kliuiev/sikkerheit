@@ -119,14 +119,13 @@ public static class AgentRequests
         Devices.RecoverIdentity(device, now);
         var observedAt = DateTimeOffset.Parse(body.GetProperty("observedAt").GetString()!, CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
-        var telemetry = Devices.Telemetry(body) ?? "{}";
+        var (telemetry, counters) = AgentCounters.Observe(device.Telemetry, body, now);
         device.LastSeenAt = now;
         device.ClockStatus = (observedAt - now).Duration() > ClockTolerance ? "inconsistent" : "ok";
         device.AgentVersion = body.GetProperty("agentVersion").GetString();
         device.ConfigSchemaVersion = JsonNumbers.Int32(body.GetProperty("configSchemaVersion"));
         AgentCapabilities.Record(device, body, now);
         device.Telemetry = telemetry;
-        AgentMetrics.CheckIn(context.OrganizationId, device.Id, body, device.ClockStatus == "inconsistent", now);
         await Devices.MarkPresentAsync(scope, device.Id, now, ct);
         await DeviceSubjects.SeenAsync(scope, device.Id, now, ct);
 
@@ -135,6 +134,7 @@ public static class AgentRequests
         var configuration = Configuration(device, policy, options, Math.Min(device.ConfigSchemaVersion ?? 1, Math.Clamp(options.ConfigSchemaVersion, 1, 2)),
             pending, now);
         await scope.CommitAsync(ct);
+        AgentMetrics.CheckIn(context.OrganizationId, device.Id, body, device.ClockStatus == "inconsistent", now, counters);
         return Results.Json(configuration, ApiJson.Options);
     }
 

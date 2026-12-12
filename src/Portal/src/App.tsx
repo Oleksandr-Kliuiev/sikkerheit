@@ -1,10 +1,12 @@
+import { AccessShell } from './components/AccessShell';
+import { useI18n } from './i18n/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from './api/client';
 import { useMe } from './api/hooks';
 import { Layout } from './components/Layout';
-import { ErrorMessage, Loading } from './components/ui';
+import { ErrorMessage, Loading, Notice } from './components/ui';
 import { AuthProvider } from './lib/auth';
 import { FindingsQueuePage } from './pages/FindingsQueue';
 import { NotFoundPage } from './pages/NotFound';
@@ -43,6 +45,8 @@ export function Root() {
 
 export function App() {
   const me = useMe();
+  const location = useLocation();
+  const { t } = useI18n();
   const client = useQueryClient();
   if (me.isPending) {
     return (
@@ -54,11 +58,18 @@ export function App() {
   if (me.error instanceof ApiError && me.error.status === 401) {
     return <SignInPage onSignedIn={() => void client.invalidateQueries({ queryKey: ['me'] })} />;
   }
+  if (me.error instanceof ApiError && me.error.status === 403) {
+    return <AccessShell>
+      <h1>{t('ux.denied')}</h1><Notice tone="bad">{t('ux.askAdmin')}</Notice>
+      <a className="button button-primary" href={`/auth/login?returnUrl=${encodeURIComponent(location.pathname + location.search)}&switchAccount=1`}>{t('ux.login')}</a>
+    </AccessShell>;
+  }
   if (!me.data) {
     return (
-      <main className="content">
+      <AccessShell>
+        <h1>{t('ux.transient')}</h1>
         <ErrorMessage error={me.error} onRetry={() => void me.refetch()} />
-      </main>
+      </AccessShell>
     );
   }
   return (

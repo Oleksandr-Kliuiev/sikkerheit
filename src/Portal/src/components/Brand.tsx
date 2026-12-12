@@ -10,3 +10,13 @@ export function Logo() {
     </span>
   );
 }
+
+export function MountainMark() {
+  return (
+    <svg viewBox="0 0 36 26" width="38" height="28" aria-hidden="true">
+      <path fill="var(--accent)" d="M0 25L15 1L19 10L10 25Z" />
+      <path fill="currentColor" d="M13 25L20.5 13L28 25Z" />
+      <path fill="var(--series-opened)" d="M20 3L36 25L31 25Z" />
+    </svg>
+  );
+}

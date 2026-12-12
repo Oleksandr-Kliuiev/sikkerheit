@@ -68,3 +68,11 @@ describe('overview summary', () => {
     expect(newestFirst([{ openedAt: hoursAgo(30) }, { openedAt: hoursAgo(2) }])[0]!.openedAt).toBe(hoursAgo(2));
   });
 });
+
+it.each(['partial', 'failed'] as const)('separates a %s attempt from a recent answer', state => {
+  const row = customer('Lab', { lastCollectionState: state, lastCollectionAttemptAt: hoursAgo(1),
+    lastFullCollectionAt: hoursAgo(12), requiredPairs: 8, freshPairs: 5 });
+  expect(customerState(row, now)).toBe('gap');
+  expect(summarize([row], now).issues).toMatchObject([{ kind: state, unchecked: 3, lastFullCollectionAt: hoursAgo(12),
+    lastCollectionAttemptAt: hoursAgo(1), lastCollectedAt: hoursAgo(6) }]);
+});

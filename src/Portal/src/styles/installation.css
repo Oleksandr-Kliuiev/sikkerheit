@@ -28,7 +28,7 @@
 
 .install-mail {
   display: block;
-  font-size: 13px;
+  font-size: var(--text-meta);
   line-height: 18px;
   font-weight: 400;
 }
@@ -47,7 +47,7 @@
 .install-link {
   width: 100%;
   font-family: var(--font-mono, ui-monospace, Menlo, monospace);
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 
 .install-agents {
@@ -72,7 +72,7 @@
 
 .install-footnote {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 
 .install-row-actions {
@@ -153,12 +153,12 @@
 .install-paste textarea {
   width: 100%;
   font-family: var(--font-mono, ui-monospace, Menlo, monospace);
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 
 /* The short address is typed letter by letter from an SMS: a larger monospaced line. */
 .install-short {
-  font-size: 16px;
+  font-size: var(--text-subheading);
   letter-spacing: 0.02em;
 }
 

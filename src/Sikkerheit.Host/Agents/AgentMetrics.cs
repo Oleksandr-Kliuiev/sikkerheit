@@ -36,18 +36,22 @@ public static class AgentMetrics
     /// <summary>A check-in that reports a crash newer than this counts in agent.recent_crashes (RB-08: a fresh lastCrashAt stops a ring).</summary>
     public static readonly TimeSpan FreshCrash = TimeSpan.FromHours(24);
 
-    public static void CheckIn(Guid organizationId, Guid deviceId, JsonElement body, bool clockInconsistent, DateTimeOffset now)
+    public static void CheckIn(Guid organizationId, Guid deviceId, JsonElement body, bool clockInconsistent, DateTimeOffset now,
+        AgentCounters? changes = null)
     {
         var tags = Tags(organizationId, deviceId, body.GetProperty("agentVersion").GetString());
         CheckIns.Add(1, tags);
         QueueDepth.Record(Platform.JsonNumbers.Int64(body.GetProperty("queueDepth")), tags);
-        DroppedBatches.Add(Platform.JsonNumbers.Int64(body.GetProperty("droppedBatchCount")), tags);
-        RejectedBatches.Add(Platform.JsonNumbers.Int64(body.GetProperty("rejectedBatchCount")), tags);
-        ServiceStarts.Add(Platform.JsonNumbers.Int64(body.GetProperty("serviceStarts")), tags);
-        AbandonedCollectors.Add(Platform.JsonNumbers.Int64(body.GetProperty("abandonedCollectors")), tags);
+        if (changes is not null)
+        {
+            DroppedBatches.Add(changes.Dropped, tags);
+            RejectedBatches.Add(changes.Rejected, tags);
+            ServiceStarts.Add(changes.Starts, tags);
+            AbandonedCollectors.Add(changes.Abandoned, tags);
+        }
         WorkingSet.Record(Platform.JsonNumbers.Int64(body.GetProperty("workingSetMb")), tags);
         CpuSeconds.Record(Platform.JsonNumbers.Int64(body.GetProperty("cpuSeconds")), tags);
-        if (body.TryGetProperty("lastCrashAt", out var crash) && crash.ValueKind == JsonValueKind.String
+        if (changes?.NewCrash != false && body.TryGetProperty("lastCrashAt", out var crash) && crash.ValueKind == JsonValueKind.String
             && DateTimeOffset.TryParse(crash.GetString(), System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.AssumeUniversal, out var crashedAt) && now - crashedAt < FreshCrash)
         {

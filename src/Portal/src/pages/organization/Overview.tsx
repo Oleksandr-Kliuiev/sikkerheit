@@ -1,13 +1,17 @@
+import { CopyButton } from '../../components/CopyButton';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { idempotencyKey, post } from '../../api/client';
 import { org, useConnection, useDevices, useOpenFindings, useOrganizationCheck, useOrganizations, usePolicyRevisions, useReports, useRuns } from '../../api/hooks';
-import type { CollectionRun, ConsentStart, Finding, OrganizationOverview, Page, TenantConnection } from '../../api/types';
+import type { CollectionRun, ConsentStart, OrganizationOverview, Page, TenantConnection } from '../../api/types';
+import { CustomerSources } from '../../components/CustomerCard';
 import { subjectText } from '../../components/FindingDrawer';
 import { FindingGroupWalk } from '../../components/FindingGroupWalk';
 import { Term } from '../../components/Hint';
-import { Icon, severityIcon } from '../../components/Icon';
+import { FindingGroupRow } from '../../components/FindingGroups';
+import { scopeText } from '../../components/FindingGroupDialog';
+import { rowCountText, groupFindings, type FindingGroup } from '../../lib/finding-groups';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
@@ -24,6 +28,7 @@ import { useOrganizationId } from './OrganizationLayout';
  * only when the tenant is part of the monitoring.
  */
 export function OverviewTab() {
+  const { t } = useI18n();
   const id = useOrganizationId();
   const { isAdmin } = useAuth();
   const item = useOrganizations().data?.find((entry) => entry.organization.id === id);
@@ -33,8 +38,13 @@ export function OverviewTab() {
   const connection = (sources.m365 || isAdmin) && <ConnectionCard />;
   return (
     <div className="stack">
+      <nav className="jump-links" aria-label={t('ux.jump')}>
+        {connection && <a href="#connection-title">Microsoft 365 · {item ? t(`connection.status.${item.m365Status}`) : '—'}</a>}
+        <a href="#pcs-title">{t('pcs.title')}</a>
+        {sources.m365 && <a href="#runs-title">{t('runs.title')}</a>}
+      </nav>
       {item && <SummaryCard item={item} />}
-      {item && <SourcesCard item={item} />}
+      {item && <details className="source-details"><summary>{t('sources.title')}</summary><SourcesCard item={item} /></details>}
       <div className="grid-2">
         {pcsFirst ? <><DevicesSummaryCard item={item} />{connection}</> : <>{connection}<DevicesSummaryCard item={item} /></>}
       </div>
@@ -66,53 +76,41 @@ function SummaryCard({ item }: { item: OrganizationOverview }) {
   const id = useOrganizationId();
   const open = useOpenFindings(id, language);
   const policy = usePolicyRevisions(id).data?.items[0]?.configuration;
-  const [selected, setSelected] = useState<Finding | null>(null);
-  const top = [...(open.data ?? [])]
-    .sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical') || Date.parse(b.openedAt) - Date.parse(a.openedAt))
-    .slice(0, 5);
-  const sources = sourcesOf(item);
-  const sourceNames = [sources.devices && t('summary.sourcePcs', { count: item.activeDevices }),
-    sources.m365 ? 'Microsoft 365' : t('summary.m365Off')].filter(Boolean).join('\u00a0· ');
+  const [selected, setSelected] = useState<FindingGroup | null>(null);
+  const groups = groupFindings(open.data ?? [], (finding) => subjectText(finding, t));
+  const top = groups.slice(0, 5);
+  const critical = groups.filter((group) => group.severity === 'critical').length;
   const checks = checksInUse(policy, item);
   const path = `/organizations/${encodeURIComponent(id)}`;
   return (
     <Section title={t('summary.title')} id="summary-title"
-      actions={<Link className="inline-link" to={`${path}/findings`}>
-        {t('summary.allFindings', { count: item.openCritical + item.openWarning })}</Link>}>
+      actions={open.data && <Link className="inline-link" to={`${path}/findings`}>
+        {t('summary.allFindings', { count: groups.length })}</Link>}>
       <Facts items={[
-        [<Term key="problems" word="problem">{t('summary.problems')}</Term>, t('orgs.counts', { critical: item.openCritical, warning: item.openWarning })],
+        [<Term key="problems" word="problem">{t('summary.problems')}</Term>, open.data ? [t('orgs.counts', { critical, warning: groups.length - critical }), rowCountText(t, open.data.length)].join(' · ') : '—'],
         [<Term key="coverage" word="dekning">{t('summary.coverage')}</Term>, <span key="coverage">{item.requiredPairs > 0
           ? t('summary.coveragePairs', { fresh: item.freshPairs.toLocaleString(locale), required: item.requiredPairs.toLocaleString(locale) })
           : t('orgs.coverageNone')}
           <span className="muted">{'\u00a0· '}{t('summary.coverageHelp')}</span></span>],
-        [t('summary.sources'), sources.m365 || sources.devices ? sourceNames : t('summary.noSources')],
+        [t('summary.sources'), <span key="sources" className="cc-sources"><CustomerSources item={item} linked /></span>],
         ...(checks.length > 0 ? [[<Term key="checks" word="kontroll">{t('summary.checks')}</Term>, <Link key="checks" className="inline-link" to={`${path}/policy`}>
           {checks.map((row) => `${row.label}\u00a0${row.count}`).join('\u00a0· ')}</Link>]] as [ReactNode, ReactNode][] : []),
       ]} />
       <ErrorMessage error={open.error} onRetry={() => void open.refetch()} />
-      {open.data && top.length === 0 && <p className="muted">{t('summary.noOpen')}</p>}
+      {open.data && !open.isError && top.length === 0 && <p className="muted">{t('summary.noOpen')}</p>}
       {top.length > 0 && (
         <>
           <h3 className="summary-subheading">{t('summary.top')}</h3>
-          <ul className="summary-list">
-            {top.map((finding) => (
-              <li key={finding.id}>
-                <span className={`summary-mark tone-${finding.severity === 'critical' ? 'bad' : 'warn'}`}><Icon name={severityIcon(finding.severity)} /></span>
-                {/* The title opens the issue; what it concerns and since when go on their own line under it. */}
-                <span className="summary-item">
-                  <button type="button" className="link-button summary-item-title" onClick={() => setSelected(finding)}>
-                    <span className="visually-hidden">{t(`severity.${finding.severity}`)}: </span>{finding.title}
-                  </button>
-                  {/* Never the tenant id: a tenant-wide finding reads «Hele tenanten», as in the queue and the drawer. */}
-                  <span className="muted">{subjectText(finding, t)}
-                    {'\u00a0· '}{t('overview.opened', { time: formatDateTime(finding.openedAt, locale) })}</span>
-                </span>
+          <ul className="finding-rows customer-priorities">
+            {top.map((group) => (
+              <li key={group.key}>
+                <FindingGroupRow group={group} scope={scopeText(group, t)} onOpen={() => setSelected(group)} />
               </li>
             ))}
           </ul>
         </>
       )}
-      {selected && <FindingGroupWalk findings={top} start={selected} organizationNames={new Map([[id, item.organization.name]])}
+      {selected && <FindingGroupWalk expand={false} findings={top.flatMap((group) => group.findings)} start={selected} organizationNames={new Map([[id, item.organization.name]])}
         onClose={() => setSelected(null)} />}
     </Section>
   );
@@ -426,7 +424,6 @@ function ConsentDialog({ open, consent, onConsent, onClose }: {
   const id = useOrganizationId();
   const [tenantHint, setTenantHint] = useState('');
   const [allowCompanyTenant, setAllowCompanyTenant] = useState(false);
-  const [copied, setCopied] = useState(false);
   const start = useMutation({
     mutationFn: () => post<ConsentStart>(`${org(id)}/m365-connection/consent`, { tenantHint: tenantHint.trim(), allowCompanyTenant }),
     onSuccess: onConsent,
@@ -457,11 +454,7 @@ function ConsentDialog({ open, consent, onConsent, onClose }: {
           <p>{t('connection.consentInstructions')}</p>
           <div className="copy-row">
             <input readOnly value={consent.consentUrl} aria-label={t('connection.startConsent')} onFocus={(e) => e.target.select()} />
-            <Button onClick={() => {
-              void navigator.clipboard?.writeText(consent.consentUrl).then(() => setCopied(true));
-            }}>
-              {copied ? t('common.copied') : t('common.copy')}
-            </Button>
+            <CopyButton text={consent.consentUrl} />
           </div>
           <p className="muted">
             {t('connection.expectedTenant', { tenant: consent.expectedTenantId })} · {t('connection.consentExpires', { time: formatDateTime(consent.expiresAt, locale) })}

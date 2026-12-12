@@ -39,7 +39,7 @@
 .builder-part > h2 {
   margin: 0;
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--text-body);
   font-weight: 750;
 }
 
@@ -78,7 +78,7 @@
 .builder-field-error {
   margin: 0;
   color: var(--bad);
-  font-size: 13.5px;
+  font-size: var(--text-label);
   font-weight: 600;
 }
 
@@ -121,7 +121,7 @@
   align-items: baseline;
   gap: 2px 12px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 
 .builder-preview-facts strong {
@@ -186,7 +186,7 @@
   min-width: 0;
   margin: 0;
   color: var(--ink-2);
-  font-size: 13.5px;
+  font-size: var(--text-label);
 }
 
 .builder-bar-actions {
@@ -201,7 +201,7 @@
     display: flex;
     flex: none;
     flex-direction: column;
-    height: 100dvh;
+    height: calc(100dvh - var(--bar-height));
     min-height: 600px;
     padding-bottom: 16px;
   }
@@ -239,7 +239,8 @@
 @media (max-width: 999px) {
   .builder-switch {
     position: sticky;
-    top: 8px;
+    max-width: 100%;
+    top: calc(var(--bar-height) + 8px);
     z-index: 4;
     display: inline-grid;
     justify-self: start;
@@ -251,9 +252,15 @@
     display: none;
   }
 
-  .builder-preview {
-    height: calc(100dvh - 248px);
-    min-height: 420px;
+  .builder[data-pane='preview'] {
+    --bottom-nav: 0px;
+    height: max(430px, calc(100dvh - var(--bar-height) - var(--bottom-nav) - 28px));
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+
+  .builder[data-pane='preview'] .builder-bar {
+    position: static;
   }
 
   :root:has(.builder-page) .toasts:not(.toasts-dialog) {
@@ -262,17 +269,12 @@
 }
 
 @media (max-width: 759px) {
-  .builder-switch {
-    top: 64px;
-  }
-
   .builder-bar {
     bottom: calc(66px + env(safe-area-inset-bottom) + 8px);
   }
 
-  .builder-preview {
-    height: calc(100dvh - 360px);
-    min-height: 360px;
+  .builder[data-pane='preview'] {
+    --bottom-nav: calc(66px + env(safe-area-inset-bottom));
   }
 
   :root:has(.builder-page) .toasts:not(.toasts-dialog) {
@@ -351,7 +353,7 @@
 
 .report-version-note {
   display: block;
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 
 .report-action-row {
@@ -420,7 +422,7 @@
     display: block;
     margin-bottom: 2px;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--text-caption);
     font-weight: 650;
     content: attr(data-label);
   }

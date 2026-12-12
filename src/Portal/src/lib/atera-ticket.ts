@@ -12,9 +12,13 @@ const ticketPage = (number: string) => `https://${HOST}/new/ticket/${number}`;
 /** A risk decision ends the work on a finding: nobody is going to fix what the customer accepted or what does not apply. */
 export const isDecided = (finding: Pick<Finding, 'workflowState'>) => finding.workflowState === 'risk_accepted' || finding.workflowState === 'suppressed';
 
+type TrackedFinding = Pick<Finding, 'technicalState' | 'workflowState' | 'ateraTicket'> & Partial<Pick<Finding, 'reopenedAt'>>;
+export const previousTicket = (finding: TrackedFinding) => Boolean(finding.ateraTicket && finding.reopenedAt &&
+  Date.parse(finding.reopenedAt) > Date.parse(finding.ateraTicket.linkedAt));
+
 /** Someone has to fix this and no ticket follows the work yet. */
-export const needsTicket = (finding: Pick<Finding, 'technicalState' | 'workflowState' | 'ateraTicket'>) =>
-  finding.technicalState === 'open' && !isDecided(finding) && !finding.ateraTicket;
+export const needsTicket = (finding: TrackedFinding) =>
+  finding.technicalState === 'open' && !isDecided(finding) && (!finding.ateraTicket || previousTicket(finding));
 
 /** The ticket number in a path of an Atera page: the part after «ticket», otherwise the last number. */
 function numberInPath(path: string): string | null {

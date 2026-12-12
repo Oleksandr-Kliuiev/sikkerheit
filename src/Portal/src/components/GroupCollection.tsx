@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { idempotencyKey, post, query } from '../api/client';
 import { all, org, useRuns } from '../api/hooks';
 import type { Assessment, CollectionRun, Finding, FindingEvent } from '../api/types';
@@ -12,12 +12,12 @@ import { RunTrail } from './RunTrail';
 import { useToast } from './Toasts';
 import { ErrorMessage, Loading, Notice } from './ui';
 
-async function readVerdicts(run: CollectionRun, targets: Finding[]) {
+async function readVerdicts(run: CollectionRun, targets: Finding[], signal: AbortSignal) {
   const { organizationId, checkId } = targets[0]!;
   const path = org(organizationId);
   const [findings, assessments] = await Promise.all([
-    all<Finding>(path + '/findings' + query({ checkId, technicalState: ['open', 'resolved'] })),
-    all<Assessment>(path + '/assessments' + query({ checkId, scope: 'current' })),
+    all<Finding>(path + '/findings' + query({ checkId, technicalState: ['open', 'resolved'] }), signal),
+    all<Assessment>(path + '/assessments' + query({ checkId, scope: 'current' }), signal),
   ]);
   const byId = new Map(findings.map(f => [f.id, f]));
   const bySubject = new Map(assessments.map(a => [a.subject.type + ':' + a.subject.key, a]));
@@ -25,7 +25,7 @@ async function readVerdicts(run: CollectionRun, targets: Finding[]) {
     const current = byId.get(finding.id);
     const assessment = bySubject.get(finding.subject.type + ':' + finding.subject.key);
     const closed = current?.technicalState === 'resolved';
-    const events = closed ? await all<FindingEvent>(path + '/findings/' + encodeURIComponent(finding.id) + '/events', 5) : [];
+    const events = closed ? await all<FindingEvent>(path + '/findings/' + encodeURIComponent(finding.id) + '/events', signal) : [];
     return { finding, closed, verdict: collectionVerdict(run, current, assessment, events) };
   }));
 }
@@ -36,31 +36,45 @@ function byVerdict(rows: SubjectVerdict[]) {
   return [...groups];
 }
 
-export function useGroupCollection(group: FindingGroup) {
+export function useGroupCollection(group: FindingGroup, enabled: boolean) {
   const { t, language } = useI18n();
   const client = useQueryClient();
   const toast = useToast();
+  const key = ['group-collection', group.organizationId, group.checkId];
+  const pendingKey = ['start-run', group.organizationId];
+  const starting = useIsMutating({ mutationKey: pendingKey });
   const request = useMutation({
+    mutationKey: pendingKey,
     mutationFn: async () => ({
       targets: group.findings.slice(),
       run: await post<CollectionRun>(org(group.organizationId) + '/collection-runs', { idempotencyKey: idempotencyKey() }),
     }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['runs', group.organizationId] }),
+    onSuccess: async data => {
+      client.setQueryData(key, data);
+      await client.invalidateQueries({ queryKey: ['runs', group.organizationId] });
+    },
   });
-  const started = request.data;
-  const runs = useRuns(group.organizationId, Boolean(started));
+  const runs = useRuns(group.organizationId, enabled);
+  const stored = client.getQueryData<{ run: CollectionRun; targets: Finding[] }>(key);
+  const active = enabled ? runs.data?.items.find(item => !runFinished(item)) : undefined;
+  const started = !active || stored?.run.id === active.id ? stored :
+    { run: active, targets: group.findings };
   const run = runs.data?.items.find(item => item.id === started?.run.id) ?? started?.run;
+  useEffect(() => {
+    if (active && active.id !== stored?.run.id) client.setQueryData(['group-collection', group.organizationId, group.checkId],
+      { run: active, targets: group.findings });
+  }, [active, stored, client, group]);
   const finished = runFinished(run);
   const verdicts = useQuery({
     queryKey: ['group-verification', group.organizationId, group.checkId, run?.id, started?.targets.map(f => f.id), language],
     enabled: Boolean(started && finished && run?.state !== 'failed'),
-    queryFn: () => readVerdicts(run!, started!.targets),
+    queryFn: ({ signal }) => readVerdicts(run!, started!.targets, signal),
     staleTime: Infinity,
   });
-  const shown = useRef<string | null>(null);
   useEffect(() => {
-    if (!run || !verdicts.data || shown.current === run.id) return;
-    shown.current = run.id;
+    const notice = ['group-run-shown', group.organizationId, group.checkId, run?.id];
+    if (!run || !verdicts.data || client.getQueryData(notice)) return;
+    client.setQueryData(notice, true);
     const rows = verdicts.data;
     if (rows.every(row => row.closed)) {
       const verified = rows.every(row => row.verdict === 'verified');
@@ -70,18 +84,20 @@ export function useGroupCollection(group: FindingGroup) {
     }
     void client.invalidateQueries({ queryKey: ['assessments-check', group.organizationId, group.checkId] });
     void client.invalidateQueries({ queryKey: ['findings'] });
+    void client.invalidateQueries({ queryKey: ['organizations'] });
+    void client.invalidateQueries({ queryKey: ['weekly-summary'] });
     void client.invalidateQueries({ queryKey: ['finding-events', group.organizationId] });
     void client.invalidateQueries({ queryKey: ['finding', group.organizationId] });
   }, [run, verdicts.data, group.organizationId, group.checkId, group.title, t, toast, client]);
-  return { request, run, runs, verdicts, collecting: Boolean(run && !finished) };
+  return { request, run, runs, verdicts, checking: Boolean(starting || runs.isError || !runs.isFetchedAfterMount), collecting: Boolean(run && !finished) };
 }
 
 export function GroupCollectionResult({ collection, name }: { collection: ReturnType<typeof useGroupCollection>; name: string }) {
   const { t } = useI18n();
   const { run, request, runs, verdicts, collecting } = collection;
   if (request.error) return <ErrorMessage error={request.error} />;
-  if (!run) return null;
   if (runs.error) return <ErrorMessage error={runs.error} onRetry={() => void runs.refetch()} />;
+  if (!run) return null;
   if (collecting) return <RunTrail run={run} name={name} />;
   if (run.state === 'failed') return <Notice tone="warn">{t('verify.failed', { reason: run.failureCode ? t(`runFailure.${run.failureCode}`) : t('runState.failed') })}</Notice>;
   if (verdicts.error) return <ErrorMessage error={verdicts.error} onRetry={() => void verdicts.refetch()} />;

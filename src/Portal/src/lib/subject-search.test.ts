@@ -37,3 +37,10 @@ it('uses the key of an account that has no name and needs two characters', () =>
   expect(searchSubjects('u-17', devices, findings).map((hit) => hit.title)).toEqual(['u-17']);
   expect(searchSubjects('g', devices, findings)).toEqual([]);
 });
+
+it('combines customer and device terms in either order', () => {
+  const names = new Map([['org-a', 'North'], ['org-b', 'Hills']]);
+  for (const query of ['Glenn Hills', 'Hills Glenn']) {
+    expect(searchSubjects(query, devices, [], names).map(row => row.organizationId)).toEqual(['org-b']);
+  }
+});

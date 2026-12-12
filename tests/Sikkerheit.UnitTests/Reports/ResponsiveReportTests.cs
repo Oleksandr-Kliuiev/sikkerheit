@@ -33,4 +33,19 @@ public sealed class ResponsiveReportTests
         Assert.DoesNotContain(".table-frame", html, StringComparison.Ordinal);
         Assert.DoesNotContain(ReportTexts.Get("tableScrollHint", "en"), html, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("nb", true)]
+    [InlineData("nn", false)]
+    [InlineData("en", true)]
+    public void Current_tables_have_localized_mobile_labels_and_keep_the_paper_layout(string language, bool monthly)
+    {
+        var source = monthly ? PaperReportFixture.Month(language) : PaperReportFixture.BusyWeek(language);
+        var html = ReportHtml.Render(source with { SnapshotVersion = 17, Composition = null });
+        Assert.Contains("@media screen and (max-width: 720px)", html);
+        Assert.Contains("class=\"table-frame table-cards\"", html);
+        Assert.Contains("data-label=\"", html);
+        Assert.DoesNotContain("<script", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("table-cards", ReportHtml.Render(source with { SnapshotVersion = 16, Composition = null }));
+    }
 }

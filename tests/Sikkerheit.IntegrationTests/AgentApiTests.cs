@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Sikkerheit.Contracts;
+using Sikkerheit.Host.Assessment;
 using Sikkerheit.IntegrationTests.Infrastructure;
 
 namespace Sikkerheit.IntegrationTests;
@@ -73,6 +74,31 @@ public sealed class AgentApiTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Administrator_reason_is_identical_in_the_portal_and_report_at_the_cutoff()
+    {
+        var agent = await _host.EnrolledAsync();
+        const string extra = "S-1-5-21-1000-2000-3000-1010";
+        var batch = agent.Batch(edit: b => FakeAgent.ObservationOf(b, "WIN-008")["evidence"]!["members"]!.AsArray()
+            .Add(new JsonObject { ["sid"] = extra, ["kind"] = "domain", ["relativeId"] = 1010 }));
+        Assert.Equal(HttpStatusCode.OK, (await agent.SubmitAsync(batch)).Status);
+        var page = await _host.Admin.GetAsync($"/api/v1/organizations/{_host.Org}/assessments?checkId=WIN-008", "AssessmentPage");
+        var row = Assert.Single(page.Body.GetProperty("items").EnumerateArray());
+        var cause = Assert.Single(row.GetProperty("reasons").EnumerateArray());
+        Assert.Equal(extra, cause.GetProperty("subject").GetString());
+        var end = _host.Clock.GetUtcNow().AddMinutes(2);
+        _host.Clock.Set(end.AddHours(4));
+        await agent.StartSessionAsync();
+        Assert.Equal(HttpStatusCode.OK, (await agent.SubmitAsync(agent.Batch())).Status);
+        var ct = AgentHost.Ct;
+        await using var scope = await _host.Scopes.OrganizationAsync(_host.Org, ct);
+        var opened = await FindingHistory.OpenAtAsync(scope, _host.Org, end, ct);
+        var historical = await AssessmentReasons.AtAsync(scope, _host.Org, opened, end, ct);
+        var detail = Assert.Single(historical).Value;
+        Assert.Equal(row.GetProperty("evaluatedPolicyVersion").GetInt32(), detail.PolicyVersion);
+        Assert.Equal(extra, Assert.Single(detail.Reasons).Subject);
+    }
+
+    [Fact]
     public async Task A_repeat_of_the_registration_returns_the_first_answer()
     {
         using var agent = _host.NewAgent();
@@ -82,6 +108,32 @@ public sealed class AgentApiTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Created), (first.Status, second.Status));
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(first.Text), JsonNode.Parse(second.Text)));
         Assert.Single(await _host.SubjectsAsync("device"));
+    }
+
+    [Fact]
+    public async Task Pending_registrations_continue_across_a_timestamp_tie()
+    {
+        var ct = AgentHost.Ct;
+        await using (var scope = await _host.Scopes.PlatformAsync(ct))
+        {
+            await using var command = new Npgsql.NpgsqlCommand("""
+                insert into agent_pending_registration (id,request_hash,installation_id,machine_fingerprint_hash,display_name,
+                    public_key_jwk,key_thumbprint,key_protection,platform,status,created_at,expires_at)
+                select gen_random_uuid(), 'hash' || n, gen_random_uuid(), 'machine' || n, 'LAB-' || n,
+                    '{}'::jsonb,'key' || n,'software','windows','pending',now(),now()+interval '1 day'
+                from generate_series(1,101) n
+                """, scope.Connection, scope.Transaction);
+            await command.ExecuteNonQueryAsync(ct);
+            await scope.CommitAsync(ct);
+        }
+        const string path = "/api/v1/pending-registrations?limit=100";
+        var first = await _host.Admin.GetAsync(path, null);
+        var cursor = first.Body.GetProperty("nextCursor").GetString()!;
+        var second = await _host.Admin.GetAsync(path + "&cursor=" + Uri.EscapeDataString(cursor), null);
+        var rows = first.Body.GetProperty("items").EnumerateArray().Concat(second.Body.GetProperty("items").EnumerateArray());
+        Assert.Equal(101, rows.Select(item => item.GetProperty("requestId").GetGuid()).Distinct().Count());
+        Assert.Single(second.Body.GetProperty("items").EnumerateArray());
+        Assert.Null(second.Body.GetProperty("nextCursor").GetString());
     }
 
     [Fact]
