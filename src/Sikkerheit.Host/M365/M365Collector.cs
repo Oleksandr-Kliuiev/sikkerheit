@@ -304,55 +304,34 @@ public sealed partial class M365Collector(GraphClient graph, ContractSchemas sch
             run.RoleAssignmentsComplete = assignments.Complete;
             var activations = await ActivationsAsync(tenantId, run, ct);
             partial |= run.ActivationsUnknown;
+            var groups = await ReadRoleGroupsAsync(tenantId, assignments.Items, run, ct);
             foreach (var assignment in assignments.Items)
             {
                 var role = assignment.GetProperty("roleDefinitionId").GetString()!.ToLowerInvariant();
                 var activated = assignment.TryGetProperty("id", out var assignmentId) && assignmentId.ValueKind == JsonValueKind.String
                                 && activations.Contains(assignmentId.GetString()!);
-                if (!Guid.TryParse(assignment.GetProperty("principalId").GetString(), out var principal))
+                if (!ReadId(assignment, "principalId", out var principal))
                 {
                     partial = true;
                     run.RoleAssignmentsComplete = false;
                     continue;
                 }
-                var type = assignment.TryGetProperty("principal", out var p) && p.TryGetProperty("@odata.type", out var t)
-                    ? t.GetString() : null;
+                var type = PrincipalType(assignment);
+                var viaGroup = type == "#microsoft.graph.group";
                 IEnumerable<Guid> members;
-                bool viaGroup;
-                if (type == "#microsoft.graph.group")
+                if (viaGroup)
                 {
-                    viaGroup = true;
-                    try
-                    {
-                        var groupMembers = await graph.GetAllPagesAsync(tenantId,
-                            $"v1.0/groups/{principal}/transitiveMembers?$select=id", GraphLimit.Default, ct);
-                        members = groupMembers.Items
-                            .Where(m => m.TryGetProperty("@odata.type", out var mt) && mt.GetString() == "#microsoft.graph.user")
-                            .Select(m => Guid.Parse(m.GetProperty("id").GetString()!)).ToList();
-                        if (!groupMembers.Complete)
-                        {
-                            partial = true;
-                            run.GroupMembersIncomplete = true;
-                            if (role == GlobalAdministrator)
-                            {
-                                run.UnresolvedGroups++;
-                            }
-                        }
-                    }
-                    catch (GraphException)
+                    var membership = groups[principal];
+                    members = membership.Users;
+                    if (!membership.Complete)
                     {
                         partial = true;
                         run.GroupMembersIncomplete = true;
-                        if (role == GlobalAdministrator)
-                        {
-                            run.UnresolvedGroups++;
-                        }
-                        continue;
+                        if (role == GlobalAdministrator) run.UnresolvedGroups++;
                     }
                 }
                 else if (type is null or "#microsoft.graph.user")
                 {
-                    viaGroup = false;
                     members = [principal];
                 }
                 else

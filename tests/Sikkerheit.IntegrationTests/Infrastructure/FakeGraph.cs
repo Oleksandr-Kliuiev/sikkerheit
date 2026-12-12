@@ -21,6 +21,7 @@ public sealed class FakeTenant
     public List<FakeUser> Users { get; } = [];
     public List<(Guid Principal, string Role, bool IsGroup)> Assignments { get; } = [];
     public Dictionary<Guid, List<Guid>> GroupMembers { get; } = [];
+    public HashSet<Guid> MissingRoleGroups { get; } = [];
     public List<JsonObject> ConditionalAccessPolicies { get; } = [];
     public List<string> GrantPolicies { get; } = ["ManagePermissionGrantsForSelf.microsoft-user-default-legacy"];
     public Dictionary<Guid, string> PerUserMfa { get; } = [];
@@ -231,6 +232,10 @@ public sealed class FakeGraph : HttpMessageHandler
         if (path.StartsWith("/groups/", StringComparison.Ordinal) && path.EndsWith("/transitiveMembers", StringComparison.Ordinal))
         {
             var group = Guid.Parse(path.Split('/')[2]);
+            if (tenant.MissingRoleGroups.Contains(group))
+            {
+                return (404, new JsonObject { ["error"] = new JsonObject { ["code"] = "Request_ResourceNotFound" } });
+            }
             return (200, new JsonObject
             {
                 ["value"] = new JsonArray((tenant.GroupMembers.GetValueOrDefault(group) ?? []).Select(m => (JsonNode)new JsonObject
