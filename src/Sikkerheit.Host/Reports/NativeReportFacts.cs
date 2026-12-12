@@ -46,6 +46,8 @@ public static class NativeReportFacts
             foreach (var (label, field) in new[] { ("totalSpace", "totalBytes"), ("freeSpace", "freeBytes") })
                 Add(label, Get(field).TryGetInt64Safe(out var bytes) ? (bytes / 1073741824d).ToString("0.00", CultureInfo.InvariantCulture) + " GiB" : unknown);
         }
+        void Metric(string field) => Field("health." + field, field);
+        void Timestamp(string field) => At("health." + field, field);
         switch (checkId)
         {
             case "WIN-001": case "MAC-001": Disk(); break;
@@ -112,6 +114,42 @@ public static class NativeReportFacts
             case "MAC-008": Field("version", "productVersion"); Field("build", "buildVersion"); Field("architecture", "architecture"); break;
             case "WIN-024": Field("firewallRules", "rulesInspected"); Field("broadRules", "broadManagementAllowCount"); Field("unresolvedRules", "unresolvedRuleCount"); Field("complete", "complete"); break;
             case "WIN-025": State("lsaMode", "lsaProtectionMode"); Field("lsaRunning", "lsaProtectionRunning"); Field("wdigestSetting", "wdigestUseLogonCredential"); Add("scope", T("fact.machineOnly")); break;
+            case "WIN-026": case "MAC-011":
+                Metric("drives"); State("health.status", "status"); break;
+            case "WIN-027": case "MAC-012":
+                Metric("present");
+                if (Get("present").ValueKind == JsonValueKind.True) Metric("capacityPercent");
+                break;
+            case "WIN-028": Field("enabled", "enabled"); Timestamp("lastScanAt"); break;
+            case "WIN-029":
+                Metric("consecutiveFailures"); Timestamp("lastAttemptAt");
+                if (Get("sameUpdateFailures").ValueKind == JsonValueKind.Number) Metric("sameUpdateFailures");
+                break;
+            case "WIN-030": Field("health.shutdowns", "count"); break;
+            case "WIN-031": Metric("checked"); Count("health.stopped", "stopped"); break;
+            case "WIN-032":
+                Metric("checked");
+                if (Get("earliestExpiry").ValueKind == JsonValueKind.String) Timestamp("earliestExpiry");
+                if (Get("boundCount").ValueKind == JsonValueKind.Number) Metric("boundCount");
+                if (Get("boundExpiry").ValueKind == JsonValueKind.String) Timestamp("boundExpiry");
+                break;
+            case "WIN-033": case "MAC-013":
+                Metric("configured");
+                if (Get("configured").ValueKind != JsonValueKind.False)
+                {
+                    Timestamp("lastSuccessAt");
+                    if (Get("lastFailureAt").ValueKind == JsonValueKind.String) Timestamp("lastFailureAt");
+                }
+                if (Get("destinations").ValueKind == JsonValueKind.Number)
+                {
+                    Metric("destinations"); Metric("withoutSnapshot"); Timestamp("oldestSuccessAt");
+                }
+                break;
+            case "WIN-034": Metric("offsetSeconds"); break;
+            case "WIN-035": Field("health.crashes", "count"); break;
+            case "WIN-036": case "MAC-016": Metric("logicalCpus"); Metric("memoryMiB"); break;
+            case "MAC-014": Count("productCount", "products"); Field("complete", "complete"); break;
+            case "MAC-015": Metric("availableUpdates"); Timestamp("lastCheckedAt"); break;
             case "MAC-009": Field("lockPassword", "passwordRequired"); Field("lockDelay", "passwordDelaySeconds"); Field("displayIdle", "maxDisplayIdleSeconds"); Field("saverIdle", "screenSaverIdleSeconds"); Field("complete", "powerProfilesComplete"); break;
             case "MAC-010":
                 Field("xprotectVersion", "configurationVersion"); At("xprotectInstalled", "configurationInstalledAt");
