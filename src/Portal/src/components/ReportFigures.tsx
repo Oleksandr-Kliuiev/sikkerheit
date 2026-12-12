@@ -2,6 +2,7 @@ import type { ReportSummary } from '../api/types';
 import { useI18n } from '../i18n/i18n';
 import { formatPercent } from '../lib/format';
 import { lacksResults, reportGaps } from '../lib/weekly';
+import { Term } from './Hint';
 import { Icon } from './Icon';
 
 /** The customer overview and the all-customer preview describe the same frozen report. */
@@ -50,7 +51,7 @@ export function ReportFigures({ summary, monthly }: { summary: ReportSummary; mo
         <h3>{t(monthly ? 'weekly.monthChanges' : 'weekly.weekChanges')}</h3>
         <dl className="paper-facts">
           <div><dt>{t(period ? 'weekly.kpiOpened' : 'weekly.sourceEvents')}</dt><dd>{period?.newFindings ?? summary.opened}</dd></div>
-          <div><dt>{t('weekly.kpiVerified')}</dt><dd>{period?.confirmedFixes ?? summary.verified}</dd></div>
+          <div><dt><Term word="verifisert">{t('weekly.kpiVerified')}</Term></dt><dd>{period?.confirmedFixes ?? summary.verified}</dd></div>
         </dl>
         {period && period.fromCheckChanges > 0 && (
           <p>{t(monthly ? 'weekly.included' : 'weekly.additional', { count: period.fromCheckChanges })}</p>
@@ -64,7 +65,7 @@ export function ReportFigures({ summary, monthly }: { summary: ReportSummary; mo
           {period && period.devices > 0 && (
             <div><dt>{t('weekly.freshPcs')}</dt><dd>{share(period.freshDevices, period.devices)}</dd></div>
           )}
-          <div><dt>{t('weekly.kpiCoverage')}</dt><dd>{results}</dd></div>
+          <div><dt><Term word="dekning">{t('weekly.kpiCoverage')}</Term></dt><dd>{results}</dd></div>
         </dl>
         <p className="paper-muted">{t('weekly.resultUnit')}</p>
       </div>
