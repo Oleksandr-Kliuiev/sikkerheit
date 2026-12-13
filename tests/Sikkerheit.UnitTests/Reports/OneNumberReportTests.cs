@@ -13,7 +13,7 @@ namespace Sikkerheit.UnitTests.Reports;
 /// </summary>
 public sealed class OneNumberReportTests
 {
-    private const int Current = 20;
+    private const int Current = 21;
 
     [Fact]
     public void Technical_appendix_freezes_the_reason_and_policy_only_from_v17()
@@ -43,7 +43,7 @@ public sealed class OneNumberReportTests
     private static string Month(string language = "nb", int version = Current) => ReportHtml.Render(OneNumberReportFixture.Month(language, version));
 
     [Fact]
-    public void The_current_snapshot_is_v20() => Assert.Equal(Current, ReportSnapshot.CurrentVersion);
+    public void The_current_snapshot_is_v21() => Assert.Equal(Current, ReportSnapshot.CurrentVersion);
 
     /// <summary>With SIKKERHEIT_ONE_NUMBER_REPORT_ROOT set, the week and the month of the fixture are written there for a look in a browser.</summary>
     [Theory]

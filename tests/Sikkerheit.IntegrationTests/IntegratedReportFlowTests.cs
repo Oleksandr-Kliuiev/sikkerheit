@@ -110,11 +110,12 @@ public sealed class IntegratedReportFlowTests(PostgresFixture postgres)
         var devices = snapshot.Monitoring!.Devices.ToDictionary(d => d.Name);
         Assert.Equal(1, ReportSummary.From(snapshot).Period!.FreshDevices);
         var text = Plain(html);
-        Assert.Contains("Vi fikk bare noen av kontrollene fra PARTIAL.", text, StringComparison.Ordinal);
+        Assert.Contains("Vi fikk bare noen av kontrollene fra FULL og PARTIAL.", text, StringComparison.Ordinal);
         Assert.DoesNotContain("PARTIAL: alle PC-kontroller", text, StringComparison.Ordinal);
         Assert.DoesNotContain("PARTIAL: har ikke sendt data", text, StringComparison.Ordinal);
         Assert.True(devices["FULL"].Fresh);
         Assert.Equal(lastFull, devices["FULL"].LastDataAt);
+        Assert.Equal(cutoff.AddHours(-3), devices["FULL"].LastPartialScanAt);
         Assert.False(devices["PARTIAL"].Fresh);
         Assert.Null(devices["PARTIAL"].LastDataAt);
         Assert.Equal(cutoff.AddHours(-3), devices["PARTIAL"].LastPartialScanAt);

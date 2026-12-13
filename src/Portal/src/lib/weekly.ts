@@ -104,7 +104,7 @@ export function reportGaps(summary: ReportSummary): ReportGap[] {
 }
 
 export function hasReservation(summary: ReportSummary | null | undefined): boolean {
-  return !!summary && reportGaps(summary).length > 0;
+  return !!summary && ((summary.period?.unconfirmedOpen ?? 0) > 0 || reportGaps(summary).length > 0);
 }
 
 export function reportStatus(report: Report): WeekReportStatus {

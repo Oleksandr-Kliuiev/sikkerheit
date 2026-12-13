@@ -12,7 +12,7 @@ internal sealed partial class PaperReport
     private string Attribution(MonthlyFix fix) => Automatic && fix.Attribution == "technician" ? "unattributed" : fix.Attribution;
 
     /// <summary>Nothing new, improved or closed in the week.</summary>
-    private bool NothingChanged => _f.New.Count == 0 && _f.OpenedByChange.Count == 0 && _f.Improved.Count == 0 && _f.Closed.Count == 0;
+    private bool NothingChanged => _f.Returned.Count == 0 && _f.New.Count == 0 && _f.OpenedByChange.Count == 0 && _f.Improved.Count == 0 && _f.Closed.Count == 0;
 
     /// <summary>The whole report is one page that says so: also nothing open, unknown or accepted.</summary>
     private bool WeekQuiet => NothingChanged && _f.StillOpen.Count == 0 && _f.Unknown.Count == 0 && _f.Decisions.Count == 0 && _f.BackupsNotInOrder.Count == 0;

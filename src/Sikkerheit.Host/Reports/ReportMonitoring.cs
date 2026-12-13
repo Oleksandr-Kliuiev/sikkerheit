@@ -65,7 +65,7 @@ public static class ReportMonitoringData
             var last = d.LastFullScanAt < end ? d.LastFullScanAt : null;
             var dormant = !d.PresentRecently && d.EnrolledAt < end - Devices.DormantAfter;
             var fresh = !dormant && last > end - window;
-            var partial = !fresh && d.LastPartialScanAt < end && (last is null || d.LastPartialScanAt > last)
+            var partial = d.LastPartialScanAt < end && (last is null || d.LastPartialScanAt > last)
                 ? d.LastPartialScanAt : null;
             var state = last is null && partial is null ? "none" : dormant ? "dormant" : fresh ? "fresh" : "stale";
             return new ReportDevice(d.Name, d.Platform, d.EnrolledAt, last, state, d.Id, partial);

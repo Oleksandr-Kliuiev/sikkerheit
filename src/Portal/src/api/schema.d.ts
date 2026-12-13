@@ -10255,9 +10255,9 @@ export interface components {
             week: string;
             /** @description Неделя закончилась у всех учтённых клиентов. */
             complete: boolean;
-            /** @description opened и reopened с source_change — «Новые проблемы» отчётов. */
+            /** @description Первые открытия (opened с source_change). Возвраты учитываются отдельно. */
             opened: number;
-            /** @description resolved с source_change — «Исправленные» отчётов. */
+            /** @description Один раз на отклонение, если последнее изменение состояния в неделе — resolved с source_change. */
             verified: number;
             /** @description opened и reopened с rule_change или policy_change. */
             openedOther: number;
@@ -10272,7 +10272,7 @@ export interface components {
         };
         /** @description Сводка по правилам документа v18, включая ограничения данных на конец периода. */
         ReportPeriodSummary: {
-            /** @description Новые отклонения в документе. Месяц включает fromCheckChanges, неделя показывает их отдельно. */
+            /** @description С v21 только первые открытия по данным проверок. До v21 месяц включал fromCheckChanges, повторные открытия считались новыми. */
             newFindings: number;
             /** @description Открыты из-за изменения проверок в периоде и остались открыты. */
             fromCheckChanges: number;
@@ -10291,6 +10291,12 @@ export interface components {
             unknownBackups: number;
             /** @description Первая дата наблюдений в часовом поясе клиента, если наблюдение началось в середине месяца. */
             partialFrom: string | null;
+            /** @description С v21 число разных отклонений, повторно открытых по данным проверок. */
+            returnedFindings?: number;
+            /** @description Открытые отклонения без свежего отрицательного результата на конец периода. */
+            unconfirmedOpen?: number;
+            /** @description Сколько из них критические. */
+            unconfirmedCritical?: number;
         };
         /** @description Числа сводки HTML-отчёта из его снимка (05, «Отчёт и покрытие»). */
         ReportSummary: {

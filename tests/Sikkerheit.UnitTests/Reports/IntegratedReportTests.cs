@@ -208,7 +208,8 @@ public sealed class IntegratedReportTests
         Assert.Equal("stale", states["PC-9"]);
         Assert.Equal(end.AddHours(-1), result.Devices.Single(d => d.Name == "PC-9").LastResponseAt);
         Assert.Equal("stale", states["PC-10"]);
-        Assert.Null(result.Devices.Single(d => d.Name == "PC-2").LastPartialScanAt);
+        Assert.Equal(end.AddHours(-1), result.Devices.Single(d => d.Name == "PC-2").LastPartialScanAt);
+        Assert.Equal(end.AddHours(-20), result.Devices.Single(d => d.Name == "PC-2").LastDataAt);
         Assert.False(states.ContainsKey("PC-6")); // Revoked before the end.
         Assert.False(states.ContainsKey("PC-7")); // Registered after the end.
         Assert.Equal(["windows", "windows", "windows", "windows", "macos", "macos", "linux", "linux"], result.Devices.Select(d => d.Platform));

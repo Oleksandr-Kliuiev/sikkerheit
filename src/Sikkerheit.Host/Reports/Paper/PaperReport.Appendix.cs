@@ -58,6 +58,13 @@ internal sealed partial class PaperReport
                 _html.Append("<tr><td>").Append(E(CheckName(o.CheckId))).Append("<span class=\"sub id\">").Append(E(o.CheckId)).Append("</span></td><td>").Append(E(Clarity ? Issue(o.CheckId) : Title(o.CheckId)))
                     .Append("<span class=\"sub\">").Append(E(SubjectName(o.Subject))).Append("</span>").Append(Explanation(o)).Append("</td><td>").Append(SeverityTag(o.Severity)).Append("</td><td class=\"num\">")
                     .Append(E(SinceDate(Automatic ? _f.FirstSeen(o) : o.OpenedAt)));
+                if (DistinctFindings)
+                {
+                    if (_f.Unconfirmed.Contains(o.FindingId))
+                        _html.Append("<span class=\"sub\">").Append(E(T("read.unverified"))).Append("</span>");
+                    if (o.LastFailureAt is { } at)
+                        _html.Append("<span class=\"sub\">").Append(E(T("read.lastConfirmed", ("date", DateLong(at))))).Append("</span>");
+                }
                 if (!Automatic)
                     _html.Append("</td><td class=\"num\">").Append(E(o.AteraTicket is { Length: > 0 } t ? "#" + t : o.AteraTicket is null ? "–" : T("paper.ap.ticketLinked")));
                 _html.Append("</td></tr>");
@@ -71,6 +78,7 @@ internal sealed partial class PaperReport
         var events = _s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) switch
         {
             null => false,
+            ReportEventClass.Verified => _s.SnapshotVersion < ReportOutcomes.Version || _f.Improved.Any(f => f.Event == e),
             ReportEventClass.Opened => !Automatic || _f.New.Contains(e),
             ReportEventClass.ClosedOther => !Automatic || _f.Closed.Contains(e),
             _ => true,

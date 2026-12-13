@@ -8,7 +8,8 @@ internal sealed partial class PaperReport
 
     private bool NoAnswers => _f.Period.NoAnswers;
 
-    private bool MissingAnswers => NoAnswers || _f.Unknown.Count > 0 || _f.Period.MissingAgents > 0 || _f.Period.M365AssessmentDisabled;
+    private bool DistinctFindings => _s.SnapshotVersion >= ReportOutcomes.Version;
+    private bool MissingAnswers => _f.Period.UnconfirmedOpen > 0 || NoAnswers || _f.Unknown.Count > 0 || _f.Period.MissingAgents > 0 || _f.Period.M365AssessmentDisabled;
 
     // Include accepted issues here, like the monthly counters and the checklist. Priorities only concern outstanding work.
     private void Position(ReportSummary summary)
@@ -16,6 +17,10 @@ internal sealed partial class PaperReport
         var lead = _s.OpenAtEnd.Count == 0 ? T(NoAnswers ? "read.noAnswer" : "read.noOpen")
             : T("read.open", ("critical", Count("read.critical", summary.OpenCritical)), ("warning", Count("read.warning", summary.OpenWarning)));
         var detail = new List<string>();
+        if (_f.Period.UnconfirmedOpen is > 0 and { } missing)
+            detail.Add(T("read.unconfirmed", ("n", missing), ("critical", _f.Period.UnconfirmedCritical ?? 0)));
+        if (_f.Returned.Count > 0) detail.Add(T("read.returned", ("n", _f.Returned.Count)));
+        if (DistinctFindings && _f.Improved.Count > 0) detail.Add(T("read.final"));
         if (_s.OpenAtEnd.Any(o => o.WorkflowState is "risk_accepted" or "suppressed")) detail.Add(T("read.decisions"));
         if (Weekly)
         {
@@ -27,6 +32,8 @@ internal sealed partial class PaperReport
         else
         {
             if (PartialLine() is { } partial) detail.Add(partial);
+            if (DistinctFindings && _f.OpenedByChange.Count > 0)
+                detail.Add(T("read.extended", ("n", Count("paper.n.problem", _f.OpenedByChange.Count))));
             var silent = _f.Unknown.Where(u => u.Kind == "pc").Select(u => u.Name).ToList();
             if (silent.Count > 0) detail.Add(T("read.missing", ("names", Names(silent))) + ". " + T("read.silent"));
         }
@@ -46,7 +53,7 @@ internal sealed partial class PaperReport
         Figure(_f.Period.ConfirmedFixes.ToString(System.Globalization.CultureInfo.InvariantCulture), T("read.fixed"),
             automatic > 0 ? T("read.auto", ("n", automatic)) : T("read.verified"), _f.Period.ConfirmedFixes > 0 ? "f-good" : "");
         var note = critical > 0 ? Count("paper.n.critical", critical) : T("paper.m.fig.noCritical");
-        if (changed > 0) note = Small(note, T("read.included", ("n", Count("paper.n.problem", changed))));
+        if (changed > 0 && !DistinctFindings) note = Small(note, T("read.included", ("n", Count("paper.n.problem", changed))));
         Figure(_f.Period.NewFindings.ToString(System.Globalization.CultureInfo.InvariantCulture), T("paper.m.fig.new"), note, "");
     }
 

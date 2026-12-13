@@ -51916,12 +51916,12 @@
           "opened": {
             "type": "integer",
             "minimum": 0,
-            "description": "opened и reopened с source_change — «Новые проблемы» отчётов."
+            "description": "Первые открытия (opened с source_change). Возвраты учитываются отдельно."
           },
           "verified": {
             "type": "integer",
             "minimum": 0,
-            "description": "resolved с source_change — «Исправленные» отчётов."
+            "description": "Один раз на отклонение, если последнее изменение состояния в неделе — resolved с source_change."
           },
           "openedOther": {
             "type": "integer",
@@ -51976,7 +51976,7 @@
           "newFindings": {
             "type": "integer",
             "minimum": 0,
-            "description": "Новые отклонения в документе. Месяц включает fromCheckChanges, неделя показывает их отдельно."
+            "description": "С v21 только первые открытия по данным проверок. До v21 месяц включал fromCheckChanges, повторные открытия считались новыми."
           },
           "fromCheckChanges": {
             "type": "integer",
@@ -52038,6 +52038,21 @@
             "maxLength": 10,
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "description": "Первая дата наблюдений в часовом поясе клиента, если наблюдение началось в середине месяца."
+          },
+          "returnedFindings": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "С v21 число разных отклонений, повторно открытых по данным проверок."
+          },
+          "unconfirmedOpen": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Открытые отклонения без свежего отрицательного результата на конец периода."
+          },
+          "unconfirmedCritical": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Сколько из них критические."
           }
         },
         "required": [

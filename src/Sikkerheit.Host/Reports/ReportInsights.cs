@@ -54,6 +54,7 @@ public sealed record ReportInsights(PreviousChanges? Previous, IReadOnlyList<Mon
             using var document = JsonDocument.Parse(summaries.ElementAtOrDefault(i - 1) ?? "null");
             var root = document.RootElement;
             if (i == 1 && root.ValueKind == JsonValueKind.Object && root.TryGetProperty("period", out var period)
+                && (s.SnapshotVersion < ReportOutcomes.Version || Count(period, "returnedFindings") is not null)
                 && Count(period, "newFindings") is int opened && Count(period, "confirmedFixes") is int fixes)
                 previous = new(opened, fixes);
             if (s.Kind != "monthly") break;

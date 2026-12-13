@@ -10,7 +10,7 @@ public sealed class ReportCsvTests
     private static readonly DateTimeOffset End = DateTimeOffset.Parse("2026-10-11T22:00:00Z");
 
     private static ReportSnapshot Snapshot(string language, params ReportOpenFinding[] open) =>
-        new(ReportSnapshot.CurrentVersion, Guid.NewGuid(), Guid.NewGuid(), "Fjord; \"AS\"", "Europe/Oslo", language, "2026-W41",
+        new(20, Guid.NewGuid(), Guid.NewGuid(), "Fjord; \"AS\"", "Europe/Oslo", language, "2026-W41",
             Start, End, End.AddHours(8), [1], new ReportConnection("active", null, null, null, null, null), null, [], [], open, [],
             [], new CoverageResult(End, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, 0, 0, null, []), false);
 

@@ -5,6 +5,29 @@ internal static class ClarityReportTexts
 {
     internal static readonly Dictionary<string, (string Nb, string Nn, string En)> Labels = new(StringComparer.Ordinal)
     {
+        ["read.unconfirmed"] = (
+            "Av de åpne avvikene mangler {n} fersk bekreftelse. {critical} av disse er kritiske. De må sjekkes på nytt.",
+            "Av dei opne avvika manglar {n} fersk stadfesting. {critical} av desse er kritiske. Dei må sjekkast på nytt.",
+            "Of the open issues, {n} need a fresh check, including {critical} critical issues."),
+        ["read.returned"] = (
+            "Antall ulike avvik som kom tilbake i perioden er {n}. Hvert avvik telles én gang selv om det kom tilbake flere ganger.",
+            "Talet på ulike avvik som kom tilbake i perioden er {n}. Kvart avvik blir telt éin gong sjølv om det kom tilbake fleire gonger.",
+            "Distinct issues that returned during the period total {n}. Each counts once even if it returned several times."),
+        ["read.recheck"] = (
+            "{n} av {total} må sjekkes på nytt.",
+            "{n} av {total} må sjekkast på nytt.",
+            "{n} of {total} need a fresh check."),
+        ["read.lastConfirmed"] = (
+            "Sist bekreftet {date}.",
+            "Sist stadfesta {date}.",
+            "Last confirmed on {date}."),
+        ["read.unverified"] = ("Må sjekkes på nytt", "Må sjekkast på nytt", "Needs a fresh check"),
+        ["read.confirmedDate"] = ("Sist bekreftet", "Sist stadfesta", "Last confirmed"),
+        ["read.freshFailure"] = ("Fersk bekreftelse", "Fersk stadfesting", "Recently confirmed"),
+        ["read.final"] = (
+            "Vi teller et avvik som løst én gang når en ny kontroll bekrefter det og avviket fortsatt er lukket ved periodens slutt.",
+            "Vi tel eit avvik som løyst éin gong når ein ny kontroll stadfestar det og avviket framleis er lukka ved slutten av perioden.",
+            "A fix counts once when a new check confirms it and the issue remains closed at the end of the period."),
         ["read.open"] = (
             "Åpent ved periodens slutt – {critical} og {warning}.",
             "Ope ved slutten av perioden – {critical} og {warning}.",

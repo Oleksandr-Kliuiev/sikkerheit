@@ -21,7 +21,7 @@ const row = (id: string, name: string, reports: Report[]): OrganizationWeekRepor
     createdAt: '2026-01-01T00:00:00Z' },
   periodStart: '2026-10-11T22:00:00Z', periodEnd: '2026-10-18T22:00:00Z', reports,
 });
-const period = { newFindings: 3, fromCheckChanges: 7, confirmedFixes: 2, otherClosures: 1, devices: 7, freshDevices: 7,
+const period = { returnedFindings: 4, unconfirmedOpen: 0, unconfirmedCritical: 0, newFindings: 3, fromCheckChanges: 7, confirmedFixes: 2, otherClosures: 1, devices: 7, freshDevices: 7,
   ateraPcs: null, partialFrom: null, missingAgents: null, noAnswers: false, cloudMissing: false, m365AssessmentDisabled: false, unknownBackups: 0 };
 const rows = [
   row('org-f', 'Fjord Regnskap AS', [report('r-f', { summary: { ...summary, period } })]),
@@ -32,7 +32,7 @@ const rows = [
 
 const monthRows: OrganizationWeekReports[] = [
   { ...row('org-f', 'Fjord Regnskap AS', [report('m-f', { kind: 'monthly',
-      summary: { ...summary, coverageAt: 0.95, freshPairs: 19, period: { ...period, newFindings: 10, freshDevices: 6, ateraPcs: 11, missingAgents: 4, partialFrom: '2026-10-19' } },
+      summary: { ...summary, coverageAt: 0.95, freshPairs: 19, period: { ...period, unconfirmedOpen: 2, unconfirmedCritical: 1, freshDevices: 6, ateraPcs: 11, missingAgents: 4, partialFrom: '2026-10-19' } },
       periodStart: '2026-09-30T22:00:00Z', periodEnd: '2026-10-31T23:00:00Z' })]),
     periodStart: '2026-09-30T22:00:00Z', periodEnd: '2026-10-31T23:00:00Z' },
   { ...row('org-v', 'Vestland Bygg AS', []), periodStart: '2026-09-30T22:00:00Z', periodEnd: '2026-10-31T23:00:00Z' },
@@ -87,6 +87,7 @@ it('shows the summary of the chosen report and says why a report has reservation
   view();
   const preview = await screen.findByRole('region', { name: 'Fjord Regnskap AS' });
   const figure = (label: string) => `${label}${within(preview).getByText(label).closest('div')?.querySelector('dd')?.textContent}`;
+  expect(figure('Issues that returned')).toBe('Issues that returned4');
   expect(['Critical issues', 'Warnings', 'New issues', 'Confirmed fixes', 'Recent check results'].map(figure))
     .toEqual(['Critical issues1', 'Warnings4', 'New issues3', 'Confirmed fixes2', 'Recent check results20 of 20']);
   expect(within(preview).getByText(/Additional issues following changes to the checks \(7\)/)).toBeTruthy();
@@ -103,7 +104,7 @@ it('shows the summary of the chosen report and says why a report has reservation
   expect(within(reserved).getByText('95.0%')).toBeTruthy();
   expect(within(reserved).getByText('Checks with no data available (3).')).toBeTruthy();
   expect(within(reserved).getByText('Last Microsoft 365 collection (partial).')).toBeTruthy();
-  expect(within(reserved).getByText(/older summary counts events/)).toBeTruthy();
+  expect(within(reserved).getByText(/older report counts events/)).toBeTruthy();
 });
 
 it('warns before the counts when nothing was checked and never prints a made-up zero out of zero', async () => {
@@ -186,8 +187,9 @@ it('shows the monthly reports of every customer when «Month» is chosen, and cr
   view('Technician', '/reports?month=2026-10');
   expect(await screen.findByText('Monthly report · October 2026')).toBeTruthy();
   expect(screen.getByText('October 2026', { selector: '.page-sub' })).toBeTruthy();
-  expect(screen.getByText('New issues').nextElementSibling?.textContent).toBe('10');
-  expect(screen.getByText(/new issues include 7/)).toBeTruthy();
+  expect(screen.getByText('New issues').nextElementSibling?.textContent).toBe('3');
+  expect(screen.getByText(/Additional issues following changes to the checks \(7\)/)).toBeTruthy();
+  expect(screen.getByText(/Open issues needing a fresh check \(2\), including critical issues \(1\)/)).toBeTruthy();
   expect(screen.getByText('PCs with a recent full scan').nextElementSibling?.textContent).toBe('6 of 7');
   expect(screen.getByText('One PC had no recent full scan.')).toBeTruthy();
   expect(screen.getByText(/4 of 11 PCs in Atera/)).toBeTruthy();

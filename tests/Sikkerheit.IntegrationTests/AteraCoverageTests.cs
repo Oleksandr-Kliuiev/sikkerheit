@@ -3,7 +3,10 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Sikkerheit.Contracts;
 using Sikkerheit.Host.Agents;
+using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Jobs;
 using Sikkerheit.IntegrationTests.Infrastructure;
 
@@ -70,6 +73,15 @@ public sealed class AteraCoverageTests(PostgresFixture postgres)
                     .Select(d => (d.GetProperty("name").GetString(), d.GetProperty("agent").GetString())).ToArray();
                 Assert.Equal([("pc-anne", "present"), ("PC-BJORN", "unmapped")], rows);
             }
+
+            // A second worker configured with a different file must not overwrite the API result, even on error.
+            var count = (await host.AssessmentsAsync("SYS-004", "current")).Count();
+            var worker = new OrganizationAssuranceWorker(host.Scopes,
+                new AssuranceOptions { Enabled = true, Customers = new() { [host.Org] = new()
+                    { AteraCustomerId = "20", AteraInventoryFile = key + ".missing" } } },
+                new ContractSchemas(), host.Clock, NullLogger<OrganizationAssuranceWorker>.Instance);
+            await worker.RunOnceAsync(Ct);
+            Assert.Equal(count, (await host.AssessmentsAsync("SYS-004", "current")).Count());
 
             // Once the PC is no longer in Atera, every Atera PC in use has our agent.
             agents.RemoveAt(1);

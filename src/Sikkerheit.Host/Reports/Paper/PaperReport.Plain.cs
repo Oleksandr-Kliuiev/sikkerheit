@@ -230,7 +230,10 @@ internal sealed partial class PaperReport
                 if (Weekly && group.New) _html.Append("<span class=\"state st-plain\">").Append(E(T("paper.v15.new"))).Append("</span>");
                 _html.Append("</td><td data-label=\"").Append(E(risk)).Append("\">").Append(RiskAndAction(group)).Append("</td><td data-label=\"").Append(E(scope)).Append("\">")
                     .Append(E(OneNumber ? OpenScope(group.CheckId) : Scope(group.Subjects))).Append("<small>")
-                    .Append(E(Small(OpenStatus(group), T("paper.since", ("date", SinceDate(group.Since)))))).Append("</small></td></tr>");
+                    .Append(E(Small(OpenStatus(group), T("paper.since", ("date", SinceDate(group.Since)))))).Append("</small>");
+                if (DistinctFindings && group.Findings.Count(o => _f.Unconfirmed.Contains(o.FindingId)) is > 0 and var missing)
+                    _html.Append("<small>").Append(E(T("read.recheck", ("n", missing), ("total", group.Findings.Count)))).Append("</small>");
+                _html.Append("</td></tr>");
             }
             _html.Append("</tbody></table>");
             var hidden = groups.Sum(g => g.Findings.Count) - shown.Sum(g => g.Findings.Count);

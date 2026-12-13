@@ -13,6 +13,8 @@ public sealed class ReportFacts
     private static readonly string[] Backup = ["SYS-005", "SYS-006"];
 
     public IReadOnlyList<ReportEvent> New { get; }
+    public IReadOnlyList<ReportEvent> Returned { get; }
+    public IReadOnlySet<Guid> Unconfirmed { get; }
     public IReadOnlyList<MonthlyFix> Improved { get; }
     public IReadOnlyList<ReportEvent> Closed { get; }
     public IReadOnlyList<ReportOpenFinding> StillOpen { get; }
@@ -33,8 +35,14 @@ public sealed class ReportFacts
 
     public ReportFacts(ReportSnapshot s)
     {
+        var outcomes = s.SnapshotVersion >= ReportOutcomes.Version ? ReportOutcomes.From(s) : null;
+        Returned = outcomes?.Returned ?? [];
+        var fresh = s.Coverage.Rows.Where(r => r is { ActiveAtEnd: true, Category: "required", Fresh: true, Result: "fail" })
+            .Select(r => (r.SubjectType, r.SubjectKey, r.CheckId)).ToHashSet();
+        Unconfirmed = s.OpenAtEnd.Where(o => !fresh.Contains((o.Subject.Type, o.Subject.Key, o.CheckId)))
+            .Select(o => o.FindingId).ToHashSet();
         var opened = s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Opened).ToList();
-        var closed = s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.ClosedOther).ToList();
+        var closed = outcomes?.OtherClosures ?? s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.ClosedOther).ToList();
         // From v11 a reinstalled agent is not news: the old PC's issues close as retired and the same issues open again on the new
         // registration with the same name. The retirement is not shown and each issue counts once, from when it was first seen.
         var reinstalled = s.SnapshotVersion >= PaperReport.AutomaticVersion
@@ -42,9 +50,9 @@ public sealed class ReportFacts
                 .Select(Key).ToHashSet()
             : [];
         _firstSeen = opened.Where(e => reinstalled.Contains(Key(e))).GroupBy(Key).ToDictionary(g => g.Key, g => g.Min(e => e.OccurredAt));
-        New = opened.Where(e => !reinstalled.Contains(Key(e)) || e.OccurredAt == _firstSeen[Key(e)]).ToList();
+        New = outcomes?.First ?? opened.Where(e => !reinstalled.Contains(Key(e)) || e.OccurredAt == _firstSeen[Key(e)]).ToList();
         Closed = closed.Where(e => !(e.EventType == "subject_retired" && reinstalled.Contains(Key(e)))).ToList();
-        Improved = s.Monthly?.Fixes ?? s.Weekly?.Fixes
+        Improved = outcomes?.WithAttribution(s.Monthly?.Fixes ?? s.Weekly?.Fixes) ?? s.Monthly?.Fixes ?? s.Weekly?.Fixes
             ?? s.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Verified).Select(e => new MonthlyFix(e, "unattributed")).ToList();
         StillOpen = s.OpenAtEnd.Where(o => !o.NewInPeriod && o.WorkflowState is not ("risk_accepted" or "suppressed")).ToList();
         var everyIssue = s.SnapshotVersion >= PaperReport.EveryOpenIssueVersion;
@@ -84,7 +92,9 @@ public sealed class ReportFacts
         if (s.Monitoring is { } monitoring)
         {
             var since = s.PeriodEnd.AddHours(-monitoring.DeviceFreshnessHours);
-            foreach (var device in monitoring.Devices.Where(d => !d.Fresh).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
+            var incomplete = monitoring.Devices.Where(d => !d.Fresh
+                || (s.SnapshotVersion >= ReportOutcomes.Version && d.LastPartialScanAt > since));
+            foreach (var device in incomplete.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
             {
                 if (device.LastPartialScanAt > since && device.State != "dormant")
                 {

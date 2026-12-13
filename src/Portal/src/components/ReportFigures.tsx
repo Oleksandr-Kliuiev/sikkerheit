@@ -35,6 +35,7 @@ export function ReportFigures({ summary, monthly }: { summary: ReportSummary; mo
   const share = (fresh: number, required: number) => t('weekly.kpiCoverageCount', { fresh, required });
   const results = requiredPairs != null && freshPairs != null && requiredPairs > 0
     ? share(freshPairs, requiredPairs) : formatPercent(summary.coverageAt, locale, t('common.noData'));
+  const distinctFindings = period?.returnedFindings != null;
   const noAnswers = lacksResults(summary);
   return (
     <>
@@ -45,19 +46,23 @@ export function ReportFigures({ summary, monthly }: { summary: ReportSummary; mo
           <div><dt>{t('weekly.kpiCritical')}</dt><dd>{summary.openCritical}</dd></div>
           <div><dt>{t('weekly.kpiWarning')}</dt><dd>{summary.openWarning}</dd></div>
         </dl>
+        {(period?.unconfirmedOpen ?? 0) > 0 && (
+          <p className="report-recheck">{t('weekly.recheck', { count: period?.unconfirmedOpen ?? 0, critical: period?.unconfirmedCritical ?? 0 })}</p>
+        )}
         {summary.openCritical + summary.openWarning > 0 && <p className="paper-muted">{t('weekly.carried')}</p>}
       </div>
       <div className="paper-section">
         <h3>{t(monthly ? 'weekly.monthChanges' : 'weekly.weekChanges')}</h3>
         <dl className="paper-facts">
-          <div><dt>{t(period ? 'weekly.kpiOpened' : 'weekly.sourceEvents')}</dt><dd>{period?.newFindings ?? summary.opened}</dd></div>
-          <div><dt><Term word="verifisert">{t('weekly.kpiVerified')}</Term></dt><dd>{period?.confirmedFixes ?? summary.verified}</dd></div>
+          <div><dt>{t(distinctFindings ? 'weekly.kpiOpened' : 'weekly.sourceEvents')}</dt><dd>{period?.newFindings ?? summary.opened}</dd></div>
+          {distinctFindings && <div><dt>{t('weekly.returned')}</dt><dd>{period?.returnedFindings}</dd></div>}
+          <div><dt><Term word="verifisert">{t(distinctFindings ? 'weekly.kpiVerified' : 'weekly.closeEvents')}</Term></dt><dd>{period?.confirmedFixes ?? summary.verified}</dd></div>
         </dl>
         {period && period.fromCheckChanges > 0 && (
-          <p>{t(monthly ? 'weekly.included' : 'weekly.additional', { count: period.fromCheckChanges })}</p>
+          <p>{t(monthly && !distinctFindings ? 'weekly.included' : 'weekly.additional', { count: period.fromCheckChanges })}</p>
         )}
         {period && period.otherClosures > 0 && <p>{t('weekly.otherClosures', { count: period.otherClosures })}</p>}
-        {!period && <p className="paper-muted">{t('weekly.legacy')}</p>}
+        <p className="paper-muted">{t(distinctFindings ? 'weekly.distinct' : 'weekly.legacy')}</p>
       </div>
       <div className="paper-section">
         <h3>{t('weekly.evidence')}</h3>

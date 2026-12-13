@@ -4,6 +4,8 @@
 
 [Категории отчётов в меню и у клиента](dev/portal-ui.md#report-categories) — `ReportCategories.tsx`, `WeeklyReports.tsx`, `ReportRevisions.tsx`, `ReportsTab.tsx`, `lib/report-categories.ts`. Локальные переходы и мобильные сценарии — `tools/portal/audit_report_categories.mjs`.
 
+Достоверность отчётов v21 — `ReportOutcomes.cs`, `ReportFacts.cs`, `ReportSummary.cs`, `AssessmentReads.cs`, `ReportFigures.tsx`. Первая проверка, возврат, окончательное закрытие и давность подтверждения — `ReportOutcomeTests.cs`, `PortfolioInvariantTests.cs`. Единственный источник SYS-004 при настроенном прямом сборе — `OrganizationAssurance.cs`, `OrganizationAssuranceInputs.cs`, `AteraCoverageTests.cs`.
+
 Полные и частичные сканы в недельных и месячных отчётах v20 — `MonthlyDeviceReads.cs`, `ReportMonitoring.cs`, `ReportFacts.cs`, `ClarityReportTexts.cs`. Сквозная проверка периода — `IntegratedReportFlowTests.cs`. Мониторинг Microsoft 365 и агентов проверяет `tools/vps/tests/check_service_health_sql.py` на локальной PostgreSQL.
 
 Очередь на сегодня и версии агентов — `Today.tsx`, `device-care.ts`, `AgentHealth.tsx`, `AgentPulse.cs`, `DailyVitals.cs`. Сравнения и возвраты в отчётах v19 — `ReportInsights.cs`, `PaperReport.Insights.cs`, `InsightReportTexts.cs`. Проверки — `DeviceCareTests.cs`, `ReportInsightsTests.cs`, `tools/portal/audit_today.mjs`.

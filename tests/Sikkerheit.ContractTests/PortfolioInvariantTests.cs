@@ -121,7 +121,11 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
         await EventAsync(oslo, "resolved", "applicability_change", start.AddHours(2));
         await EventAsync(oslo, "reopened", "source_change", start.AddMinutes(20), reopened);
         await EventAsync(oslo, "resolved", "source_change", start.AddHours(1), reopened);
+        var returned = await EventAsync(oslo, "resolved", "source_change", start.AddMinutes(4));
+        await EventAsync(oslo, "reopened", "source_change", start.AddHours(2), returned);
+        var stable = await EventAsync(oslo, "resolved", "source_change", start.AddMinutes(5));
         var weeks = await SummaryAsync(2);
+        Assert.Equal(0, weeks.Single(w => w.Key == "2026-W43").Opened);
         Assert.Equal(2, weeks.Single(w => w.Key == "2026-W43").Verified);
         const string path = "/api/v1/findings/verified?week=2026-W43&limit=1";
         var first = await _host.Admin.GetAsync(path, "VerifiedFindingEventPage");
@@ -131,7 +135,7 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
         Assert.Equal(reopened, item.GetProperty("findingId").GetGuid());
         var cursor = Uri.EscapeDataString(first.Body.GetProperty("nextCursor").GetString()!);
         var next = await _host.Admin.GetAsync(path + "&cursor=" + cursor, "VerifiedFindingEventPage");
-        Assert.Equal(start, Assert.Single(next.Body.GetProperty("items").EnumerateArray()).GetProperty("occurredAt").GetDateTimeOffset());
+        Assert.Equal(stable, Assert.Single(next.Body.GetProperty("items").EnumerateArray()).GetProperty("findingId").GetGuid());
         Assert.Equal(JsonValueKind.Null, next.Body.GetProperty("nextCursor").ValueKind);
         var previous = await _host.Admin.GetAsync("/api/v1/findings/verified?week=2026-W42", "VerifiedFindingEventPage");
         Assert.Equal(york, Assert.Single(previous.Body.GetProperty("items").EnumerateArray()).GetProperty("organizationId").GetGuid());
@@ -157,7 +161,7 @@ public sealed class PortfolioInvariantTests(PostgresFixture postgres) : IAsyncLi
         {
             await EventAsync(org, type, cause, at);
         }
-        Assert.Equal(new Week("2026-W43", false, 2, 1, 2, 6), Assert.Single(await SummaryAsync(1)));
+        Assert.Equal(new Week("2026-W43", false, 1, 1, 2, 6), Assert.Single(await SummaryAsync(1)));
     }
 
     [Fact]

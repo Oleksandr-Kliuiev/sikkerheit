@@ -16,7 +16,9 @@ public sealed record ReportEvent(Guid FindingId, string CheckId, ReportSubject S
 public sealed record ReportOpenFinding(Guid FindingId, string CheckId, ReportSubject Subject, string Severity,
     string WorkflowState, DateTimeOffset OpenedAt, bool NewInPeriod, string? AteraTicket = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    FindingExplanation? Explanation = null);
+    FindingExplanation? Explanation = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DateTimeOffset? LastFailureAt = null);
 
 public sealed record ReportDecision(Guid FindingId, string CheckId, ReportSubject Subject, string Decision, string? Reason,
     DateTimeOffset? ReviewAt, string? DecidedBy, DateTimeOffset DecidedAt, bool InPeriod);
@@ -70,8 +72,9 @@ public sealed record ReportSnapshot(
     /// v17: totals for every expected backup and the confirmed reasons in the technical appendix.
     /// v18: end-of-period status, changes, evidence gaps and next steps in plain language.
     /// v19: frozen comparisons, recurring issues and evidence-based maintenance.
-    /// v20: accepted full scans at period end, separating partial data from silent PCs.</summary>
-    public const int CurrentVersion = 20;
+    /// v20: accepted full scans at period end, separating partial data from silent PCs.
+    /// v21: first detections, returns and final resolutions, with evidence dates for open findings.</summary>
+    public const int CurrentVersion = ReportOutcomes.Version;
 
     public string PeriodKey => IsoWeek;
 
@@ -167,11 +170,11 @@ public static class ReportBuilder
 
     private static async Task<ReportConnection> ConnectionAsync(DbScope scope, Guid org, DateTimeOffset end, CancellationToken ct)
     {
-        if (await TenantConnections.FindAsync(scope, org, ct) is not { } connection)
-        {
+        var connection = await TenantConnections.FindAsync(scope, org, ct);
+        var state = TenantConnections.StatusAt(connection, end);
+        if (state == "not_connected" || connection is null)
             return new ReportConnection("not_connected", null, null, null, null, null);
-        }
-        return new ReportConnection(connection.Status, connection.EntraTenantId, connection.TenantDisplayName,
+        return new ReportConnection(state, connection.EntraTenantId, connection.TenantDisplayName,
             connection.PrimaryDomain, connection.EntraP1, await CollectionRuns.LastCollectedBeforeAsync(scope, org, end, ct));
     }
 
@@ -195,8 +198,10 @@ public static class ReportBuilder
     private static async Task<IReadOnlyList<ReportEvent>> EventsAsync(DbScope scope, Guid org, DateTimeOffset start,
         DateTimeOffset end, CancellationToken ct) =>
         (await FindingHistory.StateEventsAsync(scope, org, start, end, ct))
-        .Select(e => new ReportEvent(e.FindingId, e.CheckId, Subject(e.Subject), e.EventType, e.Cause, e.Severity, e.OccurredAt, e.AssessmentId))
-        .ToList();
+        .Select(ToEvent).ToList();
+
+    internal static ReportEvent ToEvent(FindingStateEvent e) =>
+        new(e.FindingId, e.CheckId, Subject(e.Subject), e.EventType, e.Cause, e.Severity, e.OccurredAt, e.AssessmentId);
 
     /// <summary>Findings open at periodEnd, reconstructed from events: state, workflow and severity before the end.</summary>
     private static async Task<IReadOnlyList<ReportOpenFinding>> OpenAtEndAsync(DbScope scope, Guid org, DateTimeOffset start,
@@ -207,7 +212,7 @@ public static class ReportBuilder
         var reasons = await AssessmentReasons.AtAsync(scope, org, rows, end, ct);
         return rows
             .Select(o => new ReportOpenFinding(o.FindingId, o.CheckId, Subject(o.Subject), o.Severity, o.WorkflowState, o.OpenedAt,
-                o.OpenedAt >= start, tickets.GetValueOrDefault(o.FindingId), reasons.GetValueOrDefault(o.FindingId)))
+                o.OpenedAt >= start, tickets.GetValueOrDefault(o.FindingId), reasons.GetValueOrDefault(o.FindingId), o.LastFailureAt))
             .ToList();
     }
 
