@@ -268,6 +268,7 @@ internal sealed partial class PaperReport
     /// <summary>A named unknown with why we do not know; a PC without an answer is never counted as in order.</summary>
     private (string What, string Why) UnknownText(ReportUnknown u) => u.Kind switch
     {
+        "partial" => (T("read.partial.title", ("name", u.Name)), T("read.partial.detail", ("date", DateTimeLong(u.At!.Value)))),
         "pc" => (T("paper.unknown.pc", ("name", u.Name)), u.State == "none" ? T("paper.unknown.pc.none", ("date", DateLong(u.At ?? _s.PeriodEnd)))
             : T(u.State == "dormant" ? "paper.unknown.pc.dormant" : "paper.unknown.pc.stale", ("date", DateTimeLong(u.At ?? _s.PeriodEnd)))),
         "m365" => (T("paper.unknown.m365"), u.State == "active"

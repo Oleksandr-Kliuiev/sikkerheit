@@ -77,7 +77,8 @@ internal sealed partial class PaperReport
 
     /// <summary>A label in the report's language; from v11 a «key@11» wording replaces the old one where it named the technician or Atera,
     /// from v15 a «key@15» where it said «problem» instead of «avvik», from v16 a «key@16» where a decision was told in everyday words.</summary>
-    private string T(string key) => ReportTexts.Get(Clarity && ReportTexts.Has(key + "@18") ? key + "@18"
+    private string T(string key) => ReportTexts.Get(_s.SnapshotVersion >= 20 && ReportTexts.Has(key + "@20") ? key + "@20"
+        : Clarity && ReportTexts.Has(key + "@18") ? key + "@18"
         : OneNumber && ReportTexts.Has(key + "@16") ? key + "@16"
         : Plain && ReportTexts.Has(key + "@15") ? key + "@15"
         : Automatic && ReportTexts.Has(key + "@11") ? key + "@11" : key, _lang);

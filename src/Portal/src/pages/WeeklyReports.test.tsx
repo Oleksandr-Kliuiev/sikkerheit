@@ -188,7 +188,8 @@ it('shows the monthly reports of every customer when «Month» is chosen, and cr
   expect(screen.getByText('October 2026', { selector: '.page-sub' })).toBeTruthy();
   expect(screen.getByText('New issues').nextElementSibling?.textContent).toBe('10');
   expect(screen.getByText(/new issues include 7/)).toBeTruthy();
-  expect(screen.getByText('6 of 7')).toBeTruthy();
+  expect(screen.getByText('PCs with a recent full scan').nextElementSibling?.textContent).toBe('6 of 7');
+  expect(screen.getByText('One PC had no recent full scan.')).toBeTruthy();
   expect(screen.getByText(/4 of 11 PCs in Atera/)).toBeTruthy();
   expect(screen.getByText(/19 October 2026/)).toBeTruthy();
   expect(screen.getByText('19 of 20')).toBeTruthy();

@@ -12,6 +12,35 @@ public sealed class ClarityReportTests
         WebUtility.HtmlDecode(Regex.Replace(html.Split("<body>")[1], "<[^>]+>", " ")), @"\s+", " ");
 
     [Theory]
+    [InlineData("nb", "Vi fikk bare noen av kontrollene fra KV-PC07", "full skanning", "KV-PC07: alle PC-kontroller")]
+    [InlineData("nn", "Vi fekk berre nokre av kontrollane frå KV-PC07", "full skanning", "KV-PC07: alle PC-kontrollar")]
+    [InlineData("en", "We received only some check results from KV-PC07", "full scan", "KV-PC07: all PC checks")]
+    public void A_partial_response_keeps_the_missing_checks_visible_without_calling_the_whole_pc_silent(
+        string language, string partial, string full, string silent)
+    {
+        foreach (var saved in new[] { OneNumberReportFixture.Week(language, 19), OneNumberReportFixture.Month(language, 19) })
+        {
+            var old = Body(ReportHtml.Render(saved));
+            Assert.Contains(silent, old, StringComparison.Ordinal);
+            Assert.DoesNotContain(partial, old, StringComparison.Ordinal);
+            var devices = saved.Monitoring!.Devices.Select(d => d.Name != "KV-PC07" ? d : d with
+            {
+                LastDataAt = saved.PeriodEnd.AddDays(-12), LastPartialScanAt = saved.PeriodEnd.AddHours(-1),
+            }).ToList();
+            var sample = saved with { SnapshotVersion = 20, Monitoring = saved.Monitoring with { Devices = devices } };
+            var facts = new ReportFacts(sample);
+            Assert.Empty(facts.AskSilent);
+            Assert.Contains(facts.Unknown, u => u.Kind == "check" && u.Subjects!.Contains("KV-PC07"));
+            Assert.DoesNotContain(facts.Unknown, u => u.Kind == "pc" && u.Name == "KV-PC07");
+            var text = Body(ReportHtml.Render(sample));
+            Assert.Contains(full, text, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(partial, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(silent, text, StringComparison.Ordinal);
+            Assert.DoesNotContain("read.", text, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
     [InlineData("nb", "Anbefalt tiltak", "bekreftet", "uten nytt svar fra", "Mangler svar fra")]
     [InlineData("nn", "Tilrådd tiltak", "stadfesta", "utan nytt svar frå", "Manglar svar frå")]
     [InlineData("en", "Recommended action", "confirmed", "no recent confirmation from", "No recent result from")]

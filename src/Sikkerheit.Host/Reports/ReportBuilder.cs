@@ -69,8 +69,9 @@ public sealed record ReportSnapshot(
     /// v16: one number and one name per check in a report, a partly answered check is not unknown as a whole (05 «Снимок v16», INV-357).
     /// v17: totals for every expected backup and the confirmed reasons in the technical appendix.
     /// v18: end-of-period status, changes, evidence gaps and next steps in plain language.
-    /// v19: frozen comparisons, recurring issues and evidence-based maintenance.</summary>
-    public const int CurrentVersion = 19;
+    /// v19: frozen comparisons, recurring issues and evidence-based maintenance.
+    /// v20: accepted full scans at period end, separating partial data from silent PCs.</summary>
+    public const int CurrentVersion = 20;
 
     public string PeriodKey => IsoWeek;
 
@@ -115,7 +116,7 @@ public static class ReportBuilder
             await InformationalReportData.AssessmentDisabledAsync(scope, org, end, ct), report.Kind,
             ExternalEvidence: await ExternalReportData.ReadAsync(scope, org, start, end, coverage, events, open, report.Language, ct),
             SoftwareRisks: await SoftwareRiskReportData.ReadAsync(scope, org, coverage, report.Language, ct),
-            Monitoring: await ReportMonitoringData.ReadAsync(scope, org, end, coverage, ct),
+            Monitoring: await ReportMonitoringData.ReadAsync(scope, org, end, ct),
             Backups: await ReportBackupData.ReadAsync(scope, org, end, coverage, ct),
             AgentCoverage: await ReportAgentCoverageData.ReadAsync(scope, org, end, coverage, ct));
         return snapshot with { Insights = await ReportInsights.ReadAsync(scope, snapshot, ct) };

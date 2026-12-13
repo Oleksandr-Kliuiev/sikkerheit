@@ -27,9 +27,11 @@ internal sealed partial class PaperReport
         else
         {
             if (PartialLine() is { } partial) detail.Add(partial);
-            var silent = (_s.Monitoring?.Devices ?? []).Where(d => !d.Fresh).Select(d => d.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
+            var silent = _f.Unknown.Where(u => u.Kind == "pc").Select(u => u.Name).ToList();
             if (silent.Count > 0) detail.Add(T("read.missing", ("names", Names(silent))) + ". " + T("read.silent"));
         }
+        var incomplete = _f.Unknown.Where(u => u.Kind == "partial").Select(u => u.Name).ToList();
+        if (incomplete.Count > 0) detail.Add(T("read.partial", ("names", Names(incomplete))));
         if (_f.BackupsNotInOrder.Count > 0) detail.Add(Count("paper.v15.s.backupNotInOrder", _s.Backups!.Failed));
         if (NoAnswers) detail.Add(T(_s.OpenAtEnd.Count == 0 ? "read.noAssessment" : "read.noAnswer"));
         if (MissingAnswers && !NoAnswers && (Weekly || _f.Unknown.Any(u => u.Kind != "pc"))) detail.Add(T(Weekly ? "read.gapWeek" : "read.gapMonth"));

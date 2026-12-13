@@ -62,7 +62,7 @@ public sealed class MonthlyReportFlowTests(PostgresFixture postgres)
         var row = await db.Db.Reports.AsNoTracking().SingleAsync(r => r.Id == reportId, Ct);
         Assert.Equal("ready", row.State);
         var snapshot = JsonSerializer.Deserialize<ReportSnapshot>(row.Snapshot!, ApiJson.Options)!;
-        Assert.Equal(19, snapshot.SnapshotVersion);
+        Assert.Equal(20, snapshot.SnapshotVersion);
         Assert.NotNull(snapshot.Insights);
         Assert.Null(snapshot.Insights.Previous);
         var following = snapshot with { PeriodStart = snapshot.PeriodEnd, PeriodEnd = DateTimeOffset.Parse("2026-11-30T23:00:00Z") };

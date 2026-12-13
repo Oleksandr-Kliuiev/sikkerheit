@@ -80,9 +80,22 @@ public sealed class ReportFacts
     private static IReadOnlyList<ReportUnknown> BuildUnknown(ReportSnapshot s)
     {
         var result = new List<ReportUnknown>();
-        var silent = (s.Monitoring?.Devices ?? []).Where(d => !d.Fresh).ToList();
-        foreach (var device in silent.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
-            result.Add(new("pc", device.Name, At: device.LastDataAt ?? device.EnrolledAt, State: device.State));
+        var silent = new List<ReportDevice>();
+        if (s.Monitoring is { } monitoring)
+        {
+            var since = s.PeriodEnd.AddHours(-monitoring.DeviceFreshnessHours);
+            foreach (var device in monitoring.Devices.Where(d => !d.Fresh).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                if (device.LastPartialScanAt > since && device.State != "dormant")
+                {
+                    // Keep the individual missing checks visible when only part of the scan arrived.
+                    result.Add(new("partial", device.Name, At: device.LastPartialScanAt));
+                    continue;
+                }
+                silent.Add(device);
+                result.Add(new("pc", device.Name, At: device.LastResponseAt ?? device.EnrolledAt, State: device.State));
+            }
+        }
         var cloudWhole = s.Connection.Status is "consent_pending" or "disconnected"
                          || (s.Connection.Status == "active" && !ReportMonitoringData.CloudFresh(s));
         if (cloudWhole)

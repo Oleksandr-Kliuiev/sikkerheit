@@ -119,6 +119,7 @@ internal sealed partial class PaperReport
     {
         var silent = devices.Where(d => !d.Fresh).ToList();
         if (silent.Count == 0) return T("paper.m.fig.pcsAll");
+        if (silent.Any(d => d.LastPartialScanAt is not null)) return T("read.full.missing", ("names", Names(silent.Select(d => d.Name).ToList())));
         if (silent.Count > 1) return T("paper.m.fig.pcsSilentMany", ("n", silent.Count));
         var device = silent[0];
         return device.LastDataAt is { } at ? T("paper.m.fig.pcsSilent", ("host", device.Name), ("date", DayMonth(at))) : T("paper.m.fig.pcsNever", ("host", device.Name));
@@ -184,7 +185,7 @@ internal sealed partial class PaperReport
         if (silent.Count == 1)
         {
             var d = silent[0];
-            title = d.LastDataAt is { } at ? T("paper.ask.silent.title.one", ("host", d.Name), ("date", DayMonth(at))) : T("paper.ask.silent.title.never", ("host", d.Name), ("date", DayMonth(d.EnrolledAt)));
+            title = d.LastResponseAt is { } at ? T("paper.ask.silent.title.one", ("host", d.Name), ("date", DayMonth(at))) : T("paper.ask.silent.title.never", ("host", d.Name), ("date", DayMonth(d.EnrolledAt)));
         }
         else title = T("paper.ask.silent.title.many", ("n", silent.Count), ("hosts", Names(silent.Select(d => d.Name).ToList())));
         Ask("warning", title, T(silent.Count == 1 ? "paper.ask.silent.body.one" : "paper.ask.silent.body.other"),
@@ -339,7 +340,8 @@ internal sealed partial class PaperReport
             var silent = devices.Where(d => !d.Fresh).ToList();
             var fresh = devices.Count - silent.Count;
             Area(T("sources.pcs"), Of(fresh, devices.Count), _s.Monitoring!.DeviceFreshnessHours == 72 ? MT("cov.pcsDesc") : MT("monthly.pcsFreshHours", ("hours", _s.Monitoring.DeviceFreshnessHours)),
-                silent.Take(6).Select(d => d.LastDataAt is { } at ? MT("monthly.lastData", ("host", d.Name), ("date", DayMonth(at))) : MT("monthly.noData", ("host", d.Name)))
+                silent.Take(6).Select(d => d.LastPartialScanAt is { } partial ? T("read.partial.last", ("name", d.Name), ("date", DayMonth(partial)))
+                    : d.LastDataAt is { } at ? MT("monthly.lastData", ("host", d.Name), ("date", DayMonth(at))) : MT("monthly.noData", ("host", d.Name)))
                     .Concat(silent.Count > 6 ? [MT("monthly.moreSilent", ("n", silent.Count - 6))] : []).ToList());
         }
         if (_s.Connection.Status != "not_connected")

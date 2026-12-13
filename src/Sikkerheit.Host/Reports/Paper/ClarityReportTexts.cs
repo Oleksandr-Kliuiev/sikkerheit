@@ -65,6 +65,31 @@ internal static class ClarityReportTexts
             "Kritiske avvik bør tas først. En advarsel bør også følges opp. En PC eller konto kan ha flere avvik.",
             "Kritiske avvik bør takast først. Ei åtvaring bør òg følgjast opp. Ein PC eller konto kan ha fleire avvik.",
             "Address critical issues first, then warnings. Each issue concerns one check on a device, account or other item. One PC can have several issues."),
+        ["read.window@20"] = (
+            "Vi teller PC-er som sendte en full skanning de siste {window} før månedsslutt. En full skanning kan også vise avvik.",
+            "Vi tel PC-ar som sende ei full skanning dei siste {window} før månadsslutt. Ei full skanning kan òg vise avvik.",
+            "We count PCs that sent a full scan in the last {window} of the month. A full scan can still reveal issues."),
+        ["paper.m.fig.pcs@20"] = ("PC-er med fersk full skanning", "PC-ar med fersk full skanning", "PCs with a recent full scan"),
+        ["paper.src.pcs@20"] = (
+            "{fresh} av {total} sendte en full skanning de siste {window}.",
+            "{fresh} av {total} sende ei full skanning dei siste {window}.",
+            "{fresh} of {total} sent a full scan in the last {window}."),
+        ["paper.src.pcs.missing@20"] = (
+            "Vi mangler en fersk full skanning fra {names}.",
+            "Vi manglar ei fersk full skanning frå {names}.",
+            "We have no recent full scan from {names}."),
+        ["read.full.missing"] = ("Full skanning mangler for {names}", "Full skanning manglar for {names}", "Full scan missing for {names}"),
+        ["read.partial"] = (
+            "Vi fikk bare noen av kontrollene fra {names}. Be IT sjekke agentversjonen og starte en ny skanning.",
+            "Vi fekk berre nokre av kontrollane frå {names}. Be IT sjekke agentversjonen og starte ei ny skanning.",
+            "We received only some check results from {names}. Ask IT to check the agent version and run a new scan."),
+        ["read.partial.title"] = ("{name} sendte en delvis skanning", "{name} sende ei delvis skanning", "{name} sent a partial scan"),
+        ["read.partial.detail"] = (
+            "Vi fikk svar på noen av kontrollene {date}. De andre kontrollene må kjøres på nytt.",
+            "Vi fekk svar på nokre av kontrollane {date}. Dei andre kontrollane må køyrast på nytt.",
+            "We received some results on {date}. The remaining checks need to run again."),
+        ["read.partial.last"] = (
+            "{name} sendte en delvis skanning {date}", "{name} sende ei delvis skanning {date}", "{name} sent a partial scan on {date}"),
         ["read.window"] = (
             "Ferske PC-data betyr at agenten sendte data i løpet av de siste {window} før månedsslutt. Hver kontroll kan ha ulikt antall PC-er eller kontoer.",
             "Ferske PC-data tyder at agenten sende data i løpet av dei siste {window} før månadsslutt. Kvar kontroll kan gjelde ulikt mange PC-ar eller kontoar.",

@@ -178,31 +178,24 @@ public sealed class IntegratedReportTests
     }
 
     [Fact]
-    public void A_pc_is_fresh_only_with_data_inside_the_window_and_never_from_server_calculations()
+    public void Only_a_full_scan_inside_the_window_can_make_a_pc_fresh()
     {
         var end = End;
         Guid Id(int n) => Guid.Parse("00000000-0000-4000-8000-" + n.ToString("000000000000"));
-        CoveragePair Row(int device, string check, DateTimeOffset at, string type = "device") =>
-            new(type, type == "volume" ? Id(device) + "/v" : Id(device).ToString(), "PC", check, "required", "pass", null, null, at, true, true, true);
-        var coverage = new CoverageResult(end, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null,
-        [
-            Row(2, "WIN-002", end.AddHours(-20), "volume"), // Scanned again after the end: the coverage at the end decides.
-            Row(3, "SYS-001", end.AddHours(-1)),             // A server calculation is not data from the PC.
-            Row(4, "MAC-002", end.AddDays(-20)),
-            Row(8, "WIN-004", end.AddHours(2)),              // Observed after the end does not count.
-        ]);
         MonitoredDevice Device(int n, string platform, DateTimeOffset? scan, bool recent = true, int enrolledDays = 60,
             DateTimeOffset? revoked = null) => new(Id(n), "PC-" + n, platform, end.AddDays(-enrolledDays), revoked, scan, recent);
-        var result = ReportMonitoringData.Compute(coverage,
+        var result = ReportMonitoringData.Compute(
         [
             Device(1, "windows", end.AddHours(-10)),
-            Device(2, "windows", end.AddHours(5)),
-            Device(3, "windows", null),
-            Device(4, "macos", end.AddHours(3), recent: false),
+            Device(2, "windows", end.AddHours(-20)) with { LastPartialScanAt = end.AddHours(-1) },
+            Device(3, "windows", end.AddHours(5)),
+            Device(4, "macos", end.AddDays(-20), recent: false),
             Device(5, "macos", end.AddDays(-4)),
             Device(6, "linux", end.AddDays(-1), revoked: end.AddDays(-1)),
             Device(7, "windows", null, enrolledDays: -1),
-            Device(8, "windows", null, enrolledDays: 2),
+            Device(8, "windows", end, enrolledDays: 2) with { LastPartialScanAt = end },
+            Device(9, "linux", end.AddDays(-9)) with { LastPartialScanAt = end.AddHours(-1) },
+            Device(10, "linux", null) with { LastPartialScanAt = end.AddDays(-8) },
         ], end, 72, 48);
         var states = result.Devices.ToDictionary(d => d.Name, d => d.State);
         Assert.Equal("fresh", states["PC-1"]);
@@ -212,13 +205,17 @@ public sealed class IntegratedReportTests
         Assert.Equal(end.AddDays(-20), result.Devices.Single(d => d.Name == "PC-4").LastDataAt);
         Assert.Equal("stale", states["PC-5"]);
         Assert.Equal("none", states["PC-8"]);
+        Assert.Equal("stale", states["PC-9"]);
+        Assert.Equal(end.AddHours(-1), result.Devices.Single(d => d.Name == "PC-9").LastResponseAt);
+        Assert.Equal("stale", states["PC-10"]);
+        Assert.Null(result.Devices.Single(d => d.Name == "PC-2").LastPartialScanAt);
         Assert.False(states.ContainsKey("PC-6")); // Revoked before the end.
         Assert.False(states.ContainsKey("PC-7")); // Registered after the end.
-        Assert.Equal(["windows", "windows", "windows", "windows", "macos", "macos"], result.Devices.Select(d => d.Platform));
+        Assert.Equal(["windows", "windows", "windows", "windows", "macos", "macos", "linux", "linux"], result.Devices.Select(d => d.Platform));
 
         var snapshot = IntegratedReportFixture.PcOnlyWeek("en") with { Monitoring = result };
         // A week of silence (or a registration a week ago without data) needs an answer; four days does not yet.
-        Assert.Equal(["PC-3", "PC-4"], ReportMonitoringData.NeedAnswer(snapshot).Select(d => d.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["PC-10", "PC-3", "PC-4"], ReportMonitoringData.NeedAnswer(snapshot).Select(d => d.Name).Order(StringComparer.Ordinal));
     }
 
     [Fact]
