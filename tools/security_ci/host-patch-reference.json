@@ -1,0 +1,71 @@
+{
+  "candidateImage": "sha256:3a0d9934bdbeec98168daeb2f1cba66ab7bcc306109137075516642d4466effd",
+  "databaseUpdatedAt": "2026-12-12T13:08:19.956909+00:00",
+  "packages": {
+    "dash": {
+      "CVE-2026-102473": false,
+      "CVE-2026-102474": false
+    },
+    "dpkg": {
+      "CVE-2026-91094": false
+    },
+    "gcc-14-base": {
+      "CVE-2026-114690": false,
+      "CVE-2026-114691": false,
+      "CVE-2026-115455": false,
+      "CVE-2026-115456": false,
+      "CVE-2026-125709": false
+    },
+    "libc-bin": {
+      "CVE-2026-121757": false,
+      "CVE-2026-145112": false
+    },
+    "libc6": {
+      "CVE-2026-121757": false,
+      "CVE-2026-145112": false
+    },
+    "libgcc-s1": {
+      "CVE-2026-114690": false,
+      "CVE-2026-114691": false,
+      "CVE-2026-115455": false,
+      "CVE-2026-115456": false,
+      "CVE-2026-125709": false
+    },
+    "libicu74": {
+      "CVE-2026-137326": false
+    },
+    "libssl3t64": {
+      "CVE-2026-120666": false,
+      "CVE-2026-121481": false,
+      "CVE-2026-95690": false
+    },
+    "libstdc++6": {
+      "CVE-2026-114690": false,
+      "CVE-2026-114691": false,
+      "CVE-2026-115455": false,
+      "CVE-2026-115456": false,
+      "CVE-2026-125709": false
+    },
+    "libsystemd0": {
+      "CVE-2026-121876": false,
+      "CVE-2026-40228": false
+    },
+    "libudev1": {
+      "CVE-2026-121876": false,
+      "CVE-2026-40228": false
+    },
+    "login": {
+      "CVE-2024-56433": false
+    },
+    "openssl": {
+      "CVE-2026-120666": false,
+      "CVE-2026-121481": false,
+      "CVE-2026-95690": false
+    },
+    "perl-base": {
+      "CVE-2026-148636": false,
+      "CVE-2026-40558": false
+    }
+  },
+  "schemaVersion": "sikkerheit-host-patch-reference-v1"
+}

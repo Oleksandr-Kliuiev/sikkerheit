@@ -23,7 +23,9 @@ def build_candidate(snapshot, output):
         require(all(sha(repository/name) == value for name, value in files.items()), 'candidate_source_bytes_changed')
     unchanged(); output.mkdir(mode=0o700, parents=True)
     tag = 'sikkerheit-security-ci:candidate-' + uuid.uuid4().hex
-    result = bounded(['docker', 'build', '--platform', 'linux/amd64', '--load', '--provenance=false', '--tag', tag,
+    # Re-read Ubuntu's signed indexes on each candidate build, retaining the portal and SDK caches.
+    result = bounded(['docker', 'build', '--platform', 'linux/amd64', '--load', '--provenance=false',
+        '--no-cache-filter', 'runtime', '--tag', tag,
         '--file', str((repository/'infra/vps/Dockerfile').resolve()), str(repository.resolve())], timeout=900, maximum=2*1024*1024)
     if result['code'] != 0:
         log = output/'build.log.private'; log.write_bytes(result['stdout'] + result['stderr']); log.chmod(0o600)
