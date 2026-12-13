@@ -3,6 +3,8 @@ import { useId, useState } from 'react';
 import { query } from '../../api/client';
 import { all, org } from '../../api/hooks';
 import type { Assessment, Device } from '../../api/types';
+import { ScanCoverage } from '../../components/ScanCoverage';
+import { unsupported } from '../../lib/collection-status';
 import { Reason } from '../../components/Hint';
 import { Badge, ErrorMessage, Loading } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
@@ -12,19 +14,23 @@ import { agentWindowHours, isDeviceFresh } from '../../lib/device-freshness';
 import { formatDateTime } from '../../lib/format';
 import { useNow } from '../../lib/use-now';
 
-type AgentDevice = Pick<Device, 'id' | 'platform' | 'status' | 'clockStatus' | 'lastSeenAt' | 'lastFullScanAt' | 'health'>;
+type AgentDevice = Pick<Device, 'id' | 'platform' | 'status' | 'clockStatus' | 'lastSeenAt' | 'lastFullScanAt' | 'health' | 'latestCollection'>;
 
 export function AgentContact({ device, policy }: { device: AgentDevice; policy: unknown }) {
   const { t, locale } = useI18n();
   const now = useNow();
   const supported = device.health?.supportedScanAt;
-  const limited = !!supported && !!device.health?.missingChecks.length && Date.parse(supported) <= now + 300_000
-    && isDeviceFresh({ platform: device.platform, lastFullScanAt: supported }, policy, now);
+  const scan = device.latestCollection;
+  const supportAt = scan?.capabilitiesAt ?? supported;
+  const limited = !!supportAt && !!unsupported(device).length && Date.parse(supportAt) <= now + 300_000
+    && isDeviceFresh({ platform: device.platform, lastFullScanAt: supportAt }, policy, now);
   const state = device.status === 'revoked' ? 'revoked' : device.clockStatus === 'inconsistent' ? 'clock'
     : device.health?.configRejected ? 'rejected' : limited ? 'limited'
-    : !device.lastFullScanAt ? 'waiting' : isDeviceFresh(device, policy, now) ? 'recent' : 'late';
+    : scan?.missingChecks.length ? 'partial'
+    : !device.lastFullScanAt ? 'waiting' : !isDeviceFresh(device, policy, now) ? 'late'
+    : scan?.errors.length ? 'errors' : 'recent';
   const label = state === 'limited' || state === 'rejected' ? t(`care.version.${state}`) : t(`agentReport.${state}`);
-  const help = state === 'limited' ? t('care.limitedHelp') : state === 'rejected' ? t('care.issue.rejected')
+  const help = state === 'limited' ? (scan ? null : t('care.limitedHelp')) : state === 'rejected' ? t('care.issue.rejected')
     : t(`agentReport.${state}Help`, { hours: agentWindowHours(policy, device.platform) });
   const date = (at: string | null) => at ? formatDateTime(at, locale) : t('agentReport.never');
   return <section className="agent-contact">
@@ -33,11 +39,12 @@ export function AgentContact({ device, policy }: { device: AgentDevice; policy: 
       <Badge tone={state === 'recent' || state === 'revoked' ? 'neutral' : 'warn'}>{label}</Badge>
     </div>
     <dl>
-      <div><dt>{t('devices.lastFullScan')}</dt><dd>{date(device.lastFullScanAt)}</dd></div>
+      <div><dt>{t('devices.lastFullScan')}</dt><dd>{device.lastFullScanAt ? date(device.lastFullScanAt) : t('devices.noScan')}</dd></div>
       {state === 'limited' && supported && <div><dt>{t('care.supported')}</dt><dd>{date(supported)}</dd></div>}
       <div><dt>{t('agentReport.contact')}</dt><dd>{date(device.lastSeenAt)}</dd></div>
     </dl>
-    <p>{help}</p>
+    {help && <p>{help}</p>}
+    {scan && <ScanCoverage scan={scan} />}
   </section>;
 }
 
@@ -69,7 +76,7 @@ export function DeviceAgentResults({ organizationId, device }: { organizationId:
   const title = useId();
   const [selection, select] = useState<typeof categories[number]>('all');
   const results = useQuery({
-    queryKey: ['device-check-review', organizationId, device.id, 'results', language, device.lastFullScanAt],
+    queryKey: ['device-check-review', organizationId, device.id, 'results', language, device.lastFullScanAt, device.latestCollection?.completedAt],
     queryFn: ({ signal }) => loadResults(organizationId, device, signal),
     refetchInterval: 60_000,
   });
@@ -116,6 +123,7 @@ function ResultDetail({ row }: { row: Assessment }) {
   }
   // The server knows which prerequisite is missing. A generic policy hint can be wrong, e.g. a PC with no battery.
   if (row.explanation && (row.reasonCode === 'policy_not_applicable' || row.reasonCode === 'unmapped_state')) return row.explanation;
+  if (row.checkId === 'MAC-013' && row.reasonCode === 'permission_denied') return t('scan.advice.timeMachine');
   if (row.reasonCode) {
     const key = `reasonHelp.${row.reasonCode}`;
     const help = t(key);

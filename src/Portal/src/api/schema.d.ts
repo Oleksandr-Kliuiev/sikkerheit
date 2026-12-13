@@ -5087,6 +5087,29 @@ export interface components {
                     securityHistoryError?: string | null;
                 } | null;
             } | null;
+            latestCollection?: {
+                /** Format: date-time */
+                completedAt: string;
+                agentVersion: string | null;
+                policyVersion: number;
+                expected: number;
+                reported: number;
+                missingChecks: string[];
+                matchesRequest: boolean;
+                errors: {
+                    checkId: string;
+                    reasons: string[];
+                    attempts: number;
+                    failures: number;
+                    consecutiveFailures: number;
+                    /** Format: date-time */
+                    lastCollectedAt: string | null;
+                }[];
+                currentPolicyVersion: number;
+                unsupportedChecks: string[] | null;
+                /** Format: date-time */
+                capabilitiesAt: string | null;
+            };
             timeoutHistory?: {
                 checkId: string;
                 attempts: number;

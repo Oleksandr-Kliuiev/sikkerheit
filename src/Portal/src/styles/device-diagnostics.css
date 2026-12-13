@@ -23,3 +23,11 @@
 .timeout-check .actions-row { flex-wrap: wrap; gap: 6px 10px; }
 .timeout-check .actions-row strong { min-width: 0; }
 .timeout-check p { margin-block: 4px; line-height: 1.5; }
+
+.scan-coverage { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.scan-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--text-label); }
+.scan-coverage details, .scan-coverage ul { margin-block: 8px; font-size: var(--text-label); }
+.scan-coverage ul { padding-inline-start: 18px; }
+.agent-contact .scan-coverage p { margin-top: 5px; line-height: 1.5; }
+.agent-contact .scan-coverage .scan-errors { list-style: none; padding: 0; margin-bottom: 0; }
+.scan-errors li { margin-top: 10px; border-inline-start: 3px solid var(--line); padding-inline-start: 10px; font-size: var(--text-label); }

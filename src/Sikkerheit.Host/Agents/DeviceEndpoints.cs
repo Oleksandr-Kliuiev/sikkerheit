@@ -79,13 +79,19 @@ public static class DeviceEndpoints
         var latest = await scope.Db.ScanRequests.AsNoTracking().Where(r => r.OrganizationId == organizationId && ids.Contains(r.DeviceId))
             .GroupBy(r => r.DeviceId).Select(g => g.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).First())
             .ToDictionaryAsync(r => r.DeviceId, ct);
-        var history = includeTimeoutHistory == "true"
-            ? await CheckTimeoutHistory.ReadAsync(scope, rows.Where(d => d.Status == "active" && d.IdentityState == "ok"
-                && d.ClockStatus == "ok").Select(d => d.Id).ToArray(), now, ct)
-            : null;
+        Dictionary<Guid, CheckTimeoutHistory[]>? history = null;
+        Dictionary<Guid, ScanCoverage>? coverage = null;
+        if (includeTimeoutHistory == "true")
+        {
+            var trusted = rows.Where(d => d.Status == "active" && d.IdentityState == "ok" && d.ClockStatus == "ok").ToArray();
+            var attempts = await CheckTimeoutHistory.ReadAsync(scope, trusted.Select(d => d.Id).ToArray(), now, ct);
+            history = CheckTimeoutHistory.TimeoutOnly(attempts);
+            coverage = await ScanCoverage.ReadAsync(scope, trusted, attempts, ct);
+        }
         var items = rows.Select(d => DeviceDto.From(d, now) with
         {
             TimeoutHistory = history?.GetValueOrDefault(d.Id),
+            LatestCollection = coverage?.GetValueOrDefault(d.Id),
             Atera = inventory.GetValueOrDefault(d.Id),
             LatestScanRequest = latest.TryGetValue(d.Id, out var request) ? ScanRequestDto.From(request, now) : null,
         }).ToList();

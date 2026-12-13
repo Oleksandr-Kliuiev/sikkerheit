@@ -14,7 +14,8 @@ public sealed record DeviceDto(
     string ClockStatus, string KeyProtection, string? AgentVersion, DateTimeOffset EnrolledAt, DateTimeOffset? LastSeenAt,
     DateTimeOffset? LastFullScanAt, Guid? EnrollmentKeyId, string Platform = "windows", AteraInventoryDevice? Atera = null,
     ScanRequestDto? LatestScanRequest = null, AgentPulse? Health = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CheckTimeoutHistory>? TimeoutHistory = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CheckTimeoutHistory>? TimeoutHistory = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ScanCoverage? LatestCollection = null)
 {
     public static DeviceDto From(Device d, DateTimeOffset now) => new(d.Id, d.DisplayName, d.Status, Devices.IsDormant(d, now),
         d.IdentityState,

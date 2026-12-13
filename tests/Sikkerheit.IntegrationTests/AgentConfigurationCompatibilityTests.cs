@@ -87,6 +87,16 @@ public sealed class AgentConfigurationCompatibilityTests(PostgresFixture postgre
         Assert.Equal(JsonValueKind.String, pulse.GetProperty("supportedScanAt").ValueKind);
         Assert.Contains("WIN-025", pulse.GetProperty("missingChecks").EnumerateArray().Select(id => id.GetString()));
 
+        var rich = await host.Admin.GetAsync($"/api/v1/organizations/{host.Org}/devices?includeTimeoutHistory=true", "DevicePage");
+        var projected = rich.Body.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == agent.DeviceId);
+        var coverage = projected.GetProperty("latestCollection");
+        Assert.True(coverage.GetProperty("matchesRequest").GetBoolean());
+        Assert.Equal("0.3.12", coverage.GetProperty("agentVersion").GetString());
+        Assert.Equal(publishedIds.Length, coverage.GetProperty("reported").GetInt32());
+        Assert.Equal(AgentPlatforms.Checks("windows").Count(), coverage.GetProperty("expected").GetInt32());
+        Assert.Equal(device.GetProperty("unsupportedCheckIds").GetRawText(), coverage.GetProperty("missingChecks").GetRawText());
+        Assert.Equal(coverage.GetProperty("missingChecks").GetRawText(), coverage.GetProperty("unsupportedChecks").GetRawText());
+
         await host.MoveToAsync(DateTimeOffset.Parse("2026-10-19T07:00:00Z"));
         var prefix = $"/api/v1/organizations/{host.Org}/reports";
         var requested = await host.Admin.PostAsync(prefix, new { periodStart = "2026-10-11T22:00:00Z", periodEnd = "2026-10-18T22:00:00Z", format = "html", kind = "weekly" });

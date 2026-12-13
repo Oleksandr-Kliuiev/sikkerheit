@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using Sikkerheit.Contracts;
 using Sikkerheit.IntegrationTests.Infrastructure;
 
 namespace Sikkerheit.IntegrationTests;
@@ -27,12 +29,16 @@ public sealed class AgentTimeoutHistoryTests(PostgresFixture postgres)
         var previous = (await host.Admin.GetAsync(url, "DevicePage")).Body.GetProperty("items")[0];
         Assert.Equal(FakeAgent.DefaultVersion, previous.GetProperty("agentVersion").GetString());
         var history = previous.GetProperty("timeoutHistory")[0];
+        var coverage = previous.GetProperty("latestCollection");
+        Assert.Equal(JsonValueKind.Null, coverage.GetProperty("agentVersion").ValueKind);
+        Assert.False(coverage.GetProperty("matchesRequest").GetBoolean());
         Assert.Equal("collected", history.GetProperty("latest").GetString());
         Assert.Equal(JsonValueKind.Null, history.GetProperty("lastTimeoutVersion").ValueKind);
         Assert.Equal(JsonValueKind.Null, history.GetProperty("lastCollectedVersion").ValueKind);
         await ChangeFixture("update device set status='revoked', revoked_at=now()");
         var revoked = (await host.Admin.GetAsync(url, "DevicePage")).Body.GetProperty("items")[0];
         Assert.False(revoked.TryGetProperty("timeoutHistory", out _));
+        Assert.False(revoked.TryGetProperty("latestCollection", out _));
     }
 
     [Fact]
@@ -81,7 +87,18 @@ public sealed class AgentTimeoutHistoryTests(PostgresFixture postgres)
         var cursor = Uri.EscapeDataString(page.Body.GetProperty("nextCursor").GetString()!);
         Assert.Equal(HttpStatusCode.OK, (await host.Admin.GetAsync(url + option + "&limit=1&cursor=" + cursor, "DevicePage")).Status);
         Assert.NotEqual(HttpStatusCode.OK, (await host.Admin.GetAsync(url + "?limit=1&cursor=" + cursor)).Status);
-        var rows = (await Read(option)).GetProperty("timeoutHistory").EnumerateArray()
+        Assert.False((await Read("")).TryGetProperty("latestCollection", out _));
+        var rich = await Read(option);
+        var coverage = rich.GetProperty("latestCollection");
+        Assert.False(coverage.GetProperty("matchesRequest").GetBoolean());
+        Assert.Equal("WIN-002", coverage.GetProperty("missingChecks").EnumerateArray().Single().GetString());
+        Assert.Equal(coverage.GetProperty("expected").GetInt32() - 1, coverage.GetProperty("reported").GetInt32());
+        var volume = coverage.GetProperty("errors").EnumerateArray().Single(e => e.GetProperty("checkId").GetString() == "WIN-001");
+        Assert.Equal(2, volume.GetProperty("attempts").GetInt32());
+        Assert.Equal(1, volume.GetProperty("failures").GetInt32());
+        Assert.Equal(1, volume.GetProperty("consecutiveFailures").GetInt32());
+        Assert.Equal("collector_timeout", volume.GetProperty("reasons")[0].GetString());
+        var rows = rich.GetProperty("timeoutHistory").EnumerateArray()
             .ToDictionary(v => v.GetProperty("checkId").GetString()!);
         Assert.Equal(3, rows.Count);
         Assert.Equal(2, rows["WIN-001"].GetProperty("attempts").GetInt32());
@@ -119,10 +136,82 @@ public sealed class AgentTimeoutHistoryTests(PostgresFixture postgres)
         var skew = pc.Batch(now.AddMinutes(9));
         FakeAgent.MakeUnavailable(skew, "WIN-024", "collector_timeout");
         Assert.True((await pc.SubmitAsync(skew)).Body.GetProperty("clockInconsistent").GetBoolean());
+        Assert.False((await Read(option)).TryGetProperty("latestCollection", out _));
         Assert.False((await Read(option)).TryGetProperty("timeoutHistory", out _));
         Assert.Equal(HttpStatusCode.OK, (await pc.SubmitAsync(pc.Batch(now))).Status);
         Assert.Equal(3, (await Read(option)).GetProperty("timeoutHistory")[0].GetProperty("timeouts").GetInt32());
         await host.MoveToAsync(now.AddDays(7));
         Assert.False((await Read(option)).TryGetProperty("timeoutHistory", out _));
+    }
+
+    [Fact]
+    public async Task A_complete_scan_can_have_failed_collectors_without_any_timeout_and_recover()
+    {
+        await using var host = await AgentHost.StartAsync(postgres);
+        var pc = await host.EnrolledAsync();
+        var url = $"/api/v1/organizations/{host.Org}/devices?includeTimeoutHistory=true";
+        async Task<JsonElement> Read()
+        {
+            var device = (await host.Admin.GetAsync(url, "DevicePage")).Body.GetProperty("items")[0];
+            Assert.False(device.TryGetProperty("timeoutHistory", out _));
+            return device.GetProperty("latestCollection");
+        }
+        var now = host.Clock.GetUtcNow();
+        Assert.Equal(HttpStatusCode.OK, (await pc.CheckInAsync()).Status);
+        Assert.Equal(HttpStatusCode.OK, (await pc.SubmitAsync(pc.Batch(now.AddMinutes(-4)))).Status);
+        foreach (var offset in new[] { -3, -2 })
+        {
+            var batch = pc.Batch(now.AddMinutes(offset));
+            FakeAgent.MakeUnavailable(batch, "WIN-012", "temporary_error");
+            FakeAgent.MakeUnavailable(batch, "WIN-003", "permission_denied");
+            Assert.Equal(HttpStatusCode.OK, (await pc.SubmitAsync(batch)).Status);
+        }
+        var coverage = await Read();
+        Assert.Equal(coverage.GetProperty("expected").GetInt32(), coverage.GetProperty("reported").GetInt32());
+        Assert.Empty(coverage.GetProperty("missingChecks").EnumerateArray());
+        var errors = coverage.GetProperty("errors").EnumerateArray().ToDictionary(e => e.GetProperty("checkId").GetString()!);
+        Assert.Equal("permission_denied", errors["WIN-003"].GetProperty("reasons")[0].GetString());
+        Assert.Equal("temporary_error", errors["WIN-012"].GetProperty("reasons")[0].GetString());
+        Assert.Equal(3, errors["WIN-012"].GetProperty("attempts").GetInt32());
+        Assert.Equal(2, errors["WIN-012"].GetProperty("consecutiveFailures").GetInt32());
+        Assert.Equal(FakeAgent.Time(now.AddMinutes(-4)), errors["WIN-012"].GetProperty("lastCollectedAt").GetString());
+
+        Assert.Equal(HttpStatusCode.OK, (await pc.SubmitAsync(pc.Batch())).Status);
+        Assert.DoesNotContain((await Read()).GetProperty("errors").EnumerateArray(),
+            e => e.GetProperty("checkId").GetString() is "WIN-012" or "WIN-003");
+    }
+
+    [Fact]
+    public async Task An_agent_check_in_after_a_policy_change_does_not_relabel_an_older_scan()
+    {
+        await using var host = await AgentHost.StartAsync(postgres);
+        var pc = await host.EnrolledAsync();
+        var url = $"/api/v1/organizations/{host.Org}/devices?includeTimeoutHistory=true";
+        async Task<JsonElement> Read()
+        {
+            var page = await host.Admin.GetAsync(url, "DevicePage");
+            return page.Body.GetProperty("items")[0].GetProperty("latestCollection");
+        }
+        Assert.Equal(HttpStatusCode.OK, (await pc.SubmitAsync(pc.Batch())).Status);
+        var original = await Read();
+        Assert.Equal(JsonValueKind.Null, original.GetProperty("unsupportedChecks").ValueKind);
+        Assert.Equal(HttpStatusCode.Created, (await host.NewPolicyAsync(p => SyntheticWindowsData.Configure(p, false))).Status);
+        var supported = AgentPlatforms.Checks("windows").Order().Take(25).ToArray();
+        var reply = await pc.CheckInAsync(body =>
+        {
+            body["agentVersion"] = "0.3.13";
+            body["supportedCheckIds"] = new JsonArray(supported.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
+            return body;
+        });
+        Assert.Equal(HttpStatusCode.OK, reply.Status);
+        var latest = await Read();
+        Assert.Equal(1, latest.GetProperty("policyVersion").GetInt32());
+        Assert.Equal(2, latest.GetProperty("currentPolicyVersion").GetInt32());
+        Assert.Equal(FakeAgent.DefaultVersion, latest.GetProperty("agentVersion").GetString());
+        Assert.Equal(original.GetProperty("expected").GetInt32(), latest.GetProperty("reported").GetInt32());
+        Assert.Empty(latest.GetProperty("missingChecks").EnumerateArray());
+        Assert.False(latest.GetProperty("matchesRequest").GetBoolean());
+        Assert.Equal(AgentPlatforms.Checks("windows").Except(supported).Order(),
+            latest.GetProperty("unsupportedChecks").EnumerateArray().Select(id => id.GetString()!));
     }
 }

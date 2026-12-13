@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useOrganizations, useSubjectIndex } from '../api/hooks';
 import type { Finding } from '../api/types';
+import { collectionSearch, errorDescription } from '../lib/collection-status';
+import { CollectionCounts } from '../components/ScanCoverage';
 import { SignalDetail } from '../components/AgentHealth';
 import { CustomerMark } from '../components/CustomerMark';
 import { scopeText } from '../components/FindingGroupDialog';
@@ -43,7 +45,7 @@ export function TodayPage() {
     [names.get(id) ?? '', ...values].some(v => v.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale)));
   const rows = careItems((source.findings ?? []).filter(f => names.has(f.organizationId)), fleet, now).filter(item =>
     match(item.organizationId, 'device' in item ? [item.device.displayName,
-      ...(item.device.timeoutHistory ?? []).filter(c => c.latest !== 'collected').flatMap(c => [c.checkId, t(`check.${c.checkId}`)])] :
+      ...collectionSearch(item.device, id => t(`check.${id}`))] :
       [item.group.title, item.group.checkId, ...item.group.findings.map(f => f.subject.displayName ?? '')]));
   const filtered = (tab: CareView) => rows.filter(row => tab === 'all' ||
     tab !== 'versions' && tab !== 'timeouts' && row.categories.includes(tab));
@@ -132,6 +134,7 @@ export function TodayPage() {
         return <li key={organizationId + device.id}>
           <div><small>{names.get(organizationId)} · {platformName(device.platform)}</small><h3><Link to={deviceLink(row)}>{device.displayName}</Link></h3>
             {device.health?.previousVersion && <span>{device.health.previousVersion} → </span>}<strong>{versionName(row)}</strong>
+            <CollectionCounts scan={device.latestCollection} />
             {device.health?.verifiedAt && <p>{t('care.complete')} · {formatDateTime(device.health.verifiedAt, locale)}</p>}
           </div><Badge tone={state === 'verified' ? 'neutral' : 'warn'}>{t(`care.version.${state}`)}</Badge>
         </li>;
@@ -162,8 +165,11 @@ export function TodayPage() {
               <p>{group.findings[0]!.recommendation}</p>
             </> : 'device' in item && <>
               <p>{t('agentReport.contact')} · {item.device.lastSeenAt ? formatDateTime(item.device.lastSeenAt, locale) : t('agentReport.never')}</p>
+              <CollectionCounts scan={item.device.latestCollection} />
               {item.issues.map(issue => <p key={issue}>{t(`care.issue.${issue}`)}</p>)}
-              {item.device.timeoutHistory?.filter(c => c.latest !== 'collected').map(c =>
+              {item.device.latestCollection?.errors.map(error =>
+                <p key={error.checkId}>{t(`check.${error.checkId}`)} · {errorDescription(error, t)}</p>)}
+              {!item.device.latestCollection && item.device.timeoutHistory?.filter(c => c.latest !== 'collected').map(c =>
                 <p key={c.checkId}>{t(`check.${c.checkId}`)} · {t('care.timeouts.short', { timeouts: c.timeouts, attempts: c.attempts })}</p>)}
               {item.signals.map(signal => <SignalDetail key={signal.kind} signal={signal} />)}
             </>}

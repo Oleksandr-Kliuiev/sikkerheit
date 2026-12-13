@@ -48,7 +48,7 @@ export function AgentHealth({ device }: { device: Device }) {
       {health.lastCrashAt && <p>{t('care.crash')} · {when(health.lastCrashAt)}</p>}
       {health.timeouts.length > 0 && !device.timeoutHistory?.length &&
         <p>{t('care.timeout')} · {when(health.measuredAt)} · {checks(health.timeouts)}</p>}
-      {health.missingChecks.length > 0 && <details><summary>{t('care.missing', { count: health.missingChecks.length })}</summary>
+      {!device.latestCollection && health.missingChecks.length > 0 && <details><summary>{t('care.missing', { count: health.missingChecks.length })}</summary>
         <p>{checks(health.missingChecks)}</p></details>}
     </details>
     <DeviceTimeouts checks={device.timeoutHistory} />

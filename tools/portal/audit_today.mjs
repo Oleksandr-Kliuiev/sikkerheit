@@ -56,6 +56,7 @@ async function inspect(language, width, theme) {
     await rows.filter({ hasText: 'Utdatert' }).locator('button').click({ timeout: 5000 });
     await page.locator('dialog[open]').first().waitFor();
     await page.keyboard.press('Escape');
+    await page.locator('dialog[open]').first().waitFor({ state: 'hidden', timeout: 5000 });
     await choose(6, 'prevention');
     await rows.locator('h3').filter({ hasText: 'KONTOR-01' }).first().waitFor({ timeout: 5000 });
     assert.match(await rows.first().innerText(), /91.*83/);
@@ -107,12 +108,40 @@ async function inspect(language, width, theme) {
       health: { ...test.devices[0].health, version: '0.3.12', previousVersion: null, verifiedAt: null,
         missingChecks: ['WIN-025'], signals: [] },
     });
+    previous.latestCollection = {
+      agentVersion: previous.agentVersion, completedAt: ago(2), policyVersion: 7, currentPolicyVersion: 7,
+      reported: 24, expected: 25, matchesRequest: true, missingChecks: ['WIN-025'],
+      unsupportedChecks: ['WIN-025'], capabilitiesAt: ago(1),
+      errors: [{ checkId: 'WIN-024', reasons: ['collector_timeout'], attempts: 6, failures: 6, consecutiveFailures: 6,
+        lastCollectedAt: null }],
+    };
     await test.visit('/organizations/' + test.org + '/devices?device=' + previous.id);
     const contact = page.locator('dialog[open] .agent-contact');
     await contact.waitFor({ timeout: 8000 });
     assert.equal(await page.locator('dialog[open] .timeout-history').isVisible(), true);
     assert.equal(await contact.locator('dt').count(), 3);
+    assert.match(await contact.locator('.scan-counts').innerText(), /24.*25/);
+    assert.match(await contact.locator('.scan-errors').innerText(), /WIN-024/);
+    await contact.locator('.scan-coverage summary').click();
+    assert.match(await contact.innerText(), /WIN-025/);
+    assert.doesNotMatch(await contact.innerText(), /scan\.[a-zA-Z]/);
+    assert.ok(await contact.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await capture('scan-coverage-' + width);
     assert.doesNotMatch(await contact.innerText(), /(?:care|agentReport)\./);
+    await fits();
+    // A limited agent can repeat supported checks. Only this device should have a pending request after reload.
+    const dialog = page.locator('dialog[open]');
+    const request = dialog.getByRole('button', { name: language === 'en' ? 'Request a new collection' : 'Be om ny innsamling', exact: true });
+    const waiting = dialog.getByRole('button', { name: /^(Waiting for the agent|Vent[ae]r på agenten)$/ });
+    const sent = () => test.requests.filter(r => r.method === 'POST' && r.path.endsWith('/scan-requests')).map(r => r.path);
+    assert.deepEqual(sent(), []);
+    await request.click({ timeout: 8000 });
+    await waiting.waitFor({ timeout: 8000 });
+    assert.ok(await waiting.isDisabled());
+    await page.reload();
+    await waiting.waitFor({ timeout: 8000 });
+    assert.ok(await waiting.isDisabled());
+    assert.deepEqual(sent(), ['/api/v1/organizations/' + test.org + '/devices/' + previous.id + '/scan-requests']);
     await fits();
     if (samples) {
       for (const kind of ['weekly', 'monthly']) {

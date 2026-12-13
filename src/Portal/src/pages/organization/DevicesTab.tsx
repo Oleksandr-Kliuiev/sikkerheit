@@ -1,3 +1,4 @@
+import { CollectionCounts } from '../../components/ScanCoverage';
 import { AgentHealth } from '../../components/AgentHealth';
 import { CopyButton } from '../../components/CopyButton';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import { FindingGroupRow } from '../../components/FindingGroups';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
+import { unsupported } from '../../lib/collection-status';
 import { decisionsFor, deviceTone } from '../../lib/devices';
 import { isDeviceFresh, platformName } from '../../lib/device-freshness';
 import { findingsOfDevice, groupFindings, type FindingGroup } from '../../lib/finding-groups';
@@ -199,7 +201,12 @@ function DevicesCard({ organization }: { organization: Organization }) {
                         : t('devices.noOpenFindings')}
                     </td>
                     <td data-label={t('agentReport.contact')}>{device.lastSeenAt ? formatDateTime(device.lastSeenAt, locale) : t('agentReport.never')}</td>
-                    <td data-label={t('devices.agent')}>{device.agentVersion ?? '—'}</td>
+                    <td data-label={t('devices.agent')}>
+                      {device.agentVersion ?? '—'}
+                      <CollectionCounts scan={device.latestCollection} />
+                      {!!device.latestCollection?.unsupportedChecks?.length &&
+                        <span className="muted">{t('scan.limited', { count: device.latestCollection.unsupportedChecks.length })}</span>}
+                    </td>
                   </tr>
                 );
               })}
@@ -315,7 +322,7 @@ function DeviceDialog({ device, policy, organization, onClose, deviations, devia
       )}
       {canWork && active && organization.status === 'active' && (
         <div className="stack">
-          <p className="muted">{t('devices.scanLead')}</p>
+          <p className="muted">{t(unsupported(device).length ? 'scan.requestLimited' : 'devices.scanLead')}</p>
           <div className="actions-row">
             <Button busy={scan.isPending} disabled={scans.checking} onClick={() => scan.mutate()}>
               {t(scans.waiting ? 'verify.waiting' : 'verify.request')}

@@ -1,5 +1,7 @@
 # Карта контекста Sikkerheit
 
+[Полнота последнего пакета и ошибки проверок](dev/device-health-update.md#scan-coverage) — `ScanCoverage.cs`, `CheckTimeoutHistory.cs`, `CollectionSnapshots.cs`, `AgentPulse.cs`, `contract_device_review.py`, `ScanCoverage.tsx`, `collection-status.ts`. Проверки — `AgentConfigurationCompatibilityTests.cs`, `AgentTimeoutHistoryTests.cs`, `ScanCoverage.test.tsx`, `tools/portal/audit_today.mjs`.
+
 [Тайм-ауты за семь суток](dev/device-health-update.md#timeout-history) — `CheckTimeoutHistory.cs`, `CollectionSnapshots.cs`, `DeviceEndpoints.cs`, `0032_scan_agent_version.sql`, `check-timeouts.ts`, `TimeoutHistory.tsx`, `Today.tsx`. Проверки — `AgentTimeoutHistoryTests.cs`, `AgentHistoryUpgradeTests.cs`, `check-timeouts.test.ts`, `tools/portal/audit_today.mjs`. [Автономный комплект Windows](dev/device-health-update.md#offline-msi) — `tools/windows-lab/Build-OfflineMsi.ps1`.
 
 [Категории отчётов в меню и у клиента](dev/portal-ui.md#report-categories) — `ReportCategories.tsx`, `WeeklyReports.tsx`, `ReportRevisions.tsx`, `ReportsTab.tsx`, `lib/report-categories.ts`. Локальные переходы и мобильные сценарии — `tools/portal/audit_report_categories.mjs`.

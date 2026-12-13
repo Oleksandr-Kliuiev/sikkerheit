@@ -83,6 +83,15 @@ internal sealed record AgentJournal
         }).Save(metrics);
     }
 
+    internal static bool MatchesRequest(Device device, string? version, int policy, DateTimeOffset at, HashSet<string> reported)
+    {
+        using var metrics = JsonDocument.Parse(device.Telemetry);
+        var state = Read(metrics.RootElement);
+        return version is not null && state.Version == version && state.Policy == policy
+            && state.SupportedScanAt == at && state.MeasuredAt == at && state.Requested.Length > 0
+            && reported.SetEquals(state.Requested);
+    }
+
     internal static void Scan(Device device, string version, int policy, DateTimeOffset at, bool full, List<ScanObservation> observations)
     {
         using var metrics = JsonDocument.Parse(device.Telemetry);

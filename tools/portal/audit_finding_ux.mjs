@@ -218,7 +218,7 @@ await scenario('device-recheck',async s=>{
   await s.capture('device-requested-reloaded');
   s.devices[0].latestScanRequest.state='completed';
   s.devices[1].latestScanRequest.state='expired';
-  await d.getByText(/Nye data mottatt/).waitFor({timeout:12000});
+  await d.getByText(/Agenten har svart/).waitFor({timeout:12000});
   await d.getByText(/Forespørselen er utløpt/).waitFor();
   assert.equal(await request.isEnabled(),true);
   assert.equal(s.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/scan-requests')).length,2);
@@ -256,9 +256,10 @@ await scenario('verified-week-and-reports',async s=>{
   const tile=p.getByRole('link',{name:/^Verifisert løst/});
   const metric=await tile.getAttribute('aria-label'), href=await tile.getAttribute('href');
   assert.match(metric,/3/); const week=new URL(href,p.url()).searchParams.get('verifiedWeek'); assert.ok(week);
-  await tile.click(); await p.getByText(/Hver rad viser/).waitFor();
+  await tile.click(); await p.getByText(/Hvert avvik vises én gang/).waitFor();
   const target=p.locator('main li a');
   await target.first().waitFor(); assert.equal(await target.count(),3);
+  assert.equal(new Set(await target.evaluateAll(links=>links.map(link=>link.href))).size,3);
   assert.ok(s.requests.some(r=>r.path.endsWith('/verified')&&new URLSearchParams(r.query).get('week')===week));
   const report=p.getByRole('link',{name:/Rapporter for siste avsluttede uke/}); await report.waitFor();
   const previous=new URL(await report.getAttribute('href'),p.url()).searchParams.get('week'); assert.ok(previous<week);
