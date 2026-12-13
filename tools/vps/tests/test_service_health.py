@@ -89,6 +89,13 @@ class ReadTests(unittest.TestCase):
             service_health.read(ops, pause=0)
         self.assertEqual(len(calls), 1)
 
+    def test_a_boolean_or_negative_count_cannot_pass_for_a_healthy_result(self):
+        for invalid in (False, True, -1):
+            with self.subTest(invalid=invalid):
+                answer = json.dumps({**HEALTHY, 'report_failed': invalid}).encode()
+                with self.assertRaisesRegex(ValueError, 'service_health_unreadable'):
+                    service_health.read(operations(answer, answer)[0], pause=0)
+
     def test_an_incomplete_answer_is_refused(self):
         partial = {k: v for k, v in HEALTHY.items() if k != 'devices_live'}
         for answer in (b'', b'not json', json.dumps(partial).encode(), json.dumps({**HEALTHY, 'job_failed': '1'}).encode()):
