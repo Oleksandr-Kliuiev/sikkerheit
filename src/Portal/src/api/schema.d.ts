@@ -5087,6 +5087,23 @@ export interface components {
                     securityHistoryError?: string | null;
                 } | null;
             } | null;
+            timeoutHistory?: {
+                checkId: string;
+                attempts: number;
+                timeouts: number;
+                collected: number;
+                consecutiveTimeouts: number;
+                /** Format: date-time */
+                lastAttemptAt: string;
+                /** Format: date-time */
+                lastTimeoutAt: string;
+                /** Format: date-time */
+                lastCollectedAt: string | null;
+                lastTimeoutVersion: string | null;
+                lastCollectedVersion: string | null;
+                /** @enum {string} */
+                latest: "timeout" | "collected" | "unavailable";
+            }[];
             health?: {
                 /** Format: date-time */
                 checkedInAt: string | null;
@@ -15796,6 +15813,7 @@ export interface operations {
                 cursor?: string;
                 limit?: number;
                 enrollmentKeyId?: string;
+                includeTimeoutHistory?: "true";
                 status?: "active" | "revoked";
             };
             header?: never;

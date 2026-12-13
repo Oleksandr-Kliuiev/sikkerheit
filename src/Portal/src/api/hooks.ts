@@ -165,7 +165,7 @@ export function useAllOpenFindings(language: string, enabled = true) {
  * PCs and accounts for «Søk eller gå til». There is no search endpoint: the open findings of every customer are one paged
  * list, the PCs are read customer by customer. Both start when the user types and are kept for five minutes.
  */
-export function useSubjectIndex(organizationIds: readonly string[], language: string, enabled: boolean) {
+export function useSubjectIndex(organizationIds: readonly string[], language: string, enabled: boolean, mode: 'search' | 'care' = 'search') {
   const staleTime = 5 * 60_000;
   const findings = useQuery({
     queryKey: enabled ? ['findings', 'all', 'open-all', language] : ['palette-idle'],
@@ -175,8 +175,8 @@ export function useSubjectIndex(organizationIds: readonly string[], language: st
   });
   const devices = useQueries({
     queries: (enabled ? organizationIds : []).map((id) => ({
-      queryKey: ['devices', id, 'search'],
-      queryFn: ({ signal }: { signal: AbortSignal }) => readDevices(id, signal),
+      queryKey: ['devices', id, mode],
+      queryFn: ({ signal }: { signal: AbortSignal }) => readDevices(id, signal, mode === 'care'),
       staleTime,
       retry: false,
     })),
@@ -198,9 +198,10 @@ export function useSubjectIndex(organizationIds: readonly string[], language: st
 // Keep capacity for the open-findings query and navigation while indexing many customers.
 let activeReads = 0;
 const waiting: Array<() => void> = [];
-function readDevices(id: string, signal: AbortSignal) {
+function readDevices(id: string, signal: AbortSignal, history: boolean) {
+  const filters = query({ status: 'active', includeTimeoutHistory: history ? 'true' : undefined });
   return customerRead(signal, async () => ({
-    organizationId: id, devices: await all<Device>(`${org(id)}/devices${query({ status: 'active' })}`, signal),
+    organizationId: id, devices: await all<Device>(`${org(id)}/devices${filters}`, signal),
   }));
 }
 
@@ -346,6 +347,7 @@ export function useExport(organizationId: string, exportId: string | null) {
 export interface DeviceFilters {
   status?: string;
   enrollmentKeyId?: string;
+  includeTimeoutHistory?: 'true';
 }
 
 export function useDevices(organizationId: string, filters: DeviceFilters) {

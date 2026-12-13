@@ -24,7 +24,7 @@ const key: EnrollmentKeySummary = {
 const calls: { method: string; path: string; body: unknown }[] = [];
 
 function respond(devices: Device[], keys: EnrollmentKeySummary[], nextCursor: string | null = null,
-  pending: unknown[] = [], findings: unknown[] = []) {
+  pending: unknown[] = [], findings: unknown[] = [], nextDevices: Device[] = []) {
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     calls.push({ method, path, body: init?.body ? JSON.parse(init.body as string) : undefined });
@@ -47,6 +47,7 @@ function respond(devices: Device[], keys: EnrollmentKeySummary[], nextCursor: st
     if (path.includes('/assessments?')) return json({ items: [], nextCursor: null });
     if (path.includes('/findings')) return json({ items: findings, nextCursor: null });
     if (path.includes('/devices')) {
+      if (path.includes('cursor=')) return json({ items: nextDevices, nextCursor: null });
       return json({ items: devices, nextCursor });
     }
     return json({});
@@ -205,6 +206,34 @@ describe('DevicesTab', () => {
     view(['Technician'], `?device=${other.id}`);
     const dialog = await screen.findByRole('dialog', { name: /PC-BJORN/ });
     expect(await within(dialog).findByText('No open deviations on this device.')).toBeTruthy();
+  });
+
+  it('opens a link to a later page with its timeout history, even when the device has no health summary', async () => {
+    const other = device({ id: '88888888-8888-4888-8888-888888888888', displayName: 'SECOND-PAGE', timeoutHistory: [{
+      checkId: 'WIN-024', attempts: 5, timeouts: 5, collected: 0, consecutiveTimeouts: 5, latest: 'timeout',
+      lastAttemptAt: '2026-12-13T09:00:00Z', lastCollectedAt: null, lastTimeoutAt: '2026-12-13T09:00:00Z',
+      lastTimeoutVersion: null, lastCollectedVersion: null,
+    }] });
+    respond([device({})], [], 'after-A', [], [], [other]);
+    view(['Technician'], `?device=${other.id}`);
+    const dialog = await screen.findByRole('dialog', { name: /SECOND-PAGE/ });
+    expect(within(dialog).getByText('Consecutive timeouts: 5')).toBeTruthy();
+    expect(within(dialog).getByText(/unknown version/)).toBeTruthy();
+    const recheck = within(dialog).getByRole('button', { name: 'Request a new collection' }) as HTMLButtonElement;
+    await waitFor(() => expect(recheck.disabled).toBe(false));
+    // The recheck action independently reads fresh request status without loading history.
+    const pages = calls.filter(c => c.path.includes('/devices?') && c.path.includes('includeTimeoutHistory=true'));
+    expect(pages).toHaveLength(2);
+    expect(pages[1]!.path).toContain('cursor=after-A');
+    expect(calls.some(c => c.method === 'POST')).toBe(false);
+  });
+
+  it('explains a stale device link after reaching the last page', async () => {
+    respond([device({})], [], 'after-A');
+    view(['Technician'], '?device=88888888-8888-4888-8888-888888888888');
+    expect(await screen.findByText(/The linked device/)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls.filter(c => c.path.includes('cursor='))).toHaveLength(1);
   });
 
   it('lets an Admin resolve an identity conflict with the decision that fits its kind', async () => {

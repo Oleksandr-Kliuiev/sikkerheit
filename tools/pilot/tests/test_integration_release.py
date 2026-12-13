@@ -48,10 +48,13 @@ class Gates(unittest.TestCase):
 
     def test_only_pinned_prefix_up_to_the_full_inventory(self):
         g.migrations(self.pins[:15],self.pins,prefix=True);g.migrations(self.pins,self.pins)
-        # The live server has 30; the release applies 0031 (short codes for SMS) after them.
+        # Accept the previous inventories only as a prefix. Completion requires the full pinned sequence.
         g.migrations(self.pins[:30],self.pins,prefix=True)
-        self.assertEqual(['0031_install_invitation_short_code.sql'],[r['name'] for r in self.pins[30:]])
+        g.migrations(self.pins[:31],self.pins,prefix=True)
+        self.assertEqual(['0031_install_invitation_short_code.sql','0032_scan_agent_version.sql'],
+                         [r['name'] for r in self.pins[30:]])
         with self.assertRaises(g.GateError):g.migrations(self.pins[:30],self.pins)
+        with self.assertRaises(g.GateError):g.migrations(self.pins[:31],self.pins)
         for rows in [self.pins[:12],self.pins[:14]+[{'name':'x','sha256':'0'*64}],list(reversed(self.pins))]:
             with self.assertRaises(g.GateError):g.migrations(rows,self.pins,prefix=True)
         with self.assertRaises(g.GateError):g.inventory(PINS+b' ')

@@ -411,6 +411,7 @@ def _device_paths():
         o + '/devices': {'get': operation(
             'listDevices', 'Устройства клиента', 'P2', 'portal', 200, 'DevicePage', roles=READ_ROLES,
             parameters=ORG + PAGE + [{'name': 'enrollmentKeyId', 'in': 'query', 'schema': UUID},
+                                     {'name': 'includeTimeoutHistory', 'in': 'query', 'schema': enum('true')},
                                      {'name': 'status', 'in': 'query', 'schema': enum('active', 'revoked')}])},
         o + '/devices/{deviceId}': {'patch': operation(
             'updateDevice', 'Имя устройства', 'P2', 'portal_mutation', 200, 'Device', 'DeviceUpdate', ADMIN_ROLES,

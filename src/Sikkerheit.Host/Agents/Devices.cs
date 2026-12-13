@@ -1,6 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Data;
 
 namespace Sikkerheit.Host.Agents;
@@ -11,7 +13,8 @@ public sealed record DeviceDto(
     Guid Id, string DisplayName, string Status, bool Dormant, string IdentityState, IdentityConflictDto? IdentityConflict,
     string ClockStatus, string KeyProtection, string? AgentVersion, DateTimeOffset EnrolledAt, DateTimeOffset? LastSeenAt,
     DateTimeOffset? LastFullScanAt, Guid? EnrollmentKeyId, string Platform = "windows", AteraInventoryDevice? Atera = null,
-    ScanRequestDto? LatestScanRequest = null, AgentPulse? Health = null)
+    ScanRequestDto? LatestScanRequest = null, AgentPulse? Health = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CheckTimeoutHistory>? TimeoutHistory = null)
 {
     public static DeviceDto From(Device d, DateTimeOffset now) => new(d.Id, d.DisplayName, d.Status, Devices.IsDormant(d, now),
         d.IdentityState,

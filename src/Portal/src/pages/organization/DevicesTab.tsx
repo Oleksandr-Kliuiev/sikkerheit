@@ -77,7 +77,7 @@ function DevicesCard({ organization }: { organization: Organization }) {
   }
   const now = useNow();
   const policy = usePolicyRevisions(id).data?.items[0]?.configuration;
-  const devices = useDevices(id, { status, enrollmentKeyId: keyId });
+  const devices = useDevices(id, { status, enrollmentKeyId: keyId, includeTimeoutHistory: status === 'revoked' ? undefined : 'true' });
   // Active PCs without fresh data first: with thirty PCs the silent one must not hide in the middle.
   const items = (devices.data?.pages.flatMap((page) => page.items) ?? []).map((device, index) => ({ device, index }))
     .sort((a, b) => Number(b.device.status === 'active' && !isDeviceFresh(b.device, policy, now))
@@ -88,6 +88,13 @@ function DevicesCard({ organization }: { organization: Organization }) {
     && (!focus || (focus === 'open' ? counts.has(device.id) : device.status === 'active' && !isDeviceFresh(device, policy, now))));
   const current = items.find((device) => device.id === selected) ?? null;
   const currentId = current?.id ?? null;
+  // Links from Today and search can point beyond the first 100 devices. Only follow new cursors.
+  const { fetchNextPage, isFetching, isSuccess, data } = devices;
+  const cursor = data?.pages.at(-1)?.nextCursor;
+  const locating = Boolean(selected && !current && cursor && !data?.pageParams.includes(cursor));
+  useEffect(() => {
+    if (locating && isSuccess && !isFetching) void fetchNextPage({ cancelRefetch: false });
+  }, [locating, isSuccess, isFetching, fetchNextPage, cursor]);
   // What is wrong on this PC: its open deviations, one row per check, its volumes included.
   const deviations = currentId ? groupFindings(findingsOfDevice(open.data ?? [], currentId), (item) => subjectText(item, t)) : [];
   const shown = check ? deviations.findIndex((group) => group.checkId === check) : -1;
@@ -138,7 +145,9 @@ function DevicesCard({ organization }: { organization: Organization }) {
           incomplete={Boolean(devices.hasNextPage) || devices.isFetching || Boolean(devices.error)} />}
       </div>
       </details>
-      {devices.hasNextPage && <p role="status">{t('ux.part')}</p>}
+      {devices.hasNextPage && !locating && <p role="status">{t('ux.part')}</p>}
+      {selected && !current && isSuccess && (locating || isFetching ? <Loading /> :
+        <Notice tone="warn">{t('devices.linkMissing')} <Button variant="secondary" onClick={() => select(null)}>{t('common.close')}</Button></Notice>)}
       {focus === 'open' && open.isPending && <Loading />}
       {focus === 'open' && <ErrorMessage error={open.error} onRetry={() => void open.refetch()} />}
       <ErrorMessage error={keys.error} />
@@ -198,7 +207,7 @@ function DevicesCard({ organization }: { organization: Organization }) {
           </table>
         </div>
       )}
-      {devices.hasNextPage && (
+      {devices.hasNextPage && !locating && (
         <Button busy={devices.isFetchingNextPage} onClick={() => void devices.fetchNextPage()}>
           {t('common.loadMore')}
         </Button>
@@ -308,7 +317,7 @@ function DeviceDialog({ device, policy, organization, onClose, deviations, devia
         <div className="stack">
           <p className="muted">{t('devices.scanLead')}</p>
           <div className="actions-row">
-            <Button busy={scan.isPending} disabled={!scans.query.data || scans.waiting} onClick={() => scan.mutate()}>
+            <Button busy={scan.isPending} disabled={scans.checking} onClick={() => scan.mutate()}>
               {t(scans.waiting ? 'verify.waiting' : 'verify.request')}
             </Button>
           </div>

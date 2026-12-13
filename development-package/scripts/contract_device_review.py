@@ -47,6 +47,13 @@ def extend(schemas, obj, array, integer, string, enum, nullable, time, uuid, boo
     count = integer()
     signal = obj({'kind': enum('disk', 'battery', 'crashes', 'shutdowns'), 'since': time,
                   'before': count, 'after': count, 'days': nullable(integer(1, maximum=365))})
+    schemas['Device']['properties']['timeoutHistory'] = array(obj({
+        'checkId': string(7), 'attempts': integer(1), 'timeouts': integer(1), 'collected': count,
+        'consecutiveTimeouts': count, 'lastAttemptAt': time, 'lastTimeoutAt': time, 'lastCollectedAt': nullable(time),
+        'lastTimeoutVersion': schemas['Device']['properties']['agentVersion'],
+        'lastCollectedVersion': schemas['Device']['properties']['agentVersion'],
+        'latest': enum('timeout', 'collected', 'unavailable'),
+    }), 100)
     schemas['Device']['properties']['health'] = nullable(obj({
         'checkedInAt': nullable(time), 'version': nullable(string(64)), 'previousVersion': nullable(string(64)),
         'versionSince': nullable(time), 'verifiedAt': nullable(time), 'supportedScanAt': nullable(time),

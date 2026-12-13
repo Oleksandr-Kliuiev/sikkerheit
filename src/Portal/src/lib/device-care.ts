@@ -6,9 +6,9 @@ import { DEFAULT_AGENT_WINDOW_HOURS } from './device-freshness';
 export type Health = NonNullable<Device['health']>;
 export type Signal = Health['signals'][number];
 export type FleetDevice = { organizationId: string; device: Device };
-export const careViews = ['all', 'critical', 'silent', 'backup', 'repeat', 'cluster', 'prevention', 'agent', 'versions'] as const;
+export const careViews = ['all', 'critical', 'silent', 'backup', 'repeat', 'cluster', 'prevention', 'agent', 'versions', 'timeouts'] as const;
 export type CareView = typeof careViews[number];
-type Category = Exclude<CareView, 'all' | 'versions'>;
+type Category = Exclude<CareView, 'all' | 'versions' | 'timeouts'>;
 type AgentIssue = 'silent' | 'clock' | 'identity' | 'waiting' | 'rejected' | 'dropped' | 'collectors' | 'resource' | 'restart' | 'queue' | 'compatibility' | 'pending' | 'late';
 interface Card { organizationId: string; key: string; categories: Category[]; rank: number }
 export type CareItem = Card & ({ group: FindingGroup; returned: number; affected: number } |
@@ -50,10 +50,10 @@ export function agentIssues(d: Device, now: number): AgentIssue[] {
   else if (!isRecent(d.lastFullScanAt, now) && !isRecent(h?.supportedScanAt ?? null, now)) {
     if (d.lastFullScanAt || !isRecent(d.enrolledAt, now, 6)) issues.push(d.lastFullScanAt ? 'late' : 'waiting');
   }
+  if (h?.abandoned || h?.timeouts.length || d.timeoutHistory?.some(check => check.latest !== 'collected')) issues.push('collectors');
   if (!h) return issues;
   if (h.configRejected) issues.push('rejected');
   if (h.dropped || h.rejected) issues.push('dropped');
-  if (h.abandoned || h.timeouts.length > 0) issues.push('collectors');
   if (h.starts >= 3 || isRecent(h.lastCrashAt, now, 24)) issues.push('restart');
   if (isRecent(h.checkedInAt, now, 24)) {
     if (h.resourceAlert) issues.push('resource');

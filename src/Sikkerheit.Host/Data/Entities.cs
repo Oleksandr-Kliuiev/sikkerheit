@@ -378,6 +378,7 @@ public sealed class ScanBatch
     public Guid Id { get; set; }
     public Guid ScanId { get; set; }
     public long Sequence { get; set; }
+    public string? AgentVersion { get; set; }
     public int PolicyVersion { get; set; }
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset CompletedAt { get; set; }

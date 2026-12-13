@@ -59,3 +59,16 @@ it('calls attention to a drop in protection or new administrators, without guess
   expect(needsReview({ kind: 'protectionStatus', before: 'unknown', after: 'off' })).toBe(false);
   expect(needsReview({ kind: 'version', before: '1', after: '2' })).toBe(false);
 });
+
+it('distinguishes a complete agent packet from usable data and removes recovered checks from attention', () => {
+  const check = { checkId: 'WIN-024', attempts: 7, timeouts: 6, collected: 0, consecutiveTimeouts: 0,
+    lastCollectedVersion: null, lastTimeoutVersion: null,
+    lastAttemptAt: hoursAgo(1), lastTimeoutAt: hoursAgo(5), lastCollectedAt: null, latest: 'unavailable' as const };
+  const pc = device({}, { timeoutHistory: [check] });
+  expect(versionState(pc, now)).toBe('verified');
+  expect(agentIssues(pc, now)).toEqual(['collectors']);
+  expect(agentIssues({ ...pc, health: null }, now)).toEqual(['collectors']);
+  expect(careItems([], [{ organizationId: 'A', device: pc }], now)).toMatchObject([{ categories: ['agent'] }]);
+  const healthy = device({}, { timeoutHistory: [{ ...check, collected: 1, lastCollectedAt: hoursAgo(1), latest: 'collected' }] });
+  expect(careItems([], [{ organizationId: 'A', device: healthy }], now)).toEqual([]);
+});

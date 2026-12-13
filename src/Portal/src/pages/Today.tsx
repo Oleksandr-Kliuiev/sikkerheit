@@ -7,9 +7,12 @@ import { SignalDetail } from '../components/AgentHealth';
 import { CustomerMark } from '../components/CustomerMark';
 import { scopeText } from '../components/FindingGroupDialog';
 import { FindingGroupWalk } from '../components/FindingGroupWalk';
+import { TimeoutHistory } from '../components/TimeoutHistory';
 import { Badge, Button, ErrorMessage, Loading, Notice } from '../components/ui';
 import { useI18n } from '../i18n/i18n';
+import { timeoutFilters, timeoutRows, type TimeoutFilter } from '../lib/check-timeouts';
 import { careItems, careViews, versionState, type CareView, type FleetDevice } from '../lib/device-care';
+import { platformName } from '../lib/device-freshness';
 import { findingHelp } from '../lib/finding-help';
 import { formatDateTime } from '../lib/format';
 import { useNow } from '../lib/use-now';
@@ -24,7 +27,7 @@ export function TodayPage() {
   const client = useQueryClient();
   const customers = useOrganizations();
   const names = new Map((customers.data ?? []).filter(o => o.organization.status === 'active').map(o => [o.organization.id, o.organization.name]));
-  const source = useSubjectIndex([...names.keys()], language, customers.isSuccess);
+  const source = useSubjectIndex([...names.keys()], language, customers.isSuccess, 'care');
   const fleet = source.devices.flatMap(row => row.devices.filter(d => d.status === 'active').map(device => ({ organizationId: row.organizationId, device })));
   const [params, setParams] = useSearchParams();
   const view: CareView = careViews.find(v => v === params.get('view')) ?? 'all';
@@ -33,15 +36,17 @@ export function TodayPage() {
   const [search, setSearch] = useState('');
   const [version, setVersion] = useState('');
   const [onlyPending, setOnlyPending] = useState(false);
+  const [timeoutFilter, setTimeoutFilter] = useState<TimeoutFilter>('all');
   const [customer, setCustomer] = useState('');
   const choose = (v: CareView) => { setParams(v === 'all' ? {} : { view: v }); setLimit(pageSize); };
   const match = (id: string, values: string[]) => (!customer || customer === id) &&
     [names.get(id) ?? '', ...values].some(v => v.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale)));
   const rows = careItems((source.findings ?? []).filter(f => names.has(f.organizationId)), fleet, now).filter(item =>
-    match(item.organizationId, 'device' in item ? [item.device.displayName] :
+    match(item.organizationId, 'device' in item ? [item.device.displayName,
+      ...(item.device.timeoutHistory ?? []).filter(c => c.latest !== 'collected').flatMap(c => [c.checkId, t(`check.${c.checkId}`)])] :
       [item.group.title, item.group.checkId, ...item.group.findings.map(f => f.subject.displayName ?? '')]));
   const filtered = (tab: CareView) => rows.filter(row => tab === 'all' ||
-    tab !== 'versions' && row.categories.includes(tab));
+    tab !== 'versions' && tab !== 'timeouts' && row.categories.includes(tab));
   const selected = filtered(view);
   const scoped = fleet.filter(row => match(row.organizationId, [row.device.displayName, row.device.platform, row.device.agentVersion ?? '']));
   const versionName = ({ device }: FleetDevice) => device.health?.version ?? device.agentVersion ?? t('deviceReview.unknown');
@@ -50,8 +55,10 @@ export function TodayPage() {
     (!onlyPending || versionState(row.device, now) !== 'verified'))
     .sort((a, b) => Number(versionState(a.device, now) === 'verified') - Number(versionState(b.device, now) === 'verified')
       || a.device.displayName.localeCompare(b.device.displayName, locale));
-  const count = view === 'versions' ? machines.length : selected.length;
-  const countFor = (tab: CareView) => tab === 'versions' ? scoped.length : filtered(tab).length;
+  const timedOut = timeoutRows(fleet, 'all', match, id => t(`check.${id}`));
+  const timeouts = timeoutFilter === 'all' ? timedOut : timeoutRows(fleet, timeoutFilter, match, id => t(`check.${id}`));
+  const count = view === 'versions' ? machines.length : view === 'timeouts' ? timeouts.length : selected.length;
+  const countFor = (tab: CareView) => tab === 'versions' ? scoped.length : tab === 'timeouts' ? timedOut.length : filtered(tab).length;
   const incomplete = source.incomplete || customers.isError;
   function refresh() {
     for (const key of ['organizations', 'findings', 'devices']) void client.invalidateQueries({ queryKey: [key] });
@@ -87,10 +94,28 @@ export function TodayPage() {
     </label>
     <div className="agent-filter" role="group" aria-label={t('care.filters')}>
       {careViews.map(tab => <button type="button" key={tab} aria-pressed={tab === view} onClick={() => choose(tab)}>
-        {t(`care.view.${tab}`)} <strong>{tab === 'versions' ? scoped.length : filtered(tab).length}</strong>
+        {t(`care.view.${tab}`)} <strong>{countFor(tab)}</strong>
       </button>)}
     </div>
-    {view === 'versions' ? <>
+    {view === 'timeouts' ? <>
+      <div className="care-tools care-timeout-tools">
+        <label>{t('care.timeouts.filter')}<select value={timeoutFilter} onChange={e => {
+          setTimeoutFilter(e.target.value as TimeoutFilter); setLimit(pageSize);
+        }}>
+          {timeoutFilters.map(key => <option key={key} value={key}>{t(`care.timeouts.filter.${key}`)}</option>)}
+        </select></label>
+        <p className="help" role="status">{t('care.timeouts.scope', { count })}</p>
+      </div>
+      <ul className="care-list">{timeouts.slice(0, limit).map(row => <li key={row.organizationId + row.device.id}>
+        <CustomerMark name={names.get(row.organizationId) ?? ''} />
+        <div>
+          <small>{names.get(row.organizationId)} · {platformName(row.device.platform)} · {t('care.timeouts.current', { version: versionName(row) })}</small>
+          <h3>{row.device.displayName}</h3>
+          <TimeoutHistory checks={row.checks} />
+        </div>
+        <Link className="button button-secondary" to={deviceLink(row)}>{t('care.openDevice')}</Link>
+      </li>)}</ul>
+    </> : view === 'versions' ? <>
       <div className="care-tools">
         <label>{t('devices.agent')}<select value={version} onChange={e => { setVersion(e.target.value); setLimit(pageSize); }}>
           <option value="">{t('care.anyVersion')}</option>
@@ -105,7 +130,7 @@ export function TodayPage() {
         const { device, organizationId } = row;
         const state = versionState(device, now);
         return <li key={organizationId + device.id}>
-          <div><small>{names.get(organizationId)} · {device.platform}</small><h3><Link to={deviceLink(row)}>{device.displayName}</Link></h3>
+          <div><small>{names.get(organizationId)} · {platformName(device.platform)}</small><h3><Link to={deviceLink(row)}>{device.displayName}</Link></h3>
             {device.health?.previousVersion && <span>{device.health.previousVersion} → </span>}<strong>{versionName(row)}</strong>
             {device.health?.verifiedAt && <p>{t('care.complete')} · {formatDateTime(device.health.verifiedAt, locale)}</p>}
           </div><Badge tone={state === 'verified' ? 'neutral' : 'warn'}>{t(`care.version.${state}`)}</Badge>
@@ -138,6 +163,8 @@ export function TodayPage() {
             </> : 'device' in item && <>
               <p>{t('agentReport.contact')} · {item.device.lastSeenAt ? formatDateTime(item.device.lastSeenAt, locale) : t('agentReport.never')}</p>
               {item.issues.map(issue => <p key={issue}>{t(`care.issue.${issue}`)}</p>)}
+              {item.device.timeoutHistory?.filter(c => c.latest !== 'collected').map(c =>
+                <p key={c.checkId}>{t(`check.${c.checkId}`)} · {t('care.timeouts.short', { timeouts: c.timeouts, attempts: c.attempts })}</p>)}
               {item.signals.map(signal => <SignalDetail key={signal.kind} signal={signal} />)}
             </>}
           </div>

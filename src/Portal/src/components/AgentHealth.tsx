@@ -3,6 +3,7 @@ import { useI18n } from '../i18n/i18n';
 import { agentIssues, versionState, type Signal } from '../lib/device-care';
 import { formatDateTime } from '../lib/format';
 import { useNow } from '../lib/use-now';
+import { DeviceTimeouts } from './TimeoutHistory';
 import { Facts } from './ui';
 
 export function SignalDetail({ signal }: { signal: Signal }) {
@@ -16,7 +17,8 @@ export function AgentHealth({ device }: { device: Device }) {
   const { t, locale } = useI18n();
   const now = useNow();
   const health = device.health;
-  if (!health) return null;
+  if (!health) return device.timeoutHistory?.length ?
+    <section className="agent-health"><DeviceTimeouts checks={device.timeoutHistory} /></section> : null;
   const when = (date: string | null) => date ? formatDateTime(date, locale) : t('deviceReview.unknown');
   const issues = agentIssues(device, now);
   const checks = (ids: string[]) => ids.map(id => t(`check.${id}`)).join(', ');
@@ -44,9 +46,11 @@ export function AgentHealth({ device }: { device: Device }) {
       <p className="help">{t('care.thresholds')}</p>
       <p>{t('care.counters', { starts: health.starts, dropped: health.dropped, rejected: health.rejected, abandoned: health.abandoned })}</p>
       {health.lastCrashAt && <p>{t('care.crash')} · {when(health.lastCrashAt)}</p>}
-      {health.timeouts.length > 0 && <p>{t('care.timeout')} · {when(health.measuredAt)} · {checks(health.timeouts)}</p>}
+      {health.timeouts.length > 0 && !device.timeoutHistory?.length &&
+        <p>{t('care.timeout')} · {when(health.measuredAt)} · {checks(health.timeouts)}</p>}
       {health.missingChecks.length > 0 && <details><summary>{t('care.missing', { count: health.missingChecks.length })}</summary>
         <p>{checks(health.missingChecks)}</p></details>}
     </details>
+    <DeviceTimeouts checks={device.timeoutHistory} />
   </section>;
 }

@@ -1,5 +1,7 @@
 # Карта контекста Sikkerheit
 
+[Тайм-ауты за семь суток](dev/device-health-update.md#timeout-history) — `CheckTimeoutHistory.cs`, `CollectionSnapshots.cs`, `DeviceEndpoints.cs`, `0032_scan_agent_version.sql`, `check-timeouts.ts`, `TimeoutHistory.tsx`, `Today.tsx`. Проверки — `AgentTimeoutHistoryTests.cs`, `AgentHistoryUpgradeTests.cs`, `check-timeouts.test.ts`, `tools/portal/audit_today.mjs`. [Автономный комплект Windows](dev/device-health-update.md#offline-msi) — `tools/windows-lab/Build-OfflineMsi.ps1`.
+
 [Категории отчётов в меню и у клиента](dev/portal-ui.md#report-categories) — `ReportCategories.tsx`, `WeeklyReports.tsx`, `ReportRevisions.tsx`, `ReportsTab.tsx`, `lib/report-categories.ts`. Локальные переходы и мобильные сценарии — `tools/portal/audit_report_categories.mjs`.
 
 Полные и частичные сканы в недельных и месячных отчётах v20 — `MonthlyDeviceReads.cs`, `ReportMonitoring.cs`, `ReportFacts.cs`, `ClarityReportTexts.cs`. Сквозная проверка периода — `IntegratedReportFlowTests.cs`. Мониторинг Microsoft 365 и агентов проверяет `tools/vps/tests/check_service_health_sql.py` на локальной PostgreSQL.

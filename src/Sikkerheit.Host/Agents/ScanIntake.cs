@@ -175,7 +175,8 @@ public static partial class ScanIntake
         var row = new ScanBatch
         {
             OrganizationId = org, DeviceId = device.Id, Id = Guid.CreateVersion7(), ScanId = batch.ScanId, Sequence = batch.Sequence,
-            PolicyVersion = batch.PolicyVersion, StartedAt = batch.StartedAt, CompletedAt = batch.CompletedAt, SentAt = sentAt,
+            AgentVersion = batch.AgentVersion, PolicyVersion = batch.PolicyVersion,
+            StartedAt = batch.StartedAt, CompletedAt = batch.CompletedAt, SentAt = sentAt,
             ReceivedAt = receivedAt, PayloadHash = payloadHash, ClockInconsistent = clockInconsistent, IsFull = full,
             ReplacedProjection = replaces,
         };

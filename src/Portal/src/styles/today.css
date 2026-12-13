@@ -1,8 +1,10 @@
 @import './device-diagnostics.css';
 .care-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .care-tools label { flex: 1 1 17rem; min-width: 0; font-size: var(--text-label); }
+.care-timeout-tools .help { flex: 2 1 25rem; margin-block: 0 2px; }
 .care-tools input[type=search], .care-tools select { display: block; width: 100%; max-width: none; margin-top: 4px; }
 .today .agent-filter { margin-block: 0; }
+.today .agent-filter button { padding-inline: 8px; }
 .today .agent-filter strong { margin-inline-start: 5px; font-variant-numeric: tabular-nums; }
 .care-list { padding: 0; margin: 0; list-style: none; }
 .care-list > li { display: flex; align-items: start; gap: 14px; padding: 18px 0; border-top: 1px solid var(--line); }

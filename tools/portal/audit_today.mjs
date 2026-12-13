@@ -23,6 +23,16 @@ async function inspect(language, width, theme) {
       };
       devices[1].lastSeenAt = ago(100);
       devices[1].lastFullScanAt = ago(100);
+      devices[0].timeoutHistory = [{
+        checkId: 'WIN-024', attempts: 8, timeouts: 2, collected: 6, consecutiveTimeouts: 0,
+        lastTimeoutVersion: '0.3.14', lastCollectedVersion: '0.3.15',
+        lastAttemptAt: ago(2), lastCollectedAt: ago(2), lastTimeoutAt: ago(10), latest: 'collected',
+      }];
+      devices[1].timeoutHistory = [{
+        checkId: 'WIN-024', attempts: 6, timeouts: 5, collected: 0, consecutiveTimeouts: 4,
+        lastTimeoutVersion: null, lastCollectedVersion: null,
+        lastAttemptAt: ago(100), lastCollectedAt: null, lastTimeoutAt: ago(100), latest: 'timeout',
+      }];
     },
   });
   const { page, capture } = test;
@@ -37,7 +47,7 @@ async function inspect(language, width, theme) {
     const choose = (index, name) => width > 720 ? filters.nth(index).click() :
       page.locator('.care-mobile select').selectOption(name);
     await rows.first().waitFor({ timeout: 9000 });
-    assert.equal(await filters.count(), 9);
+    assert.equal(await filters.count(), 10);
     assert.doesNotMatch(await page.locator('.today').innerText(), /(?:care|health|check|agentReport)\.[A-Za-z]/);
     await fits();
     await capture('today-' + width);
@@ -49,6 +59,28 @@ async function inspect(language, width, theme) {
     await choose(6, 'prevention');
     await rows.locator('h3').filter({ hasText: 'KONTOR-01' }).first().waitFor({ timeout: 5000 });
     assert.match(await rows.first().innerText(), /91.*83/);
+    await choose(9, 'timeouts');
+    await page.locator('.today .timeout-history').first().waitFor();
+    assert.equal(await rows.count(), 2);
+    assert.match(await rows.first().innerText(), /SALG-02/);
+    const filter = page.locator('.care-tools select').last();
+    await filter.selectOption('none');
+    assert.equal(await rows.count(), 1);
+    assert.match(await rows.first().innerText(), /SALG-02/);
+    const search = page.locator('.today input[type=search]');
+    await search.fill('WIN-003');
+    assert.equal(await rows.count(), 0);
+    await search.fill('win-024');
+    await filter.selectOption('streak');
+    assert.equal(await rows.count(), 1);
+    await filter.selectOption('recovered');
+    assert.match(await rows.first().innerText(), /KONTOR-01/);
+    assert.match(await rows.first().locator('.timeout-history').innerText(), /0\.3\.14[\s\S]*0\.3\.15/);
+    await search.fill('');
+    await filter.selectOption('all');
+    assert.doesNotMatch(await page.locator('.today').innerText(), /(?:care|check)\.[A-Za-z]|\{[a-z]+\}/);
+    await fits();
+    await capture('timeouts-' + width);
     await choose(8, 'versions');
     await page.locator('.today input[type=checkbox]').waitFor();
     await rows.nth(1).waitFor({ timeout: 3000 });
@@ -66,6 +98,8 @@ async function inspect(language, width, theme) {
     const health = page.locator('dialog[open] .agent-health');
     await health.locator('summary').first().click({ timeout: 8000 });
     assert.match(await health.innerText(), /64 MiB/);
+    await health.locator('details:has(.timeout-history) summary').click();
+    assert.match(await health.locator('.timeout-history').innerText(), /8.*2.*6/);
     await fits();
     const previous = test.devices[1];
     Object.assign(previous, {
@@ -76,6 +110,7 @@ async function inspect(language, width, theme) {
     await test.visit('/organizations/' + test.org + '/devices?device=' + previous.id);
     const contact = page.locator('dialog[open] .agent-contact');
     await contact.waitFor({ timeout: 8000 });
+    assert.equal(await page.locator('dialog[open] .timeout-history').isVisible(), true);
     assert.equal(await contact.locator('dt').count(), 3);
     assert.doesNotMatch(await contact.innerText(), /(?:care|agentReport)\./);
     await fits();

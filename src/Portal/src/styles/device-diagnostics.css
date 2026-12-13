@@ -19,3 +19,7 @@
 .agent-health ul { margin: 0 0 14px; padding-inline-start: 18px; }
 .agent-health li, .agent-health p, .care-outlook > div { font-size: var(--text-label); margin-block: 6px; }
 .care-outlook { padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; }
+.timeout-check { margin-top: 10px; border-inline-start: 3px solid var(--line); padding-inline-start: 12px; font-size: var(--text-label); overflow-wrap: anywhere; }
+.timeout-check .actions-row { flex-wrap: wrap; gap: 6px 10px; }
+.timeout-check .actions-row strong { min-width: 0; }
+.timeout-check p { margin-block: 4px; line-height: 1.5; }
