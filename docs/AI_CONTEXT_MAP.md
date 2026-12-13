@@ -1,5 +1,7 @@
 # Карта контекста Sikkerheit
 
+[Диагностика после разового сбора](dev/device-health-update.md#local-collection-check) — состояние службы Windows, доступность источников WIN-012, WIN-023, WIN-024 и разбор MAC-013. Скрипт — `tools/rmm/Get-CollectionStatus.ps1`, тесты — `tools/rmm/tests/CollectionStatus.Tests.ps1` в составе `Run-RmmTests.ps1`.
+
 [Полнота последнего пакета и ошибки проверок](dev/device-health-update.md#scan-coverage) — `ScanCoverage.cs`, `CheckTimeoutHistory.cs`, `CollectionSnapshots.cs`, `AgentPulse.cs`, `contract_device_review.py`, `ScanCoverage.tsx`, `collection-status.ts`. Проверки — `AgentConfigurationCompatibilityTests.cs`, `AgentTimeoutHistoryTests.cs`, `ScanCoverage.test.tsx`, `tools/portal/audit_today.mjs`.
 
 [Тайм-ауты за семь суток](dev/device-health-update.md#timeout-history) — `CheckTimeoutHistory.cs`, `CollectionSnapshots.cs`, `DeviceEndpoints.cs`, `0032_scan_agent_version.sql`, `check-timeouts.ts`, `TimeoutHistory.tsx`, `Today.tsx`. Проверки — `AgentTimeoutHistoryTests.cs`, `AgentHistoryUpgradeTests.cs`, `check-timeouts.test.ts`, `tools/portal/audit_today.mjs`. [Автономный комплект Windows](dev/device-health-update.md#offline-msi) — `tools/windows-lab/Build-OfflineMsi.ps1`.
