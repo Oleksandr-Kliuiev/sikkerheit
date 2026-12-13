@@ -2,6 +2,7 @@
 from pathlib import Path
 import plistlib
 import shutil
+import subprocess
 
 
 def regular_tree(path):
@@ -23,6 +24,16 @@ def validate_macos(app, rid, version=None):
         if header[:4] != bytes.fromhex('cffaedfe') or int.from_bytes(header[4:8], 'little') != cpu:
             raise ValueError('Wrong desktop Mach-O architecture')
     if not (app / 'Contents/Resources/app.icns').is_file(): raise ValueError('Company icon required')
+    verify_macos_signature(app)
+
+
+def verify_macos_signature(app):
+    # The Swift linker alone does not cover Info.plist or the resources in the app bundle.
+    if not (app / 'Contents/_CodeSignature/CodeResources').is_file():
+        raise ValueError('Missing macOS application resource signature')
+    result = subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(app)], check=False)
+    if result.returncode:
+        raise ValueError('Invalid macOS application signature')
 
 
 def validate_linux(payload, architecture):

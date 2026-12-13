@@ -11,7 +11,7 @@
 | `Sikkerheit.Host-portal-local.zip` | Локальный сервер для ASP.NET Core 10 с собранным порталом в `wwwroot`. Для запуска нужна конфигурация среды. Производственный образ собирается по штатной процедуре. |
 | `Sikkerheit.Agent-0.3.15-win-x64-publish.zip` | Агент и приложение в трее для Windows на Intel и AMD x64, включая среду выполнения. |
 | `Sikkerheit.Agent-0.3.15-win-arm64-publish.zip` | То же для Windows ARM64. |
-| `Sikkerheit.Agent-0.3.15-osx-arm64-unsigned.pkg` и `.pkg.json` | Установочный пакет для Apple Silicon с приложением строки меню и файлом сведений о сборке. Нет подписи издателя и нотарификации. |
+| `Sikkerheit.Agent-0.3.15-osx-arm64-unsigned.pkg` и `.pkg.json` | Первоначальная сборка от 12 декабря устарела. Для установки используйте только проверенный [пакет с подписью приложения](#mac-с-apple-silicon). |
 | `Sikkerheit.MSI-tools.zip` | Штатные скрипты упаковки на Windows и помощник Build-AgentMsi.ps1. Установка не запускается. |
 | `examples/` | Шесть примеров отчётов v19 на вымышленных данных. Файлы weekly и monthly для букмола (nb), нюнорска (nn) и английского (en) можно открыть в браузере без подключения к серверу. |
 | `SHA256SUMS` | Контрольные суммы для проверки целостности при копировании. |
@@ -78,10 +78,12 @@ Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $dest 'Sikkerheit.Agent.m
 
 ## Mac с Apple Silicon
 
-Проверьте архитектуру через `uname -m` и файл сведений о сборке. Проверку содержимого можно повторить без установки из корня проекта. Файл результата должен быть новым.
+Проверьте архитектуру через `uname -m`. Для комплекта 0.3.15 от 13 декабря SHA-256 пакета равен `600d88db6f6ddd30a40ee0c0dc640bf74740541e75e04bbf4854f445fddb28b6`. У приложения Sikkerheit.app внутри PKG есть локальная подпись ad hoc, которая охватывает ресурсы. У первоначального пакета с тем же номером версии проверка ресурсов не проходит. Сверяйте хэш с утверждённым выпуском и проверяйте именно извлечённое приложение. Файл результата должен быть новым.
 
 ```bash
-python3 -I tools/macos/inspect_pkg.py .dev/agent-care/builds/0.3.15/Sikkerheit.Agent-0.3.15-osx-arm64-unsigned.pkg --output .dev/agent-care/new-inspection.json
+pkg=.dev/agent-completion-20261213/verified/macOS/Sikkerheit.Agent-0.3.15-osx-arm64-unsigned.pkg
+shasum -a 256 "$pkg"
+python3 -I tools/macos/inspect_pkg.py "$pkg" --output .dev/agent-care/new-inspection.json
 ```
 
 Пакет предназначен для внутренней проверки. После разрешения на установку используйте принятый у компании способ распространения по [инструкции macOS](macos-agent.md). Если система требует подтверждённую подпись, подготовьте подписанный выпуск. Не отключайте защиты macOS. Проверьте работу `no.vardahei.sikkerheit.agent`, приложения в строке меню и сохранность конфигурации. На Intel этот пакет не подходит.

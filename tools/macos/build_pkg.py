@@ -90,6 +90,8 @@ def build(args):
             normalize_modes(root)
         subprocess.run(['/usr/bin/plutil', '-lint', str(daemon / f'{LABEL}.plist')], check=True)
         core = scratch / 'agent.pkg' if ui_app is not None else output
+        if ui_app is not None:
+            DESKTOP.verify_macos_signature(ui_root / 'Sikkerheit.app')
         subprocess.run(['/usr/bin/pkgbuild', '--root', str(payload), '--scripts', str(scripts),
                         '--identifier', LABEL, '--version', args.version, '--ownership', 'recommended', str(core)], check=True)
         if ui_app is not None:

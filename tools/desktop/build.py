@@ -1,4 +1,4 @@
-"""Build optional user desktop candidates without installing, signing, launching or registering startup."""
+"""Build desktop candidates without installing or launching. macOS uses a local ad hoc bundle signature."""
 import argparse
 import hashlib
 import os
@@ -44,6 +44,12 @@ def build(rid, output, version='0.3.3'):
                       'LSMinimumSystemVersion': '14.0', 'LSUIElement': True, 'NSHighResolutionCapable': True}, stream)
     if any(hashlib.sha256((sources / name).read_bytes()).hexdigest() != digest for name, digest in hashes.items()):
         raise ValueError('Swift source changed during build; candidate must be rebuilt')
+    # The linker signs the executable alone. Seal the final bundle after excluding debug
+    # symbols so the package builder cannot invalidate its resource list by omitting them.
+    for symbols in destination.rglob('*.pdb'):
+        symbols.unlink()
+    subprocess.run(['/usr/bin/codesign', '--force', '--sign', '-', '--timestamp=none', str(app)], check=True)
+    subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(app)], check=True)
     return app
 
 
