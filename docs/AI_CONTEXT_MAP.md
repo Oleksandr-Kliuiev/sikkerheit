@@ -8,6 +8,8 @@
 
 Очередь на сегодня и версии агентов — `Today.tsx`, `device-care.ts`, `AgentHealth.tsx`, `AgentPulse.cs`, `DailyVitals.cs`. Сравнения и возвраты в отчётах v19 — `ReportInsights.cs`, `PaperReport.Insights.cs`, `InsightReportTexts.cs`. Проверки — `DeviceCareTests.cs`, `ReportInsightsTests.cs`, `tools/portal/audit_today.mjs`.
 
+[Обновление агента 0.3.16](dev/device-health-update.md#agent-0316). WIN-024 — `Windows/FirewallManagementFacts.cs`, `FirewallManagementEvidence.cs`, `FirewallManagementQueryTests.cs`. Перезапуск приложения macOS после обновления — `Installer/MacOS/desktop-postinstall`, `tools/macos/build_pkg.py`, `inspect_pkg.py`, `test_desktop_refresh.py`.
+
 [Диагностика Windows и Mac, локальные сборки и обновление 0.3.15](dev/device-health-update.md). Источники — `contract_device_health.py`, `WindowsHealth.cs`, `WindowsEventFacts.cs`, `MacHealth.cs`, `MacApplications.cs`. Оценка и история — `DeviceHealthRules.cs`, `DeviceDiagnostics.cs`, `DeviceChanges.cs`. Карточка — `DeviceDiagnostics.tsx`, проверка — `tools/portal/audit_device_health.mjs`.
 
 [Подключение Byggmeister Tore Hovland и IRAS — 5 ноября](reports/2026-11-05-byggmeister-iras-onboarding.md). Первые полные сборы на 0.3.13 приняты от трёх ПК Byggmeister и семи ПК IRAS. BH-HV01 передаёт четыре задания Veeam, DC01 — сводку AD, ежедневные задачи настроены. Ссылки consent созданы для двух тенантов. Временные ограничения VPS ещё действуют.

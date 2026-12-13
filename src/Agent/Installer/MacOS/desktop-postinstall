@@ -1,0 +1,26 @@
+#!/bin/sh
+# Reload only an existing user job after the new app is in place. A kickstart
+# can retain launch constraints from the previous executable.
+set -eu
+[ "${3:-/}" = / ] && [ "$(/usr/bin/id -u)" = 0 ] || exit 1
+uid=$(/usr/bin/stat -f %u /dev/console) || exit 0
+case "$uid" in ''|*[!0-9]*) exit 0 ;; esac
+[ "$uid" -ge 500 ] || exit 0
+label=no.vardahei.sikkerheit.desktop
+domain="gui/$uid"
+job="$domain/$label"
+plist="/Library/LaunchAgents/$label.plist"
+app=/Applications/Sikkerheit.app
+loaded=$(/bin/launchctl print "$job" 2>/dev/null) || exit 0
+# Leave a different job with a colliding label alone.
+printf '%s\n' "$loaded" | /usr/bin/awk -v file="$plist" '
+    $1=="path" && $2=="=" && $3==file && NF==3 {found=1}
+    END {exit !found}' || exit 0
+
+[ -f "$plist" ] && [ ! -L "$plist" ] && [ ! -L "$app" ] || exit 1
+[ "$(/usr/bin/shasum -a 256 "$plist" | /usr/bin/awk '{print $1}')" = '@PLIST_SHA256@' ] || exit 1
+/usr/bin/codesign --verify --deep --strict "$app"
+[ "$(/usr/bin/stat -f %u /dev/console)" = "$uid" ] || exit 0
+/bin/launchctl bootout "$job"
+/bin/launchctl bootstrap "$domain" "$plist"
+/bin/launchctl print "$job" >/dev/null

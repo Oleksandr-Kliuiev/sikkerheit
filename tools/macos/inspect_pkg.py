@@ -82,9 +82,16 @@ def inspect(package):
         require((binary / 'candidate-architecture').read_text().strip() == metadata['runtime'], 'Architecture marker mismatch')
         header = (binary / 'Sikkerheit.Agent').read_bytes()[:8]
         require(header[:4] == bytes.fromhex('cffaedfe') and int.from_bytes(header[4:8], 'little') == (0x100000c if metadata['runtime'] == 'osx-arm64' else 0x1000007), 'Wrong native agent architecture')
-        startup = plistlib.loads((core / 'Payload/Library/LaunchAgents' / (DESKTOP + '.plist')).read_bytes())
+        startup_file = core / 'Payload/Library/LaunchAgents' / (DESKTOP + '.plist')
+        startup = plistlib.loads(startup_file.read_bytes())
         require(startup == {'Label': DESKTOP, 'ProgramArguments': ['/Applications/Sikkerheit.app/Contents/MacOS/Sikkerheit', '--background'],
                            'RunAtLoad': True, 'LimitLoadToSessionType': 'Aqua', 'ProcessType': 'Interactive'}, 'Unexpected user startup')
+        refresh = desktop / 'Scripts/postinstall'
+        if refresh.exists() or tuple(map(int, metadata['version'].split('.'))) >= (0, 3, 16):
+            require(refresh.is_file() and not refresh.is_symlink() and refresh.stat().st_mode & stat.S_IXUSR
+                    and refresh.read_bytes() == BUILD.desktop_postinstall(startup_file),
+                    'Missing or unexpected desktop refresh script')
+            require(info.find("scripts/postinstall[@file='./postinstall']") is not None, 'Desktop refresh not registered')
         for script in ('preinstall', 'postinstall'):
             require('appsettings.json.preserved' in (core / 'Scripts' / script).read_text(), 'Operator configuration is not preserved across upgrade')
         for file in (core / 'Scripts').glob('*'):

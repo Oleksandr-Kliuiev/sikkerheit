@@ -9,26 +9,42 @@ namespace Sikkerheit.Agent.Collectors.Windows;
 [SupportedOSPlatform("windows")]
 internal static class FirewallManagementFacts
 {
-    // Windows inbox PowerShell/NetSecurity only. Fixed reads, no shell interpolation or policy writes. The port and address
-    // filters of the active store are read once each and joined by InstanceID: a query per rule took over 20 seconds on
-    // PCs with a few hundred rules (collector_timeout on 5 of 16 customer PCs, 2026-12-01). A rule without exactly one
-    // filter of each kind stays incomplete, as before.
-    private const string Script = """
+    // Read ActiveStore once per type. Keep one slot per selected rule. Missing and duplicate
+    // IDs cannot establish an unambiguous join. Avoid creating PowerShell pipelines per rule.
+    internal const string Script = """
         $ErrorActionPreference='Stop'
         $rules=@(Get-NetFirewallRule -PolicyStore ActiveStore -Enabled True -Direction Inbound -Action Allow | Select-Object -First 2001)
         $complete=$rules.Count -le 2000
-        $portsById=@{}; $addressesById=@{}
-        foreach($f in @(Get-NetFirewallPortFilter -PolicyStore ActiveStore -All)){ $portsById[$f.InstanceID]=@($portsById[$f.InstanceID])+@($f) }
-        foreach($f in @(Get-NetFirewallAddressFilter -PolicyStore ActiveStore -All)){ $addressesById[$f.InstanceID]=@($addressesById[$f.InstanceID])+@($f) }
-        $rows=@(foreach($r in ($rules | Select-Object -First 2000)) {
+        if(!$complete){ $rules=$rules[0..1999] }
+        $byId=@{}
+        foreach($r in $rules){
+            $key=[string]$r.InstanceID
+            if([string]::IsNullOrWhiteSpace($key)){ continue }
+            if($byId.ContainsKey($key)){ $byId[$key]=$null }
+            else { $byId[$key]=@{port=$null;address=$null} }
+        }
+        if($byId.Count){
+            foreach($f in (Get-NetFirewallPortFilter -PolicyStore ActiveStore -All)){
+                $key=[string]$f.InstanceID; $slot=$byId[$key]
+                if($null -eq $slot){ continue }
+                if($null -ne $slot.port){ $byId[$key]=$null } else { $slot.port=$f }
+            }
+            foreach($f in (Get-NetFirewallAddressFilter -PolicyStore ActiveStore -All)){
+                $key=[string]$f.InstanceID; $slot=$byId[$key]
+                if($null -eq $slot){ continue }
+                if($null -ne $slot.address){ $byId[$key]=$null } else { $slot.address=$f }
+            }
+        }
+        $rows=@(foreach($r in $rules){
             try {
-                $p=@($portsById[$r.InstanceID] | Where-Object { $null -ne $_ })
-                $a=@($addressesById[$r.InstanceID] | Where-Object { $null -ne $_ })
-                if($p.Count -ne 1 -or $a.Count -ne 1){throw 'filter cardinality'}
-                $ports=@($p[0].LocalPort); $addresses=@($a[0].RemoteAddress)
-                [ordered]@{profiles=[int]$r.Profile;protocol=[string]$p[0].Protocol
-                    ports=@($ports | Select-Object -First 128);addresses=@($addresses | Select-Object -First 128)
-                    filtersComplete=($ports.Count -le 128 -and $addresses.Count -le 128)}
+                $slot=$byId[[string]$r.InstanceID]
+                if($null -eq $slot -or $null -eq $slot.port -or $null -eq $slot.address -or $null -eq $r.Profile){throw 'incomplete rule'}
+                $ports=@($slot.port.LocalPort); $addresses=@($slot.address.RemoteAddress)
+                $fits=$ports.Count -le 128 -and $addresses.Count -le 128
+                if($ports.Count -gt 128){ $ports=$ports[0..127] }
+                if($addresses.Count -gt 128){ $addresses=$addresses[0..127] }
+                [ordered]@{profiles=[int]$r.Profile;protocol=[string]$slot.port.Protocol
+                    ports=$ports;addresses=$addresses;filtersComplete=$fits}
             } catch {
                 [ordered]@{profiles=-1;protocol='unknown';ports=@();addresses=@();filtersComplete=$false}
             }
@@ -49,27 +65,35 @@ internal static class FirewallManagementFacts
         try
         {
             process.Start();
-            var output = ReadBounded(process.StandardOutput, deadline.Token);
-            var error = ReadBounded(process.StandardError, deadline.Token);
-            Task.WhenAll(output, error, process.WaitForExitAsync(deadline.Token)).GetAwaiter().GetResult();
+            var output = ReadBounded(process.StandardOutput, deadline.Token, process);
+            var error = ReadBounded(process.StandardError, deadline.Token, process);
+            Task.WhenAll(output, error, process.WaitForExitAsync(deadline.Token))
+                .WaitAsync(deadline.Token).GetAwaiter().GetResult();
             if (process.ExitCode != 0) throw new CollectorException(ReasonCodes.TemporaryError, "Firewall query failed");
             using var json = JsonDocument.Parse(output.Result);
             return FirewallManagementEvidence.Summarize(json.RootElement);
         }
         catch (OperationCanceledException) { throw new CollectorException(ReasonCodes.CollectorTimeout, "Firewall query timed out"); }
-        finally
-        {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-            catch (InvalidOperationException) { }
-        }
+        finally { Stop(process); }
     }
 
-    private static async Task<string> ReadBounded(StreamReader reader, CancellationToken ct)
+    private static void Stop(Process process)
+    {
+        try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+        catch (InvalidOperationException) { }
+    }
+
+    private static async Task<string> ReadBounded(StreamReader reader, CancellationToken ct, Process process)
     {
         var text = new StringBuilder(); var buffer = new char[4096]; int count;
         while ((count = await reader.ReadAsync(buffer.AsMemory(), ct).ConfigureAwait(false)) != 0)
         {
-            if (text.Length + count > 512 * 1024) throw new CollectorException(ReasonCodes.Unsupported, "Firewall output limit exceeded");
+            if (text.Length + count > 512 * 1024)
+            {
+                // Without a reader, a writer blocked on a full pipe would consume the entire deadline.
+                Stop(process);
+                throw new CollectorException(ReasonCodes.Unsupported, "Firewall output limit exceeded");
+            }
             text.Append(buffer, 0, count);
         }
         return text.ToString();
