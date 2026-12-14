@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "sikkerheit-ci-vulnerability-review-v1",
+  "entries": [
+    {
+      "id": "CVE-2026-95690",
+      "packages": ["libssl3t64"],
+      "reviewedOn": "2026-12-14",
+      "reason": "Расход памяти при приёме фрагментов DTLS. Шифрованные соединения сервиса идут по TCP, в .NET нет DTLS.",
+      "unusedNames": ["DTLS_"]
+    },
+    {
+      "id": "CVE-2026-114690",
+      "packages": ["gcc-14-base", "libgcc-s1", "libstdc++6"],
+      "reviewedOn": "2026-12-14",
+      "reason": "Ошибка параллельного поиска C++. Этот режим включают при компиляции программы вместе с OpenMP. Сервис и .NET собраны без него.",
+      "unusedNames": ["__gnu_parallel", "libgomp"]
+    },
+    {
+      "id": "CVE-2026-114691",
+      "packages": ["gcc-14-base", "libgcc-s1", "libstdc++6"],
+      "reviewedOn": "2026-12-14",
+      "reason": "Ошибка в битовом векторе C++ при числе элементов около предела памяти. Этот код попадает в программу при компиляции, в пакете libstdc++6 его нет.",
+      "unusedNames": ["St6vectorIbSaIbE"]
+    },
+    {
+      "id": "CVE-2026-115455",
+      "packages": ["gcc-14-base", "libgcc-s1", "libstdc++6"],
+      "reviewedOn": "2026-12-14",
+      "reason": "Ошибка чтения std::bitset из потока широких символов. Этот код попадает в программу при компиляции, в пакете libstdc++6 его нет.",
+      "unusedNames": ["St6bitset"]
+    },
+    {
+      "id": "CVE-2026-115456",
+      "packages": ["gcc-14-base", "libgcc-s1", "libstdc++6"],
+      "reviewedOn": "2026-12-14",
+      "reason": "Ошибка в функции std::from_chars при разборе строки без завершающего нуля. Сервис и .NET не вызывают эту функцию.",
+      "unusedNames": ["from_chars"]
+    },
+    {
+      "id": "CVE-2026-120666",
+      "packages": ["libssl3t64"],
+      "reviewedOn": "2026-12-14",
+      "reason": "Ошибка режима шифрования AES-SIV при передаче дополнительных данных после текста. Сервис и .NET не используют AES-SIV.",
+      "unusedNames": ["_siv", "-SIV"]
+    },
+    {
+      "id": "CVE-2026-121481",
+      "packages": ["libssl3t64"],
+      "reviewedOn": "2026-12-14",
+      "reason": "Переполнение в EVP_EncodeBlock при данных около 2 ГБ. Сервис и .NET не вызывают эту функцию.",
+      "unusedNames": ["EVP_EncodeBlock"]
+    },
+    {
+      "id": "CVE-2026-121757",
+      "packages": ["libc6"],
+      "reviewedOn": "2026-12-14",
+      "reason": "Ошибка перекодировки CP949 через iconv. Сервис и .NET не вызывают iconv.",
+      "unusedNames": ["iconv_open"]
+    },
+    {
+      "id": "CVE-2026-125709",
+      "packages": ["gcc-14-base", "libgcc-s1", "libstdc++6"],
+      "reviewedOn": "2026-12-14",
+      "reason": "Ошибка файловых потоков C++ при сбоях записи. Сервис и .NET не используют эти потоки.",
+      "unusedNames": ["basic_filebuf"]
+    },
+    {
+      "id": "CVE-2026-137326",
+      "packages": ["libicu74"],
+      "reviewedOn": "2026-12-14",
+      "reason": "Ошибка преобразователей кодировок ICU. .NET берёт из ICU правила языков, дат и сортировки, а преобразователи кодировок не вызывает.",
+      "unusedNames": ["ucnv_", "ucsdet_"]
+    },
+    {
+      "id": "CVE-2026-145112",
+      "packages": ["libc6"],
+      "reviewedOn": "2026-12-14",
+      "reason": "Ошибка regcomp и regexec при нехватке памяти. Сервис и .NET не вызывают эти функции, регулярные выражения в .NET свои.",
+      "unusedNames": ["regcomp", "regexec"]
+    }
+  ]
+}
