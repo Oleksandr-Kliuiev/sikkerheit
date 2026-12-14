@@ -264,7 +264,7 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
                   <tr>
                     <th scope="col">{t(`groupDialog.subject.${group.area}`)}</th>
                     {table.columns.map((column) => <th key={column} scope="col">{column}</th>)}
-                    <th scope="col">{t('findings.workflow')}</th>
+                    <th scope="col" className="fact-work">{t('findings.workflow')}</th>
                   </tr>
                 </thead>
                 <tbody>

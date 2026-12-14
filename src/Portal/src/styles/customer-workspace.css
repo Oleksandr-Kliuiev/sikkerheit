@@ -86,8 +86,10 @@
   font-weight: 500;
 }
 .customer-workspace .device-table td .badge { margin-right: .25em; }
+.customer-workspace .device-table thead th { overflow-wrap: break-word; }
 .customer-workspace .device-table tbody tr:focus-within { background: var(--accent-soft); }
-.customer-workspace .badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* break-word, not anywhere: a column may not shrink a badge to single letters. */
+.customer-workspace .badge { max-width: 100%; white-space: normal; overflow-wrap: break-word; }
 .customer-workspace .directory-row { align-items: center; gap: 12px; padding-block: 14px; }
 .directory-row .directory-name { min-width: 0; }
 .directory-kpis { grid-template-columns: repeat(4, minmax(0,1fr)); }

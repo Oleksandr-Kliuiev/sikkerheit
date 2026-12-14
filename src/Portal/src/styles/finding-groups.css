@@ -201,7 +201,8 @@
 /* «Arbeid» per PC or account: the ticket or the decision, never wider than it needs. */
 .facts-table .fact-work {
   width: 1%;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: normal;
 }
 
 .group-note {
@@ -240,6 +241,16 @@
   .facts-table th[scope='row'] {
     min-width: 9.5rem;
     overflow-wrap: break-word;
+  }
+
+  /* The label and the ticket stay whole, also where a page lets its badges break anywhere (.customer-workspace);
+     the sentence about a returned deviation gets room for a few words per line. */
+  .facts-table .fact-work :is(.badge, .atera-ticket-link) {
+    white-space: nowrap;
+  }
+
+  .facts-table .fact-work .finding-work > span:not(.badge) {
+    min-width: 12rem;
   }
 }
 
