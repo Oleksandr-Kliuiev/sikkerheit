@@ -20,13 +20,23 @@ public sealed class PostgresFixture : IAsyncLifetime
     private const string OwnerRole = "sikkerheit_owner";
     private const string Database = "sikkerheit";
     private const string Template = "sikkerheit_template";
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder(ServiceImage()).Build();
     private readonly SemaphoreSlim _create = new(1, 1);
     private string _admin = "";
 
     public string OwnerConnectionString { get; private set; } = "";
     public string AppConnectionString { get; private set; } = "";
     public NpgsqlDataSource AppDataSource { get; private set; } = null!;
+
+    /// <summary>The exact image the service runs on: the tests never pass on another PostgreSQL build than the VPS has.</summary>
+    private static string ServiceImage()
+    {
+        const string line = "image: postgres:";
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Sikkerheit.slnx"))) directory = directory.Parent;
+        var compose = Path.Combine(directory?.FullName ?? throw new InvalidOperationException("repository root not found"), "infra", "vps", "compose.yml");
+        return File.ReadLines(compose).Select(text => text.Trim()).First(text => text.StartsWith(line, StringComparison.Ordinal))["image: ".Length..];
+    }
 
     public async ValueTask InitializeAsync()
     {

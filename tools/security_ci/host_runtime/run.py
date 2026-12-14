@@ -18,6 +18,12 @@ from relay import Relay
 from agent_rows import verify as verify_agent_rows
 
 
+def service_postgres():
+    """The database image the service runs on; it has to be loaded already, like every image here."""
+    compose = (Path(__file__).resolve().parents[3] / 'infra/vps/compose.yml').read_text()
+    return re.search(r'(?m)^ +image: (postgres:\S+)$', compose).group(1)
+
+
 def certificate(work):
     cert, key, pfx = (work / name for name in ('lab.crt', 'lab.key', 'lab.pfx'))
     for args in (
@@ -146,7 +152,7 @@ def run(args):
         candidate = json.loads(args.candidate_record.read_text())
         require(candidate['candidateImage'] == image and candidate['deployed'] is False, 'candidate_image_binding_failed')
     sources = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in Path(__file__).parent.glob('*.py')}
-    pg = json.loads(bounded(['docker', '--context', 'desktop-linux', 'image', 'inspect', 'postgres:17-alpine'], timeout=20)['stdout'])[0]['Id']
+    pg = json.loads(bounded(['docker', '--context', 'desktop-linux', 'image', 'inspect', service_postgres()], timeout=20)['stdout'])[0]['Id']
     lab = Resources(args.work, image, pg); cert = key = pfx = None; relays = []; result = {'passed': False, 'finalQualification': args.final}
     try:
         image_info = lab.json(['image', 'inspect', image])[0]

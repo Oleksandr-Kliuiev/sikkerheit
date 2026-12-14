@@ -35,7 +35,7 @@ x-runtime: &runtime
 
 services:
   db-material:
-    image: postgres:17.11-alpine3.24
+    image: postgres:17.12-alpine3.24@sha256:df4939fd88f9ee26401fafed5288c170bd5898da6bf640aa904192aed8f18c1c
     restart: 'no'
     user: '0:0'
     network_mode: none
@@ -47,7 +47,7 @@ services:
       - database-material:/target
 
   db:
-    image: postgres:17.11-alpine3.24
+    image: postgres:17.12-alpine3.24@sha256:df4939fd88f9ee26401fafed5288c170bd5898da6bf640aa904192aed8f18c1c
     restart: unless-stopped
     environment:
       POSTGRES_DB: postgres
