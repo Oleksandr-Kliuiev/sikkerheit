@@ -6,11 +6,13 @@ import json
 from pathlib import Path
 import re
 import sys
+import tarfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from prepare import InvalidTool, ROOT, require
+from prepare import InvalidTool, ROOT, require, sha
 import reports
+import vulnerability_review
 
 SCHEMA = 'sikkerheit-host-patch-reference-v1'
 REFERENCE = ROOT / 'host-patch-reference.json'
@@ -108,18 +110,31 @@ def package_table(lines, rows, *, with_fix):
         details = ', '.join(ids[:10]) + (f' … ещё {len(ids)-10}' if len(ids) > 10 else '')
         versions = [installed, fixed] if with_fix else [installed]
         values.append([package, *versions, LEVELS[severity], str(len(ids)), details])
-    heading = 'Доступные обновления' if with_fix else 'Сканер пока не указал исправленную версию'
+    heading = 'Доступные обновления' if with_fix else 'Требуют разбора: исправленной версии пока нет'
     columns = ['Пакет', 'Установлено'] + (['Исправлено в'] if with_fix else [])
     table(lines, heading, columns + ['Важность', 'Количество', 'Уязвимости'], values)
 
 
-def summarize(info, rows, reference):
+def reviewed_list(lines, rows, reasons):
+    grouped = defaultdict(set)
+    for package, advisory, _, _, severity in rows:
+        grouped[advisory, LEVELS[severity], reasons[package, advisory]].add(package)
+    if grouped:
+        lines.extend(['', '### Разобраны: сервис не использует уязвимый код', ''])
+    for (advisory, level, reason), packages in sorted(grouped.items()):
+        lines.append(f"- `{advisory}` ({', '.join(sorted(packages))}), важность {level}. {reason}")
+
+
+def summarize(info, rows, reference, reasons):
     old = reference_pairs(reference)
     current = reference_pairs(snapshot(info, rows))
     added = current.keys() - old.keys()
     missing = old.keys() - current.keys()
     available = {key for key, fixed in current.items() if fixed}
     new_fixes = {key for key in available if old.get(key) is False}
+    # A decision never hides a published fix.
+    reviewed = (current.keys() - available) & reasons.keys()
+    unreviewed = current.keys() - available - reviewed
 
     lines = [
         '## Обновления безопасности образа Sikkerheit', '',
@@ -131,23 +146,29 @@ def summarize(info, rows, reference):
         f'| Есть исправленная версия | {len(available)} |',
         f'| Из них ранее без исправления | {len(new_fixes)} |',
         f'| Пока без исправленной версии | {len(current) - len(available)} |',
+        f'| Из них разобраны, сервис их не использует | {len(reviewed)} |',
+        f'| Из них требуют разбора | {len(unreviewed)} |',
         f'| Новые замечания | {len(added)} |',
         f'| Больше не обнаружены | {len(missing)} |',
     ]
     package_table(lines, rows, with_fix=True)
     table(lines, 'Новые замечания', ['Пакет', 'Уязвимость'], sorted(added))
-    package_table(lines, rows, with_fix=False)
+    package_table(lines, {row for row in rows if row[:2] in unreviewed}, with_fix=False)
+    reviewed_list(lines, {row for row in rows if row[:2] in reviewed}, reasons)
     table(lines, 'Больше не обнаружены в новой сборке', ['Пакет', 'Уязвимость'], sorted(missing))
     lines.extend(['', 'Изменение состава пакетов или базы сканера может изменить результат. '
                   'Для подтверждения исправления на VPS проверьте развёрнутый образ отдельно.',
                   'Полный список текущих записей находится в артефакте security-ci-host-facts.', ''])
-    return '\n'.join(lines), len(available), len(added), len(missing)
+    return '\n'.join(lines), {'available': len(available), 'added': len(added), 'missing': len(missing),
+                              'unreviewed': len(unreviewed)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--facts', required=True, type=Path)
     parser.add_argument('--reference', type=Path, default=REFERENCE)
+    parser.add_argument('--reviewed', type=Path, default=vulnerability_review.FILE)
+    parser.add_argument('--image-archive', type=Path, help='Saved image of the same scan: the decisions are checked against it')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--record', type=Path, help='Save a new reference for manual review, never overwrite one')
     mode.add_argument('--github-summary', type=Path)
@@ -158,20 +179,25 @@ def main():
         with args.record.open('x', encoding='utf-8') as output:
             output.write(json.dumps(snapshot(info, rows), sort_keys=True, indent=2) + '\n')
         return
-    markdown, fixes, added, missing = summarize(info, rows, read(args.reference))
+    require(args.image_archive and sha(args.image_archive) == read(args.facts / 'provenance.json')['archiveSha256'],
+            'scanned_image_archive_required')
+    reasons = vulnerability_review.confirmed(vulnerability_review.load(args.reviewed), args.image_archive)
+    markdown, counts = summarize(info, rows, read(args.reference), reasons)
     if not args.github_summary:
         print(markdown, end='')
         return
     with args.github_summary.open('a', encoding='utf-8') as output:
         output.write(markdown)
-    if fixes or added:
-        print(f'::warning title=Sikkerheit::Записей с исправлениями — {fixes}. Новых записей — {added}. См. сводку запуска.')
-    if missing:
-        print(f'::notice title=Sikkerheit::Замечаний, которые больше не обнаружены, — {missing}. Проверьте изменения пакетов.')
+    if counts['available'] or counts['unreviewed']:
+        print(f"::warning title=Sikkerheit::Записей с исправлениями — {counts['available']}. "
+              f"Требуют разбора — {counts['unreviewed']}. См. сводку запуска.")
+    if counts['missing']:
+        print(f"::notice title=Sikkerheit::Замечаний, которые больше не обнаружены, — {counts['missing']}. "
+              'Проверьте изменения пакетов.')
 
 
 if __name__ == '__main__':
     try:
         main()
-    except (InvalidTool, OSError, KeyError, ValueError, TypeError, AttributeError):
-        sys.exit('Сводка обновлений недоступна. Проверьте полноту отчёта Trivy и файл сравнения.')
+    except (InvalidTool, OSError, KeyError, ValueError, TypeError, AttributeError, tarfile.TarError):
+        sys.exit('Сводка обновлений недоступна. Проверьте полноту отчёта Trivy, архив образа, файл сравнения и файл решений.')

@@ -252,8 +252,8 @@ jobs:
         run: python3 -I tools/iac/check_arm.py --self-test
       - name: Deployment scripts parse and pass shellcheck
         run: |
-          for script in infra/scripts/*.sh tools/dev/*.sh; do bash -n "$script"; done
-          shellcheck --severity=warning infra/scripts/*.sh tools/dev/*.sh tools/iac/tests/stubs/*
+          for script in infra/scripts/*.sh infra/vps/*.sh tools/dev/*.sh; do bash -n "$script"; done
+          shellcheck --severity=warning infra/scripts/*.sh infra/vps/*.sh tools/dev/*.sh tools/iac/tests/stubs/*
       - name: Offline tests of drill.sh, setup.sh and deploy-app.sh on the az stub
         run: python3 -I -m unittest discover -s tools/iac/tests
 
