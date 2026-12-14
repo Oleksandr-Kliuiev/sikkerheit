@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import service_health
 
+COMPOSE = Path(__file__).resolve().parents[3] / 'infra/vps/compose.yml'
 SETUP = """
 begin;
 create temp table organization (id int, timezone text, created_at timestamptz, status text);
@@ -42,9 +43,10 @@ CASES = [
 
 
 def main():
+    image = next(line.split('image: ')[1] for line in COMPOSE.read_text().splitlines() if 'image: postgres:' in line)
     sql = SETUP + ''.join(change + ';\n' + service_health.SQL + ';\n' for _, change, _ in CASES) + 'rollback;'
     process = subprocess.run(['docker', 'run', '-i', '--rm', '--pull=never', '--network=none', '--user=postgres',
-        '--entrypoint=sh', 'postgres:17-alpine', '-ec', """
+        '--entrypoint=sh', image, '-ec', """
             initdb --locale=C -A trust -D /tmp/sample >/dev/null
             pg_ctl -D /tmp/sample -o "-k /tmp -h ''" -l /tmp/postgres.log -w start >/dev/null
             psql -X -h /tmp -qAt -v ON_ERROR_STOP=1 -d postgres

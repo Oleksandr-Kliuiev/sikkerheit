@@ -70,7 +70,7 @@ Backend VPS обновлён до candidate05/schema0008; installed macOS v2/MAC
 
 - .NET SDK 10.0.402 (`global.json`); на машине разработки — в `~/.dotnet`.
 - Node 24 LTS для портала; на машине разработки — в `~/.local/opt/node24`.
-- Docker Desktop: интеграционные тесты и локальная база поднимают PostgreSQL 17.
+- Docker Desktop: интеграционные и контрактные тесты поднимают точный образ PostgreSQL из `infra/vps/compose.yml`, локальная база — `postgres:17-alpine`.
 - Azure CLI с Bicep (`az bicep install`) — для `infra/`.
 - Python 3 для валидатора пакета и генератора каталога.
 
@@ -126,7 +126,7 @@ python3 -I tools/iac/check_startup.py --assembly src/Sikkerheit.Host/bin/Release
 
 Сервис также поддерживает `dotnet Sikkerheit.Host.dll check-configuration` с настоящими настройками окружения: проверяет конфигурацию и регистрацию компонентов, не запускает HTTP, задания и миграции. Этот результат не подтверждает доступ к Azure, БД или tenant.
 
-Интеграционные и контрактные тесты поднимают PostgreSQL 17 в Docker; IaC-проверка собирает ARM JSON командой `az bicep build` (нужен Azure CLI с Bicep, вход в Azure не нужен).
+Интеграционные и контрактные тесты поднимают в Docker образ базы из `infra/vps/compose.yml`, то есть тот же, что на сервере; IaC-проверка собирает ARM JSON командой `az bicep build` (нужен Azure CLI с Bicep, вход в Azure не нужен).
 
 После изменения `development-package/scripts/contract_catalog.py` перегенерировать `src/Sikkerheit.Contracts/Catalog.g.cs` командой без `--check`; после изменения OpenAPI — `npm run gen:api` в `src/Portal`. CI (`.github/workflows/ci.yml`) проверяет и то и другое.
 

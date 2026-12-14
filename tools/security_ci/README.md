@@ -1,6 +1,6 @@
 # Бесплатные CI-проверки Sikkerheit
 
-Это инструменты разработки, не зависимости установленного Windows-агента. Trivy0.76.1 (Apache-2.0) проверяет SBOM, Dockerfiles и точный Linux AMD64 Host image; Gitleaks8.30.1 (MIT CLI, без отдельного action) проверяет текущие tracked/nonignored файлы и достижимую Git-историю вместе с detached HEAD. Merge commits обрабатываются с first-parent diff, остальные родительские commits также входят в достижимую историю; merge-only introduction и последующее удаление квалифицированы отдельно. Fixed `--text` не позволяет `.gitattributes -diff` скрыть исторический текстовый секрет. Пароли клиентов не используются. Windows/MSI binary audit, эксплуатация уязвимостей и проверка действительности credentials сюда не входят.
+Это инструменты разработки, не зависимости установленного Windows-агента. Trivy0.76.1 (Apache-2.0) проверяет SBOM, Dockerfiles, точный Linux AMD64 Host image и [образ базы данных](#образ-базы-данных); Gitleaks8.30.1 (MIT CLI, без отдельного action) проверяет текущие tracked/nonignored файлы и достижимую Git-историю вместе с detached HEAD. Merge commits обрабатываются с first-parent diff, остальные родительские commits также входят в достижимую историю; merge-only introduction и последующее удаление квалифицированы отдельно. Fixed `--text` не позволяет `.gitattributes -diff` скрыть исторический текстовый секрет. Пароли клиентов не используются. Windows/MSI binary audit, эксплуатация уязвимостей и проверка действительности credentials сюда не входят.
 
 ## Закрепление и исполнение
 
@@ -72,6 +72,33 @@ python3 -I tools/security_ci/run.py scan-image --candidate-image from-record --c
 python3 -I tools/security_ci/patch_watch.py --facts .dev/ci-host-facts --image-archive .dev/ci-host-scan/input/image.tar
 python3 -I tools/security_ci/patch_watch.py --facts .dev/ci-host-facts --record .dev/ci-host-reference.json
 git diff --no-index tools/security_ci/host-patch-reference.json .dev/ci-host-reference.json
+```
+
+## Образ базы данных
+
+Тот же запуск проверяет образ PostgreSQL из [compose.yml](../../infra/vps/compose.yml): точный архив Linux AMD64, та же база Trivy, отдельный раздел сводки и артефакт `security-ci-postgres-facts`.
+
+`run.py acquire-postgres` берёт хэш из compose.yml, по нему узнаёт у Docker Hub образ для AMD64 и загружает именно его. Если выпуск в описании образа не совпадает с тегом, проверка останавливается. Сеть нужна только этому шагу.
+
+Уязвимости самого PostgreSQL сканер не видит: в официальном образе он собран из исходного кода, и в списке пакетов Alpine его нет. Поэтому [postgres_watch.py](postgres_watch.py) сравнивает закреплённый выпуск с последним образом той же основной версии.
+
+| Что найдено | Результат проверки |
+| --- | --- |
+| Вышел новый выпуск PostgreSQL 17 | Ошибка. Порядок обновления — [vps-database-update.md](../../docs/dev/vps-database-update.md) |
+| Сканирование неполное или образ не тот | Ошибка |
+| Образ того же выпуска пересобран, а в пакетах закреплённого есть высокие или критические уязвимости | Предупреждение |
+| Уязвимости в пакетах Alpine и gosu | Только сводка: образ собирает Docker, другого исправления, кроме новой сборки, нет |
+
+Что останавливает проверку, решил владелец 14 декабря 2026.
+
+Программа gosu при запуске контейнера меняет пользователя root на postgres и запускает сервер. Trivy судит о ней по версии Go, которой она собрана, а не по её коду. Разбор 14 декабря 2026 (gosu 1.20, Go 1.24.6, 66 замечаний, одно критическое): замечания относятся к пакетам `net`, `crypto`, `encoding`, `html`, `mime`, `archive`, к `os.Root` и к Windows. В двоичном файле этого кода нет, поэтому базы они не касаются.
+
+Локально, после шагов `build` и `database` выше:
+
+```bash
+python3 -I tools/security_ci/run.py acquire-postgres --compose infra/vps/compose.yml --output .dev/ci-postgres-image
+python3 -I tools/security_ci/run.py scan-image --report-only --candidate-image from-record --candidate-record .dev/ci-postgres-image/candidate.json --image-record .dev/ci-build/image.json --cache .dev/ci-db --work .dev/ci-postgres-scan --output .dev/ci-postgres-facts
+python3 -I tools/security_ci/postgres_watch.py --facts .dev/ci-postgres-facts --image .dev/ci-postgres-image/candidate.json
 ```
 
 ## Рассмотренные срабатывания и артефакты

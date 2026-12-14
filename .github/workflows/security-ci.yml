@@ -35,6 +35,7 @@ jobs:
       - name: Build pinned scanner image without source or credentials
         run: python -I tools/security_ci/run.py build --context "$RUNNER_TEMP/sikkerheit-ci-context" --output "$RUNNER_TEMP/sikkerheit-ci-build"
       - name: Acquire public database without source or credentials
+        id: vulnerability_database
         run: python -I tools/security_ci/run.py database --image-record "$RUNNER_TEMP/sikkerheit-ci-build/image.json" --cache "$RUNNER_TEMP/sikkerheit-ci-database" --work "$RUNNER_TEMP/sikkerheit-ci-db-execution"
       - name: Scan private snapshots without network access
         run: >-
@@ -86,5 +87,39 @@ jobs:
             ${{ runner.temp }}/sikkerheit-ci-host-facts/provenance.json
             ${{ runner.temp }}/sikkerheit-ci-host-facts/image.json
             ${{ runner.temp }}/sikkerheit-ci-host-build/candidate.json
+          if-no-files-found: ignore
+          retention-days: 7
+      # The database image is built by Docker, so its findings are shown and do not block. A newer PostgreSQL release does.
+      - name: Acquire the exact PostgreSQL image of compose.yml
+        id: postgres_image
+        if: ${{ !cancelled() && steps.vulnerability_database.outcome == 'success' }}
+        run: python -I tools/security_ci/run.py acquire-postgres --compose infra/vps/compose.yml --output "$RUNNER_TEMP/sikkerheit-ci-postgres-image"
+      - name: Scan the exact PostgreSQL image archive offline
+        id: postgres_scan
+        if: ${{ !cancelled() && steps.postgres_image.outcome == 'success' }}
+        run: >-
+          python -I tools/security_ci/run.py scan-image --report-only --candidate-image from-record
+          --candidate-record "$RUNNER_TEMP/sikkerheit-ci-postgres-image/candidate.json"
+          --image-record "$RUNNER_TEMP/sikkerheit-ci-build/image.json"
+          --cache "$RUNNER_TEMP/sikkerheit-ci-database"
+          --work "$RUNNER_TEMP/sikkerheit-ci-postgres-scan"
+          --output "$RUNNER_TEMP/sikkerheit-ci-postgres-facts"
+      - name: Show the PostgreSQL image and check for a newer release
+        if: ${{ !cancelled() && steps.postgres_scan.outcome == 'success' }}
+        run: >-
+          python -I tools/security_ci/postgres_watch.py
+          --facts "$RUNNER_TEMP/sikkerheit-ci-postgres-facts"
+          --image "$RUNNER_TEMP/sikkerheit-ci-postgres-image/candidate.json"
+          --github-summary "$GITHUB_STEP_SUMMARY"
+      - name: Minimized PostgreSQL image facts only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: security-ci-postgres-facts
+          path: |
+            ${{ runner.temp }}/sikkerheit-ci-postgres-facts/summary.json
+            ${{ runner.temp }}/sikkerheit-ci-postgres-facts/provenance.json
+            ${{ runner.temp }}/sikkerheit-ci-postgres-facts/image.json
+            ${{ runner.temp }}/sikkerheit-ci-postgres-image/candidate.json
           if-no-files-found: ignore
           retention-days: 7

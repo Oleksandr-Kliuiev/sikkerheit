@@ -12,6 +12,7 @@ from execute import cleanup, execute, save_new
 import image
 import image_scan
 import pipeline
+import postgres_image
 from prepare import InvalidTool, prepare, require
 
 
@@ -30,9 +31,12 @@ def main():
     candidate = commands.add_parser('scan-image')
     candidate.add_argument('--candidate-image', required=True)
     candidate.add_argument('--candidate-record', type=Path)
+    candidate.add_argument('--report-only', action='store_true', help='findings do not fail the command, an incomplete scan does')
     for flag in ('image-record', 'cache', 'work', 'output'): candidate.add_argument('--' + flag, required=True, type=Path)
     candidate_build = commands.add_parser('build-candidate')
     candidate_build.add_argument('--snapshot', required=True, type=Path); candidate_build.add_argument('--output', required=True, type=Path)
+    postgres = commands.add_parser('acquire-postgres')
+    postgres.add_argument('--compose', required=True, type=Path); postgres.add_argument('--output', required=True, type=Path)
     reap = commands.add_parser('cleanup'); reap.add_argument('--work', required=True, type=Path)
     args = parser.parse_args()
     if args.command == 'prepare': prepare(args.output, args.archive_dir)
@@ -55,7 +59,9 @@ def main():
             candidate = decode(args.candidate_record.read_bytes())['candidateImage']
             require(args.candidate_image == 'from-record', 'candidate_record_selection_required')
         summary = image_scan.run(candidate, args.image_record, args.cache, args.work, args.output)
-        print(json.dumps(summary)); return 0 if summary['gate'] == 'passed' else 2
+        print(json.dumps(summary))
+        return 0 if summary['gate'] == 'passed' or (args.report_only and summary['coverageComplete']) else 2
+    elif args.command == 'acquire-postgres': print(json.dumps(postgres_image.acquire(args.compose, args.output)))
     elif args.command == 'build-candidate':
         value = image_scan.build_candidate(args.snapshot, args.output)
         print(json.dumps({'candidateImage': value['candidateImage'], 'deployed': False}))
