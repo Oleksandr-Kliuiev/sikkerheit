@@ -74,6 +74,7 @@ jobs:
         run: >-
           python -I tools/security_ci/patch_watch.py
           --facts "$RUNNER_TEMP/sikkerheit-ci-host-facts"
+          --image-archive "$RUNNER_TEMP/sikkerheit-ci-host-scan/input/image.tar"
           --github-summary "$GITHUB_STEP_SUMMARY"
       - name: Minimized image facts only
         if: always()

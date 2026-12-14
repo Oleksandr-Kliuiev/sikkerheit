@@ -38,7 +38,8 @@ CAPTURE_FILES = ('integration_release_capture.py', 'integration_release_guards.p
 ACTIONS = {'rehearse': ['preflight', 'stage', 'rehearse'], 'deploy': ['preflight', 'stage', 'deploy']}
 DEPENDENCY_FILES = ('Directory.Packages.props', 'global.json', 'Directory.Build.props', 'src/Portal/package.json',
                     'src/Portal/package-lock.json', 'src/Sikkerheit.Contracts/packages.lock.json', 'src/Sikkerheit.Host/packages.lock.json',
-                    'src/Sikkerheit.Host/Sikkerheit.Host.csproj', 'src/Sikkerheit.Contracts/Sikkerheit.Contracts.csproj', 'infra/vps/Dockerfile')
+                    'src/Sikkerheit.Host/Sikkerheit.Host.csproj', 'src/Sikkerheit.Contracts/Sikkerheit.Contracts.csproj',
+                    'infra/vps/Dockerfile', 'infra/vps/trim-runtime.sh')
 MIGRATIONS = 'src/Sikkerheit.Host/Data/Migrations/'
 
 

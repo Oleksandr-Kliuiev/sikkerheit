@@ -209,6 +209,16 @@ AWS: откат не нужен для работы сервиса (полити
 
 Текущий контроллер релизов (`integration_release_*`) снимает baseline со `stopAt` и хэшем `systemctl show` наблюдательного таймера. После удаления таймера `systemctl show` возвращает другое значение — хэш меняется. Поэтому **нельзя** выполнять переключение между `capture` и `final` одного релиза: сначала завершить релиз или начать capture после переключения. Старые закреплённые сценарии релизов (`portal_ux_*`, `hourly_check_in_*`, `report_delivery_*` и другие с проверкой `ActiveState=active` таймера) после переключения повторно не использовать — они и раньше не были актуальны.
 
+## В контейнере приложения нет командной оболочки
+
+Образы новее выпуска 20261214b содержат только библиотеки для .NET и несколько утилит Ubuntu ([протокол](../reports/2026-12-14-host-image-findings.md)). Команда `docker exec … sh` в контейнере `sikkerheit-test-app-1` завершится ошибкой, установить в него программу нельзя.
+
+- Журнал: `docker logs sikkerheit-test-app-1`.
+- Файлы: `docker exec sikkerheit-test-app-1 find …`, `docker exec sikkerheit-test-app-1 cat …`.
+- Команды сервиса: `docker compose … run --rm --no-deps app …`, как в [описании развёртывания](vps-deployment.md).
+
+Выкладка, резервное копирование, наблюдение и восстановление по `vps-deployment.md` оболочку в этом образе не используют. Контейнер базы данных остался прежним. Учебный сценарий `tools/vps/full_restore_runtime.py` закреплён на старом образе. Для репетиции с новым образом шаги распаковки и прав в нём нужно перевести на образ PostgreSQL, где `/bin/sh` есть.
+
 ## Что ещё имеет срок
 
 - Сертификаты `vps-init` (выпущены при подготовке 2026-10-18 на 365/364 дня): Portal, Graph, Data Protection, PostgreSQL TLS — окончание около **2027-10-17**. Проверка: `openssl x509 -inform DER -in /srv/sikkerheit-test/config/graph.cer -noout -enddate` (аналогично `portal.cer`, `dataprotection.cer`; `db-secrets/server.crt` и `certificates/postgres-ca.crt` — PEM без `-inform DER`). Без перевыпуска к сроку: не работают вход в портал, сбор Graph и подключение к БД. Процедуры перевыпуска сейчас нет; подготовить её к **2027-09** — ближайший срок после AWS.
