@@ -8,9 +8,9 @@ namespace Sikkerheit.HostRuntimeAgent;
 
 internal static class Protocol
 {
-    internal const string Version="0.3.13";
+    internal const string Version="0.3.15";
     internal const string DisplayName="SYNTHETIC-HOST-RUNTIME-AGENT";
-    internal static readonly string[] Supported=Enumerable.Range(1,25).Select(i=>$"WIN-{i:000}").ToArray();
+    internal static readonly string[] Supported=Enumerable.Range(1,36).Select(i=>$"WIN-{i:000}").ToArray();
     internal static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
     internal static string Time(DateTimeOffset value)=>value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'",CultureInfo.InvariantCulture);
     internal static string B64(byte[] bytes)=>Convert.ToBase64String(bytes).TrimEnd('=').Replace('+','-').Replace('/','_');

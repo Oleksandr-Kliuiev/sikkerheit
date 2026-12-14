@@ -35,7 +35,7 @@ internal sealed partial class PaperReport
     private bool PluralName(string checkId) => Several(checkId) && ReportTexts.Has("paper.g.title." + checkId);
 
     /// <summary>The one name of an issue in this report: the plural title when the check concerns several PCs or accounts, else its title.</summary>
-    private string Issue(string checkId) => PluralName(checkId) ? T("paper.g.title." + checkId) : Title(checkId);
+    private string Issue(string checkId) => PluralName(checkId) ? T("paper.g.title." + checkId) : FindingTitle(checkId);
 
     /// <summary>«KV-PC02: Maskinen venter på omstart», or «Utdatert programvare: KV-PC06» under a plural name.</summary>
     private string IssueOn(string checkId, string subject) => PluralName(checkId) ? Issue(checkId) + ": " + subject : subject + ": " + Issue(checkId);
@@ -97,12 +97,15 @@ internal sealed partial class PaperReport
 
     /// <summary>What a closing is called: what was fixed where the report has words for it, else the name of the issue.</summary>
     private string ClosedName(string checkId, bool confirmed) =>
-        confirmed && MonthlyReportHtml.HasFixedTitle(checkId, _lang) ? FixedTitle(checkId) : Issue(checkId);
+        confirmed && MonthlyReportHtml.HasFixedTitle(checkId, _lang) ? FixedTitle(checkId)
+        : confirmed && Clarity ? T("read.resolved", ("name", Issue(checkId))) : Issue(checkId);
 
     /// <summary>A closed row: «KV-PC01: Defender-signaturer oppdatert», «Utdatert programvare: KV-PC06», or the name alone for several.</summary>
     private string ClosedTitle(string checkId, IReadOnlyList<ReportSubject> subjects, bool confirmed)
     {
         if (OnlyName(subjects, accountNames: true) is not { } name) return ClosedName(checkId, confirmed);
+        if (Clarity && confirmed && !MonthlyReportHtml.HasFixedTitle(checkId, _lang))
+            return T("read.resolved", ("name", IssueOn(checkId, name)));
         return confirmed && MonthlyReportHtml.HasFixedTitle(checkId, _lang) ? name + ": " + FixedTitle(checkId) : IssueOn(checkId, name);
     }
 
@@ -118,6 +121,8 @@ internal sealed partial class PaperReport
     private string ChecklistIssue(ReportChecklistLine line)
     {
         // A check of the tenant or the organization has no scope to give; a title that only repeats the control says nothing new.
+        if (Clarity && line.CheckId == "SYS-004" && _s.AgentCoverage is { WithoutAgent: > 0 } agents)
+            return AgentGapText(agents);
         if (line.Unit == "whole")
             return Small(Issue(line.CheckId) == CheckName(line.CheckId) ? T("paper.checks.fail.whole") : Issue(line.CheckId), DecidedNote(line.CheckId));
         var what = Count("paper.n." + line.Unit, line.Total);

@@ -18,6 +18,11 @@ public sealed class MacCommands : IMacCommands
 {
     internal static bool IsAllowed(string executable, string[] arguments) => (executable, string.Join("\n", arguments)) switch
     {
+        ("/usr/sbin/diskutil", "info\n-plist\n/") or
+        ("/usr/sbin/system_profiler", "SPPowerDataType\n-json") or
+        ("/usr/sbin/sysctl", "-n\nhw.memsize" or "-n\nhw.logicalcpu" or "-n\nhw.model") or
+        ("/usr/bin/plutil", "-convert\nxml1\n-o\n-\n/Library/Preferences/com.apple.TimeMachine.plist" or
+            "-convert\nxml1\n-o\n-\n/Library/Preferences/com.apple.SoftwareUpdate.plist") or
         ("/usr/bin/fdesetup", "status") or
         ("/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate") or
         ("/usr/sbin/spctl", "--status") or ("/usr/bin/csrutil", "status") or

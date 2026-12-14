@@ -152,6 +152,7 @@ export function DashboardPage() {
           <h1 tabIndex={-1}>{t('nav.overview')}</h1>
           <p className="page-sub">{dateLine}</p>
         </div>
+        <Link className="button button-secondary" to="/overview/today">{t('care.title')}</Link>
         <FreshnessLine showLink={false} summary={summary} updatedAt={organizations.dataUpdatedAt} />
       </div>
       <ErrorMessage error={organizations.error} onRetry={() => void organizations.refetch()} />

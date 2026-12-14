@@ -32,9 +32,11 @@ select json_build_object(
         or (state = 'running' and lease_until < now() - interval '1 hour'))),
   'tenants_active', (select count(*) from tenant_connection t join active a on a.id = t.organization_id
       where t.status = 'active'),
+  -- A failed retry does not erase a recent result. Only runs from this connection count.
   'tenants_fresh', (select count(*) from tenant_connection t join active a on a.id = t.organization_id
-      where t.status = 'active' and t.last_collection_state in ('completed', 'partial')
-        and t.last_collected_at > now() - interval '30 hours'),
+      where t.status = 'active' and exists (select 1 from collection_run r where r.organization_id = t.organization_id
+          and r.state in ('completed', 'partial') and r.completed_at > now() - interval '30 hours'
+          and r.queued_at >= coalesce(t.connected_at, a.created_at))),
   'tenants_overdue', (select count(*) from tenant_connection t join active a on a.id = t.organization_id
       where t.status = 'active' and coalesce(t.connected_at, a.created_at) < now() - interval '48 hours'
         and not exists (select 1 from collection_run r where r.organization_id = t.organization_id
@@ -75,7 +77,7 @@ def read(operations, attempts=2, pause=5):
             output = operations.compose('exec', '-T', 'db', 'psql', '-U', 'postgres', '-d', 'sikkerheit', '-Atq',
                                         '-v', 'ON_ERROR_STOP=1', '-c', SQL, timeout=60).stdout
             counts = json.loads(output.decode().strip())
-            if not isinstance(counts, dict) or any(not isinstance(counts.get(k), int) for k in COUNTS):
+            if not isinstance(counts, dict) or any(type(counts.get(k)) is not int or counts[k] < 0 for k in COUNTS):
                 raise ValueError('service_health_unreadable')
             return {k: counts[k] for k in COUNTS}
         except (OSError, subprocess.SubprocessError, ValueError) as error:

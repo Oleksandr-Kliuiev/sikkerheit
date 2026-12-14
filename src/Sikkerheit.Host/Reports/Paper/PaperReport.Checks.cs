@@ -88,6 +88,14 @@ internal sealed partial class PaperReport
         if (line.Unknown > 0)
             parts.Add(whole ? T("paper.checks.unknown.whole") : line.Unknown == line.Total ? T("paper.checks.unknown.all", ("what", What(line.Total)))
                 : T("paper.checks.unknown", ("n", line.Unknown), ("what", What(line.Total))));
+        if (Clarity)
+        {
+            if (line.UnansweredPcs is { Count: > 0 } missing) parts.Add(T("read.missing", ("names", Names(missing))));
+            if (line.UnconfirmedPcs is { Count: > 0 } pending) parts.Add(T("read.again", ("names", Names(pending))));
+            if (line.Unknown > 0)
+                parts.AddRange(_f.Unknown.Where(u => u.Kind == "check" && u.CheckId == line.CheckId && u.ReasonKey is not ("reason.none" or "paper.reason.stale"))
+                    .Select(Reason).Distinct(StringComparer.Ordinal));
+        }
         return string.Join(" · ", parts);
     }
 

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -125,25 +123,7 @@ public sealed class MigrationUpgradeTests(PostgresFixture postgres)
 
     private async Task<(string App, string Owner, Guid Org, Guid Other, string Configuration)> HistoricalAsync()
     {
-        var app = await postgres.CreateUnmigratedDatabaseAsync();
-        var owner = new NpgsqlConnectionStringBuilder(postgres.OwnerConnectionString)
-        {
-            Database = new NpgsqlConnectionStringBuilder(app).Database,
-        }.ConnectionString;
-        await OwnerSqlAsync(owner, "create table schema_migrations (name text primary key, sha256 text not null, applied_at timestamptz not null default now())");
-        foreach (var (name, script) in SchemaMigrator.Scripts().Take(2))
-        {
-            await using var connection = new NpgsqlConnection(owner);
-            await connection.OpenAsync(Ct);
-            await using var transaction = await connection.BeginTransactionAsync(Ct);
-            await using var command = new NpgsqlCommand(script.Replace("{{app_role}}", PostgresFixture.AppRole), connection, transaction);
-            await command.ExecuteNonQueryAsync(Ct);
-            await using var record = new NpgsqlCommand("insert into schema_migrations(name, sha256) values (@name, @hash)", connection, transaction);
-            record.Parameters.AddWithValue("name", name);
-            record.Parameters.AddWithValue("hash", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(script))));
-            await record.ExecuteNonQueryAsync(Ct);
-            await transaction.CommitAsync(Ct);
-        }
+        var (app, owner) = await postgres.CreateHistoricalAsync(2, Ct);
         var configuration = new PolicyRules(new Sikkerheit.Contracts.ContractSchemas()).DefaultConfiguration;
         var org = Guid.NewGuid();
         var other = Guid.NewGuid();

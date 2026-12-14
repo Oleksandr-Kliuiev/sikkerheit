@@ -77,7 +77,9 @@ internal sealed partial class PaperReport
 
     /// <summary>A label in the report's language; from v11 a «key@11» wording replaces the old one where it named the technician or Atera,
     /// from v15 a «key@15» where it said «problem» instead of «avvik», from v16 a «key@16» where a decision was told in everyday words.</summary>
-    private string T(string key) => ReportTexts.Get(OneNumber && ReportTexts.Has(key + "@16") ? key + "@16"
+    private string T(string key) => ReportTexts.Get(_s.SnapshotVersion >= 20 && ReportTexts.Has(key + "@20") ? key + "@20"
+        : Clarity && ReportTexts.Has(key + "@18") ? key + "@18"
+        : OneNumber && ReportTexts.Has(key + "@16") ? key + "@16"
         : Plain && ReportTexts.Has(key + "@15") ? key + "@15"
         : Automatic && ReportTexts.Has(key + "@11") ? key + "@11" : key, _lang);
 
@@ -150,7 +152,7 @@ internal sealed partial class PaperReport
     private string DataStamp => DateTimeLong(_s.GeneratedAt);
 
     /// <summary>The footer: a month is told as its state at the month's end, made later; a week as the data it was made from.</summary>
-    private string DataLine() => Automatic && !Weekly
+    private string DataLine() => Clarity || Automatic && !Weekly
         ? T("paper.dataAt.month", ("date", DateLong(_s.PeriodEnd.AddTicks(-1))), ("at", DataStamp)) : T("paper.dataAt", ("at", DataStamp));
 
     private string Build()
@@ -162,7 +164,8 @@ internal sealed partial class PaperReport
             .Append("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:\">\n")
             .Append("<meta name=\"referrer\" content=\"no-referrer\">\n<title>").Append(E(title)).Append("</title>\n<style>")
             .Append(Css).Append(ReportHtml.TableStyle).Append(Plain ? PlainCss : "")
-            .Append(_s.SnapshotVersion >= 17 ? ReportHtml.CardStyle.ReplaceLineEndings("\n") : "").Append(PageStyle()).Append("</style>\n</head>\n<body>\n<main>\n<article class=\"paper ")
+            .Append(_s.SnapshotVersion >= 17 ? ReportHtml.CardStyle.ReplaceLineEndings("\n") : "")
+            .Append(Clarity ? ClarityStyle.ReplaceLineEndings("\n") : "").Append(PageStyle()).Append(_s.SnapshotVersion >= 19 && _s.Insights is not null ? InsightsStyle.ReplaceLineEndings("\n") : "").Append("</style>\n</head>\n<body>\n<main>\n<article class=\"paper ")
             .Append(Weekly ? "weekly" : "monthly").Append("\">\n");
         Cover();
         foreach (var block in Plain && Weekly ? _composition.Blocks.OrderBy(b => PlainWeeklyOrder.IndexOf(b.Id)).ToList() : _composition.Blocks) Block(block);
@@ -228,9 +231,14 @@ internal sealed partial class PaperReport
     private string? ScopeLine()
     {
         var parts = new List<string>();
-        if (_s.Monitoring is { Devices.Count: > 0 } monitoring) parts.Add(Count("paper.n.pc", monitoring.Devices.Count));
-        var accounts = _s.Coverage.Rows.Where(r => r.ActiveAtEnd && r.CheckId == "M365-001").Select(r => r.SubjectKey).Distinct(StringComparer.Ordinal).Count();
-        if (accounts > 0) parts.Add(T("paper.scope.accounts", ("n", accounts)));
+        if (_s.Monitoring is { Devices.Count: > 0 } monitoring)
+        {
+            var pcs = Count("paper.n.pc", monitoring.Devices.Count);
+            parts.Add(Clarity ? T("read.scope", ("pcs", pcs)) : pcs);
+        }
+        var accounts = Clarity ? Applies("M365-001").Accounts
+            : _s.Coverage.Rows.Where(r => r.ActiveAtEnd && r.CheckId == "M365-001").Select(r => r.SubjectKey).Distinct(StringComparer.Ordinal).Count();
+        if (accounts > 0) parts.Add(Clarity && accounts == 1 ? T("read.account") : T("paper.scope.accounts", ("n", accounts)));
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 
@@ -326,6 +334,14 @@ internal sealed partial class PaperReport
     {
         // From v15 the weekly report explains itself: no reading guide.
         if (Weekly && (WeekQuiet || Plain)) return;
+        if (Clarity)
+        {
+            _html.Append("<aside class=\"guide\" data-block=\"guide\"><h2>").Append(E(T("block.guide.name")))
+                .Append("</h2><p>").Append(E(T("read.guide")));
+            if (_s.CheckIds.Any(id => id is "M365-001" or "M365-002" or "M365-003")) _html.Append(' ').Append(E(T("read.mfa")));
+            _html.Append("</p></aside>\n");
+            return;
+        }
         var rows = Weekly
             ? new List<(string Class, string Term, string Text, bool Show)>
             {
@@ -363,12 +379,12 @@ internal sealed partial class PaperReport
         foreach (var key in ReportMonitoringData.NotMonitored(_s)) _html.Append("<li>").Append(E(T(key))).Append("</li>");
         _html.Append("<li>").Append(E(T("paper.limits.other"))).Append("</li></ul></div>");
         var omitted = Omitted();
-        if (omitted.Count > 0)
+        if (omitted.Count > 0 && (!Clarity || _s.Composition is not null))
             _html.Append("<div class=\"excluded\">").Append(E(T("paper.limits.excluded", ("names", And(omitted))))).Append("</div>");
         _html.Append("</div>");
         if (_s.Coverage.Rows.Any(r => r is { ActiveAtEnd: true, SubjectType: "domain" })) Note(T("paper.limits.domain"));
         if (_s.Coverage.Rows.Any(r => r is { ActiveAtEnd: true, SubjectType: "service" })) Note(T("paper.limits.service"));
-        Note(T("paper.unknownNote") + " " + (Automatic && !Weekly
+        Note(T("paper.unknownNote") + " " + (Clarity ? DataLine() : Automatic && !Weekly
             ? T("paper.dataAt.monthSentence", ("month", MonthName), ("at", DataStamp)) : T("paper.dataAt.sentence", ("at", DataStamp))));
         if (_s.DetailsExpired) Note(T("retentionNote"));
         if (Plain && Weekly && On(ReportBlocks.Appendix)) Note(T("paper.v15.limits.appendix"));

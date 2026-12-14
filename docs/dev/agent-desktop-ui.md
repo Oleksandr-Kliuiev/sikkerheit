@@ -40,7 +40,7 @@ python3 -I tools/desktop/build.py --rid linux-x64 --output .dev/desktop/linux-x6
 python3 -I tools/desktop/build.py --rid linux-arm64 --output .dev/desktop/linux-arm64
 ```
 
-Output должен отсутствовать. Сборка не устанавливает приложение и не регистрирует startup. Apple-кандидаты unsigned/unnotarized. SDK на машине пользователя не нужен. Windows — прежний [runbook](windows-agent-tray.md).
+Выходной каталог должен отсутствовать. Сборка не устанавливает приложение и не включает автозапуск. На macOS сборщик исключает отладочные символы из приложения и ставит локальную подпись ad hoc на весь комплект, включая Info.plist и ресурсы. Сценарии упаковки и проверки извлечённого приложения выполняют `codesign --verify --deep --strict`. У PKG нет подписи Developer ID и нотариального заверения Apple. SDK на машине пользователя не нужен. Для Windows действует [отдельная инструкция](windows-agent-tray.md).
 
 Опциональные параметры упаковки:
 

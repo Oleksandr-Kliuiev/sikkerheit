@@ -141,8 +141,18 @@ public sealed class NativeInformationReportTests(PostgresFixture postgres)
         {
             var row=Assert.Single(rows,r=>r.CheckId==id);
             Assert.Equal(id.StartsWith("MAC-", StringComparison.Ordinal) ? expectedMacAt : expectedWinAt, row.ObservedAt);
-            Assert.NotEmpty(row.Explanation);Assert.NotEmpty(row.Facts!);
+            Assert.NotEmpty(row.Explanation);
+            Assert.True(row.Facts is { Count: > 0 }, $"Missing saved information for {id} ({language})");
         }
+        string HealthFact(string checkId, string key) => rows.Single(r => r.CheckId == checkId).Facts!
+            .Single(f => f.Label == ReportTexts.Get("fact.health." + key, language)).Value;
+        Assert.Equal(ReportTexts.Get("value.failed", language), HealthFact("WIN-026", "status"));
+        Assert.Equal("52", HealthFact("WIN-027", "capacityPercent"));
+        Assert.Equal("12", HealthFact("WIN-035", "crashes"));
+        Assert.Equal("92", HealthFact("MAC-012", "capacityPercent"));
+        Assert.Equal("0", HealthFact("MAC-015", "availableUpdates"));
+        Assert.DoesNotContain(rows.Single(r => r.CheckId == "WIN-035").Facts!,
+            fact => fact.Value.Contains("Synthetic.exe", StringComparison.Ordinal));
         Assert.Equal("40.00 GiB",rows.Single(r=>r.CheckId=="WIN-001").Facts!.Single(f=>f.Label==ReportTexts.Get("fact.freeSpace",language)).Value);
         var firewallFacts = rows.Single(r => r.CheckId == "WIN-024").Facts!;
         Assert.Equal("41", firewallFacts.Single(f => f.Label == ReportTexts.Get("fact.firewallRules", language)).Value);

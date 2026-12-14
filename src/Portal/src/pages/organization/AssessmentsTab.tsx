@@ -107,17 +107,16 @@ export function AssessmentsTab() {
                     }}>{t('ux.compare')}</button>}
                   </td>
                   <td data-label={t('assessments.result')}>
-                    {assessment.assessmentMode === 'informational' ? (
+                    {assessment.freshness === 'stale' && assessment.result !== null ? (
+                      <Badge tone="warn">{t('freshness.stale')}</Badge>
+                    ) : assessment.assessmentMode === 'informational' ? (
                       <Badge>{t('result.informational')}</Badge>
                     ) : (
                       <Badge tone={resultTone(assessment.result)}>{t(`result.${assessment.result ?? 'unknown'}`)}</Badge>
                     )}
                     {assessment.severity && <span className="muted"> · {t(`severity.${assessment.severity}`)}</span>}
                     {assessment.freshness === 'stale' && assessment.result !== null && (
-                      <>
-                        {' '}
-                        <Badge tone="warn">{t('freshness.stale')}</Badge>
-                      </>
+                      <div className="muted small">{t('agentReport.stale', { result: t(`result.${assessment.result}`) })}</div>
                     )}
                     {assessment.reasonCode && <div className="muted small"><Reason code={assessment.reasonCode} /></div>}
                   </td>

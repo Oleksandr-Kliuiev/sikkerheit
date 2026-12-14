@@ -298,6 +298,94 @@
       "subjectType": "device"
     },
     {
+      "checkId": "WIN-026",
+      "name": "storage_health",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-027",
+      "name": "battery_capacity",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-028",
+      "name": "defender_scan_age",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-029",
+      "name": "update_failures",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-030",
+      "name": "unexpected_shutdowns",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-031",
+      "name": "automatic_services",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-032",
+      "name": "certificate_expiry",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-033",
+      "name": "windows_backup",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-034",
+      "name": "clock_offset",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-035",
+      "name": "application_crashes",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "WIN-036",
+      "name": "hardware_configuration",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
       "checkId": "MAC-001",
       "name": "mac_disk_space",
       "phase": "P2",
@@ -372,6 +460,54 @@
     {
       "checkId": "MAC-010",
       "name": "mac_security_update_receipts",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-011",
+      "name": "mac_storage_health",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-012",
+      "name": "mac_battery_capacity",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-013",
+      "name": "time_machine",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-014",
+      "name": "mac_applications",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-015",
+      "name": "mac_update_availability",
+      "phase": "P2",
+      "defaultAssessmentMode": "informational",
+      "source": "agent",
+      "subjectType": "device"
+    },
+    {
+      "checkId": "MAC-016",
+      "name": "mac_hardware_configuration",
       "phase": "P2",
       "defaultAssessmentMode": "informational",
       "source": "agent",

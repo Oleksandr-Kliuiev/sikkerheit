@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Sikkerheit.Host.Data;
@@ -85,6 +87,36 @@ public sealed class PostgresFixture : IAsyncLifetime
         var name = "sikkerheit_" + Guid.NewGuid().ToString("N")[..16];
         await ExecuteAsync($"create database {name} owner {OwnerRole}");
         return new NpgsqlConnectionStringBuilder(AppConnectionString) { Database = name }.ConnectionString;
+    }
+
+    /// <summary>Install only the specified prefix of the immutable scripts to exercise a real upgrade.</summary>
+    public async Task<(string App, string Owner)> CreateHistoricalAsync(int count, CancellationToken ct)
+    {
+        var scripts = SchemaMigrator.Scripts();
+        if (count < 1 || count >= scripts.Count) throw new ArgumentOutOfRangeException(nameof(count));
+        var app = await CreateUnmigratedDatabaseAsync();
+        var owner = new NpgsqlConnectionStringBuilder(OwnerConnectionString)
+        {
+            Database = new NpgsqlConnectionStringBuilder(app).Database,
+        }.ConnectionString;
+        await using var connection = new NpgsqlConnection(owner);
+        await connection.OpenAsync(ct);
+        await using (var setup = new NpgsqlCommand("""
+            create table schema_migrations (name text primary key, sha256 text not null, applied_at timestamptz not null default now())
+            """, connection))
+            await setup.ExecuteNonQueryAsync(ct);
+        foreach (var (name, script) in scripts.Take(count))
+        {
+            await using var transaction = await connection.BeginTransactionAsync(ct);
+            await using var command = new NpgsqlCommand(script.Replace("{{app_role}}", AppRole, StringComparison.Ordinal), connection, transaction);
+            await command.ExecuteNonQueryAsync(ct);
+            await using var record = new NpgsqlCommand("insert into schema_migrations(name, sha256) values (@name, @hash)", connection, transaction);
+            record.Parameters.AddWithValue("name", name);
+            record.Parameters.AddWithValue("hash", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(script))));
+            await record.ExecuteNonQueryAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        return (app, owner);
     }
 
     /// <summary>

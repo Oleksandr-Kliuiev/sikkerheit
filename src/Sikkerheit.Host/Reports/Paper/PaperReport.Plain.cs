@@ -122,14 +122,29 @@ internal sealed partial class PaperReport
     /// <summary>«30. nov.» or «30. nov. – 2. des.»: when the issues opened by a change of checks were recorded.</summary>
     private string ChangeDates() => DayRange(_f.OpenedByChange.Select(o => o.OpenedAt).ToList());
 
+    private string WeekChanges()
+    {
+        var opened = _f.New.Count == 0 ? T("paper.v15.s.new.none") : Count("paper.v15.s.new", _f.New.Count);
+        var closed = _f.Improved.Count == 0 ? T("paper.v15.s.closed.none") : Count("paper.v15.s.closed", _f.Improved.Count);
+        return T("paper.v15.s.changes", ("new", opened), ("closed", closed));
+    }
+
     private void PlainSummary()
     {
         var groups = OpenGroups(decided: false);
         var critical = groups.Sum(g => g.Findings.Count(o => o.Severity == "critical"));
         var gaps = _f.Unknown.Count > 0 || AgentGap;
-        var quiet = WeekQuiet && !AgentGap;
+        var quiet = WeekQuiet && !AgentGap && (!Clarity || _s.OpenAtEnd.Count == 0);
         Section("wsummary", T("block.wsummary.name"), null, () =>
         {
+            if (Clarity)
+            {
+                Position(ReportSummary.From(_s, _f));
+                Insights();
+                if (_s.M365AssessmentDisabled == true) Note(T("assessmentDisabledNote"));
+                if (_s.CheckIds.Any(id => id is "M365-001" or "M365-002" or "M365-003")) Note(T("read.mfa"));
+                return;
+            }
             if (quiet)
             {
                 Headline("good", T("paper.v15.s.quiet"), null);
@@ -139,9 +154,7 @@ internal sealed partial class PaperReport
             var rest = new List<string>();
             // From v16 a short date that ends the sentence brings its own full stop: «30. nov.», never «30. nov..».
             if (_f.OpenedByChange.Count > 0) rest.Add(T("paper.v15.s.byChange", ("dates", OneNumber ? ChangeDates().TrimEnd('.') : ChangeDates())));
-            var opened = _f.New.Count == 0 ? T("paper.v15.s.new.none") : Count("paper.v15.s.new", _f.New.Count);
-            var closed = _f.Improved.Count == 0 ? T("paper.v15.s.closed.none") : Count("paper.v15.s.closed", _f.Improved.Count);
-            rest.Add(T("paper.v15.s.changes", ("new", opened), ("closed", closed)));
+            rest.Add(WeekChanges());
             if (_f.BackupsNotInOrder.Count > 0) rest.Add(Count("paper.v15.s.backupNotInOrder", _s.Backups!.Failed));
             if (gaps) rest.Add(T("paper.v15.s.unchecked"));
             var tone = critical > 0 ? "bad" : groups.Count > 0 || gaps || _f.BackupsNotInOrder.Count > 0 ? "warn" : "good";
@@ -156,20 +169,20 @@ internal sealed partial class PaperReport
                 _html.Append("<ol class=\"prio\">");
                 foreach (var group in groups.Take(3))
                     _html.Append("<li><div><b>").Append(E(Action(group))).Append("</b><small>")
-                        .Append(E(Small(OneNumber ? OpenScope(group.CheckId) : Scope(group.Subjects), T("paper.v15.p.since", ("date", DayMonth(group.Since))))))
+                        .Append(E(Small(OneNumber ? OpenScope(group.CheckId) : Scope(group.Subjects), T("paper.v15.p.since", ("date", SinceDate(group.Since))))))
                         .Append("</small></div></li>");
                 _html.Append("</ol>");
             });
         }
         if (NothingChanged) return;
-        Section("wsummary", T("paper.v15.changes"), null, () =>
+        Section("wsummary", T("paper.v15.changes"), Clarity ? T("read.changes") : null, () =>
         {
             var byChange = _f.OpenedByChange.Count;
             _html.Append("<div class=\"figures figures-").Append(byChange > 0 ? 3 : 2).Append("\">");
             Figure(_f.Improved.Count.ToString(CultureInfo.InvariantCulture), T("paper.v15.fig.closed"), ClosedFigure(), _f.Improved.Count > 0 ? "f-good" : "");
             Figure(_f.New.Count.ToString(CultureInfo.InvariantCulture), T("paper.v15.fig.new"), NewFigure(), _f.New.Count > 0 ? "f-bad" : "");
             if (byChange > 0)
-                Figure(byChange.ToString(CultureInfo.InvariantCulture), T("paper.v15.fig.byChange"), T("paper.v15.fig.byChange.sub", ("dates", ChangeDates())), "");
+                Figure(byChange.ToString(CultureInfo.InvariantCulture), T("paper.v15.fig.byChange"), T("paper.v15.fig.byChange.sub", ("dates", Clarity ? ChangeDates().TrimEnd('.') : ChangeDates())), "");
             _html.Append("</div>");
         });
     }
@@ -178,7 +191,7 @@ internal sealed partial class PaperReport
     private string ClosedFigure()
     {
         var text = _f.Improved.Count == 0 ? T("paper.v15.fig.closed.none")
-            : OneNumber ? T("paper.v15.fig.closed.sub", ("what", Mainly(_f.Improved, f => f.Event.CheckId, id => ClosedName(id, confirmed: true))))
+            : OneNumber ? T("paper.v15.fig.closed.sub", ("what", Mainly(_f.Improved, f => f.Event.CheckId, id => Clarity && !MonthlyReportHtml.HasFixedTitle(id, _lang) ? Issue(id) : ClosedName(id, confirmed: true))))
             : T("paper.v15.fig.closed.sub", ("what", And(_f.Improved.GroupBy(f => f.Event.CheckId, StringComparer.Ordinal)
                 .OrderByDescending(g => g.Count()).ThenBy(g => PriorityRank(g.Key)).Take(2)
                 .Select(g => FixedTitle(g.Key) + " (" + Scope(g.Select(f => f.Event.Subject).ToList()) + ")").ToList())));
@@ -203,7 +216,7 @@ internal sealed partial class PaperReport
         {
             if (groups.Count == 0)
             {
-                _html.Append("<p>").Append(E(T("paper.v15.open.none"))).Append("</p>");
+                _html.Append("<p>").Append(E(T(Clarity && NoAnswers ? "read.noAnswer" : "paper.v15.open.none"))).Append("</p>");
                 return;
             }
             var (issue, risk, scope) = (T("paper.v15.col.issue"), T("paper.v15.col.risk"), T("paper.v15.col.scope"));
@@ -213,11 +226,14 @@ internal sealed partial class PaperReport
             {
                 _html.Append("<tr><td><b>").Append(E(OneNumber ? OpenTitle(group.CheckId, accountNames: Weekly) : RowTitle(group.CheckId, group.Subjects, accountNames: Weekly)))
                     .Append("</b>");
-                if (group.Severity == "critical") _html.Append(SeverityTag("critical"));
+                if (Clarity || group.Severity == "critical") _html.Append(SeverityTag(group.Severity));
                 if (Weekly && group.New) _html.Append("<span class=\"state st-plain\">").Append(E(T("paper.v15.new"))).Append("</span>");
-                _html.Append("</td><td data-label=\"").Append(E(risk)).Append("\">").Append(E(Risk(group.CheckId))).Append("</td><td data-label=\"").Append(E(scope)).Append("\">")
+                _html.Append("</td><td data-label=\"").Append(E(risk)).Append("\">").Append(RiskAndAction(group)).Append("</td><td data-label=\"").Append(E(scope)).Append("\">")
                     .Append(E(OneNumber ? OpenScope(group.CheckId) : Scope(group.Subjects))).Append("<small>")
-                    .Append(E(Small(OpenStatus(group), T("paper.since", ("date", DayMonth(group.Since)))))).Append("</small></td></tr>");
+                    .Append(E(Small(OpenStatus(group), T("paper.since", ("date", SinceDate(group.Since)))))).Append("</small>");
+                if (DistinctFindings && group.Findings.Count(o => _f.Unconfirmed.Contains(o.FindingId)) is > 0 and var missing)
+                    _html.Append("<small>").Append(E(T("read.recheck", ("n", missing), ("total", group.Findings.Count)))).Append("</small>");
+                _html.Append("</td></tr>");
             }
             _html.Append("</tbody></table>");
             var hidden = groups.Sum(g => g.Findings.Count) - shown.Sum(g => g.Findings.Count);
@@ -262,23 +278,26 @@ internal sealed partial class PaperReport
     /// <summary>«Ikke kontrollert»: PCs in Atera without the agent, backup not connected or not in order, silent PCs and points without an answer.</summary>
     private void PlainUnchecked() => Section("wunknown", T("paper.v15.unchecked.title"), T("paper.v15.unchecked.sub"), () =>
     {
-        var any = AgentGap || _f.BackupsNotInOrder.Count > 0 || _f.Unknown.Count > 0 || _s.Backups is null;
+        var any = (Clarity && NoAnswers) || AgentGap || _f.BackupsNotInOrder.Count > 0 || _f.Unknown.Count > 0 || _s.Backups is null;
         if (!any) _html.Append("<p>").Append(E(T("paper.v15.unchecked.none"))).Append("</p>");
         else
         {
             Ticks(() =>
             {
+                if (Clarity && NoAnswers) Tick("info", "t-unknown", T("read.noAnswer"), null, T("read.sources"), null);
                 if (AgentGap && _s.AgentCoverage is { } agents)
                     Tick("info", "t-unknown", T("paper.v15.u.atera", ("n", agents.WithoutAgent), ("total", agents.AteraPcs)), null,
                         T("paper.v15.u.atera.why", ("date", DateLong(agents.ObservedAt))), null);
                 foreach (var job in _f.BackupsNotInOrder)
                     Tick("warning", "t-open-warn", T("paper.unknown.backup", ("name", job.Job + " (" + job.ServerText + ")")),
                         $"<span class=\"state st-warn\">{E(T("paper.backup.notInOrder"))}</span>",
-                        (job.LastSuccessAt is { } success ? T("paper.backup.lastOk", ("date", DateLong(success))) : T("paper.backup.noOk")) + BackupDetail(job), null);
+                        (job.LastSuccessAt is { } success ? T("paper.backup.lastOk", ("date", DateLong(success))) : T("paper.backup.noOk")) + BackupDetail(job)
+                        + (Clarity ? " " + T("read.backupAction") : ""), null);
                 foreach (var unknown in _f.Unknown)
                 {
                     var (what, why) = UnknownText(unknown);
-                    Tick("info", "t-unknown", what, null, why, null);
+                    var help = Clarity && ReportTexts.Has("read.check." + unknown.Kind) ? " " + T("read.check." + unknown.Kind) : "";
+                    Tick("info", "t-unknown", what, null, why + help, null);
                 }
                 if (_s.Backups is null) Tick("info", "t-unknown", T("paper.v15.u.backup"), null, T("paper.v15.u.backup.why"), null);
             });
@@ -313,7 +332,7 @@ internal sealed partial class PaperReport
                 _html.Append("<tr><td><b>").Append(E(SubjectShort(o.Subject))).Append("</b></td><td>").Append(E(OneNumber ? Issue(o.CheckId) : Title(o.CheckId))).Append(Explanation(o));
                 if (decided is not null) _html.Append("<span class=\"sub\">").Append(E(decided)).Append("</span>");
                 _html.Append("</td><td class=\"id\">").Append(E(o.CheckId)).Append("</td><td>").Append(SeverityTag(o.Severity)).Append("</td><td class=\"num\">")
-                    .Append(E(DayMonth(_f.FirstSeen(o)))).Append("</td></tr>");
+                    .Append(E(SinceDate(_f.FirstSeen(o)))).Append("</td></tr>");
             }
             _html.Append("</tbody></table>");
         }

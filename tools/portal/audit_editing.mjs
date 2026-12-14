@@ -262,7 +262,10 @@ await scenario('report-rows', async ({page:p, visit}) => {
       return row.y >= 56 && row.bottom < document.querySelector('.tabbar').getBoundingClientRect().top;
     });
   }
-  await p.getByRole('button', {name:/Krever oppfølging.*6/}).click();
+  const statuses = p.getByRole('combobox', { name: 'Filtrer etter status' });
+  const attention = statuses.getByRole('option', { name: /^Krever oppfølging · 6$/ });
+  assert.equal(await attention.getAttribute('value'), 'attention');
+  await statuses.selectOption('attention');
   await p.waitForFunction(() => document.querySelectorAll('.rep-row').length === 6);
 });
 

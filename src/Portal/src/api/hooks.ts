@@ -18,6 +18,7 @@ import type {
   PolicyRevision,
   Report,
   ReportBlockCatalog,
+  RevisionSummary,
   StaffUser,
   TenantConnection,
   WindowsRelease,
@@ -164,7 +165,7 @@ export function useAllOpenFindings(language: string, enabled = true) {
  * PCs and accounts for «Søk eller gå til». There is no search endpoint: the open findings of every customer are one paged
  * list, the PCs are read customer by customer. Both start when the user types and are kept for five minutes.
  */
-export function useSubjectIndex(organizationIds: readonly string[], language: string, enabled: boolean) {
+export function useSubjectIndex(organizationIds: readonly string[], language: string, enabled: boolean, mode: 'search' | 'care' = 'search') {
   const staleTime = 5 * 60_000;
   const findings = useQuery({
     queryKey: enabled ? ['findings', 'all', 'open-all', language] : ['palette-idle'],
@@ -174,8 +175,8 @@ export function useSubjectIndex(organizationIds: readonly string[], language: st
   });
   const devices = useQueries({
     queries: (enabled ? organizationIds : []).map((id) => ({
-      queryKey: ['devices', id, 'search'],
-      queryFn: ({ signal }: { signal: AbortSignal }) => readDevices(id, signal),
+      queryKey: ['devices', id, mode],
+      queryFn: ({ signal }: { signal: AbortSignal }) => readDevices(id, signal, mode === 'care'),
       staleTime,
       retry: false,
     })),
@@ -197,12 +198,31 @@ export function useSubjectIndex(organizationIds: readonly string[], language: st
 // Keep capacity for the open-findings query and navigation while indexing many customers.
 let activeReads = 0;
 const waiting: Array<() => void> = [];
-async function readDevices(id: string, signal: AbortSignal) {
+function readDevices(id: string, signal: AbortSignal, history: boolean) {
+  const filters = query({ status: 'active', includeTimeoutHistory: history ? 'true' : undefined });
+  return customerRead(signal, async () => ({
+    organizationId: id, devices: await all<Device>(`${org(id)}/devices${filters}`, signal),
+  }));
+}
+
+export function useRevisionLists(ids: readonly string[]) {
+  return useQueries({
+    queries: ids.map(id => ({
+      queryKey: ['revisions', id],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        customerRead(signal, () => all<RevisionSummary>(org(id) + '/revisions', signal)),
+      staleTime: 60_000,
+      retry: false,
+    })),
+  });
+}
+
+async function customerRead<T>(signal: AbortSignal, load: () => Promise<T>) {
   if (activeReads >= 4) await new Promise<void>((resolve) => waiting.push(resolve));
   else activeReads++;
   try {
     signal.throwIfAborted();
-    return { organizationId: id, devices: await all<Device>(`${org(id)}/devices${query({ status: 'active' })}`, signal) };
+    return await load();
   } finally {
     const next = waiting.shift();
     if (next) next();
@@ -251,7 +271,9 @@ export function useOrganizationCheck(organizationId: string, checkId: Assessment
 export function useReports(organizationId: string) {
   return useQuery({
     queryKey: ['reports', organizationId],
-    queryFn: () => get<Page<Report>>(`${org(organizationId)}/reports?limit=100`),
+    queryFn: async ({ signal }): Promise<Page<Report>> => ({
+      items: await all<Report>(org(organizationId) + '/reports', signal), nextCursor: null,
+    }),
     refetchInterval: (q) => (q.state.data?.items.some((r) => r.state === 'queued') ? 5000 : false),
   });
 }
@@ -325,6 +347,7 @@ export function useExport(organizationId: string, exportId: string | null) {
 export interface DeviceFilters {
   status?: string;
   enrollmentKeyId?: string;
+  includeTimeoutHistory?: 'true';
 }
 
 export function useDevices(organizationId: string, filters: DeviceFilters) {

@@ -10,7 +10,8 @@ namespace Sikkerheit.Host.Reports;
 /// <param name="Reason">From v13, for an informational check: the reason code of the subjects without data, the most common one.</param>
 /// <remarks>From v16 the state can also be partial: no deviation, some subjects in order and some without a fresh answer.</remarks>
 public sealed record ReportChecklistLine(string CheckId, string Group, string State, string Unit, int Total, int Fail, int Unknown,
-    IReadOnlyList<string> Failing, string? Reason = null);
+    IReadOnlyList<string> Failing, string? Reason = null,
+    IReadOnlyList<string>? UnansweredPcs = null, IReadOnlyList<string>? UnconfirmedPcs = null);
 
 /// <summary>
 /// Snapshot v12 (INV-349): every check switched on for the customer with at least one subject at the end of the period, built from the
@@ -77,7 +78,17 @@ public static class ReportChecklist
                 var state = fail.Any(x => x.Critical) ? "critical" : fail.Count > 0 ? "warning" : unknown == 0 ? "ok"
                     : oneNumber && unknown < subjects.Count ? "partial" : "unknown";
                 var failing = unit is "account" or "whole" ? [] : fail.Select(x => x.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
-                lines.Add(new(check.Key, Core.TryGetValue(check.Key, out var core) ? core.Area : "other", state, unit, subjects.Count, fail.Count, unknown, failing));
+                // Only actual PC names go in the client text. A drive shares its PC's name, and an open issue
+                // without a fresh answer stays in the issue count rather than being counted again as unknown.
+                List<string>? Unanswered(bool withIssue)
+                {
+                    if (s.SnapshotVersion < 18 || unit != "pc") return null;
+                    var names = required.Select(r => ReportFacts.HostName(r.SubjectName)).Where(n => n.Length > 0).ToHashSet(StringComparer.Ordinal);
+                    return subjects.Where(x => x.Fail == withIssue && x.Unknown && names.Contains(x.Name))
+                        .Select(x => x.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
+                }
+                lines.Add(new(check.Key, Core.TryGetValue(check.Key, out var core) ? core.Area : "other", state, unit,
+                    subjects.Count, fail.Count, unknown, failing, UnansweredPcs: Unanswered(false), UnconfirmedPcs: Unanswered(true)));
             }
             else if (s.SnapshotVersion >= StandardVersion && rows.Any(r => r.Category == "informational"))
             {

@@ -1,6 +1,8 @@
 using System.Runtime.Versioning;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using Sikkerheit.Agent.Collectors;
 using Sikkerheit.Agent.Collectors.Runtime;
@@ -36,7 +38,8 @@ public sealed class WindowsSmokeTests
     [SupportedOSPlatform("windows")]
     public void Cng_key_is_created_non_exportable_signs_in_p1363_and_is_found_again()
     {
-        var store = new CngDeviceKeyStore("Sikkerheit.Agent.Lab." + Guid.NewGuid().ToString("N"));
+        var name = "Sikkerheit.Agent.Lab." + Guid.NewGuid().ToString("N");
+        var store = new CngDeviceKeyStore(name);
         try
         {
             using var created = store.Create();
@@ -56,10 +59,26 @@ public sealed class WindowsSmokeTests
             using var reopened = store.Open();
             // A software key is restricted to SYSTEM: a test run as an administrator (CI runners without a TPM) must not
             // be able to open it again. The agent runs as LocalSystem, where the key is found (lab: LocalSystem runs).
-            if (created.KeyProtection == "software" && !System.Security.Principal.WindowsIdentity.GetCurrent().IsSystem)
+            using var identity = WindowsIdentity.GetCurrent();
+            if (created.KeyProtection == "software" && !identity.IsSystem)
             {
                 Assert.Null(reopened);
                 return;
+            }
+            if (created.KeyProtection == "software")
+            {
+                // Check the actual test key separately from the caller check in Open().
+                using var native = CngKey.Open(name, CngProvider.MicrosoftSoftwareKeyStorageProvider, CngKeyOpenOptions.MachineKey);
+                var bytes = native.GetProperty("Security Descr", (CngPropertyOptions)4).GetValue();
+                Assert.NotNull(bytes);
+                var descriptor = new RawSecurityDescriptor(bytes, 0);
+                Assert.True(descriptor.ControlFlags.HasFlag(ControlFlags.DiscretionaryAclProtected));
+                var permissions = descriptor.DiscretionaryAcl;
+                Assert.NotNull(permissions);
+                Assert.Equal(1, permissions.Count);
+                var allowed = Assert.IsType<CommonAce>(permissions[0]);
+                Assert.Equal(AceQualifier.AccessAllowed, allowed.AceQualifier);
+                Assert.True(allowed.SecurityIdentifier.IsWellKnown(WellKnownSidType.LocalSystemSid));
             }
             Assert.NotNull(reopened);
             Assert.Equal(created.PublicKey, reopened!.PublicKey);
@@ -81,7 +100,7 @@ public sealed class WindowsSmokeTests
         Assert.Matches(@"^\\\\\?\\Volume\{[0-9a-fA-F-]{36}\}\\$", volume!.VolumeId);
 
         var items = await new CollectorRunner().RunAsync(
-            CollectorSet.Create(readers), new CollectionContext(DateTimeOffset.UtcNow, volume, CancellationToken.None), CollectorLimits.Default);
+            CollectorSet.Create(readers, WindowsEventFacts.Read), new CollectionContext(DateTimeOffset.UtcNow, volume, CancellationToken.None), CollectorLimits.Default);
 
         Assert.Equal(StubCollectors.CheckIds.Length, items.Count);
         foreach (var item in items)

@@ -31,6 +31,22 @@ public static class Policies
         return result;
     }
 
+    /// <summary>Only the active check IDs for the scans on the page and the current policy, in a single read.</summary>
+    internal static async Task<Dictionary<int, string[]>> ActiveChecksAsync(DbScope scope, int[] versions, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand("""
+            select version, array(select jsonb_array_elements_text(configuration->'activeCheckIds'))
+            from policy_revision where organization_id = @org
+              and (version = any(@versions) or version = (select max(version) from policy_revision where organization_id = @org))
+            """, scope.Connection, scope.Transaction);
+        command.Parameters.AddWithValue("org", scope.OrganizationId!.Value);
+        command.Parameters.AddWithValue("versions", versions);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var result = new Dictionary<int, string[]>();
+        while (await reader.ReadAsync(ct)) result.Add(reader.GetInt32(0), reader.GetFieldValue<string[]>(1));
+        return result;
+    }
+
     /// <summary>The newest revision of the scope's organization, or null before the first one.</summary>
     public static async Task<PolicyRevision?> CurrentAsync(DbScope scope, CancellationToken ct)
     {

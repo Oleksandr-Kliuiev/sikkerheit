@@ -73,7 +73,7 @@ public sealed class WindowsLabPipelineTests
         using var client = new HttpClient(capture) { BaseAddress = url, Timeout = TimeSpan.FromSeconds(90) };
         AgentEngine NewEngine() => new(new AgentServices(paths, state,
             new BatchBuffer(new AgentDatabase(paths.Database), state), new AgentApiClient(client, schemas), keys,
-            new DpapiSecretProtector(), readers.MachineIdentity, readers.OsVolume, CollectorSet.Create(readers),
+            new DpapiSecretProtector(), readers.MachineIdentity, readers.OsVolume, CollectorSet.Create(readers, WindowsEventFacts.Read),
             new CollectorRunner(), CollectorLimits.Default,
             new ScanBatchBuilder(schemas, NullLogger<ScanBatchBuilder>.Instance), new ConfigurationParser(schemas),
             new ProcessProbe(TimeProvider.System), TimeProvider.System, "0.3.3"), NullLogger<AgentEngine>.Instance);

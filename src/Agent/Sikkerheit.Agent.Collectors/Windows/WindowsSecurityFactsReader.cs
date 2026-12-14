@@ -22,6 +22,12 @@ internal sealed class WindowsSecurityFactsReader : IWindowsSecurityFactsReader
         "WIN-023" => LegacyServices(),
         "WIN-024" => FirewallManagementFacts.Read(),
         "WIN-025" => CredentialProtectionFacts.Read(),
+        "WIN-026" => WindowsHealth.Disk(),
+        "WIN-027" => WindowsHealth.Battery(),
+        "WIN-028" => WindowsHealth.Defender(),
+        "WIN-031" => WindowsHealth.Services(),
+        "WIN-032" => WindowsHealth.Certificates(),
+        "WIN-036" => WindowsHealth.Hardware(),
         _ => throw new CollectorException(ReasonCodes.Unsupported, "Unknown security check"),
     };
 

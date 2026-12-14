@@ -20,11 +20,16 @@ internal static class SelfTest
             catch(ProbeFailure) { accepted++; }
         }
         if(accepted!=5) throw new ProbeFailure("self_test_url_boundary");
-        var batch=Protocol.Batch(Guid.NewGuid(),1,1,new string('a',64),["WIN-001","WIN-011","WIN-025"],DateTimeOffset.UtcNow);
+        var batch=Protocol.Batch(Guid.NewGuid(),1,1,new string('a',64),Protocol.Supported,DateTimeOffset.UtcNow);
         using var parsed=JsonDocument.Parse(batch);var rows=parsed.RootElement.GetProperty("observations").EnumerateArray().ToArray();
-        if(rows.Length!=3 || rows[0].GetProperty("collectionStatus").GetString()!="unavailable"
-            || rows[0].TryGetProperty("evidence",out _) || rows[1].GetProperty("collectionStatus").GetString()!="collected"
-            || rows[2].GetProperty("evidence").GetProperty("lsaProtectionRunning").GetBoolean()) throw new ProbeFailure("self_test_facts");
+        if (rows.Length != 36 || !rows.Select(row => row.GetProperty("checkId").GetString()).SequenceEqual(Protocol.Supported)
+            || rows[10].GetProperty("collectionStatus").GetString() != "collected"
+            || rows[24].GetProperty("collectionStatus").GetString() != "collected"
+            || rows[24].GetProperty("evidence").GetProperty("lsaProtectionRunning").GetBoolean()
+            || rows.Where(row => row.GetProperty("checkId").GetString() is not ("WIN-011" or "WIN-025"))
+                .Any(row => row.GetProperty("collectionStatus").GetString() != "unavailable"
+                    || row.GetProperty("reasonCode").GetString() != "unsupported" || row.TryGetProperty("evidence", out _)))
+            throw new ProbeFailure("self_test_facts");
         Console.WriteLine("{\"performed\":false,\"selfTestsPassed\":true,\"checks\":8,\"networkUsed\":false}");
     }
 }

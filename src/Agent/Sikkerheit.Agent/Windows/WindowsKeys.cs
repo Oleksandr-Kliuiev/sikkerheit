@@ -25,6 +25,13 @@ public sealed class CngDeviceKeyStore : IDeviceKeyStore
     {
         foreach (var (provider, protection) in new[] { (TpmProvider, KeyProtections.Tpm), (SoftwareProvider, KeyProtections.Software) })
         {
+            // Enforce the software key policy in the service as well as in the persisted DACL.
+            // The creating process can sometimes reopen a key while its first handle is live.
+            if (protection == KeyProtections.Software)
+            {
+                using var identity = WindowsIdentity.GetCurrent();
+                if (!identity.IsSystem) return null;
+            }
             try
             {
                 if (CngKey.Exists(_keyName, provider, CngKeyOpenOptions.MachineKey))

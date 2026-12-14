@@ -175,7 +175,8 @@ public static partial class ScanIntake
         var row = new ScanBatch
         {
             OrganizationId = org, DeviceId = device.Id, Id = Guid.CreateVersion7(), ScanId = batch.ScanId, Sequence = batch.Sequence,
-            PolicyVersion = batch.PolicyVersion, StartedAt = batch.StartedAt, CompletedAt = batch.CompletedAt, SentAt = sentAt,
+            AgentVersion = batch.AgentVersion, PolicyVersion = batch.PolicyVersion,
+            StartedAt = batch.StartedAt, CompletedAt = batch.CompletedAt, SentAt = sentAt,
             ReceivedAt = receivedAt, PayloadHash = payloadHash, ClockInconsistent = clockInconsistent, IsFull = full,
             ReplacedProjection = replaces,
         };
@@ -184,7 +185,9 @@ public static partial class ScanIntake
 
         device.LastAcceptedSequence = batch.Sequence;
         device.LastSeenAt = receivedAt;
-        device.AgentVersion = batch.AgentVersion;
+        // A buffered scan from the previous version must not undo a more recent check-in.
+        if (device.AgentVersion is null || (replaces && device.CapabilitiesObservedAt is null)) device.AgentVersion = batch.AgentVersion;
+        if (replaces) AgentJournal.Scan(device, batch.AgentVersion, batch.PolicyVersion, batch.CompletedAt, full, batch.Observations);
         device.ClockStatus = clockInconsistent ? "inconsistent" : "ok";
         if (full)
         {

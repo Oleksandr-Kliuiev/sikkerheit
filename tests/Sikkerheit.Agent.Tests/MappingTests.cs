@@ -139,10 +139,20 @@ public sealed class MappingTests
     }
 
     [Fact]
+    public void Only_an_empty_successful_Entra_response_means_no_record()
+    {
+        Assert.False(JoinApiResults.HasEntraJoinInfo(0, IntPtr.Zero));
+        Assert.False(JoinApiResults.HasEntraJoinInfo(1, IntPtr.Zero));
+        Assert.True(JoinApiResults.HasEntraJoinInfo(0, new IntPtr(1)));
+        Assert.Throws<CollectorException>(() => JoinApiResults.HasEntraJoinInfo(1, new IntPtr(1)));
+        Assert.Throws<CollectorException>(() => JoinApiResults.HasEntraJoinInfo(2, IntPtr.Zero));
+        Assert.Throws<CollectorException>(() => JoinApiResults.EnsureSucceeded("NetGetJoinInformation", 1));
+    }
+
+    [Fact]
     public void A_failed_join_api_call_is_a_temporary_error_and_not_a_missing_join()
     {
-        JoinApiResults.EnsureSucceeded("NetGetAadJoinInformation", 0);
-        var failure = Assert.Throws<CollectorException>(() => JoinApiResults.EnsureSucceeded("NetGetAadJoinInformation", unchecked((int)0x80070005)));
+        var failure = Assert.Throws<CollectorException>(() => JoinApiResults.HasEntraJoinInfo(unchecked((int)0x80070005), IntPtr.Zero));
         Assert.Equal(ReasonCodes.TemporaryError, failure.ReasonCode);
         Assert.Contains("0x80070005", failure.Message, StringComparison.Ordinal);
     }

@@ -9,11 +9,31 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import diagnostics
 import image
+import image_scan
 import pipeline
 from prepare import InvalidTool, sha
 
 
 class PipelineGateTests(unittest.TestCase):
+    def test_candidate_refreshes_ubuntu_only_in_runtime_stage(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            name = 'infra/vps/Dockerfile'
+            dockerfile = root/'repository'/name
+            dockerfile.parent.mkdir(parents=True)
+            dockerfile.write_bytes((Path(__file__).resolve().parents[3]/name).read_bytes())
+            (root/'input.json').write_text(json.dumps({'schemaVersion': 'sikkerheit-ci-worktree-v1',
+                'head': 'a'*40, 'files': {name: sha(dockerfile)}}))
+            info = [{'Os': 'linux', 'Architecture': 'amd64', 'Id': 'sha256:' + 'a'*64}]
+            with patch('image_scan.bounded', return_value={'code': 0}) as build, patch('image_scan.docker_json', return_value=info):
+                image_scan.build_candidate(root, root/'output')
+            command = build.call_args.args[0]
+            stage = command[command.index('--no-cache-filter') + 1]
+            self.assertNotIn('--no-cache', command)
+            self.assertEqual(stage, 'runtime')
+            runtime = dockerfile.read_text().split(' AS ' + stage + '\n', 1)[1]
+            self.assertIn('apt-get update --error-on=any', runtime)
+
     def test_gate_requires_every_stage_and_blocks_partial_even_with_no_findings(self):
         clean = {'status': 'no_patterns_detected', 'coverageComplete': True, 'findings': []}
         stages = {name: dict(clean) for name in ('worktree', 'git-history', 'config', 'sbom')}

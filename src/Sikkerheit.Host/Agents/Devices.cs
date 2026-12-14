@@ -1,6 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Sikkerheit.Host.Assessment;
 using Sikkerheit.Host.Data;
 
 namespace Sikkerheit.Host.Agents;
@@ -11,14 +13,16 @@ public sealed record DeviceDto(
     Guid Id, string DisplayName, string Status, bool Dormant, string IdentityState, IdentityConflictDto? IdentityConflict,
     string ClockStatus, string KeyProtection, string? AgentVersion, DateTimeOffset EnrolledAt, DateTimeOffset? LastSeenAt,
     DateTimeOffset? LastFullScanAt, Guid? EnrollmentKeyId, string Platform = "windows", AteraInventoryDevice? Atera = null,
-    ScanRequestDto? LatestScanRequest = null)
+    ScanRequestDto? LatestScanRequest = null, AgentPulse? Health = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CheckTimeoutHistory>? TimeoutHistory = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ScanCoverage? LatestCollection = null)
 {
     public static DeviceDto From(Device d, DateTimeOffset now) => new(d.Id, d.DisplayName, d.Status, Devices.IsDormant(d, now),
         d.IdentityState,
         d.IdentityState == "identity_conflict"
             ? new IdentityConflictDto(d.IdentityConflictAt!.Value, d.ConflictKind ?? "fingerprint", d.ConflictDisplayName)
             : null,
-        d.ClockStatus, d.KeyProtection, d.AgentVersion, d.EnrolledAt, d.LastSeenAt, d.LastFullScanAt, d.EnrollmentKeyId, d.Platform);
+        d.ClockStatus, d.KeyProtection, d.AgentVersion, d.EnrolledAt, d.LastSeenAt, d.LastFullScanAt, d.EnrollmentKeyId, d.Platform, Health: AgentJournal.Describe(d, now));
 }
 
 /// <summary>A device as the other modules read it: what the assessment of its subjects needs.</summary>
@@ -93,6 +97,18 @@ public static class Devices
         return await scope.Db.ScanBatches.AsNoTracking()
             .Where(b => b.OrganizationId == org && b.DeviceId == deviceId && b.ReplacedProjection)
             .OrderByDescending(b => b.CompletedAt).ThenByDescending(b => b.Sequence).Take(take).Select(b => b.Id).ToListAsync(ct);
+    }
+
+    internal sealed record ScanTime(Guid Id, DateTimeOffset CompletedAt);
+
+    internal static async Task<IReadOnlyList<ScanTime>> RecentFullScansAsync(DbScope scope, Guid device, DateTimeOffset now, CancellationToken ct)
+    {
+        var org = scope.OrganizationId!.Value;
+        var since = now.AddDays(-14);
+        return await scope.Db.ScanBatches.AsNoTracking().Where(b => b.OrganizationId == org && b.DeviceId == device
+                && b.IsFull && b.ReplacedProjection && !b.ClockInconsistent && b.CompletedAt >= since && b.CompletedAt <= now.AddMinutes(5))
+            .OrderByDescending(b => b.CompletedAt).ThenByDescending(b => b.Sequence).Take(90)
+            .Select(b => new ScanTime(b.Id, b.CompletedAt)).ToListAsync(ct);
     }
 
     /// <summary>The batch that holds the current projection of the device, or null before the first one.</summary>

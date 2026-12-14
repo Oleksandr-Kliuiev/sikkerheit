@@ -6,37 +6,20 @@ import { org, usePeriodReports } from '../api/hooks';
 import type { OrganizationWeekReports, Report } from '../api/types';
 import logoUrl from '../assets/vardahei-logo.png';
 import { CustomerMark } from '../components/CustomerMark';
-import { Segments } from '../components/Segments';
-import { Rich, Term } from '../components/Hint';
-import { Icon, type IconName } from '../components/Icon';
-import { PageIntro } from '../components/PageIntro';
+import { ReportCategories, ReportFilters, ReportStatusBadge } from '../components/ReportCategories';
+import { matchesReportStatus, reportOrigin, statusFrom, type PortfolioState, type ReportCategory } from '../lib/report-categories';
+import { ReportRevisions } from './ReportRevisions';
+import { Icon } from '../components/Icon';
 import { ReportDownload } from '../components/ReportDownload';
 import { useToast } from '../components/Toasts';
 import { Button, Empty, ErrorMessage, Loading, Notice, useProblemText } from '../components/ui';
 import { useI18n } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
-import { formatPercent } from '../lib/format';
+import { ReportFigures } from '../components/ReportFigures';
 import { monthName, monthOf, parseMonthKey, shiftMonth } from '../lib/months';
 import { useMatches } from '../lib/use-narrow';
 import { useNow } from '../lib/use-now';
-import { parseWeekKey, primaryReport, shiftWeek, unknownPoints, weekOf, weekRange, weekReportStatus, type WeekReportStatus } from '../lib/weekly';
-
-const statusOrder: WeekReportStatus[] = ['ready', 'reserved', 'queued', 'failed', 'missing', 'notYet'];
-const statusLook: Record<WeekReportStatus, { tone: string; icon: IconName }> = {
-  ready: { tone: 'good', icon: 'ok' },
-  reserved: { tone: 'neutral', icon: 'unknown' },
-  queued: { tone: 'info', icon: 'clock' },
-  failed: { tone: 'bad', icon: 'warning' },
-  missing: { tone: 'neutral', icon: 'report' },
-  notYet: { tone: 'neutral', icon: 'clock' },
-};
-
-/** The state of a customer's report in words with its mark, never colour alone. */
-function StatusBadge({ status }: { status: WeekReportStatus }) {
-  const { t } = useI18n();
-  const look = statusLook[status];
-  return <span className={`badge badge-${look.tone} badge-icon`}><Icon name={look.icon} />{t(`weekly.state.${status}`)}</span>;
-}
+import { parseWeekKey, primaryReport, shiftWeek, weekOf, weekRange, weekReportStatus } from '../lib/weekly';
 
 /** A week or a month of «Rapporter»: its key in the address, what it is called and how to step through them. */
 interface Period {
@@ -46,8 +29,6 @@ interface Period {
   shift: (key: string, delta: number) => string;
   /** «Uke 48 · 23.–29. november 2026» or «November 2026». */
   title: string;
-  /** The label between the arrows: «Uke 48» or «nov. 2026». */
-  label: string;
   /** «Ukerapport · uke 48» or «Månedsrapport · november 2026». */
   kicker: string;
 }
@@ -62,14 +43,14 @@ function usePeriod(): Period {
     const key = asked && parseMonthKey(asked) && asked <= current ? asked : shiftMonth(current, -1);
     const name = monthName(key, locale);
     return { kind: 'month', key, current, shift: shiftMonth, title: name.charAt(0).toLocaleUpperCase(locale) + name.slice(1),
-      label: monthName(key, locale, 'short'), kicker: t('monthly.preview', { month: name }) };
+      kicker: t('monthly.preview', { month: name }) };
   }
   const current = weekOf(new Date(now));
   const asked = params.get('week');
   const key = asked && parseWeekKey(asked) && asked <= current ? asked : shiftWeek(current, -1);
   const number = parseWeekKey(key)!.week;
   return { kind: 'week', key, current, shift: shiftWeek, title: t('weekly.weekTitle', { week: number, range: weekRange(key, locale) }),
-    label: t('chart.week', { week: number }), kicker: t('weekly.preview', { week: number }) };
+    kicker: t('weekly.preview', { week: number, range: weekRange(key, locale) }) };
 }
 
 /**
@@ -77,31 +58,54 @@ function usePeriod(): Period {
  * The period is in the address (?week=2026-W42 or ?month=2026-11); the default is the last finished week.
  */
 export function WeeklyReportsPage() {
-  const { t } = useI18n();
-  const { staff } = useAuth();
-  const now = useNow();
-  const navigate = useNavigate();
   const period = usePeriod();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const now = useNow();
+  const revision = params.get('kind') === 'revision';
+  const state = location.state as PortfolioState | null;
+  const historyState: PortfolioState = {
+    reportSearch: state?.reportSearch ?? '',
+    previous: revision ? state?.previous : { ...state?.previous, [period.kind]: period.key },
+  };
+  const choose = (category: ReportCategory) => {
+    const next = new URLSearchParams();
+    if (category === 'revision') next.set('kind', 'revision');
+    else {
+      const month = category === 'monthly';
+      const kind = month ? 'month' : 'week';
+      const last = month ? shiftMonth(monthOf(new Date(now)), -1) : shiftWeek(weekOf(new Date(now)), -1);
+      next.set(kind, historyState.previous?.[kind] ?? last);
+      const filter = statusFrom(params);
+      if (!revision && filter) next.set('status', filter);
+    }
+    const id = params.get('customer');
+    if (id) next.set('customer', id);
+    void navigate({ search: next.toString() }, { state: historyState });
+  };
+  return revision ? <ReportRevisions onChoose={choose} />
+    : <PeriodicReports period={period} historyState={historyState} choose={choose} now={now} />;
+}
+
+function PeriodicReports({ period, historyState, choose, now }: {
+  period: Period; historyState: PortfolioState; choose: (category: ReportCategory) => void; now: number;
+}) {
+  const { t, locale } = useI18n();
+  const { staff } = useAuth();
+  const navigate = useNavigate();
   const { kind, key: week, current } = period;
-  // Texts that differ between a week and a month live under weekly.* and monthly.*.
   const words = kind === 'month' ? 'monthly' : 'weekly';
   const rows = usePeriodReports(kind, week);
   const [params] = useSearchParams();
   const chosen = params.get('customer');
   const location = useLocation();
-  const state = location.state as { reportFilter?: WeekReportStatus | 'attention' | ''; reportSearch?: string; previous?: Partial<Record<Period['kind'], string>> } | null;
-  const search = state?.reportSearch ?? '';
-  const previous = { ...state?.previous, [kind]: week };
-  const filter = state?.reportFilter ?? '';
-  const historyState = { reportSearch: search, previous, reportFilter: filter };
-  const selectFilter = (reportFilter: typeof filter) => void navigate({ search: location.search }, {
-    replace: true, state: { ...historyState, reportFilter: reportFilter === filter ? '' : reportFilter },
-  });
+  const search = historyState.reportSearch ?? '';
+  const filter = statusFrom(params);
   const narrow = useMatches('(max-width: 1179px)');
   const query = search.trim().toLocaleLowerCase();
   const matches = (rows.data ?? []).filter((row) => row.organization.name.toLocaleLowerCase().includes(query));
-  const attention = matches.filter(row => ['reserved', 'failed', 'missing'].includes(weekReportStatus(row)));
-  const items = !filter ? matches : filter === 'attention' ? attention : matches.filter(row => weekReportStatus(row) === filter);
+  const items = matches.filter(row => matchesReportStatus(weekReportStatus(row, now), filter));
   const selected = items.find((row) => row.organization.id === chosen) ?? items[0];
   const target = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
@@ -111,54 +115,53 @@ export function WeeklyReportsPage() {
     button.focus({ preventScroll: true });
     button.scrollIntoView?.({ block: 'start' });
   }, [narrow, location.key]);
-  const address = (type: Period['kind'], value: string, customer = chosen) => {
+  const address = (type: Period['kind'], value: string, customer = chosen, status = filter) => {
     const next = new URLSearchParams({ [type]: value });
     if (customer) next.set('customer', customer);
+    if (status) next.set('status', status);
     return '?' + next.toString();
   };
-  const counts = statusOrder.map((status) => ({ status, count: matches.filter((row) => weekReportStatus(row) === status).length }))
-    .filter((part) => part.count > 0);
   const automation = staff.reportAutomation;
   const next = period.shift(week, 1);
-  const choose = (to: 'week' | 'month') => {
-    if (to === kind) return;
-    const last = to === 'month' ? shiftMonth(monthOf(new Date(now)), -1) : shiftWeek(weekOf(new Date(now)), -1);
-    void navigate(address(to, previous[to] ?? last), { state: historyState });
-  };
+  const keys = Array.from({ length: kind === 'month' ? 13 : 54 }, (_, i) => period.shift(current, -i));
+  if (!keys.includes(week)) keys.push(week);
+  const origin = selected && reportOrigin(selected.organization.id, address(kind, week, selected.organization.id), historyState);
 
   return (
     <>
       <div className="page-header daily-header">
         <div className="page-heading">
           <h1 tabIndex={-1}>{t('nav.reports')}</h1>
-          <p className="page-sub">{period.title}</p>
+          <p className={kind === 'month' ? 'page-sub report-month-heading' : 'page-sub'}>{period.title}</p>
         </div>
         <div className="rep-period">
-          <Segments aria-label={t('reports.periodKind')}>
-            <button type="button" className="segment" aria-pressed={kind === 'week'} onClick={() => choose('week')}>{t('reports.week')}</button>
-            <button type="button" className="segment" aria-pressed={kind === 'month'} onClick={() => choose('month')}>{t('reports.month')}</button>
-          </Segments>
           <nav className="week-nav" aria-label={t(kind === 'month' ? 'reports.month' : 'reports.week')}>
             <Link className="icon-button" state={historyState} to={address(kind, period.shift(week, -1))} aria-label={t(`${words}.previous`)}>
               <Icon name="chevron" className="icon-flip" />
             </Link>
-            <span className="week-nav-label">{period.label}</span>
+            <select className="report-period-picker" aria-label={t('reportNav.jump')} value={week}
+              onChange={event => void navigate(address(kind, event.target.value), { state: historyState })}>
+              {keys.map(key => {
+                const iso = parseWeekKey(key);
+                return <option key={key} value={key}>
+                  {iso ? t('reports.weekLabel', { year: iso.year, week: iso.week }) : monthName(key, locale)}
+                </option>;
+              })}
+            </select>
             {next <= current
               ? <Link className="icon-button" state={historyState} to={address(kind, next)} aria-label={t(`${words}.next`)}><Icon name="chevron" /></Link>
               : <span className="icon-button icon-button-off" aria-hidden="true"><Icon name="chevron" /></span>}
           </nav>
         </div>
       </div>
-      <details className="report-info" open={!narrow}>
-        <summary>{t('common.details')}</summary>
-      <p className="muted page-lead">{t(`${words}.lead`)}</p>
-      <PageIntro compact page="reports" title={t('intro.reports.title')} lines={[
-        <Rich key="1" text={t('intro.reports.1')} parts={{ unknown: <Term word="ukjent" inline /> }} />,
-        t('intro.reports.2'),
-        t('intro.reports.3'),
-        t('intro.reports.4'),
-      ]} />
-      {automation && <Notice>{t(!automation.scheduledReportsEnabled ? 'reports.automationManual' : kind === 'month' ? 'monthly.automationScheduled' : 'reports.automationScheduled')}</Notice>}
+      <ReportCategories active={words} onChoose={choose} />
+      <details className="report-info report-guide">
+        <summary>{t('reportNav.guide')}</summary>
+        <p>{t(words + '.lead')}</p>
+        <p>{t('intro.reports.1')}</p>
+        <p>{t('intro.reports.4')}</p>
+        <p>{t(!automation ? 'reports.automationUnknown' : !automation.scheduledReportsEnabled ? 'reports.automationManual'
+          : kind === 'month' ? 'monthly.automationScheduled' : 'reports.automationScheduled')}</p>
       </details>
       {automation && !automation.processingEnabled && <Notice>{t('reports.processingPaused')}</Notice>}
       {week === current && <Notice>{t(`${words}.current`)}</Notice>}
@@ -168,19 +171,19 @@ export function WeeklyReportsPage() {
           <header className="card-header">
             <h2 id="rep-list-heading">{t('nav.organizations')}</h2>
           </header>
-          <div className="report-filters" role="group" aria-label={t('ux.filters')}>
-            <button type="button" aria-pressed={!filter} onClick={() => selectFilter('')}>{t('common.all')} · {matches.length}</button>
-            <button type="button" aria-pressed={filter === 'attention'} onClick={() => selectFilter('attention')}>{t('ux.attention')} · {attention.length}</button>
-            {counts.map(part => <button type="button" key={part.status} aria-pressed={filter === part.status}
-              onClick={() => selectFilter(part.status)}>{t(`weekly.state.${part.status}`)} · {part.count}</button>)}
-          </div>
+          <ReportFilters statuses={matches.map(row => weekReportStatus(row, now))} filter={filter}
+            onChange={value => void navigate(address(kind, week, chosen, value), { replace: true, state: historyState })} />
           <label className="search-field report-search">
             <Icon name="search" />
             <span className="visually-hidden">{t('orgs.search')}</span>
             <input type="search" placeholder={t('orgs.search')} value={search} onChange={(event) => void navigate({ search: location.search }, { replace: true, state: { ...historyState, reportSearch: event.target.value } })} />
           </label>
           {rows.isPending && <Loading />}
-          {rows.data && items.length === 0 && <Empty>{t(filter || search.trim() ? 'orgs.noMatch' : 'weekly.empty')}</Empty>}
+          {rows.data && items.length === 0 && <Empty>{t(filter || search.trim() ? 'orgs.noMatch' : 'weekly.empty')}
+            {(filter || search.trim()) && <Button variant="link" onClick={() => void navigate(address(kind, week, chosen, ''), {
+              replace: true, state: { ...historyState, reportSearch: '' },
+            })}>{t('reportNav.reset')}</Button>}
+          </Empty>}
           {items.length > 0 && (
             <ul className="rep-rows">
               {items.map((row) => (
@@ -188,22 +191,23 @@ export function WeeklyReportsPage() {
                   <button type="button" className="rep-row" aria-pressed={row === selected} onClick={event => { target.current = event.currentTarget; void navigate(address(kind, week, row.organization.id), { replace: true, state: historyState }); }}>
                     <CustomerMark name={row.organization.name} />
                     <span className="rep-name">{row.organization.name}</span>
-                    <StatusBadge status={weekReportStatus(row)} />
+                    <ReportStatusBadge status={weekReportStatus(row, now)} />
                     <Icon name="chevron" className="rep-chevron" />
                   </button>
-                  {narrow && row === selected && <ReportPreview row={row} period={period} now={now} />}
+                  {narrow && row === selected && <ReportPreview row={row} period={period} now={now} origin={origin} />}
                 </li>
               ))}
             </ul>
           )}
         </section>
-        {selected && !narrow && <ReportPreview row={selected} period={period} now={now} />}
+        {selected && !narrow && <ReportPreview row={selected} period={period} now={now} origin={origin} />}
       </div>
     </>
   );
 }
 
-function ReportPreview({ row, period, now }: {
+function ReportPreview({ row, period, now, origin }: {
+  origin: ReturnType<typeof reportOrigin> | undefined;
   row: OrganizationWeekReports;
   period: Period;
   now: number;
@@ -211,16 +215,16 @@ function ReportPreview({ row, period, now }: {
   const week = period.key;
   const reportKind = period.kind === 'month' ? 'monthly' : 'weekly';
   const words = reportKind;
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { canWork, staff } = useAuth();
   const client = useQueryClient();
   const toast = useToast();
   const problem = useProblemText();
   const report: Report | null = primaryReport(row);
-  const status = weekReportStatus(row);
+  const status = weekReportStatus(row, now);
   const summary = report?.state === 'ready' ? report.summary : null;
   const finished = Date.parse(row.periodEnd) <= now;
-  const processing = staff.reportAutomation?.processingEnabled !== false;
+  const processing = staff.reportAutomation?.processingEnabled === true;
   const id = row.organization.id;
   const create = useMutation({
     mutationFn: () => post<Report>(`${org(id)}/reports`, { kind: reportKind, periodStart: row.periodStart, periodEnd: row.periodEnd, format: 'html' }),
@@ -231,46 +235,44 @@ function ReportPreview({ row, period, now }: {
     },
     onError: (error) => toast({ tone: 'warn', text: problem(error) }),
   });
-  const percent = (value: number | null) => formatPercent(value, locale, t('common.noData'));
   const builder = `/organizations/${encodeURIComponent(id)}/reports/new?kind=${reportKind}&period=${encodeURIComponent(week)}`;
   const canRebuild = canWork && processing && row.organization.status === 'active' && report?.state === 'ready' && report.language === row.organization.reportLanguage;
   const canChoose = canWork && processing && finished && status === 'missing' && row.organization.status === 'active';
+  const actions = (
+    <div className="rep-actions">
+      <span className="muted small">{report && [t(`language.${report.language}`), report.version && t('reports.versionValue', { version: report.version })].filter(Boolean).join(' · ')}</span>
+      <div className="rep-action-buttons">
+        {report?.state === 'ready' && (
+          <>
+            <Link state={origin} className="button button-primary" to={`/organizations/${encodeURIComponent(id)}/reports/${encodeURIComponent(report.id)}`}
+              aria-label={t('view.openLabel', { report: t(report.kind === 'monthly' ? 'reports.monthly' : 'reports.weekly'), customer: row.organization.name })}>
+              {t('view.open')}
+            </Link>
+            <ReportDownload variant="secondary" href={`${org(id)}/reports/${report.id}/download`} />
+          </>
+        )}
+        {canRebuild && <Link state={origin} className="button button-secondary" to={`${builder}&replaces=${encodeURIComponent(report.id)}`}>{t('reports.newVersion')}</Link>}
+        {canChoose && <Link state={origin} className="button button-secondary" to={builder}>{t('weekly.chooseContent')}</Link>}
+        {canWork && finished && (status === 'missing' || status === 'failed') && row.organization.status === 'active' && (
+          <Button variant="primary" busy={create.isPending} disabled={!processing} onClick={() => create.mutate()}>
+            {t(status === 'failed' ? 'weekly.retry' : 'reports.create')}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
   return (
     <section className="card rep-preview" aria-labelledby="rep-preview-heading">
+      {report?.state === 'ready' && actions}
       <div key={`${id}:${week}`} className="paper">
         <img className="paper-logo" src={logoUrl} alt="Vardahei IT" width={96} height={22} />
         <div>
           <p className="paper-kicker">{period.kicker}</p>
           <h2 id="rep-preview-heading" className="paper-title">{row.organization.name}</h2>
         </div>
-        {summary && (
-          <>
-            <dl className="paper-kpis">
-              <div><dt>{t('weekly.kpiCritical')}</dt><dd>{summary.openCritical}</dd></div>
-              <div><dt><Term word="verifisert">{t('weekly.kpiVerified')}</Term></dt><dd>{summary.verified}</dd></div>
-              <div><dt><Term word="dekning">{t('weekly.kpiCoverage')}</Term></dt><dd>{summary.requiredPairs
-                ? t('weekly.kpiCoverageCount', { fresh: summary.freshPairs ?? 0, required: summary.requiredPairs })
-                : percent(summary.coverageAt)}</dd></div>
-            </dl>
-            <dl className="paper-facts">
-              <div><dt>{t('weekly.kpiOpened')}</dt><dd>{summary.opened}</dd></div>
-              <div><dt>{t('weekly.kpiWarning')}</dt><dd>{summary.openWarning}</dd></div>
-            </dl>
-          </>
-        )}
-        {status === 'reserved' && summary && (
-          <div className="paper-note">
-            <Icon name="unknown" />
-            <p>
-              {t('weekly.reserved')}{' '}
-              {[unknownPoints(summary) > 0 ? t(unknownPoints(summary) === 1 ? 'weekly.unavailableOne' : 'weekly.unavailable', { count: unknownPoints(summary) }) : null,
-                summary.lastRunState === 'partial' || summary.lastRunState === 'failed'
-                  ? t('weekly.lastRun', { state: t(`runState.${summary.lastRunState}`).toLowerCase() }) : null]
-                .filter(Boolean).join(' · ')}
-            </p>
-          </div>
-        )}
+        {summary && <ReportFigures summary={summary} monthly={reportKind === 'monthly'} />}
         {report?.state === 'ready' && !report.summary && <p className="paper-muted">{t('weekly.noSummary')}</p>}
+        {status === 'ongoing' && <p className="paper-muted">{t(words + '.current')}</p>}
         {status === 'missing' && <p className="paper-muted">{t(`${words}.missingText`)}</p>}
         {status === 'notYet' && <p className="paper-muted">{t(`${words}.notYetText`)}</p>}
         {status === 'queued' && <p className="paper-muted">{t('weekly.queuedText')}</p>}
@@ -278,27 +280,10 @@ function ReportPreview({ row, period, now }: {
           <p className="paper-muted">{t('weekly.failedText', { reason: t(`reportFailure.${report.failureCode}`) })}</p>
         )}
       </div>
-      <div className="rep-actions">
-        <span className="muted small">{report ? t('weekly.languageLine', { language: t(`language.${report.language}`) }) : ''}</span>
-        <div className="rep-action-buttons">
-          {report?.state === 'ready' && (
-            <>
-              <Link className="button button-primary" to={`/organizations/${encodeURIComponent(id)}/reports/${encodeURIComponent(report.id)}`}
-                aria-label={t('view.openLabel', { report: t(report.kind === 'monthly' ? 'reports.monthly' : 'reports.weekly'), customer: row.organization.name })}>
-                {t('view.open')}
-              </Link>
-              <ReportDownload variant="secondary" href={`${org(id)}/reports/${report.id}/download`} />
-            </>
-          )}
-          {canRebuild && <Link className="button button-secondary" to={`${builder}&replaces=${encodeURIComponent(report.id)}`}>{t('reports.newVersion')}</Link>}
-          {canChoose && <Link className="button button-secondary" to={builder}>{t('weekly.chooseContent')}</Link>}
-          {canWork && finished && (status === 'missing' || status === 'failed') && row.organization.status === 'active' && (
-            <Button variant="primary" busy={create.isPending} disabled={!processing} onClick={() => create.mutate()}>
-              {t(status === 'failed' ? 'weekly.retry' : 'reports.create')}
-            </Button>
-          )}
-        </div>
-      </div>
+      {report?.state !== 'ready' && actions}
+      <Link className="inline-link report-crosslink" to={'/organizations/' + encodeURIComponent(id) + '/reports?' + period.kind + '=' + week}>
+        {t('reportNav.atCustomer', { name: row.organization.name })}<Icon name="chevron" />
+      </Link>
     </section>
   );
 }

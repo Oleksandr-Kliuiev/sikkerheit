@@ -164,3 +164,22 @@ html:has(.policy-savebar-unsaved) { scroll-padding-bottom: 96px; }
   .policy-checks td::before { content: attr(data-label); display: block; font-size: var(--text-meta); font-weight: 600; margin-bottom: var(--space-1); }
 }
 .policy-form input[type='file']::file-selector-button { margin-right: var(--space-3); padding: 6px 12px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+
+/* Separate contact, the policy results and the optional software inventory. */
+.agent-contact, .agent-results { overflow-wrap: anywhere; margin: 0 0 20px; }
+.agent-contact { background: var(--surface-2); padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+.agent-contact .actions-row { flex-wrap: wrap; gap: 8px; }
+.agent-contact h3, .agent-results h3, .agent-contact p { margin: 0; }
+.agent-contact dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 10px; margin: 12px 0; }
+.agent-contact dt, .agent-results time { font-size: var(--text-meta); color: var(--muted); }
+.agent-contact dd { font-weight: 650; margin: 2px 0 0; }
+.agent-contact p, .agent-results p { font-size: var(--text-label); color: var(--ink-2); }
+.agent-results { margin-top: 20px; }
+.agent-results details { border-top: 1px solid var(--line); }
+.agent-results summary, .agent-technical summary { padding: 12px 0; cursor: pointer; font-weight: 600; }
+.agent-results summary .badge { margin-inline-start: 6px; }
+.agent-results ul { padding: 0; margin: 0; list-style: none; }
+.agent-results li { padding: 10px 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.agent-results li > div { flex: 1 1 15rem; min-width: 0; }
+.agent-results li + li { border-top: 1px solid var(--line); }
+.agent-technical { margin-bottom: 20px; }

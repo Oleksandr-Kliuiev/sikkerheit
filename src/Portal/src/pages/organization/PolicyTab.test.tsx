@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -132,4 +132,23 @@ it('ties the help of a field to the field', async () => {
   const field = await screen.findByLabelText('Excluded users (object ID, one per line)');
   const help = document.getElementById(field.getAttribute('aria-describedby')!);
   expect(help?.textContent).toMatch(/Emergency access and service accounts/);
+});
+
+it('validates Mac application requirements and saves structured versions in the standard policy', async () => {
+  const { saved } = view('Admin');
+  const input = await screen.findByLabelText('Minimum application versions') as HTMLTextAreaElement;
+  const save = screen.getByRole('button', { name: 'Save a new policy version' });
+  fireEvent.change(input, { target: { value: 'test.Example 1.0\ntest.example 1.2' } });
+  expect(input.checkValidity()).toBe(false);
+  expect(save.matches(':disabled')).toBe(true);
+  fireEvent.change(input, { target: { value: 'test.example 1.2-beta' } });
+  expect(input.checkValidity()).toBe(false);
+  fireEvent.change(input, { target: { value: 'test.example 1.10' } });
+  expect(input.checkValidity()).toBe(true);
+  await userEvent.click(save);
+  expect(await screen.findByRole('heading', { name: 'Review policy changes' })).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Apply policy changes' }));
+  await waitFor(() => expect(saved).toHaveLength(1));
+  expect(saved[0]!.configuration.checks['MAC-014']?.parameters.minimumVersions)
+    .toEqual([{ bundleId: 'test.example', minimumVersion: '1.10' }]);
 });

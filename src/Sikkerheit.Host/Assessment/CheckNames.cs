@@ -96,6 +96,11 @@ public static class CheckNames
         ["WEB-003"] = ("Offentlig containerregisterkatalog", "Offentleg containerregisterkatalog", "Public container registry catalog"),
     };
 
+    static CheckNames()
+    {
+        foreach (var (id, name) in DeviceHealthTexts.Names) Names.Add(id, name);
+    }
+
     public static IEnumerable<string> Ids => Names.Keys;
 
     public static bool Has(string checkId) => Names.ContainsKey(checkId);

@@ -107,7 +107,7 @@ public sealed class PortalOverviewWorkerTests(PostgresFixture postgres) : IAsync
                 """, connection);
             await log.ExecuteNonQueryAsync(Ct);
         }
-        // Tuesday of 2026-W42 in Oslo: two issues opened by the source (one critical), one fixed, one not applicable.
+        // Tuesday of 2026-W42 in Oslo: one new critical issue, one return, one fix and one applicability change.
         var at = Utc("2026-10-13T08:00:00Z");
         await EventAsync(org, "opened", "source_change", at, "critical");
         await EventAsync(org, "reopened", "source_change", at);
@@ -123,7 +123,12 @@ public sealed class PortalOverviewWorkerTests(PostgresFixture postgres) : IAsync
         var report = Assert.Single(page.Body.GetProperty("items").EnumerateArray());
         Assert.Equal("ready", report.GetProperty("state").GetString());
         var summary = report.GetProperty("summary");
-        Assert.Equal((1, 2, 1), (summary.GetProperty("openCritical").GetInt32(), summary.GetProperty("opened").GetInt32(),
+        var period = summary.GetProperty("period");
+        Assert.Equal(1, period.GetProperty("newFindings").GetInt32());
+        Assert.Equal(1, period.GetProperty("returnedFindings").GetInt32());
+        Assert.Equal(1, period.GetProperty("confirmedFixes").GetInt32());
+        Assert.Equal(1, period.GetProperty("otherClosures").GetInt32());
+        Assert.Equal((1, 1, 1), (summary.GetProperty("openCritical").GetInt32(), summary.GetProperty("opened").GetInt32(),
             summary.GetProperty("verified").GetInt32()));
         var reportId = Guid.Parse(report.GetProperty("id").GetString()!);
         Report row;
@@ -134,9 +139,10 @@ public sealed class PortalOverviewWorkerTests(PostgresFixture postgres) : IAsync
         var snapshot = JsonSerializer.Deserialize<ReportSnapshot>(row.Snapshot!, ApiJson.Options)!;
         Assert.Equal(ReportSummary.From(snapshot), JsonSerializer.Deserialize<ReportSummary>(row.Summary!, ApiJson.Options));
         var html = (await _host.Admin.DownloadAsync($"/api/v1/organizations/{org}/reports/{reportId}/download")).Text;
-        // From snapshot v9 the same counts stand on the first page with the words of the report (v15: «Endringer i perioden»).
-        Assert.Contains("<b>2</b><span><strong>nye avvik</strong>", html, StringComparison.Ordinal);
-        Assert.Contains("<b>1</b><span><strong>lukket</strong>", html, StringComparison.Ordinal);
+        // Snapshot v21 keeps new and returning issues separate in both the summary and the document.
+        Assert.Contains("<b>1</b><span><strong>nye avvik</strong>", html, StringComparison.Ordinal);
+        Assert.Contains("Antall ulike avvik som kom tilbake i perioden er 1.", html, StringComparison.Ordinal);
+        Assert.Contains("<b>1</b><span><strong>lukket etter ny kontroll</strong>", html, StringComparison.Ordinal);
 
         // A second week: the generation never stores a ready row without its summary (the rule is the service's until a
         // later contract migration, so the previous service can still run on this schema after a rollback).

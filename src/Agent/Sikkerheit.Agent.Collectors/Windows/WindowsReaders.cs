@@ -344,6 +344,16 @@ internal sealed class SecureBootReader : ISecureBootReader
 /// </summary>
 internal static class JoinApiResults
 {
+    public static bool HasEntraJoinInfo(int hresult, IntPtr info)
+    {
+        // Windows 10 can return S_FALSE and no record on a non-joined PC. This HRESULT
+        // exception must not be applied to Win32 status codes from NetGetJoinInformation.
+        const int SFalse = 1;
+        if (hresult == SFalse && info == IntPtr.Zero) return false;
+        EnsureSucceeded("NetGetAadJoinInformation", hresult);
+        return info != IntPtr.Zero;
+    }
+
     public static void EnsureSucceeded(string api, int result)
     {
         if (result != 0)
@@ -365,14 +375,9 @@ internal sealed class JoinReader : IJoinReader
         var domain = status == NetSetupDomainName;
         Native.NetApiBufferFree(name);
         var hr = Native.NetGetAadJoinInformation(null, out var info);
-        JoinApiResults.EnsureSucceeded("NetGetAadJoinInformation", hr);
-        if (info == IntPtr.Zero)
-        {
-            // S_OK without join information: the device is not joined to Entra ID.
-            return new JoinRaw(domain, false, null, null);
-        }
         try
         {
+            if (!JoinApiResults.HasEntraJoinInfo(hr, info)) return new JoinRaw(domain, false, null, null);
             // DSREG_JOIN_INFO: joinType (padded to a pointer), pJoinCertificate, pszDeviceId, pszIdpDomain, pszTenantId.
             var joinType = Marshal.ReadInt32(info);
             var device = Marshal.PtrToStringUni(Marshal.ReadIntPtr(info, IntPtr.Size * 2));
@@ -382,7 +387,7 @@ internal sealed class JoinReader : IJoinReader
         }
         finally
         {
-            Native.NetFreeAadJoinInformation(info);
+            if (hr >= 0 && info != IntPtr.Zero) Native.NetFreeAadJoinInformation(info);
         }
     }
 }

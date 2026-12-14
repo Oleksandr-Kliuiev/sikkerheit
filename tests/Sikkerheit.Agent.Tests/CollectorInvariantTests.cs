@@ -167,7 +167,7 @@ public sealed class CollectorInvariantTests
     public async Task Every_observation_of_the_collectors_with_good_readers_validates_by_the_embedded_schema()
     {
         var readers = FakeReaders.Good();
-        var items = await new CollectorRunner().RunAsync(CollectorSet.Create(readers), Context, CollectorLimits.Default);
+        var items = await new CollectorRunner().RunAsync(CollectorSet.Create(readers), Context with { ClockOffsetSeconds = 2 }, CollectorLimits.Default);
 
         var schemas = new ContractSchemas();
         Assert.Equal(StubCollectors.CheckIds.Length, items.Count);

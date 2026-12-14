@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { Report } from '../api/types';
-import { inVersionOrder, newestVersions, periodFromKey, unsafeComment, versionsOf } from './report-builder';
+import { inVersionOrder, newestVersions, periodFromKey, reportPeriodText, unsafeComment, versionsOf } from './report-builder';
 
 describe('periods and versions', () => {
   const report = (id: string, version: number, over: Partial<Report> = {}) => ({ id, version, kind: 'monthly', language: 'nb', periodStart: '2026-08-31T22:00:00Z', state: 'ready', ...over }) as Report;
+
+  it('uses the customer’s local calendar across a clock change, including the last day', () => {
+    const oslo = report('a', 1, { kind: 'weekly', timezone: 'Europe/Oslo',
+      periodStart: '2026-10-18T22:00:00Z', periodEnd: '2026-10-25T23:00:00Z' });
+    expect(reportPeriodText(oslo, 'en-GB')).toBe('19 Oct 2026 – 25 Oct 2026');
+    const honolulu = report('b', 1, { kind: 'weekly', timezone: 'Pacific/Honolulu',
+      periodStart: '2026-10-19T10:00:00Z', periodEnd: '2026-10-26T10:00:00Z' });
+    expect(reportPeriodText(honolulu, 'en-GB')).toBe(reportPeriodText(oslo, 'en-GB'));
+  });
 
   it('reads a finished month or week from its key and refuses one that is not finished', () => {
     const now = new Date('2026-11-08T12:00:00Z');

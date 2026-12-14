@@ -353,6 +353,8 @@ Test-Case 'static.distinguished_name_parser' {
     Assert-That ($pairs.Count -eq 3 -and $pairs[0].Value -eq 'Doe, Inc.' -and $pairs[1].Value -eq 'Org, AS') 'quoted and escaped commas'
 }
 
+. (Join-Path $PSScriptRoot 'CollectionStatus.Tests.ps1')
+
 Remove-Item -LiteralPath $script:Root -Recurse -Force -ErrorAction SilentlyContinue
 $failed = @($script:Results | Where-Object { -not $_.Ok }).Count
 Write-Host "SUMMARY passed=$($script:Results.Count - $failed) failed=$failed"

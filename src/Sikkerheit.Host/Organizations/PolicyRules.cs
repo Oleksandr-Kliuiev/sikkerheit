@@ -105,6 +105,20 @@ public sealed class PolicyRules
 
         var invalid = new List<string>();
         AssurancePolicyRules.Validate(checks, invalid);
+        if (checks.TryGetProperty("MAC-014", out var apps))
+        {
+            var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var target in apps.GetProperty("parameters").GetProperty("minimumVersions").EnumerateArray())
+            {
+                var minimum = target.GetProperty("minimumVersion").GetString()!;
+                if (!ids.Add(target.GetProperty("bundleId").GetString()!) ||
+                    Assessment.DeviceHealthRules.CompareVersions(minimum, minimum) is null)
+                {
+                    invalid.Add("MAC-014 requires unique application IDs and supported numeric versions");
+                    break;
+                }
+            }
+        }
         if (checks.TryGetProperty("WIN-016", out var software)
             && software.GetProperty("parameters").GetProperty("catalog") is { ValueKind: JsonValueKind.Object } catalog)
         {

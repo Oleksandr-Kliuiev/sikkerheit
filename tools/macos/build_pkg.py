@@ -90,6 +90,8 @@ def build(args):
             normalize_modes(root)
         subprocess.run(['/usr/bin/plutil', '-lint', str(daemon / f'{LABEL}.plist')], check=True)
         core = scratch / 'agent.pkg' if ui_app is not None else output
+        if ui_app is not None:
+            DESKTOP.verify_macos_signature(ui_root / 'Sikkerheit.app')
         subprocess.run(['/usr/bin/pkgbuild', '--root', str(payload), '--scripts', str(scripts),
                         '--identifier', LABEL, '--version', args.version, '--ownership', 'recommended', str(core)], check=True)
         if ui_app is not None:
@@ -99,7 +101,13 @@ def build(args):
                 'BundleIsRelocatable': False, 'BundleIsVersionChecked': False,
                 'BundleHasStrictIdentifier': True, 'BundleOverwriteAction': 'upgrade'}]))
             desktop = scratch / 'desktop.pkg'
+            ui_scripts = scratch / 'desktop-scripts'
+            ui_scripts.mkdir()
+            refresh = ui_scripts / 'postinstall'
+            refresh.write_bytes(desktop_postinstall(startup / 'no.vardahei.sikkerheit.desktop.plist'))
+            refresh.chmod(0o755)
             subprocess.run(['/usr/bin/pkgbuild', '--root', str(ui_root), '--install-location', '/Applications',
+                            '--scripts', str(ui_scripts),
                             '--component-plist', str(components), '--identifier', 'no.vardahei.sikkerheit.desktop',
                             '--version', args.version, '--ownership', 'recommended', str(desktop)], check=True)
             subprocess.run(['/usr/bin/productbuild', '--package', str(core), '--package', str(desktop), str(output)], check=True)
@@ -108,6 +116,11 @@ def build(args):
         'runtime': args.rid, 'version': args.version, 'signed': False, 'notarized': False,
         'installed': False, 'server': args.server, 'includesDesktop': ui_app is not None}, indent=2) + '\n')
     print(json.dumps({'candidate': str(output), 'sha256': digest, 'installed': False}))
+
+
+def desktop_postinstall(startup):
+    template = (ROOT / 'src/Agent/Installer/MacOS/desktop-postinstall').read_bytes()
+    return template.replace(b'@PLIST_SHA256@', hashlib.sha256(startup.read_bytes()).hexdigest().encode('ascii'))
 
 
 def package_configuration(server):

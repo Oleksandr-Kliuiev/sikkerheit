@@ -19,16 +19,22 @@ public static class ReportCsv
         var zone = TimeZoneInfo.FindSystemTimeZoneById(snapshot.Timezone);
         string T(string key) => ReportTexts.Get(key, language);
         var csv = new StringBuilder();
-        Row(csv, T(snapshot.Kind == "monthly" ? "period" : "week"), T("organization"), T("csv.checkId"), T("col.check"), T("csv.subjectType"), T("col.subject"),
-            T("col.severity"), T("col.status"), T("col.openedAt"), T("newMarker"));
+        var facts = snapshot.SnapshotVersion >= ReportOutcomes.Version ? new ReportFacts(snapshot) : null;
+        var first = facts?.New.Select(e => e.FindingId).ToHashSet();
+        Row(csv, [T(snapshot.Kind == "monthly" ? "period" : "week"), T("organization"), T("csv.checkId"), T("col.check"), T("csv.subjectType"), T("col.subject"),
+            T("col.severity"), T("col.status"), T("col.openedAt"), T("newMarker"),
+            .. facts is null ? Array.Empty<string>() : new[] { T("read.freshFailure"), T("read.confirmedDate") }]);
         var week = snapshot.Kind == "monthly" ? snapshot.PeriodKey : snapshot.IsoWeek[6..] + " " + snapshot.IsoWeek[..4];
         foreach (var o in snapshot.OpenAtEnd.OrderBy(o => o.Severity == "critical" ? 0 : 1).ThenBy(o => o.CheckId, StringComparer.Ordinal)
                      .ThenBy(o => o.Subject.Name ?? o.Subject.Key, StringComparer.Ordinal))
         {
-            Row(csv, week, snapshot.OrganizationName, o.CheckId, ReportNames.Finding(o.CheckId, language, snapshot.SnapshotVersion), o.Subject.Type,
+            Row(csv, [week, snapshot.OrganizationName, o.CheckId, ReportNames.Finding(o.CheckId, language, snapshot.SnapshotVersion), o.Subject.Type,
                 Subject(o.Subject, T), T("severity." + o.Severity), T("workflow." + o.WorkflowState),
                 TimeZoneInfo.ConvertTime(o.OpenedAt, zone).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
-                o.NewInPeriod ? T("yes") : T("no"));
+                (first?.Contains(o.FindingId) ?? o.NewInPeriod) ? T("yes") : T("no"),
+                .. facts is null ? Array.Empty<string>() : new[] {
+                    T(facts.Unconfirmed.Contains(o.FindingId) ? "no" : "yes"),
+                    o.LastFailureAt is { } at ? TimeZoneInfo.ConvertTime(at, zone).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "" }]);
         }
         return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
     }

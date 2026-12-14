@@ -70,6 +70,60 @@ public sealed class IntegratedReportFlowTests(PostgresFixture postgres)
         }
     }
 
+    [Theory]
+    [InlineData("weekly", "2026-10-18T22:00:00Z", "2026-10-25T23:00:00Z")]
+    [InlineData("monthly", "2026-09-30T22:00:00Z", "2026-10-31T23:00:00Z")]
+    public async Task Period_end_distinguishes_partial_data_and_late_scans_from_full_scans(string kind, string start, string end)
+    {
+        await using var host = await AgentHost.StartAsync(postgres, f =>
+        {
+            f.Settings["Jobs:Enabled"] = "false"; f.Settings["Jobs:SchedulerEnabled"] = "false";
+            f.Settings["Assurance:Enabled"] = "false"; f.Settings["AteraTickets:Enabled"] = "false";
+        });
+        var cutoff = DateTimeOffset.Parse(end);
+        var complete = host.NewAgent("FULL", smbiosUuid: Guid.NewGuid().ToString(), machineGuid: Guid.NewGuid().ToString());
+        var partial = host.NewAgent("PARTIAL", smbiosUuid: Guid.NewGuid().ToString(), machineGuid: Guid.NewGuid().ToString());
+        var delayed = host.NewAgent("DELAYED", smbiosUuid: Guid.NewGuid().ToString(), machineGuid: Guid.NewGuid().ToString());
+        foreach (var device in new[] { complete, partial, delayed }) await device.EnrollOkAsync();
+        async Task Submit(FakeAgent device, DateTimeOffset at, bool full)
+        {
+            await device.StartSessionAsync();
+            Assert.Equal(HttpStatusCode.OK, (await device.CheckInAsync()).Status);
+            var batch = device.Batch(at);
+            if (!full) FakeAgent.Remove(batch, "WIN-002");
+            Assert.Equal(HttpStatusCode.OK, (await device.SubmitAsync(batch)).Status);
+        }
+
+        await host.MoveToAsync(cutoff.AddHours(-9));
+        var lastFull = cutoff.AddHours(-9).AddMinutes(-1);
+        await Submit(complete, lastFull, true);
+        await host.MoveToAsync(cutoff.AddHours(-2));
+        await Submit(complete, cutoff.AddHours(-3), false);
+        await Submit(partial, cutoff.AddHours(-3), false);
+        await host.RunJobsAsync();
+        // A fresh scan after midnight must not let the latest partial observation replace the earlier full scan.
+        await host.MoveToAsync(cutoff.AddHours(2));
+        await Submit(complete, cutoff.AddHours(1), true);
+        await Submit(delayed, cutoff.AddHours(-1), true);
+        await host.RunJobsAsync();
+        var (snapshot, html) = await ReportAsync(host.Admin, host.RunJobsAsync, host.Scopes, host.Org, kind, start, end);
+        var devices = snapshot.Monitoring!.Devices.ToDictionary(d => d.Name);
+        Assert.Equal(1, ReportSummary.From(snapshot).Period!.FreshDevices);
+        var text = Plain(html);
+        Assert.Contains("Vi fikk bare noen av kontrollene fra FULL og PARTIAL.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("PARTIAL: alle PC-kontroller", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("PARTIAL: har ikke sendt data", text, StringComparison.Ordinal);
+        Assert.True(devices["FULL"].Fresh);
+        Assert.Equal(lastFull, devices["FULL"].LastDataAt);
+        Assert.Equal(cutoff.AddHours(-3), devices["FULL"].LastPartialScanAt);
+        Assert.False(devices["PARTIAL"].Fresh);
+        Assert.Null(devices["PARTIAL"].LastDataAt);
+        Assert.Equal(cutoff.AddHours(-3), devices["PARTIAL"].LastPartialScanAt);
+        Assert.False(devices["DELAYED"].Fresh);
+        Assert.Null(devices["DELAYED"].LastResponseAt);
+        Assert.Equal(["DELAYED"], ReportMonitoringData.NeedAnswer(snapshot).Select(d => d.Name));
+    }
+
     [Fact]
     public async Task Pc_only_client_reports_count_its_pcs_name_the_silent_mac_and_leave_out_microsoft_365()
     {
@@ -127,7 +181,7 @@ public sealed class IntegratedReportFlowTests(PostgresFixture postgres)
         // Layout 9: one line per source the client has, the silent Mac named among the unknowns, and Microsoft 365 said to be outside.
         var unknown = Plain(Block(weekHtml, "wunknown"));
         Assert.DoesNotContain("Microsoft 365", unknown, StringComparison.Ordinal);
-        Assert.Contains("3 av 4 PC-er sendte data siste 3 døgn. KONTOR-MAC2 mangler.", unknown, StringComparison.Ordinal);
+        Assert.Contains("3 av 4 PC-er sendte en full skanning de siste 3 døgn. Vi mangler en fersk full skanning fra KONTOR-MAC2.", unknown, StringComparison.Ordinal);
         // From v15 the named unknowns come first, then the data basis.
         Assert.Contains("KONTOR-MAC2", unknown.Split("Datagrunnlag", StringSplitOptions.None)[0], StringComparison.Ordinal);
         Assert.Contains("Ingen data siden 14. okt. 2026", unknown, StringComparison.Ordinal);

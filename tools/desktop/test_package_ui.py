@@ -3,6 +3,7 @@ from pathlib import Path
 import plistlib
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location('ui_package', Path(__file__).with_name('package_ui.py'))
 UI = importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(UI)
@@ -39,6 +40,26 @@ class DesktopPackageRefusals(unittest.TestCase):
                 'LSUIElement': True, 'CFBundleVersion': '0.3.6', 'CFBundleShortVersionString': '0.3.6'}))
             with self.assertRaisesRegex(ValueError, 'version'):
                 UI.validate_macos(app, 'osx-arm64', '0.3.7')
+
+    def test_macos_executable_without_signed_resources_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(UI.subprocess, 'run') as run:
+            app = Path(temp) / 'Sikkerheit.app'
+            with self.assertRaisesRegex(ValueError, 'resource signature'):
+                UI.verify_macos_signature(app)
+            run.assert_not_called()
+
+    def test_macos_signature_failure_blocks_packaging(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(UI.subprocess, 'run') as run:
+            app = Path(temp) / 'Sikkerheit.app'
+            resources = app / 'Contents/_CodeSignature/CodeResources'
+            resources.parent.mkdir(parents=True)
+            resources.write_bytes(b'invalid')
+            run.return_value.returncode = 1
+            with self.assertRaisesRegex(ValueError, 'Invalid macOS application signature'):
+                UI.verify_macos_signature(app)
+            run.assert_called_once_with(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(app)], check=False)
+            run.return_value.returncode = 0
+            UI.verify_macos_signature(app)
 
 
 if __name__ == '__main__': unittest.main()

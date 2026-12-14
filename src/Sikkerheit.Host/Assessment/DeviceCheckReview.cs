@@ -16,7 +16,7 @@ public sealed record XProtectReview(string Status, DateTimeOffset? ObservedAt, s
     bool? AutomaticUpdatesEnabled, DateTimeOffset? HistorySourceAt, IReadOnlyList<AteraSecurityInstall>? History,
     string? HistoryError, bool CurrentProtectionConfirmed = false);
 public sealed record DeviceCheckReviewDto(Guid DeviceId, bool InformationalOnly, SoftwareReview? Software,
-    PatchReview Updates, XProtectReview? XProtect);
+    PatchReview Updates, XProtectReview? XProtect, DeviceDiagnostics? Diagnostics = null);
 
 /// <summary>Read-only operational guidance; never changes accepted policy, assessment or a finding.</summary>
 public static class DeviceCheckReview

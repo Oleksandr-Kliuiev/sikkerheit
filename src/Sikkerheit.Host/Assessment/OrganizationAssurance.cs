@@ -117,8 +117,10 @@ public sealed partial class OrganizationAssuranceWorker(DbScopes scopes, Assuran
             if (await OrganizationLifecycle.FindAsync(scope, forUpdate: true, ct) is not { Status: "active" }) continue;
             var policy = await Policies.CurrentAsync(scope, ct);
             if (policy is null) continue;
+            // The policy selects one writer. A failing API must not silently switch to a different inventory.
+            var direct = AteraCoverageJob.CustomerOf(policy.Configuration) is not null;
             Dictionary<string, JsonObject?> facts;
-            try { facts = await OrganizationAssuranceInputs.LoadAsync(scope, customer, schemas, clock.GetUtcNow(), ct, Declared(policy)); }
+            try { facts = await OrganizationAssuranceInputs.LoadAsync(scope, customer, schemas, clock.GetUtcNow(), ct, Declared(policy), includeFileInventory: !direct); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
                 or JsonException or FormatException or KeyNotFoundException)
             {
@@ -127,7 +129,7 @@ public sealed partial class OrganizationAssuranceWorker(DbScopes scopes, Assuran
             }
             // SYS-009 comes from the tenant's domains and public DNS (MailDomainCheckJob), and SYS-004 from the Atera API
             // (AteraCoverageJob) once the policy names the Atera customer: not from these inputs.
-            var ownSources = AteraCoverageJob.CustomerOf(policy.Configuration) is not null && customer.AteraInventoryFile is null
+            var ownSources = direct
                 ? new[] { "SYS-009", "SYS-004" } : ["SYS-009"];
             await OrganizationAssurance.WriteAsync(scope, policy, facts, schemas, clock.GetUtcNow(), "source_change", ct, standardPolicy?.Enabled == true,
                 only: OrganizationAssurance.CheckIds.Except(ownSources).ToArray());

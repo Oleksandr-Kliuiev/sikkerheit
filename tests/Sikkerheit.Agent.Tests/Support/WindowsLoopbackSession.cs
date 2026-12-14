@@ -77,7 +77,7 @@ internal sealed class WindowsLoopbackSession : IDisposable
         var readers = WindowsReaderFactory.Create();
         Engine = new AgentEngine(new AgentServices(Paths, State, new BatchBuffer(database, State),
             new AgentApiClient(_http, new ContractSchemas()), Keys, new DpapiSecretProtector(),
-            readers.MachineIdentity, readers.OsVolume, CollectorSet.Create(readers), new CollectorRunner(),
+            readers.MachineIdentity, readers.OsVolume, CollectorSet.Create(readers, WindowsEventFacts.Read), new CollectorRunner(),
             CollectorLimits.Default, new ScanBatchBuilder(new ContractSchemas(), NullLogger<ScanBatchBuilder>.Instance),
             new ConfigurationParser(new ContractSchemas()), new LabProbe(Time), Time, "0.3.3"),
             NullLogger<AgentEngine>.Instance, new Random(1));

@@ -44,8 +44,7 @@ public static class CollectionQuality
         var active = configuration.GetProperty("activeCheckIds").EnumerateArray().Select(x => x.GetString()!).ToArray();
         var devices = facts.Devices.Select(d => new DeviceCompatibility(d.Id, d.DisplayName, d.Platform, d.AgentVersion,
             d.ConfigSchemaVersion, d.LastSeenAt, d.CapabilitiesObservedAt, d.SupportedCheckIds is not null,
-            active.Where(id => AgentPlatforms.Owns(d.Platform, id)).Except(AgentCapabilities.Supported(d, d.ConfigSchemaVersion ?? 1))
-                .Order(StringComparer.Ordinal).ToArray())).ToArray();
+            AgentCapabilities.Unsupported(d, active))).ToArray();
         return new(now, version, checks, devices, Qualifications());
     }
 

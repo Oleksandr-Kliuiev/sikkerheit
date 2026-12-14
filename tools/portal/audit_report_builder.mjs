@@ -73,9 +73,15 @@ const draftText = (page) => page.locator('iframe.builder-frame').evaluate((frame
 async function walk() {
   const { context, page, org } = await open({ viewport: { width: 1440, height: 900 } });
   await page.goto(`${base}/organizations/${org}/reports`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Måned', exact: true }).click();
+  await page.locator('.reports-table tbody tr').first().getByText('Versjon 2').waitFor();
   check('the customer\'s reports list the current version first', await page.locator('tbody tr').first().getByText('Versjon 2').count() === 1);
+  check('older versions start collapsed', await page.locator('tbody tr').count() === 1);
+  await page.getByRole('button', { name: /Vis erstattede versjoner/ }).click();
+  await page.locator('.report-replaced').waitFor();
   check('a replaced version says so and can still be downloaded', await page.locator('tbody tr').nth(1).getByText('Erstattet', { exact: true }).count() === 1
     && await page.locator('tbody tr').nth(1).getByRole('button', { name: 'Last ned' }).count() === 1);
+  await page.locator('.report-archive .button-link[aria-expanded=true]').click();
   await page.getByRole('link', { name: 'Ny månedsrapport' }).click();
   await page.getByRole('heading', { level: 1, name: 'Ny månedsrapport' }).waitFor();
   await draftReady(page);
@@ -105,7 +111,8 @@ async function walk() {
   audits.push({ path: 'builder (confirm)', width: 1440, theme: 'light', findings: await auditPage(page) });
   await confirm.getByRole('button', { name: 'Lag rapport' }).click();
   await page.getByRole('heading', { level: 2, name: 'Rapporter' }).waitFor();
-  check('after creating the page is the customer\'s reports with a notice', await page.getByText(/Rapporten for .* lages nå/).first().isVisible() && page.url().endsWith('/reports'));
+  check('creation returns to the monthly archive with a notice', await page.getByText(/Rapporten for .* lages nå/).first().isVisible()
+    && page.url() === `${base}/organizations/${org}/reports?kind=monthly`);
   await page.screenshot({ path: resolve(out, 'walk-created.png') });
 
   // A new version starts from what the report held.
@@ -128,8 +135,10 @@ async function walk() {
   await page.goto(`${base}/reports`, { waitUntil: 'networkidle' });
   const firstReady = page.locator('.rep-rows button.rep-row').filter({ hasText: 'Klar' }).first();
   await firstReady.click();
+  await page.locator('.rep-preview').getByRole('link', { name: 'Lag ny versjon' }).waitFor();
   check('a ready weekly report offers a new version', await page.getByRole('link', { name: 'Lag ny versjon' }).first().isVisible());
-  await page.locator('.rep-rows button.rep-row').filter({ hasText: 'Mangler' }).first().click();
+  await page.locator('.rep-rows button.rep-row').filter({ hasText: 'Ingen rapport' }).first().click();
+  await page.locator('.rep-preview').getByRole('link', { name: 'Se utkast' }).waitFor();
   check('a missing weekly report can be seen as a draft first', await page.getByRole('link', { name: 'Se utkast' }).first().isVisible());
   await page.getByRole('link', { name: 'Se utkast' }).first().click();
   await page.getByRole('heading', { level: 1, name: 'Ny ukerapport' }).waitFor();

@@ -18,13 +18,14 @@ const monthly: Report = { id: 'monthly', kind: 'monthly', periodStart: '2026-08-
   version: 1, replacesReportId: null, replacedByReportId: null, composition: null, createdAt: '2026-10-19T06:00:00Z', createdBy: null };
 const weekly: Report = { ...monthly, id: 'weekly', kind: 'weekly', periodStart: '2026-09-06T22:00:00Z', periodEnd: '2026-09-13T22:00:00Z' };
 
-function view({ role = 'Technician', items = [monthly, weekly], status = 'active', processing = true }:
-  { role?: 'Reader' | 'Technician' | 'Admin'; items?: Report[]; status?: Organization['status']; processing?: boolean } = {}) {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ items, nextCursor: null })));
+function view({ role = 'Technician', items = [monthly, weekly], status = 'active', processing = true, search = '', older = [] }:
+  { role?: 'Reader' | 'Technician' | 'Admin'; items?: Report[]; status?: Organization['status']; processing?: boolean; search?: string; older?: Report[] } = {}) {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(url.includes('cursor=older')
+    ? { items: older, nextCursor: null } : { items, nextCursor: older.length ? 'older' : null })));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const staff = { entraUserId: 'tech', roles: [role], csrfToken: 'synthetic', reportAutomation: {
     processingEnabled: processing, scheduledReportsEnabled: true } } as CurrentStaff;
-  render(<I18nProvider initial="en"><QueryClientProvider client={client}><MemoryRouter initialEntries={['/organizations/org-1/reports']}>
+  render(<I18nProvider initial="en"><QueryClientProvider client={client}><MemoryRouter initialEntries={['/organizations/org-1/reports' + search]}>
     <AuthProvider staff={staff}><Routes><Route path="/organizations/:organizationId" element={<Outlet context={{ ...org, status }} />}>
       <Route path="reports" element={<ReportsTab />} />
     </Route></Routes></AuthProvider>
@@ -108,4 +109,61 @@ it('closes the way to the builder while reports cannot be processed', async () =
   await screen.findByRole('table');
   expect((screen.getByRole('button', { name: 'New monthly report' }) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByRole('button', { name: /Create new version: Monthly report/ }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('marks stale results even after successful generation and still lets the reader open the report', async () => {
+  const summary = { openCritical: 0, openWarning: 1, opened: 0, verified: 0, freshPairs: 2, requiredPairs: 4,
+    coverageAt: 0.5, compliance: 0.5, unavailable: 0, lastRunState: 'completed' as const };
+  view({ role: 'Reader', items: [{ ...weekly, summary }] });
+  const badge = await screen.findByText('Incomplete data');
+  expect(badge.className).toContain('badge-warn');
+  expect(screen.getByRole('link', { name: /^View Weekly report/ }).getAttribute('href')).toBe('/organizations/org-1/reports/weekly');
+});
+
+it('keeps the chosen category in creation, archive and cross-customer links', async () => {
+  view({ search: '?month=2026-09' });
+  await screen.findByRole('table');
+  expect(rows()).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Month' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('link', { name: 'New monthly report' }).getAttribute('href')).toContain('period=2026-09');
+  expect(screen.queryByRole('link', { name: 'New weekly report' })).toBeNull();
+  expect(screen.getByRole('link', { name: /View September 2026 for all customers/ }).getAttribute('href'))
+    .toBe('/reports?month=2026-09&customer=org-1');
+  await userEvent.click(screen.getByRole('button', { name: 'Week' }));
+  expect(rows()).toHaveLength(1);
+  expect(screen.getByRole('link', { name: /^View Weekly report/ }).getAttribute('href')).toContain('reports/weekly');
+  expect(screen.queryByRole('link', { name: 'New monthly report' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Revision' }).getAttribute('href')).toBe('/organizations/org-1/revisions');
+});
+
+it('reads later pages before filtering and keeps an empty active filter visible until reset', async () => {
+  view({ role: 'Reader', items: [weekly], older: [{ ...monthly, state: 'failed' }] });
+  await screen.findByRole('table');
+  expect(rows()).toHaveLength(2);
+  await userEvent.click(screen.getByRole('button', { name: 'Failed · 1' }));
+  expect(rows()).toHaveLength(1);
+  expect(screen.getByText('September 2026')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Week' }));
+  expect(screen.getByRole('button', { name: 'Failed · 0' }).getAttribute('aria-pressed')).toBe('true');
+  await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(rows()).toHaveLength(1);
+  expect(screen.queryByText('September 2026')).toBeNull();
+});
+
+it('counts replaced versions only for visible periods and shows them alongside the current version', async () => {
+  const months = Array.from({ length: 13 }, (_, index) => ({
+    ...monthly, id: 'm' + index,
+    periodStart: new Date(Date.UTC(2026, 8 - index, 1)).toISOString(),
+    periodEnd: new Date(Date.UTC(2026, 9 - index, 1)).toISOString(),
+  }));
+  const old = { ...months[12]!, id: 'previous', replacedByReportId: 'm12' };
+  view({ role: 'Reader', items: months, older: [old] });
+  await screen.findByRole('table');
+  expect(rows()).toHaveLength(12);
+  expect(screen.queryByRole('button', { name: /Show replaced/ })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Show 1 more' }));
+  expect(rows()).toHaveLength(13);
+  await userEvent.click(screen.getByRole('button', { name: 'Show replaced versions (1)' }));
+  expect(rows()).toHaveLength(14);
+  expect(rows().at(-1)!.className).toContain('report-replaced');
 });

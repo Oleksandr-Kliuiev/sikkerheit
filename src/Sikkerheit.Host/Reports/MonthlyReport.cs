@@ -159,10 +159,10 @@ public static class MonthlyReport
             var until = window.End;
             var open = await FindingHistory.OpenAtAsync(scope, organization.Id, until, ct);
             var events = await FindingHistory.StateEventsAsync(scope, organization.Id, window.Start, until, ct);
+            var outcomes = new ReportOutcomes(events.Select(ReportBuilder.ToEvent), open.Select(o => o.FindingId));
             trend.Add(new(window.Key, window.Start, until, window.Partial,
                 open.Count(o => o.Severity == "critical"), open.Count(o => o.Severity == "warning"),
-                events.Count(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Opened),
-                events.Count(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Verified),
+                outcomes.First.Count, outcomes.Verified.Count,
                 until > organization.CreatedAt && until > lowerBound));
         }
         var work = await MonthlyFindingReads.ReadAsync(scope, organization.Id, end, ct);
@@ -179,7 +179,7 @@ public static class MonthlyReport
             work.Select(w => new MonthlyOpenWork(w.FindingId,
                 w.AssigneeId is { } id ? names.GetValueOrDefault(id) : null, w.DueAt)).ToArray(),
             openAtStart.Count,
-            snapshot.Events.Count(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.ClosedOther),
+            ReportOutcomes.From(snapshot).OtherClosures.Count,
             historyStart, contact, openAtStart.Count(o => o.Severity == "critical"), after);
     }
 
@@ -190,7 +190,7 @@ public static class MonthlyReport
     {
         var scanSignals = await MonthlyScanReads.ReadAsync(scope, organization.Id, lowerBound, end, ct);
         var stateEvents = await FindingHistory.StateEventsAsync(scope, organization.Id, lowerBound, end, ct);
-        return snapshot.Events.Where(e => ReportEventClass.Of(e.EventType, e.Cause) == ReportEventClass.Verified)
+        return ReportOutcomes.From(snapshot).Verified
             .Select(e =>
             {
                 // A signal from an earlier episode of a reopened finding is not evidence of work in this episode.

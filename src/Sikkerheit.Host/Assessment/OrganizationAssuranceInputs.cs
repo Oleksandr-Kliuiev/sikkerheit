@@ -75,10 +75,9 @@ public static class OrganizationAssuranceInputs
     }
 
     /// <param name="declaredWorkloads">SYS-005 declaredWorkloads of the current policy: retention for uploaded workloads.</param>
-    /// <param name="atera">The Atera API: with the customer number in the policy (SYS-004 ateraCustomerId) the PCs are read from it.</param>
     public static async Task<Dictionary<string, JsonObject?>> LoadAsync(DbScope scope, AssuranceCustomerOptions options,
         ContractSchemas schemas, DateTimeOffset now, CancellationToken ct, JsonElement? declaredWorkloads = null,
-        AteraInventoryClient? atera = null, string? ateraCustomerId = null)
+        bool includeFileInventory = true)
     {
         var result = OrganizationAssurance.CheckIds.ToDictionary(id => id, _ => (JsonObject?)null);
         foreach (var (path, part) in new[] { (options.BackupSnapshotFile ?? options.SnapshotFile, "backup"),
@@ -109,10 +108,8 @@ public static class OrganizationAssuranceInputs
         {
             foreach (var id in new[] { "SYS-011", "SYS-012" }) result[id] = JsonNode.Parse(directory.ToJsonString())!.AsObject();
         }
-        if (options.AteraInventoryFile is { } inventory)
+        if (includeFileInventory && options.AteraInventoryFile is { } inventory)
             result["SYS-004"] = await CoverageAsync(scope, await ReadAsync(inventory, ct), options, now, ct);
-        else if (atera is not null && ateraCustomerId is not null && long.TryParse(ateraCustomerId, out var customerNumber) && customerNumber > 0)
-            result["SYS-004"] = await CoverageFromAteraAsync(scope, atera, customerNumber, options, now, ct);
         return result;
     }
 
@@ -122,7 +119,7 @@ public static class OrganizationAssuranceInputs
     /// </summary>
     public const int AteraActiveDays = 30;
 
-    private static async Task<JsonObject> CoverageFromAteraAsync(DbScope scope, AteraInventoryClient atera, long customerId,
+    internal static async Task<JsonObject> CoverageFromAteraAsync(DbScope scope, AteraInventoryClient atera, long customerId,
         AssuranceCustomerOptions options, DateTimeOffset now, CancellationToken ct)
     {
         var (all, complete) = await atera.ListCustomerAgentsAsync(customerId, ct);
@@ -280,18 +277,16 @@ public sealed class AteraCoverageJob(DbScopes scopes, AteraInventoryClient atera
         var org = lease.OrganizationId!.Value;
         await using var scope = await scopes.OrganizationAsync(org, ct);
         if (!await lease.HoldAsync(scope, ct)) throw new Jobs.JobLeaseLostException();
-        var policy = await Organizations.Policies.CurrentAsync(scope, ct);
-        if (await Organizations.OrganizationLifecycle.FindAsync(scope, forUpdate: true, ct) is { Status: "active" } && policy is not null
+        if (await Organizations.OrganizationLifecycle.FindAsync(scope, forUpdate: true, ct) is { Status: "active" }
+            && await Organizations.Policies.CurrentAsync(scope, ct) is { } policy
             && CustomerOf(policy.Configuration) is { } customer)
         {
             JsonObject? coverage = null;
             try
             {
-                var facts = await OrganizationAssuranceInputs.LoadAsync(scope, options.Customers.GetValueOrDefault(org) is { } c
-                    ? new AssuranceCustomerOptions { AgentMaxAgeHours = c.AgentMaxAgeHours, ExcludedAteraAgentIds = c.ExcludedAteraAgentIds,
-                        ExcludedDeviceIds = c.ExcludedDeviceIds } : new AssuranceCustomerOptions(),
-                    schemas, clock.GetUtcNow(), ct, atera: atera, ateraCustomerId: customer);
-                coverage = facts["SYS-004"];
+                if (long.TryParse(customer, out var number) && number > 0)
+                    coverage = await OrganizationAssuranceInputs.CoverageFromAteraAsync(scope, atera, number,
+                        options.Customers.GetValueOrDefault(org) ?? new(), clock.GetUtcNow(), ct);
             }
             catch (Exception error) when (error is AteraInventoryException or HttpRequestException or JsonException or FormatException
                 or InvalidOperationException or KeyNotFoundException or IOException)

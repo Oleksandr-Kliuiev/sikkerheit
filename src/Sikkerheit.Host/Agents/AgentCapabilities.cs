@@ -36,6 +36,10 @@ public static class AgentCapabilities
         return Enumerable.Range(1, count).Select(i => prefix + i.ToString("000", System.Globalization.CultureInfo.InvariantCulture)).ToArray();
     }
 
+    internal static string[] Unsupported(Device device, IEnumerable<string> active) =>
+        active.Where(id => AgentPlatforms.Owns(device.Platform, id))
+            .Except(Supported(device, device.ConfigSchemaVersion ?? 1)).Order(StringComparer.Ordinal).ToArray();
+
     public static JsonObject Negotiate(object configuration, Device device, int schemaVersion)
     {
         var value = JsonSerializer.SerializeToNode(configuration, ApiJson.Options)!.AsObject();

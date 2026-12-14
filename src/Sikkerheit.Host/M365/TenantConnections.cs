@@ -56,12 +56,22 @@ public static class TenantConnections
                     .Max(r => r.CompletedAt)) }).ToListAsync(ct))
         .ToDictionary(c => c.OrganizationId, c => c.State);
 
+    // A later connection or disconnect cannot describe an earlier period. Do not expose future tenant metadata.
+    internal static string StatusAt(TenantConnection? connection, DateTimeOffset end)
+    {
+        if (connection?.ConnectedAt is not { } since || since >= end || connection.EntraTenantId is null)
+            return "not_connected";
+        if (connection.DisconnectedAt is { } until) return until < end ? "disconnected" : "active";
+        return connection.Status;
+    }
+
     /// <summary>The tenant of a connection active since the moment or earlier, or null.</summary>
     public static async Task<Guid?> ActiveTenantAtAsync(DbScope scope, Guid organizationId, DateTimeOffset at, CancellationToken ct)
     {
         await using var command = new NpgsqlCommand("""
             select entra_tenant_id from tenant_connection
-            where organization_id = @org and status = 'active' and connected_at <= @at and entra_tenant_id is not null
+            where organization_id = @org and connected_at < @at and entra_tenant_id is not null
+              and ((status = 'active' and disconnected_at is null) or disconnected_at >= @at)
             """, scope.Connection, scope.Transaction);
         command.Parameters.AddWithValue("org", organizationId);
         command.Parameters.AddWithValue("at", at);

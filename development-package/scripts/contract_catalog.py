@@ -12,6 +12,7 @@ from contract_pilot_expansion import WINDOWS_CHECK, MAC_CHECKS, IDS as PILOT_IDS
 from contract_linux import CHECKS as LINUX_CHECKS, IDS as LINUX_IDS, INFORMATIONAL as LINUX_INFORMATIONAL
 from contract_domain import CHECKS as DOMAIN_CHECKS, IDS as DOMAIN_IDS
 from contract_service import CHECKS as SERVICE_CHECKS, IDS as SERVICE_IDS
+import contract_device_health as health
 from contract_windows_hardening import CHECKS as HARDENING_CHECKS, IDS as HARDENING_IDS
 from contract_unwanted_software import CHECKS as UNWANTED_CHECKS
 from contract_directory import CHECKS as DIRECTORY_CHECKS, IDS as DIRECTORY_IDS
@@ -46,6 +47,7 @@ CHECKS = [
     *WINDOWS_CHECKS,
     WINDOWS_CHECK,
     *HARDENING_CHECKS,
+    *health.WIN_CHECKS,
     ('MAC-001', 'mac_disk_space', 'P2', 'assessed', 'agent', 'device'),
     ('MAC-002', 'filevault_protection', 'P2', 'assessed', 'agent', 'device'),
     ('MAC-003', 'mac_firewall', 'P2', 'assessed', 'agent', 'device'),
@@ -55,6 +57,7 @@ CHECKS = [
     ('MAC-007', 'mac_local_admin_count', 'P2', 'informational', 'agent', 'device'),
     ('MAC-008', 'mac_os_inventory', 'P2', 'informational', 'agent', 'device'),
     *MAC_CHECKS,
+    *health.MAC_CHECKS,
     *LINUX_CHECKS,
     ('SYS-001', 'agent_freshness', 'P2', 'informational', 'server', 'device'),
     ('SYS-002', 'os_support_status', 'P2', 'assessed', 'server', 'device'),
@@ -74,9 +77,9 @@ WINDOWS_IDS = [cid for cid in AGENT_IDS if cid.startswith('WIN-')] + [c[0] for c
 SUBJECT_TYPES = ['tenant', 'user', 'device', 'volume', 'organization', 'domain', 'service']
 VOLUME_IDS = [c[0] for c in CHECKS if c[5] == 'volume' and c[4] == 'agent']
 GRAPH_SUBJECTS = {c[0]: c[5] for c in CHECKS if c[4] == 'graph'}
-ALWAYS_INFORMATIONAL = ['WIN-011', 'WIN-015', 'SYS-001', 'MAC-006', 'MAC-007', 'MAC-008', 'MAC-010'] + LINUX_INFORMATIONAL
-EXTENDED_WINDOWS_IDS = ['WIN-012', 'WIN-013', 'WIN-014'] + SECURITY_WINDOWS_IDS + ['WIN-024'] + HARDENING_IDS
-OPTIONAL_CHECK_IDS = EXTENDED_WINDOWS_IDS + CLOUD_IDS + ORG_IDS + DIRECTORY_IDS + ['SYS-010', 'MAC-009', 'MAC-010'] + LINUX_IDS + DOMAIN_IDS + SERVICE_IDS
+ALWAYS_INFORMATIONAL = ['WIN-011', 'WIN-015', 'SYS-001', 'WIN-036', 'MAC-016', 'MAC-007', 'MAC-008', 'MAC-010'] + LINUX_INFORMATIONAL
+EXTENDED_WINDOWS_IDS = ['WIN-012', 'WIN-013', 'WIN-014'] + SECURITY_WINDOWS_IDS + ['WIN-024'] + HARDENING_IDS + health.WIN_IDS
+OPTIONAL_CHECK_IDS = EXTENDED_WINDOWS_IDS + health.MAC_IDS + CLOUD_IDS + ORG_IDS + DIRECTORY_IDS + ['SYS-010', 'MAC-009', 'MAC-010'] + LINUX_IDS + DOMAIN_IDS + SERVICE_IDS
 assert sorted(CORE_CHECK_IDS + DATA_PREREQUISITES) == sorted(set(CORE_CHECK_IDS + DATA_PREREQUISITES)) and set(CORE_CHECK_IDS + DATA_PREREQUISITES) <= set(CHECK_IDS)
 # The first policy of a client: the core and the data it needs, in activeCheckIds where the check is selectable there.
 # SYS-* are never in activeCheckIds: a server check is on while it has an entry in checks, so those outside the core have none.

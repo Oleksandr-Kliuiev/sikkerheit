@@ -30,6 +30,7 @@ public sealed record AgentCounters(long Starts, long Dropped, long Rejected, lon
         var starts = delta.Starts;
         var dropped = delta.Dropped;
         var rejected = delta.Rejected;
+        var abandoned = delta.Abandoned;
         if (old.TryGetProperty(History, out var history))
         {
             foreach (var row in history.EnumerateArray())
@@ -40,11 +41,12 @@ public sealed record AgentCounters(long Starts, long Dropped, long Rejected, lon
                     starts += row[1].GetInt64();
                     dropped += row[2].GetInt64();
                     rejected += row[3].GetInt64();
+                    if (row.GetArrayLength() > 4) abandoned += row[4].GetInt64();
                 }
                 else if (at > hour - 24 && at < hour) hours.Add(JsonNode.Parse(row.GetRawText()));
             }
         }
-        if (starts > 0 || dropped > 0 || rejected > 0) hours.Add(new JsonArray(hour, starts, dropped, rejected));
+        if (starts > 0 || dropped > 0 || rejected > 0 || abandoned > 0) hours.Add(new JsonArray(hour, starts, dropped, rejected, abandoned));
         if (hours.Count > 0) stored[History] = hours;
         return (stored.ToJsonString(), delta);
     }
@@ -52,7 +54,7 @@ public sealed record AgentCounters(long Starts, long Dropped, long Rejected, lon
     public static AgentCounters Recent(string telemetry, DateTimeOffset now)
     {
         using var document = JsonDocument.Parse(telemetry);
-        long starts = 0, dropped = 0, rejected = 0;
+        long starts = 0, dropped = 0, rejected = 0, abandoned = 0;
         if (document.RootElement.TryGetProperty(History, out var history))
         {
             foreach (var row in history.EnumerateArray())
@@ -62,8 +64,9 @@ public sealed record AgentCounters(long Starts, long Dropped, long Rejected, lon
                 starts += row[1].GetInt64();
                 dropped += row[2].GetInt64();
                 rejected += row[3].GetInt64();
+                if (row.GetArrayLength() > 4) abandoned += row[4].GetInt64();
             }
         }
-        return new AgentCounters(starts, dropped, rejected, 0, false);
+        return new AgentCounters(starts, dropped, rejected, abandoned, false);
     }
 }

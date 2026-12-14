@@ -408,6 +408,150 @@
         "lsaProtectionRunning": true,
         "wdigestUseLogonCredential": false
       }
+    },
+    {
+      "checkId": "WIN-026",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "status": "healthy",
+        "drives": 1
+      }
+    },
+    {
+      "checkId": "WIN-027",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "present": true,
+        "capacityPercent": 92
+      }
+    },
+    {
+      "checkId": "WIN-028",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "enabled": true,
+        "lastScanAt": "2026-10-14T08:00:00Z"
+      }
+    },
+    {
+      "checkId": "WIN-029",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "consecutiveFailures": 0,
+        "lastAttemptAt": "2026-10-14T08:00:00Z"
+      }
+    },
+    {
+      "checkId": "WIN-030",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "count": 0
+      }
+    },
+    {
+      "checkId": "WIN-031",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "checked": 3,
+        "stopped": []
+      }
+    },
+    {
+      "checkId": "WIN-032",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "checked": 0,
+        "earliestExpiry": null
+      }
+    },
+    {
+      "checkId": "WIN-033",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "configured": true,
+        "lastSuccessAt": "2026-10-14T08:00:00Z",
+        "lastFailureAt": null
+      }
+    },
+    {
+      "checkId": "WIN-034",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "offsetSeconds": 1
+      }
+    },
+    {
+      "checkId": "WIN-035",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "count": 0,
+        "topApplication": null,
+        "topCount": 0
+      }
+    },
+    {
+      "checkId": "WIN-036",
+      "collectorVersion": "0.1.0",
+      "subject": {
+        "type": "device"
+      },
+      "observedAt": "2026-10-14T10:01:00Z",
+      "collectionStatus": "collected",
+      "evidence": {
+        "logicalCpus": 8,
+        "memoryMiB": 16384,
+        "model": "Sample"
+      }
     }
   ]
 }

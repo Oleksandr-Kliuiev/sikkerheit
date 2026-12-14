@@ -32,7 +32,8 @@ export function useDeviceRechecks(organizationId: string, ids: string[]) {
     }
     if (completed) {
       for (const prefix of [['findings'], ['weekly-summary'], ['organizations'], ['finding', organizationId], ['finding-events', organizationId],
-        ['assessments-check', organizationId], ['device-check-review', organizationId]]) {
+        ['assessments-check', organizationId], ['assessments', organizationId], ['device-check-review', organizationId],
+        ['devices', organizationId]]) {
         void client.invalidateQueries({ queryKey: prefix });
       }
     }

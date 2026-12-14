@@ -23,13 +23,15 @@ const reports = [
   report('00000000-0000-4000-8000-0000000000a3', { state: 'queued', periodStart: '2026-11-29T23:00:00Z', periodEnd: '2026-12-06T23:00:00Z' }),
 ];
 
+let reportsForTest: Report[];
 beforeEach(() => {
+  reportsForTest = reports;
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (url === `/api/v1/organizations/${ORG}`) {
       return Response.json({ id: ORG, name: 'Fjord Regnskap AS', timezone: 'Europe/Oslo', reportLanguage: 'nb', status: 'active', deletionDueAt: null,
         createdAt: '2026-01-01T00:00:00Z' });
     }
-    if (url.startsWith(`/api/v1/organizations/${ORG}/reports?`)) return Response.json({ items: reports, nextCursor: null });
+    if (url.startsWith(`/api/v1/organizations/${ORG}/reports?`)) return Response.json({ items: reportsForTest, nextCursor: null });
     return Response.json({ items: [], nextCursor: null });
   }));
 });
@@ -77,4 +79,17 @@ it('says in words when the report is not there or not ready, without a frame', a
   expect(await screen.findByText(/Rapporten er ikke ferdig ennå\./)).toBeTruthy();
   expect(document.querySelector('iframe')).toBeNull();
   expect(screen.queryByRole('button', { name: /Last ned/ })).toBeNull();
+});
+
+it('points an archived report directly to the latest ready version of its period and language', async () => {
+  const latest = '00000000-0000-4000-8000-0000000000a4';
+  reportsForTest = [
+    report(OLD, { replacedByReportId: NEW }),
+    report(NEW, { version: 2, replacesReportId: OLD, replacedByReportId: latest }),
+    report(latest, { version: 3, replacesReportId: NEW }),
+    report('queued', { version: 4, state: 'queued' }),
+    report('other-language', { version: 5, language: 'en' }),
+  ];
+  view(OLD);
+  expect((await screen.findByRole('link', { name: 'Vis versjon 3' })).getAttribute('href')).toBe(`/organizations/${ORG}/reports/${latest}`);
 });

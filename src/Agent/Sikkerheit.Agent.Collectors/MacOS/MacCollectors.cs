@@ -7,7 +7,7 @@ namespace Sikkerheit.Agent.Collectors.MacOS;
 public static partial class MacCollectors
 {
     public static IReadOnlyList<ICollector> Create(IMacCommands commands) =>
-        Enumerable.Range(1, 10).Select(i => (ICollector)new MacCollector($"MAC-{i:000}", commands)).ToArray();
+        Enumerable.Range(1, 16).Select(i => (ICollector)new MacCollector($"MAC-{i:000}", commands)).ToArray();
 
     private sealed class MacCollector(string id, IMacCommands commands) : CollectorBase(id)
     {
@@ -25,6 +25,14 @@ public static partial class MacCollectors
             "MAC-008" => Inventory(commands, context.Cancellation),
             "MAC-009" => MacSecurityFacts.ScreenLock(commands, context.Cancellation),
             "MAC-010" => MacSecurityFacts.SecurityUpdates(commands, context.Cancellation),
+            "MAC-011" => MacHealth.Storage(commands.Run("/usr/sbin/diskutil", context.Cancellation, "info", "-plist", "/")),
+            "MAC-012" => MacHealth.Battery(commands.Run("/usr/sbin/system_profiler", context.Cancellation, "SPPowerDataType", "-json")),
+            "MAC-013" => MacHealth.Backups(commands.Run("/usr/bin/plutil", context.Cancellation, "-convert", "xml1", "-o", "-",
+                "/Library/Preferences/com.apple.TimeMachine.plist")),
+            "MAC-014" => MacApplications.Read(context.Cancellation),
+            "MAC-015" => MacHealth.Updates(commands.Run("/usr/bin/plutil", context.Cancellation, "-convert", "xml1", "-o", "-",
+                "/Library/Preferences/com.apple.SoftwareUpdate.plist")),
+            "MAC-016" => MacHealth.Hardware(commands, context.Cancellation),
             _ => CollectorOutcome.Unavailable(ReasonCodes.Unsupported),
         };
     }

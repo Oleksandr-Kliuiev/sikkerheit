@@ -12,7 +12,7 @@ public sealed record FindingStateEvent(Guid FindingId, string CheckId, FindingSu
 
 /// <summary>A finding open at a moment: its severity and workflow state then, and when it was opened last.</summary>
 public sealed record OpenFinding(Guid FindingId, string CheckId, FindingSubject Subject, string Severity, string WorkflowState,
-    DateTimeOffset OpenedAt);
+    DateTimeOffset OpenedAt, DateTimeOffset? LastFailureAt = null);
 
 /// <summary>The last risk decision of a finding before a moment.</summary>
 public sealed record LatestDecision(Guid FindingId, string CheckId, FindingSubject Subject, string Decision, string? Reason,
@@ -135,15 +135,19 @@ public static class FindingHistory
                 where e.organization_id = @org and e.occurred_at < @end and e.to_workflow_state is not null
                 order by e.finding_id, e.occurred_at desc, e.id desc)
             select f.id, f.check_id, s.type, s.key, s.display_name,
-                   coalesce((select p.severity from assessment p
-                             where p.organization_id = f.organization_id and p.subject_id = f.subject_id
-                               and p.check_id = f.check_id and p.result = 'fail' and p.evaluated_at < @end
-                             order by p.evaluated_at desc, p.id desc limit 1), f.severity),
-                   coalesce(w.to_workflow_state, 'new'), st.occurred_at
+                   coalesce(failure.severity, f.severity),
+                   coalesce(w.to_workflow_state, 'new'), st.occurred_at, failure.observed_at
             from finding f
             join state_at_end st on st.finding_id = f.id and st.event_type in ('opened', 'reopened')
             join subject s on s.organization_id = f.organization_id and s.id = f.subject_id
             left join workflow_at_end w on w.finding_id = f.id
+            left join lateral (
+                select p.severity, p.observed_at from assessment p
+                where p.organization_id = f.organization_id and p.subject_id = f.subject_id
+                  and p.check_id = f.check_id and p.result = 'fail' and p.evaluated_at < @end
+                  and p.assessment_scope = 'current' and p.observed_at < @end
+                order by p.evaluated_at desc, p.id desc limit 1
+            ) failure on true
             where f.organization_id = @org
             order by f.check_id, s.display_name, s.key
             """, scope.Connection, scope.Transaction);
@@ -155,7 +159,8 @@ public static class FindingHistory
         while (await reader.ReadAsync(ct))
         {
             open.Add(new OpenFinding(reader.GetGuid(0), reader.GetString(1), Subject(reader, 2), reader.GetString(5),
-                reader.GetString(6), reader.GetFieldValue<DateTimeOffset>(7)));
+                reader.GetString(6), reader.GetFieldValue<DateTimeOffset>(7),
+                reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8)));
         }
         return open;
     }
@@ -172,13 +177,31 @@ public static class FindingHistory
             return [];
         }
         await using var command = new NpgsqlCommand("""
-            select w.week, e.event_type, e.cause, count(*)::int
-            from unnest(@org, @week, @start, @end) as w(organization_id, week, period_start, period_end)
-            join finding_event e on e.organization_id = w.organization_id
-             and e.occurred_at >= w.period_start and e.occurred_at < w.period_end
-            where e.event_type = any(@state_events)
-            group by w.week, e.event_type, e.cause
-            order by w.week, e.event_type, e.cause
+            with ranked as (
+                select w.week, e.event_type, e.cause,
+                       row_number() over (partition by w.week, e.organization_id, e.finding_id
+                                          order by e.occurred_at desc, e.id desc) as last_rank,
+                       bool_or(e.event_type = 'subject_retired' and s.type in ('device','volume')) over device as retired,
+                       row_number() over (partition by w.week, e.organization_id, f.check_id, s.type, coalesce(s.display_name, s.key),
+                                                         e.event_type, e.cause order by e.occurred_at, e.id) as opening_rank,
+                       count(*) filter (where e.event_type in ('opened','reopened') and e.cause = 'source_change') over device as openings,
+                       count(*) filter (where e.event_type in ('opened','reopened') and e.cause = 'source_change')
+                           over (partition by w.week, e.organization_id, e.finding_id) as own_openings
+                from unnest(@org, @week, @start, @end) as w(organization_id, week, period_start, period_end)
+                join finding_event e on e.organization_id = w.organization_id
+                 and e.occurred_at >= w.period_start and e.occurred_at < w.period_end
+                join finding f on f.organization_id = e.organization_id and f.id = e.finding_id
+                join subject s on s.organization_id = f.organization_id and s.id = f.subject_id
+                where e.event_type = any(@state_events)
+                window device as (partition by w.week, e.organization_id, f.check_id, s.type, coalesce(s.display_name, s.key)))
+            select week, event_type, cause, count(*)::int from ranked
+            where (event_type = 'opened' and cause = 'source_change' and (not retired or opening_rank = 1))
+               or (last_rank = 1 and case
+                    when event_type in ('opened','reopened') then cause <> 'source_change'
+                    when event_type = 'subject_retired' then openings = own_openings or not retired
+                    else true end)
+            group by week, event_type, cause
+            order by week, event_type, cause
             """, all.Connection, all.Transaction);
         command.Parameters.AddWithValue("org", weeks.Select(w => w.OrganizationId).ToArray());
         command.Parameters.AddWithValue("week", weeks.Select(w => w.Week).ToArray());
@@ -206,12 +229,18 @@ public static class FindingHistory
             join finding f on f.organization_id = e.organization_id and f.id = e.finding_id
             join subject s on s.organization_id = f.organization_id and s.id = f.subject_id
             where e.event_type = 'resolved' and e.cause = 'source_change'
+              and not exists (
+                  select 1 from finding_event later
+                  where later.organization_id = e.organization_id and later.finding_id = e.finding_id
+                    and later.event_type = any(@state_events) and later.occurred_at < w.period_end
+                    and (later.occurred_at, later.id) > (e.occurred_at, e.id))
               and (@first_page or (e.occurred_at, e.id, e.organization_id) < (@before, @id, @organization))
             order by e.occurred_at desc, e.id desc, e.organization_id desc limit @take
             """, all.Connection, all.Transaction);
         command.Parameters.AddWithValue("org", weeks.Select(w => w.OrganizationId).ToArray());
         command.Parameters.AddWithValue("start", weeks.Select(w => w.Start.ToUniversalTime()).ToArray());
         command.Parameters.AddWithValue("end", weeks.Select(w => w.End.ToUniversalTime()).ToArray());
+        command.Parameters.AddWithValue("state_events", StateEvents);
         command.Parameters.AddWithValue("first_page", before is null);
         command.Parameters.AddWithValue("before", before ?? DateTimeOffset.UnixEpoch);
         command.Parameters.AddWithValue("id", beforeId);

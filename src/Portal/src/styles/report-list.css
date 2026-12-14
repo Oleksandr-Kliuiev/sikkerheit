@@ -127,7 +127,8 @@
   font-size: var(--text-meta);
   line-height: 1.45;
   animation: paper-in var(--t-4) var(--e-in);
-  /* The figures size to the sheet: «92,0 %» does not break and must fit a third of a phone. */
+  /* Keep long customer names and counts inside a narrow sheet. */
+  overflow-wrap: anywhere;
   container-type: inline-size;
 }
 
@@ -159,16 +160,58 @@
   line-height: 1.25;
 }
 
+.paper-section {
+  display: grid;
+  gap: 6px;
+}
+
+.paper-section h3,
+.report-latest h3 {
+  margin: 0;
+  font-size: var(--text-label);
+  font-weight: 750;
+  color: inherit;
+}
+
+.paper-section p,
+.paper-coverage,
+.paper-coverage dd,
+.report-latest p { margin: 0; }
+
+.paper-coverage > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--paper-line);
+}
+
+.paper-coverage dd {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
 .paper-kpis,
 .paper-facts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin: 0;
 }
 
-.paper-facts {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.paper-facts:has(> :nth-child(3)) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
+}
+
+.report-recheck {
+  color: var(--warn);
+  background: var(--warn-soft);
+  padding: 9px 12px;
+  margin: 0;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
 }
 
 /* The figure first, then its label; labels that wrap grow downwards, so the figures of a row stay in one line. */
@@ -199,19 +242,54 @@
 .paper-kpis dt,
 .paper-facts dt {
   color: var(--paper-muted);
-  font-size: var(--text-caption);
+  font-size: var(--text-meta);
 }
 
-.paper-note {
+.report-latest {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  font-size: var(--text-label);
+}
+
+.report-latest + .report-latest {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.report-latest summary {
+  color: var(--warn);
+  font-weight: 650;
+  padding: 5px 0;
+  cursor: pointer;
+}
+
+.report-data-note {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.paper-note,
+.report-data-note {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--paper-note);
+  overflow-wrap: anywhere;
 }
 
-.paper-note .icon {
+.paper-note { background: var(--paper-note); }
+
+.paper-note ul,
+.report-data-note ul {
+  padding-inline-start: 16px;
+  margin: 3px 0 0;
+}
+
+.paper-note .icon,
+.report-data-note .icon {
   flex: none;
   width: 18px;
   height: 18px;

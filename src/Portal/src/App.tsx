@@ -24,6 +24,7 @@ const RevisionsTab = lazy(() => import('./pages/organization/RevisionsTab').then
 const RevisionEditor = lazy(() => import('./pages/organization/RevisionEditor').then((module) => ({ default: module.RevisionEditor })));
 const DirectoryTab = lazy(() => import('./pages/organization/DirectoryTab').then((module) => ({ default: module.DirectoryTab })));
 const BackupsTab = lazy(() => import('./pages/organization/BackupsTab').then((module) => ({ default: module.BackupsTab })));
+const TodayPage = lazy(() => import('./pages/Today').then(module => ({ default: module.TodayPage })));
 const DevicesTab = lazy(() => import('./pages/organization/DevicesTab').then((module) => ({ default: module.DevicesTab })));
 const PolicyTab = lazy(() => import('./pages/organization/PolicyTab').then((module) => ({ default: module.PolicyTab })));
 const ReportsTab = lazy(() => import('./pages/organization/ReportsTab').then((module) => ({ default: module.ReportsTab })));
@@ -77,6 +78,7 @@ export function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Navigate to="/overview" replace />} />
+          <Route path="overview/today" element={<TodayPage />} />
           <Route path="overview" element={<DashboardPage />} />
           <Route path="organizations" element={<OrganizationsPage />} />
           <Route path="organizations/:organizationId/reports/new" element={<ReportBuilderPage />} />

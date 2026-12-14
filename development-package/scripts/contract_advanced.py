@@ -1,5 +1,5 @@
 """Compatibility negotiation and bounded read-only operational previews."""
-from contract_catalog import AGENT_IDS
+from contract_catalog import AGENT_IDS, CHECK_IDS
 
 
 def extend(schemas, obj, array, integer, string, enum, nullable, ref, time, uuid, boolean):
@@ -39,5 +39,5 @@ def extend(schemas, obj, array, integer, string, enum, nullable, ref, time, uuid
     case = enum('recorded', 'not_recorded')
     schemas['CheckQualification'] = obj({'checkId': string(8), 'source': string(40), 'contexts': array(context, 20),
         'positiveNativeCase': case, 'negativeNativeCase': case, 'missingNativeCase': case})
-    schemas['CollectionQuality'] = obj({'asOf': time, 'policyVersion': integer(1), 'checks': array(ref('CheckQuality'), 100),
-        'devices': array(ref('DeviceCompatibility'), 5000), 'qualification': array(ref('CheckQualification'), 100)})
+    schemas['CollectionQuality'] = obj({'asOf': time, 'policyVersion': integer(1), 'checks': array(ref('CheckQuality'), len(CHECK_IDS)),
+        'devices': array(ref('DeviceCompatibility'), 5000), 'qualification': array(ref('CheckQualification'), len(CHECK_IDS))})

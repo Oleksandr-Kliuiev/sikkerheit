@@ -44,7 +44,7 @@ public static class CollectorErrors
 public sealed record VolumeRef(string VolumeId, string? MountPoint);
 
 /// <summary>What a collector receives for one session.</summary>
-public sealed record CollectionContext(DateTimeOffset Now, VolumeRef? OsVolume, CancellationToken Cancellation);
+public sealed record CollectionContext(DateTimeOffset Now, VolumeRef? OsVolume, CancellationToken Cancellation, int? ClockOffsetSeconds = null);
 
 /// <summary>Collector of one check WIN-xxx. Runs in its own thread (02, "Выполнение локальной проверки").</summary>
 public interface ICollector

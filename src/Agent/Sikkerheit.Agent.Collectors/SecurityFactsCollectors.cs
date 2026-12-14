@@ -31,14 +31,24 @@ public static class SoftwareInventoryEvidence
 /// <summary>Closed, read-only security collectors. Decisions and policy thresholds belong to the server.</summary>
 public sealed class SecurityFactsCollector : CollectorBase
 {
-    public static readonly string[] CheckIds = Enumerable.Range(15, 11).Select(n => $"WIN-{n:000}").ToArray();
+    public static readonly string[] CheckIds = Enumerable.Range(15, 22).Select(n => $"WIN-{n:000}").ToArray();
     private readonly IWindowsSecurityFactsReader _reader;
 
-    public SecurityFactsCollector(string checkId, IWindowsSecurityFactsReader reader) : base(checkId)
+    private readonly Func<string, CollectionContext, JsonObject>? _events;
+
+    public SecurityFactsCollector(string checkId, IWindowsSecurityFactsReader reader, Func<string, CollectionContext, JsonObject>? events = null) : base(checkId)
     {
         if (!CheckIds.Contains(checkId, StringComparer.Ordinal)) throw new ArgumentException("Unknown collector", nameof(checkId));
         _reader = reader;
+        _events = events;
     }
 
-    public override CollectorOutcome Collect(CollectionContext context) => CollectorOutcome.Collected(_reader.Read(CheckId));
+    public override CollectorOutcome Collect(CollectionContext context) => CheckId switch
+    {
+        "WIN-034" => context.ClockOffsetSeconds is { } seconds
+            ? CollectorOutcome.Collected(new() { ["offsetSeconds"] = seconds })
+            : CollectorOutcome.Unavailable(ReasonCodes.TemporaryError),
+        "WIN-029" or "WIN-030" or "WIN-033" or "WIN-035" when _events is not null => CollectorOutcome.Collected(_events(CheckId, context)),
+        _ => CollectorOutcome.Collected(_reader.Read(CheckId)),
+    };
 }

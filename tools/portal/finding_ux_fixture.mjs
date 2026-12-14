@@ -87,8 +87,8 @@ export async function session(width = 1440, height = 900, opts = {}) {
         return json(request, 202);
       }
       if (path === '/api/v1/findings/verified') {
-        return json({items:[0,1,0].map((index, i) => ({id:api.id(8600+i), organizationId:org, findingId:api.findings[index].id,
-          checkId:'M365-002', subject:api.findings[index].subject.displayName, occurredAt:iso(i)})), nextCursor:null});
+        return json({items:[0,1,3].map((index, i) => ({id:api.id(8600+i), organizationId:org, findingId:api.findings[index].id,
+          checkId:api.findings[index].checkId, subject:api.findings[index].subject.displayName, occurredAt:iso(i)})), nextCursor:null});
       }
       if (dev >= 0 && path.endsWith('/check-review')) return json(reviews[dev]);
       if (dev >= 0 && path.endsWith(devices[dev].id)) return json(devices[dev]);

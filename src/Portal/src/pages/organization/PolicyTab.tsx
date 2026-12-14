@@ -25,6 +25,7 @@ type Checks = PolicyConfiguration['checks'];
 const defaults = generatedDefaults as PolicyConfiguration;
 const allChecks = Object.keys(defaults.checks) as CheckId[];
 // macOS, Linux and the external checks have their own settings blocks.
+const windowsHealth = ['WIN-027', 'WIN-028', 'WIN-029', 'WIN-030', 'WIN-032', 'WIN-033', 'WIN-034', 'WIN-035'];
 const macMore = allChecks.filter((id) => id.startsWith('MAC-') && needsReason(id));
 const linuxMore = allChecks.filter((id) => id.startsWith('LIN-') && needsReason(id));
 const externalChecks = allChecks.filter((id) => ['DNS-', 'TLS-', 'SSH-', 'WEB-'].some((prefix) => id.startsWith(prefix)));
@@ -190,6 +191,9 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
             <p className="help">{t('domain.help')}</p>
             <p className="help">{t('service.help')}</p>
             <TemplateFields configuration={config} scope="external" only={externalChecks} onChange={setConfig} />
+          </fieldset>
+          <fieldset disabled={disabled}><legend>{t('controls.extra.device-health.name')} · Windows</legend>
+            <TemplateFields configuration={config} scope="windows" only={windowsHealth} onChange={setConfig} settingsOnly />
           </fieldset>
           <WindowsPolicyFields configuration={config} disabled={disabled} update={update} part="more" />
           <SecurityExpansionFields configuration={config} disabled={disabled} update={update} part="more" />

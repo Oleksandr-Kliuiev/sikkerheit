@@ -35,8 +35,8 @@ def extend(schemas, obj, array, integer, number, string, enum, nullable, ref, ti
     schemas['FindingWeek'] = obj({
         'week': {**week_key(string), 'description': 'ISO-неделя; у каждого клиента — в его timezone.'},
         'complete': {**boolean, 'description': 'Неделя закончилась у всех учтённых клиентов.'},
-        'opened': {**count, 'description': 'opened и reopened с source_change — «Новые проблемы» отчётов.'},
-        'verified': {**count, 'description': 'resolved с source_change — «Исправленные» отчётов.'},
+        'opened': {**count, 'description': 'Первые открытия (opened с source_change). Возвраты учитываются отдельно.'},
+        'verified': {**count, 'description': 'Один раз на отклонение, если последнее изменение состояния в неделе — resolved с source_change.'},
         'openedOther': {**count, 'description': 'opened и reopened с rule_change или policy_change.'},
         'closedOther': {**count, 'description': (
             'Закрытия без засчитывания как исправление: resolved с rule_change, policy_change или '
@@ -45,6 +45,22 @@ def extend(schemas, obj, array, integer, number, string, enum, nullable, ref, ti
         **obj({'generatedAt': time, 'weeks': array(ref('FindingWeek'), SUMMARY_WEEKS, 1)}),
         'description': 'Суммы недель по активным клиентам, по порядку, последняя — текущая; только числа '
                        '(05, «Сводка недель по всем клиентам»).'}
+    schemas['ReportPeriodSummary'] = {
+        **obj({'newFindings': {**count, 'description': 'С v21 только первые открытия по данным проверок. До v21 месяц включал fromCheckChanges, повторные открытия считались новыми.'},
+               'fromCheckChanges': {**count, 'description': 'Открыты из-за изменения проверок в периоде и остались открыты.'},
+               'confirmedFixes': count, 'otherClosures': count,
+               'devices': {**count, 'description': 'Компьютеры с агентом в снимке, включая не ответившие.'},
+               'freshDevices': count,
+               'ateraPcs': {**nullable(count), 'description': 'Все ПК в инвентаризации Atera. null при отсутствии данных.'},
+               'missingAgents': {**nullable(count), 'description': 'ПК без подтверждённого агента из списка Atera.'},
+               'noAnswers': boolean, 'cloudMissing': boolean, 'm365AssessmentDisabled': boolean, 'unknownBackups': count,
+               'partialFrom': {**nullable(string(10, 10, pattern=r'^\d{4}-\d{2}-\d{2}$')), 'description': (
+                   'Первая дата наблюдений в часовом поясе клиента, если наблюдение началось в середине месяца.')}}),
+        'description': 'Сводка по правилам документа v18, включая ограничения данных на конец периода.'}
+    schemas['ReportPeriodSummary']['properties'].update({
+        'returnedFindings': {**count, 'description': 'С v21 число разных отклонений, повторно открытых по данным проверок.'},
+        'unconfirmedOpen': {**count, 'description': 'Открытые отклонения без свежего отрицательного результата на конец периода.'},
+        'unconfirmedCritical': {**count, 'description': 'Сколько из них критические.'}})
     schemas['ReportSummary'] = {
         **obj({'openCritical': count, 'openWarning': count, 'opened': count, 'verified': count,
                'coverageAt': nullable(number(0, 1)), 'compliance': nullable(number(0, 1)),
@@ -58,6 +74,7 @@ def extend(schemas, obj, array, integer, number, string, enum, nullable, ref, ti
                'lastRunState': {**nullable(enum(*RUN_RESULTS)), 'description': (
                    'Последний завершённый запуск сбора M365 до конца периода; null — запуска не было.')}}),
         'description': 'Числа сводки HTML-отчёта из его снимка (05, «Отчёт и покрытие»).'}
+    schemas['ReportSummary']['properties']['period'] = ref('ReportPeriodSummary')
     report = schemas['Report']
     report['properties']['summary'] = {
         'oneOf': [ref('ReportSummary'), {'type': 'null'}],

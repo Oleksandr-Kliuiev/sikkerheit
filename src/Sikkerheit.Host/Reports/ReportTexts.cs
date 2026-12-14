@@ -283,6 +283,10 @@ public static class ReportTexts
         foreach (var (key, text) in ChecklistReportTexts.Labels) Labels.Add(key, text);
         foreach (var (key, text) in PlainReportTexts.Labels) Labels.Add(key, text);
         foreach (var (key, text) in OneNumberReportTexts.Labels) Labels.Add(key, text);
+        foreach (var (id, text) in Assessment.DeviceHealthTexts.Risks) Labels.TryAdd("paper.g.risk." + id, text);
+        foreach (var (id, text) in Assessment.DeviceHealthTexts.Names) Labels.TryAdd("information." + id, text);
+        foreach (var (key, text) in ClarityReportTexts.Labels) Labels.Add(key, text);
+        foreach (var (key, text) in InsightReportTexts.Labels) Labels.Add(key, text);
     }
 
     public static string Get(string key, string language) =>

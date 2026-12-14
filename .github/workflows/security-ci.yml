@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  # Recheck even when no source files changed. Scheduled runs use the default branch.
+  schedule:
+    - cron: '37 4 * * *'
 
 permissions:
   contents: read
@@ -58,6 +61,7 @@ jobs:
       - name: Build the exact frozen Host candidate (no deployment)
         run: python -I tools/security_ci/run.py build-candidate --snapshot "$RUNNER_TEMP/sikkerheit-ci-scan/source" --output "$RUNNER_TEMP/sikkerheit-ci-host-build"
       - name: Scan the exact Host image archive offline
+        id: host_scan
         run: >-
           python -I tools/security_ci/run.py scan-image --candidate-image from-record
           --candidate-record "$RUNNER_TEMP/sikkerheit-ci-host-build/candidate.json"
@@ -65,6 +69,12 @@ jobs:
           --cache "$RUNNER_TEMP/sikkerheit-ci-database"
           --work "$RUNNER_TEMP/sikkerheit-ci-host-scan"
           --output "$RUNNER_TEMP/sikkerheit-ci-host-facts"
+      - name: Show available fixes and changes since the reviewed image
+        if: ${{ !cancelled() && (steps.host_scan.outcome == 'success' || steps.host_scan.outcome == 'failure') }}
+        run: >-
+          python -I tools/security_ci/patch_watch.py
+          --facts "$RUNNER_TEMP/sikkerheit-ci-host-facts"
+          --github-summary "$GITHUB_STEP_SUMMARY"
       - name: Minimized image facts only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

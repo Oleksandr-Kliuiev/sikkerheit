@@ -24,36 +24,46 @@ internal sealed partial class PaperReport
 
     /// <summary>The fixes the headline and the figure call fixed: from v11 every fix confirmed by a collection except what resolves
     /// itself; before, only the technician's.</summary>
-    private int FixedCount => Automatic ? M.Fixes.Count(f => f.Attribution != "automatic") : M.Fixes.Count(f => f.Attribution == "technician");
+    private int FixedCount => Automatic ? _f.Improved.Count(f => f.Attribution != "automatic") : _f.Improved.Count(f => f.Attribution == "technician");
 
     /// <summary>The first day of the month with anything watched: the month is partial when monitoring started after its first day (v11).</summary>
-    private DateOnly? ObservedFrom => M.Days.FirstOrDefault(d => d.Coverage.Pairs > 0)?.Date;
+    private DateOnly? ObservedFrom => _f.Period.PartialFrom;
 
-    private bool PartialMonth => Automatic && ObservedFrom is { } from && M.Days.Count > 0 && from > M.Days[0].Date;
+    private bool PartialMonth => Automatic && ObservedFrom is not null;
 
     private string? PartialLine() => PartialMonth ? T("paper.m.partial", ("date", DayMonth(ObservedFrom!.Value)), ("month", MonthName)) : null;
 
     private void Glance() => Section("glance", T("block.glance.name"), T("paper.m.statusAt", ("month", MonthName)), () =>
     {
-        var summary = ReportSummary.From(_s);
+        var summary = ReportSummary.From(_s, _f);
         var tone = summary.OpenCritical > 0 ? "bad" : summary.OpenWarning > 0 ? "warn" : "good";
-        Headline(tone, MonthHeadline(summary), PartialLine() is { } partial ? SilentLine() is { } silent ? partial + " " + silent : partial : SilentLine());
+        if (Clarity) Position(summary);
+        else Headline(tone, MonthHeadline(summary), PartialLine() is { } partial ? SilentLine() is { } silent ? partial + " " + silent : partial : SilentLine());
         var tech = FixedCount;
         var devices = _s.Monitoring?.Devices ?? [];
         _html.Append("<div class=\"figures figures-").Append(devices.Count > 0 ? 4 : 3).Append("\">");
         Figure(summary.OpenCritical.ToString(CultureInfo.InvariantCulture), T("openCritical"), CritDelta(summary), summary.OpenCritical > 0 ? "f-bad" : "");
-        Figure(tech.ToString(CultureInfo.InvariantCulture), T("paper.m.fig.fixed"), T("paper.m.fig.fixedSub", ("n", Automatic ? M.Fixes.Count(f => f.Attribution == "automatic") : M.Fixes.Count - tech)), tech > 0 ? "f-good" : "");
+        if (!Clarity) Figure(tech.ToString(CultureInfo.InvariantCulture), T("paper.m.fig.fixed"), T("paper.m.fig.fixedSub", ("n", Automatic ? _f.Improved.Count(f => f.Attribution == "automatic") : _f.Improved.Count - tech)), tech > 0 ? "f-good" : "");
         // From v11 an issue that first opened through a change of policy, such as the policy set when monitoring starts, is also found this month.
-        var byChange = Automatic ? _f.OpenedByChange : [];
+        var byChange = Automatic && _s.SnapshotVersion < ReportOutcomes.Version ? _f.OpenedByChange : [];
         var newCritical = _f.New.Count(e => e.Severity == "critical") + byChange.Count(o => o.Severity == "critical");
-        Figure((_f.New.Count + byChange.Count).ToString(CultureInfo.InvariantCulture), T("paper.m.fig.new"), newCritical > 0 ? Count("paper.n.critical", newCritical) : T("paper.m.fig.noCritical"), "");
+        if (Clarity) MonthChanges(_f.Improved.Count(f => f.Attribution == "automatic"), newCritical);
+        else Figure((_f.New.Count + byChange.Count).ToString(CultureInfo.InvariantCulture), T("paper.m.fig.new"), newCritical > 0 ? Count("paper.n.critical", newCritical) : T("paper.m.fig.noCritical"), "");
         if (devices.Count > 0)
         {
             var fresh = devices.Count(d => d.Fresh);
             Figure(Of(fresh, devices.Count), T("paper.m.fig.pcs"), PcFigureNote(devices), fresh < devices.Count ? "f-unknown" : "");
         }
         _html.Append("</div>");
-        Note(T("paper.unknownNote"));
+        if (Clarity && _s.Monitoring is { Devices.Count: > 0 } monitored)
+        {
+            var info = T("read.window", ("window", Window(monitored.DeviceFreshnessHours)));
+            if (_s.AgentCoverage is { WithoutAgent: > 0 } agents)
+                info += " " + T("read.inventory", ("total", Count("paper.n.pc", agents.AteraPcs)));
+            Note(info);
+        }
+        if (!Clarity) Note(T("paper.unknownNote"));
+        Insights();
         if (_s.M365AssessmentDisabled == true) Note(T("assessmentDisabledNote"));
         if (_f.AskItems > 0 && On(ReportBlocks.Asks)) AsksMini();
         AfterBox();
@@ -62,7 +72,7 @@ internal sealed partial class PaperReport
     private string MonthHeadline(ReportSummary summary)
     {
         var tech = FixedCount;
-        var self = M.Fixes.Count - tech;
+        var self = _f.Improved.Count - tech;
         var parts = new List<string>
         {
             tech > 0 && self > 0 ? T("paper.m.hl.both", ("tech", Count("paper.n.problem", tech)), ("self", self), ("month", MonthName))
@@ -109,6 +119,7 @@ internal sealed partial class PaperReport
     {
         var silent = devices.Where(d => !d.Fresh).ToList();
         if (silent.Count == 0) return T("paper.m.fig.pcsAll");
+        if (silent.Any(d => d.LastPartialScanAt is not null)) return T("read.full.missing", ("names", Names(silent.Select(d => d.Name).ToList())));
         if (silent.Count > 1) return T("paper.m.fig.pcsSilentMany", ("n", silent.Count));
         var device = silent[0];
         return device.LastDataAt is { } at ? T("paper.m.fig.pcsSilent", ("host", device.Name), ("date", DayMonth(at))) : T("paper.m.fig.pcsNever", ("host", device.Name));
@@ -163,7 +174,7 @@ internal sealed partial class PaperReport
             (T("paper.ask.question"), "<b>" + E(T("paper.ask.win.question")) + "</b>"),
             (T("paper.ask.recommend"), E(T("paper.ask.win.rec"))),
             (T("paper.ask.note"), E(T("paper.ask.win.note"))),
-            (T("paper.ask.status"), E(T("paper.ask.since", ("date", DayMonth(since))))),
+            (T("paper.ask.status"), E(T("paper.ask.since", ("date", SinceDate(since))))),
         ]);
     }
 
@@ -174,7 +185,7 @@ internal sealed partial class PaperReport
         if (silent.Count == 1)
         {
             var d = silent[0];
-            title = d.LastDataAt is { } at ? T("paper.ask.silent.title.one", ("host", d.Name), ("date", DayMonth(at))) : T("paper.ask.silent.title.never", ("host", d.Name), ("date", DayMonth(d.EnrolledAt)));
+            title = d.LastResponseAt is { } at ? T("paper.ask.silent.title.one", ("host", d.Name), ("date", DayMonth(at))) : T("paper.ask.silent.title.never", ("host", d.Name), ("date", DayMonth(d.EnrolledAt)));
         }
         else title = T("paper.ask.silent.title.many", ("n", silent.Count), ("hosts", Names(silent.Select(d => d.Name).ToList())));
         Ask("warning", title, T(silent.Count == 1 ? "paper.ask.silent.body.one" : "paper.ask.silent.body.other"),
@@ -208,10 +219,10 @@ internal sealed partial class PaperReport
         Section("done", T("paper.m.done.title", ("month", MonthName)), null, () =>
         {
             // From v11 a fix confirmed by a collection is one group, «Rettet»: the report names nobody who did the work.
-            var technician = M.Fixes.Where(f => Automatic ? f.Attribution != "automatic" : f.Attribution == "technician").ToList();
+            var technician = _f.Improved.Where(f => Automatic ? f.Attribution != "automatic" : f.Attribution == "technician").ToList();
             // «Løste seg selv» is only what fixes itself; when no work is recorded the report does not claim that nobody worked.
-            var self = M.Fixes.Where(f => f.Attribution == "automatic").ToList();
-            var unattributed = Automatic ? [] : M.Fixes.Where(f => f.Attribution is not ("technician" or "automatic")).ToList();
+            var self = _f.Improved.Where(f => f.Attribution == "automatic").ToList();
+            var unattributed = Automatic ? [] : _f.Improved.Where(f => f.Attribution is not ("technician" or "automatic")).ToList();
             var groups = 0;
             if (technician.Count > 0) { groups++; FixGroup(T("paper.m.done.tech"), T("paper.m.done.tech.sub"), technician); }
             if (all && unattributed.Count > 0) { groups++; FixGroup(T("paper.m.done.unattributed"), T("paper.m.done.unattributed.sub"), unattributed); }
@@ -329,7 +340,8 @@ internal sealed partial class PaperReport
             var silent = devices.Where(d => !d.Fresh).ToList();
             var fresh = devices.Count - silent.Count;
             Area(T("sources.pcs"), Of(fresh, devices.Count), _s.Monitoring!.DeviceFreshnessHours == 72 ? MT("cov.pcsDesc") : MT("monthly.pcsFreshHours", ("hours", _s.Monitoring.DeviceFreshnessHours)),
-                silent.Take(6).Select(d => d.LastDataAt is { } at ? MT("monthly.lastData", ("host", d.Name), ("date", DayMonth(at))) : MT("monthly.noData", ("host", d.Name)))
+                silent.Take(6).Select(d => d.LastPartialScanAt is { } partial ? T("read.partial.last", ("name", d.Name), ("date", DayMonth(partial)))
+                    : d.LastDataAt is { } at ? MT("monthly.lastData", ("host", d.Name), ("date", DayMonth(at))) : MT("monthly.noData", ("host", d.Name)))
                     .Concat(silent.Count > 6 ? [MT("monthly.moreSilent", ("n", silent.Count - 6))] : []).ToList());
         }
         if (_s.Connection.Status != "not_connected")

@@ -10,7 +10,7 @@ import { AuthProvider } from '../lib/auth';
 import { WeeklyReportsPage } from './WeeklyReports';
 import { unreadable } from '../lib/readable-text';
 
-const summary = { openCritical: 1, openWarning: 4, opened: 3, verified: 2, coverageAt: 0.95, compliance: 0.8, freshPairs: 19, requiredPairs: 20, unavailable: 0,
+const summary = { openCritical: 1, openWarning: 4, opened: 3, verified: 2, coverageAt: 1, compliance: 0.8, freshPairs: 20, requiredPairs: 20, unavailable: 0,
   lastRunState: 'completed' as const };
 const report = (id: string, over: Partial<Report> = {}): Report => ({
   id, periodStart: '2026-10-11T22:00:00Z', periodEnd: '2026-10-18T22:00:00Z', timezone: 'Europe/Oslo', language: 'nb', state: 'ready',
@@ -21,15 +21,19 @@ const row = (id: string, name: string, reports: Report[]): OrganizationWeekRepor
     createdAt: '2026-01-01T00:00:00Z' },
   periodStart: '2026-10-11T22:00:00Z', periodEnd: '2026-10-18T22:00:00Z', reports,
 });
+const period = { returnedFindings: 4, unconfirmedOpen: 0, unconfirmedCritical: 0, newFindings: 3, fromCheckChanges: 7, confirmedFixes: 2, otherClosures: 1, devices: 7, freshDevices: 7,
+  ateraPcs: null, partialFrom: null, missingAgents: null, noAnswers: false, cloudMissing: false, m365AssessmentDisabled: false, unknownBackups: 0 };
 const rows = [
-  row('org-f', 'Fjord Regnskap AS', [report('r-f')]),
-  row('org-n', 'Nordlys Tannklinikk AS', [report('r-n', { summary: { ...summary, freshPairs: null, requiredPairs: null, unavailable: 3, lastRunState: 'partial' } })]),
+  row('org-f', 'Fjord Regnskap AS', [report('r-f', { summary: { ...summary, period } })]),
+  row('org-n', 'Nordlys Tannklinikk AS', [report('r-n', { summary: { ...summary, coverageAt: 0.95, freshPairs: null, requiredPairs: null, unavailable: 3, lastRunState: 'partial' } })]),
   row('org-b', 'Breheim Bygg AS', [report('r-b', { state: 'failed', failureCode: 'generation_error', summary: null })]),
   row('org-v', 'Vestland Bygg AS', []),
 ];
 
 const monthRows: OrganizationWeekReports[] = [
-  { ...row('org-f', 'Fjord Regnskap AS', [report('m-f', { kind: 'monthly', periodStart: '2026-09-30T22:00:00Z', periodEnd: '2026-10-31T23:00:00Z' })]),
+  { ...row('org-f', 'Fjord Regnskap AS', [report('m-f', { kind: 'monthly',
+      summary: { ...summary, coverageAt: 0.95, freshPairs: 19, period: { ...period, unconfirmedOpen: 2, unconfirmedCritical: 1, freshDevices: 6, ateraPcs: 11, missingAgents: 4, partialFrom: '2026-10-19' } },
+      periodStart: '2026-09-30T22:00:00Z', periodEnd: '2026-10-31T23:00:00Z' })]),
     periodStart: '2026-09-30T22:00:00Z', periodEnd: '2026-10-31T23:00:00Z' },
   { ...row('org-v', 'Vestland Bygg AS', []), periodStart: '2026-09-30T22:00:00Z', periodEnd: '2026-10-31T23:00:00Z' },
 ];
@@ -68,9 +72,9 @@ it('lists every customer of the week with its state in words', async () => {
   expect(screen.getByText(/^Week 42 · /)).toBeTruthy();
   const list = screen.getByRole('region', { name: 'Customers' });
   expect(within(list).getAllByRole('button').filter(button => button.classList.contains('rep-row')).map((button) => button.textContent)).toEqual([
-    'Fjord Regnskap ASReady', 'Nordlys Tannklinikk ASWith reservations', 'Breheim Bygg ASFailed', 'Vestland Bygg ASMissing',
+    'Fjord Regnskap ASReady', 'Nordlys Tannklinikk ASIncomplete data', 'Breheim Bygg ASFailed', 'Vestland Bygg ASNo report',
   ]);
-  for (const label of ['Ready', 'With reservations', 'Failed', 'Missing']) {
+  for (const label of ['Ready', 'Incomplete data', 'Failed', 'No report']) {
     expect(within(list).getByRole('button', { name: `${label} · 1` })).toBeTruthy();
   }
   expect(screen.getByRole('link', { name: 'Previous week' }).getAttribute('href')).toBe('/reports?week=2026-W41');
@@ -82,9 +86,12 @@ it('shows the summary of the chosen report and says why a report has reservation
   const user = userEvent.setup();
   view();
   const preview = await screen.findByRole('region', { name: 'Fjord Regnskap AS' });
-  // A label may be a dotted word with its explanation; the figure is the label and its value.
   const figure = (label: string) => `${label}${within(preview).getByText(label).closest('div')?.querySelector('dd')?.textContent}`;
-  expect(['critical open', 'verified fixed', 'coverage'].map(figure)).toEqual(['critical open1', 'verified fixed2', 'coverage19 of 20']);
+  expect(figure('Issues that returned')).toBe('Issues that returned4');
+  expect(['Critical issues', 'Warnings', 'New issues', 'Confirmed fixes', 'Recent check results'].map(figure))
+    .toEqual(['Critical issues1', 'Warnings4', 'New issues3', 'Confirmed fixes2', 'Recent check results20 of 20']);
+  expect(within(preview).getByText(/Additional issues following changes to the checks \(7\)/)).toBeTruthy();
+  expect(within(preview).getByText(/Closed without a confirmed fix \(1\)/)).toBeTruthy();
   expect(within(preview).getByText('Download')).toBeTruthy();
   expect(within(preview).getByRole('link', { name: /HTML report/, hidden: true }).getAttribute('href'))
     .toBe('/api/v1/organizations/org-f/reports/r-f/download?format=html');
@@ -95,7 +102,24 @@ it('shows the summary of the chosen report and says why a report has reservation
   const reserved = screen.getByRole('region', { name: 'Nordlys Tannklinikk AS' });
   // A report made before the counts existed keeps the share it was delivered with.
   expect(within(reserved).getByText('95.0%')).toBeTruthy();
-  expect(within(reserved).getByText(/Unknown: 3 check points · Last collection: partial/)).toBeTruthy();
+  expect(within(reserved).getByText('Checks with no data available (3).')).toBeTruthy();
+  expect(within(reserved).getByText('Last Microsoft 365 collection (partial).')).toBeTruthy();
+  expect(within(reserved).getByText(/older report counts events/)).toBeTruthy();
+});
+
+it('warns before the counts when nothing was checked and never prints a made-up zero out of zero', async () => {
+  const empty = row('empty', 'Strand AS', [report('r-empty', {
+    summary: { ...summary, freshPairs: 0, requiredPairs: 0, coverageAt: null, openCritical: 0, openWarning: 0,
+      period: { ...period, devices: 0, freshDevices: 0, noAnswers: true, m365AssessmentDisabled: true } },
+  })]);
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ items: [empty], nextCursor: null })));
+  view();
+  const preview = await screen.findByRole('region', { name: 'Strand AS' });
+  const warning = within(preview).getByText(/No recent results/);
+  expect(warning.compareDocumentPosition(within(preview).getByText('Critical issues')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(preview).getByText('Microsoft 365 assessment was turned off.')).toBeTruthy();
+  expect(preview.textContent).not.toContain('0 of 0');
+  expect(unreadable(preview.textContent ?? '')).toEqual([]);
 });
 
 it('makes a missing report for the boundaries of the customer’s week', async () => {
@@ -163,6 +187,16 @@ it('shows the monthly reports of every customer when «Month» is chosen, and cr
   view('Technician', '/reports?month=2026-10');
   expect(await screen.findByText('Monthly report · October 2026')).toBeTruthy();
   expect(screen.getByText('October 2026', { selector: '.page-sub' })).toBeTruthy();
+  expect(screen.getByText('New issues').nextElementSibling?.textContent).toBe('3');
+  expect(screen.getByText(/Additional issues following changes to the checks \(7\)/)).toBeTruthy();
+  expect(screen.getByText(/Open issues needing a fresh check \(2\), including critical issues \(1\)/)).toBeTruthy();
+  expect(screen.getByText('PCs with a recent full scan').nextElementSibling?.textContent).toBe('6 of 7');
+  expect(screen.getByText('One PC had no recent full scan.')).toBeTruthy();
+  expect(screen.getByText(/4 of 11 PCs in Atera/)).toBeTruthy();
+  expect(screen.getByText(/19 October 2026/)).toBeTruthy();
+  expect(screen.getByText('19 of 20')).toBeTruthy();
+  expect(screen.getByText('One check had no recent result.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Fjord Regnskap AS.*Incomplete data/ })).toBeTruthy();
   // The notice speaks of the monthly report here, not of Monday's weekly one.
   expect(screen.getByText(/^The monthly report is created automatically on the 1st/)).toBeTruthy();
   expect(screen.queryByText(/^The weekly report is created automatically/)).toBeNull();
@@ -204,4 +238,43 @@ it('switches between a week and a month in the address', async () => {
   expect(await screen.findByText(/^[A-Z][a-z]+ \d{4}$/, { selector: '.page-sub' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Month' }).getAttribute('aria-pressed')).toBe('true');
   expect(screen.getByRole('link', { name: 'Previous month' })).toBeTruthy();
+});
+
+it('switches to the real revision lists on demand and keeps a completed review alongside its draft', async () => {
+  const final = { id: 'final', number: '1-2026', state: 'final', periodStart: rows[0]!.periodStart,
+    periodEnd: rows[0]!.periodEnd, finalizedAt: rows[0]!.periodEnd };
+  const fetch = vi.fn(async (url: string) => {
+    const items = url === '/api/v1/organizations?limit=100' ? rows.map(({ organization }) => ({ organization }))
+      : url.includes('/org-f/revisions') ? [final, { ...final, id: 'draft', number: '2-2026', state: 'draft', finalizedAt: null }]
+      : url.includes('/org-n/revisions') ? [final] : url.includes('/reports?') ? rows : [];
+    return Response.json({ items, nextCursor: null });
+  });
+  vi.stubGlobal('fetch', fetch);
+  view('Reader');
+  await screen.findByRole('button', { name: /Fjord Regnskap AS/ });
+  expect(fetch.mock.calls.some(([url]) => url.includes('/revisions'))).toBe(false);
+  await userEvent.click(screen.getByRole('button', { name: 'Revision' }));
+  const drafts = await screen.findByRole('button', { name: 'Draft · 1' });
+  await userEvent.click(drafts);
+  expect(screen.getByRole('link', { name: /Draft · 2-2026/ }).getAttribute('href')).toBe('/organizations/org-f/revisions/draft');
+  expect(screen.getByRole('link', { name: /Last completed · 1-2026/ }).getAttribute('href')).toBe('/organizations/org-f/revisions/final');
+  expect(screen.queryByRole('link', { name: 'Nordlys Tannklinikk AS' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Week' }));
+  expect(await screen.findByText(/^Week 42 · /)).toBeTruthy();
+});
+
+it('keeps an unavailable revision history separate from an empty history and retries that customer', async () => {
+  let attempts = 0;
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('/org-f/revisions') && ++attempts === 1) return Response.json({}, { status: 503 });
+    const items = url.includes('organizations?') ? rows.slice(0, 2).map(({ organization }) => ({ organization })) : [];
+    return Response.json({ items, nextCursor: null });
+  }));
+  view('Reader', '/reports?kind=revision');
+  await screen.findByRole('button', { name: 'Unable to load · 1' });
+  expect(await screen.findByRole('button', { name: 'No review yet · 1' })).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByRole('button', { name: 'No review yet · 2' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Unable to load/ })).toBeNull();
+  expect(attempts).toBe(2);
 });

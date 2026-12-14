@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
 import type { FindingWeek, OrganizationWeekReports, Report } from '../api/types';
-import { chartModel, hasReservation, nearestPoint, parseWeekKey, shiftWeek, weekOf, weekRange, weekReportStatus } from './weekly';
+import { chartModel, hasReservation, nearestPoint, parseWeekKey, reportGaps, shiftWeek, weekOf, weekRange, weekReportStatus } from './weekly';
 
 const report = (over: Partial<Report> = {}): Report => ({
   id: 'r1', periodStart: '2026-10-11T22:00:00Z', periodEnd: '2026-10-18T22:00:00Z', timezone: 'Europe/Oslo', language: 'nb',
   state: 'ready', format: 'html', kind: 'weekly', failureCode: null,
   version: 1, replacesReportId: null, replacedByReportId: null, composition: null, createdAt: '2026-10-19T06:00:00Z', createdBy: null,
-  summary: { openCritical: 1, openWarning: 2, opened: 3, verified: 1, coverageAt: 0.95, compliance: 0.8, freshPairs: 10, requiredPairs: 10, unavailable: 0, lastRunState: 'completed' },
+  summary: { openCritical: 1, openWarning: 2, opened: 3, verified: 1, coverageAt: 1, compliance: 0.8, freshPairs: 10, requiredPairs: 10, unavailable: 0, lastRunState: 'completed' },
   ...over,
 });
 
@@ -39,6 +39,20 @@ it('marks a report with reservations only when it names missing data', () => {
   // No connection, no run: nothing is said to be missing.
   expect(hasReservation({ ...report().summary!, lastRunState: null })).toBe(false);
   expect(hasReservation(null)).toBe(false);
+});
+
+it('detects stale answers and missing sources without guessing absent legacy counts', () => {
+  const summary = report().summary!;
+  const period = { newFindings: 0, fromCheckChanges: 0, confirmedFixes: 0, otherClosures: 0, devices: 3, freshDevices: 2,
+    ateraPcs: 4, partialFrom: null, missingAgents: 1, noAnswers: false, cloudMissing: true, m365AssessmentDisabled: false, unknownBackups: 2 };
+  expect(reportGaps({ ...summary, freshPairs: 8 })).toEqual([{ key: 'weekly.unavailable', count: 2 }]);
+  expect(reportGaps({ ...summary, freshPairs: null, coverageAt: 0.8 })).toEqual([{ key: 'weekly.incomplete' }]);
+  expect(reportGaps({ ...summary, freshPairs: null, coverageAt: null })).toEqual([]);
+  expect(reportGaps({ ...summary, freshPairs: 0, requiredPairs: 0, coverageAt: null })).toEqual([{ key: 'weekly.noAnswers' }]);
+  expect(reportGaps({ ...summary, period }).map(gap => gap.key)).toEqual([
+    'weekly.silentPc', 'weekly.missingAgents', 'weekly.unknownBackups', 'weekly.cloudMissing',
+  ]);
+  expect(weekReportStatus(row([report({ summary: { ...summary, period } })]))).toBe('reserved');
 });
 
 it('does not call a report missing for a week before the customer was added', () => {

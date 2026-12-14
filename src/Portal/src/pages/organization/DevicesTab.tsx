@@ -1,3 +1,5 @@
+import { CollectionCounts } from '../../components/ScanCoverage';
+import { AgentHealth } from '../../components/AgentHealth';
 import { CopyButton } from '../../components/CopyButton';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -12,6 +14,7 @@ import { FindingGroupRow } from '../../components/FindingGroups';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
+import { unsupported } from '../../lib/collection-status';
 import { decisionsFor, deviceTone } from '../../lib/devices';
 import { isDeviceFresh, platformName } from '../../lib/device-freshness';
 import { findingsOfDevice, groupFindings, type FindingGroup } from '../../lib/finding-groups';
@@ -20,6 +23,7 @@ import { useNow } from '../../lib/use-now';
 import { useOrganizationId } from './OrganizationLayout';
 import { RevokeDevicesByKey } from './RevokeDevicesByKey';
 import { AteraInventory } from './AteraInventory';
+import { AgentContact, DeviceAgentResults } from './DeviceAgentReport';
 import { DeviceCheckReview } from './DeviceCheckReview';
 import { PendingRegistrationsCard } from './PendingRegistrationsCard';
 
@@ -75,7 +79,7 @@ function DevicesCard({ organization }: { organization: Organization }) {
   }
   const now = useNow();
   const policy = usePolicyRevisions(id).data?.items[0]?.configuration;
-  const devices = useDevices(id, { status, enrollmentKeyId: keyId });
+  const devices = useDevices(id, { status, enrollmentKeyId: keyId, includeTimeoutHistory: status === 'revoked' ? undefined : 'true' });
   // Active PCs without fresh data first: with thirty PCs the silent one must not hide in the middle.
   const items = (devices.data?.pages.flatMap((page) => page.items) ?? []).map((device, index) => ({ device, index }))
     .sort((a, b) => Number(b.device.status === 'active' && !isDeviceFresh(b.device, policy, now))
@@ -86,6 +90,13 @@ function DevicesCard({ organization }: { organization: Organization }) {
     && (!focus || (focus === 'open' ? counts.has(device.id) : device.status === 'active' && !isDeviceFresh(device, policy, now))));
   const current = items.find((device) => device.id === selected) ?? null;
   const currentId = current?.id ?? null;
+  // Links from Today and search can point beyond the first 100 devices. Only follow new cursors.
+  const { fetchNextPage, isFetching, isSuccess, data } = devices;
+  const cursor = data?.pages.at(-1)?.nextCursor;
+  const locating = Boolean(selected && !current && cursor && !data?.pageParams.includes(cursor));
+  useEffect(() => {
+    if (locating && isSuccess && !isFetching) void fetchNextPage({ cancelRefetch: false });
+  }, [locating, isSuccess, isFetching, fetchNextPage, cursor]);
   // What is wrong on this PC: its open deviations, one row per check, its volumes included.
   const deviations = currentId ? groupFindings(findingsOfDevice(open.data ?? [], currentId), (item) => subjectText(item, t)) : [];
   const shown = check ? deviations.findIndex((group) => group.checkId === check) : -1;
@@ -136,7 +147,9 @@ function DevicesCard({ organization }: { organization: Organization }) {
           incomplete={Boolean(devices.hasNextPage) || devices.isFetching || Boolean(devices.error)} />}
       </div>
       </details>
-      {devices.hasNextPage && <p role="status">{t('ux.part')}</p>}
+      {devices.hasNextPage && !locating && <p role="status">{t('ux.part')}</p>}
+      {selected && !current && isSuccess && (locating || isFetching ? <Loading /> :
+        <Notice tone="warn">{t('devices.linkMissing')} <Button variant="secondary" onClick={() => select(null)}>{t('common.close')}</Button></Notice>)}
       {focus === 'open' && open.isPending && <Loading />}
       {focus === 'open' && <ErrorMessage error={open.error} onRetry={() => void open.refetch()} />}
       <ErrorMessage error={keys.error} />
@@ -149,10 +162,10 @@ function DevicesCard({ organization }: { organization: Organization }) {
             <thead>
               <tr>
                 <th scope="col">{t('devices.name')}</th>
-                <th scope="col">{t('devices.status')}</th>
-                <th scope="col">{t('devices.data')}</th>
+                <th scope="col">{t('agentReport.registration')}</th>
+                <th scope="col">{t('devices.lastFullScan')}</th>
                 <th scope="col">{t('devices.openFindings')}</th>
-                <th scope="col">{t('devices.lastSeen')}</th>
+                <th scope="col">{t('agentReport.contact')}</th>
                 <th scope="col">{t('devices.agent')}</th>
               </tr>
             </thead>
@@ -171,24 +184,29 @@ function DevicesCard({ organization }: { organization: Organization }) {
                         {device.displayName}
                       </button> <span className="muted">{platformName(device.platform)}</span>
                     </th>
-                    <td data-label={t('devices.status')}>
-                      <Badge tone={deviceTone(device)}>{t(`deviceStatus.${device.status}`)}</Badge>
+                    <td data-label={t('agentReport.registration')}>
+                      <Badge tone={active && !fresh && deviceTone(device) === 'good' ? 'neutral' : deviceTone(device)}>{t(`deviceStatus.${device.status}`)}</Badge>
                       {device.dormant && active && <>{' '}<Badge tone="warn">{t('devices.dormant')}</Badge></>}
                       {device.clockStatus === 'inconsistent' && <>{' '}<Badge tone="warn">{t('clock.inconsistent')}</Badge></>}
                       {device.identityState !== 'ok' && <>{' '}<Badge tone="bad">{t(`identity.${device.identityState}`)}</Badge></>}
                     </td>
-                    <td data-label={t('devices.data')}>
+                    <td data-label={t('devices.lastFullScan')}>
                       {/* Fresh: a full scan inside the agent window of the policy; a silent PC is never shown as fine. */}
-                      {active && <><Badge tone={fresh ? 'good' : 'warn'}>{t(fresh ? 'devices.fresh' : 'devices.stale')}</Badge>{' '}</>}
+                      {active && <><Badge tone={fresh ? 'neutral' : 'warn'}>{t(fresh ? 'devices.fresh' : 'devices.stale')}</Badge>{' '}</>}
                       <span className="muted">{device.lastFullScanAt ? formatDateTime(device.lastFullScanAt, locale) : t('devices.noScan')}</span>
                     </td>
                     <td data-label={t('devices.openFindings')}>
-                      {!active ? '—' : open.isPending ? '…' : count
+                      {!active ? '—' : open.isPending ? '…' : open.isError ? t('result.unknown') : count
                         ? t('orgs.counts', { critical: count.critical, warning: count.warning })
                         : t('devices.noOpenFindings')}
                     </td>
-                    <td data-label={t('devices.lastSeen')}>{formatDateTime(device.lastSeenAt, locale)}</td>
-                    <td data-label={t('devices.agent')}>{device.agentVersion ?? '—'}</td>
+                    <td data-label={t('agentReport.contact')}>{device.lastSeenAt ? formatDateTime(device.lastSeenAt, locale) : t('agentReport.never')}</td>
+                    <td data-label={t('devices.agent')}>
+                      {device.agentVersion ?? '—'}
+                      <CollectionCounts scan={device.latestCollection} />
+                      {!!device.latestCollection?.unsupportedChecks?.length &&
+                        <span className="muted">{t('scan.limited', { count: device.latestCollection.unsupportedChecks.length })}</span>}
+                    </td>
                   </tr>
                 );
               })}
@@ -196,13 +214,13 @@ function DevicesCard({ organization }: { organization: Organization }) {
           </table>
         </div>
       )}
-      {devices.hasNextPage && (
+      {devices.hasNextPage && !locating && (
         <Button busy={devices.isFetchingNextPage} onClick={() => void devices.fetchNextPage()}>
           {t('common.loadMore')}
         </Button>
       )}
       {current && (
-        <DeviceDialog device={current} organization={organization} onClose={() => select(null)}
+        <DeviceDialog key={current.id} device={current} policy={policy} organization={organization} onClose={() => select(null)}
           deviations={deviations} deviationsPending={open.isPending} deviationsError={open.error} onOpenCheck={setCheck} covered={shown >= 0} />
       )}
       {/* On top of the PC: the same dialog as in «Avvik», with the facts of this PC only. The PC stays mounted but is not
@@ -224,8 +242,9 @@ function deviationText(group: FindingGroup, t: (key: string) => string): string 
   return parts.length > 0 ? `${parts.join(', ')} · ${recommendation}` : recommendation;
 }
 
-function DeviceDialog({ device, organization, onClose, deviations, deviationsPending, deviationsError, onOpenCheck, covered }: {
+function DeviceDialog({ device, policy, organization, onClose, deviations, deviationsPending, deviationsError, onOpenCheck, covered }: {
   device: Device;
+  policy: unknown;
   organization: Organization;
   onClose: () => void;
   deviations: FindingGroup[];
@@ -265,6 +284,7 @@ function DeviceDialog({ device, organization, onClose, deviations, deviationsPen
     <Dialog open onClose={onClose} wide title={`${device.displayName} · ${organization.name} · ${platformName(device.platform)}`}
       className={covered ? 'dialog-covered' : undefined}
       footer={<Button onClick={onClose}>{t('common.close')}</Button>}>
+      <AgentContact device={device} policy={policy} />
       <section className="stack device-deviations" aria-labelledby={deviationsId}>
         <h3 id={deviationsId}>{t('devices.deviationsTitle')}</h3>
         {deviationsPending && <Loading />}
@@ -280,19 +300,6 @@ function DeviceDialog({ device, organization, onClose, deviations, deviationsPen
           </ul>
         )}
       </section>
-      <Facts
-        items={[
-          [t('devices.status'), t(`deviceStatus.${device.status}`)],
-          [t('devices.protection'), t(`keyProtection.${device.keyProtection}`)],
-          [t('devices.clock'), t(`clock.${device.clockStatus}`)],
-          [t('devices.agent'), device.agentVersion ?? '—'],
-          [t('devices.enrolledAt'), formatDateTime(device.enrolledAt, locale)],
-          [t('devices.lastSeen'), formatDateTime(device.lastSeenAt, locale)],
-          [t('devices.lastFullScan'), formatDateTime(device.lastFullScanAt, locale)],
-        ]}
-      />
-      <DeviceCheckReview organizationId={id} deviceId={device.id} />
-      {device.atera && <details><summary>{t('deviceReview.rawAtera')}</summary><AteraInventory data={device.atera} /></details>}
       {device.identityConflict && (
         <Notice tone="bad">
           <strong>{t('devices.conflictTitle')}</strong> {t(`conflictKind.${device.identityConflict.kind}`)} ·{' '}
@@ -315,9 +322,9 @@ function DeviceDialog({ device, organization, onClose, deviations, deviationsPen
       )}
       {canWork && active && organization.status === 'active' && (
         <div className="stack">
-          <p className="muted">{t('devices.scanLead')}</p>
+          <p className="muted">{t(unsupported(device).length ? 'scan.requestLimited' : 'devices.scanLead')}</p>
           <div className="actions-row">
-            <Button busy={scan.isPending} disabled={!scans.query.data || scans.waiting} onClick={() => scan.mutate()}>
+            <Button busy={scan.isPending} disabled={scans.checking} onClick={() => scan.mutate()}>
               {t(scans.waiting ? 'verify.waiting' : 'verify.request')}
             </Button>
           </div>
@@ -325,6 +332,22 @@ function DeviceDialog({ device, organization, onClose, deviations, deviationsPen
           <DeviceRecheckStatus status={scans} />
         </div>
       )}
+      {active && <AgentHealth device={device} />}
+      {active && <DeviceAgentResults organizationId={id} device={device} />}
+      <details className="agent-technical">
+        <summary>{t('agentReport.details')}</summary>
+        <Facts
+          items={[
+            [t('agentReport.registration'), t(`deviceStatus.${device.status}`)],
+            [t('devices.protection'), t(`keyProtection.${device.keyProtection}`)],
+            [t('devices.clock'), t(`clock.${device.clockStatus}`)],
+            [t('devices.agent'), device.agentVersion ?? '—'],
+            [t('devices.enrolledAt'), formatDateTime(device.enrolledAt, locale)],
+          ]}
+        />
+      </details>
+      <DeviceCheckReview organizationId={id} deviceId={device.id} />
+      {device.atera && <details><summary>{t('deviceReview.rawAtera')}</summary><AteraInventory data={device.atera} /></details>}
       {isAdmin && organization.status === 'active' && (
         <div className="form-row align-end">
           <Field label={t('devices.newName')}>
@@ -416,7 +439,7 @@ function KeysCard({ organization }: { organization: Organization }) {
                 <th scope="col">{t('keys.createdAt')}</th>
                 <th scope="col">{t('keys.lastUsed')}</th>
                 <th scope="col">{t('keys.devices')}</th>
-                <th scope="col">{t('devices.status')}</th>
+                <th scope="col">{t('agentReport.registration')}</th>
                 <th scope="col">
                   <span className="visually-hidden">{t('common.actions')}</span>
                 </th>
@@ -432,7 +455,7 @@ function KeysCard({ organization }: { organization: Organization }) {
                   <td data-label={t('keys.createdAt')}>{formatDateTime(key.createdAt, locale)}</td>
                   <td data-label={t('keys.lastUsed')}>{formatDateTime(key.lastUsedAt, locale)}</td>
                   <td data-label={t('keys.devices')} className="num">{key.enrolledDevices}</td>
-                  <td data-label={t('devices.status')}>
+                  <td data-label={t('agentReport.registration')}>
                     <Badge tone={key.revokedAt ? 'neutral' : 'good'}>{t(key.revokedAt ? 'keys.revoked' : 'keys.active')}</Badge>
                   </td>
                   <td className="actions">

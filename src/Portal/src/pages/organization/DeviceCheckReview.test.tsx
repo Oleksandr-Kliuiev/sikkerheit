@@ -40,7 +40,33 @@ it('keeps missing receipts separate from reported installation history', async (
     payloadReceiptVersion: null, configurationBundleVersion: null, payloadBundleVersion: null, automaticUpdatesEnabled: true,
     historySourceAt: '2026-10-28T08:00:00Z', history: [{ family: 'XProtectPayloads', version: '170', installedAt: '2026-10-22T08:00:00Z' }],
     historyError: null, currentProtectionConfirmed: false } });
-  expect(await screen.findByText('Receipts unavailable; current files not confirmed')).toBeTruthy();
+  expect(await screen.findByText(/installed version of XProtect could not be confirmed/)).toBeTruthy();
+  expect(screen.getByText('Receipts unavailable; current files not confirmed').closest('details')).toBeTruthy();
   expect(screen.getByText(/170/)).toBeTruthy();
   expect(screen.getByText(/None confirms the latest protection/)).toBeTruthy();
+});
+
+it('keeps an agent restart result when the browser inventory and Atera update list are unavailable', async () => {
+  open({ updates: { ...updates, rebootRequired: true, rebootObservedAt: '2026-10-28T08:00:00Z' } });
+  expect(await screen.findByText('No current list from Atera')).toBeTruthy();
+  expect(screen.getByText('Yes')).toBeTruthy();
+  expect(screen.queryByText(/An empty list/)).toBeNull();
+});
+
+it('separates a stale disk measurement and partial Mac inventory from confirmed current data', async () => {
+  const at = '2026-12-01T07:00:00Z';
+  open({ diagnostics: {
+    asOf: at, since: at, stale: true, scans: 1, totalChanges: 0, changes: [],
+    disk: { freeBytes: 1073741824, totalBytes: 4294967296, changeBytes: null, estimatedDays: null, samples: 1, since: at },
+    readings: [{ key: 'MAC-012.capacityPercent', value: '80' }],
+    applicationsComplete: false,
+    applications: [{ name: 'Example', bundleId: 'test.example', installed: '1.2', minimum: null, status: 'unrated' }],
+  } });
+  expect(await screen.findByText('1 GiB free of 4 GiB')).toBeTruthy();
+  expect(screen.getByText(/These readings are old/)).toBeTruthy();
+  expect(screen.getByText(/A second full scan/)).toBeTruthy();
+  expect(screen.getByText('80%')).toBeTruthy();
+  expect(screen.getByText(/software inventory is incomplete/)).toBeTruthy();
+  expect(screen.getByText('No minimum set')).toBeTruthy();
+  expect(screen.queryByText(/drive may be full/)).toBeNull();
 });

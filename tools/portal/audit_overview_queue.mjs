@@ -314,10 +314,12 @@ async function reports() {
   await page.waitForURL('**/reports');
   await page.locator('.rep-row').first().waitFor();
   check('every active customer has a row', await page.locator('.rep-row').count() === 40);
-  check('the counts say how many are ready, with reservations, failed and missing',
-    /^Klare: \d+ · Med forbehold: 2 · Mislyktes: 1 · Mangler: \d+$/.test((await page.locator('.rep-list .card-header .small').textContent()).trim()));
+  const labels = await page.locator('.report-filters button').allTextContents();
+  check('the filters count ready reports, incomplete data, failures and missing documents',
+    labels.includes('Mangler data · 2') && labels.includes('Mislyktes · 1') &&
+    labels.some(label => /^Klar · \d+$/.test(label)) && labels.some(label => /^Ingen rapport · \d+$/.test(label)));
   await page.getByRole('button', { name: /Nordlys Fysioterapi/ }).click();
-  check('a report with reservations says why', (await page.locator('.paper-note').textContent()).includes('Ukjent:'), (await page.locator('.paper-note').textContent()).trim());
+  check('a report with reservations says why', (await page.locator('.paper-note').textContent()).includes('manglet ferske svar'), (await page.locator('.paper-note').textContent()).trim());
   await page.screenshot({ path: resolve(out, 'reports-reserved.png') });
   await page.getByRole('button', { name: /Solbakken Barnehage/ }).click();
   await page.locator('.rep-preview').getByRole('button', { name: 'Lag rapport' }).click();
