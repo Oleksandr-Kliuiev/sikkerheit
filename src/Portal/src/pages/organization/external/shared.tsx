@@ -1,14 +1,18 @@
 import type { ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { request } from '../../../api/client';
-import { Badge, Button, Dialog, ErrorMessage, Loading } from '../../../components/ui';
+import { Badge, Button, Dialog, ErrorMessage, Facts, Loading } from '../../../components/ui';
+import { Whole } from '../../../components/Whole';
 import { useI18n } from '../../../i18n/i18n';
+import { dot, unbroken } from '../../../lib/format';
 import { externalPath, useExternalItem } from './api';
 import { targetName, type Asset, type Profile, type Scope } from './model';
 
 export interface Action {
   title: string; summary: ReactNode; success: string; path: string; body?: unknown; ifMatch?: string;
   imported?: boolean;
+  /** Takes something away: the confirming button warns, as in the other dialogs of this kind. */
+  danger?: boolean;
   rawJson?: string;
 }
 export type Review = (action: Action) => void;
@@ -27,10 +31,9 @@ export function ConfirmAction({ id, action, onClose, onSaved }: {
       onClose();
     } });
   return <Dialog open title={action.title} onClose={() => { if (!save.isPending) onClose(); }} footer={<>
-    <ErrorMessage error={save.error} />
     <Button disabled={save.isPending} onClick={onClose}>{t('common.cancel')}</Button>
-    <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>{t('external.confirm')}</Button>
-  </>}><div className="external-confirm">{action.summary}</div></Dialog>;
+    <Button variant={action.danger ? 'danger' : 'primary'} busy={save.isPending} onClick={() => save.mutate()}>{t('external.confirm')}</Button>
+  </>}><div className="external-confirm">{action.summary}<ErrorMessage error={save.error} /></div></Dialog>;
 }
 
 export function PageFooter({ page }: { page: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown } }) {
@@ -45,7 +48,7 @@ export function AssetName({ id, assetId, known }: { id: string; assetId: string;
 }
 export function ProfileName({ profile }: { profile: Profile }) {
   const { t } = useI18n();
-  return <span>{t(`external.adapter.${profile.adapter}`)} · {profile.toolVersion} · {t('external.revision', { revision: profile.revision })}</span>;
+  return <span>{t(`external.adapter.${profile.adapter}`)}{dot}{profile.toolVersion}{dot}{unbroken(t('external.revision', { revision: profile.revision }))}</span>;
 }
 export function ProfileReference({ id, profileId, revision, known }: { id: string; profileId: string; revision: number; known?: Profile }) {
   const { t } = useI18n();
@@ -55,24 +58,24 @@ export function ProfileReference({ id, profileId, revision, known }: { id: strin
 export function ScopeName({ id, scopeId, revision, known }: { id: string; scopeId: string; revision: number; known?: Scope }) {
   const { t } = useI18n();
   const scope = useExternalItem<Scope>(id, `scopes/${encodeURIComponent(scopeId)}/revisions/${revision}`, known);
-  return scope.data ? <><AssetName id={id} assetId={scope.data.assetId} /> · <span>{scope.data.authorityReference}</span></>
+  return scope.data ? <><AssetName id={id} assetId={scope.data.assetId} />{dot}<Whole text={scope.data.authorityReference} /></>
     : scope.isPending ? <span>{t('common.loading')}</span> : <span>{t('external.referenceUnavailable')}</span>;
 }
 export function CheckNames({ checks }: { checks: string[] }) {
   const { t } = useI18n();
   const reviewedWeb: Record<string, string> = { 'sikkerheit-directory-index': 'WEB-001', 'sikkerheit-git-head': 'WEB-002', 'sikkerheit-docker-catalog': 'WEB-003' };
-  return <span>{checks.map(check => {
+  return <Whole text={checks.map(check => {
     if (Object.hasOwn(reviewedWeb, check)) return t(`check.${reviewedWeb[check]}`);
     const name = t(`external.check.${check}`); return name === `external.check.${check}` ? t('external.template') : name;
-  }).join(', ')}</span>;
+  }).join(', ')} />;
 }
 export function ProfileDetails({ profile }: { profile: Profile }) {
   const { t } = useI18n();
-  return <details className="external-details"><summary>{t('external.technical')}</summary><dl>
-    <dt>{t('external.toolHash')}</dt><dd><code>{profile.toolSha256}</code></dd>
-    <dt>{t('external.rulesRevision')}</dt><dd><code>{profile.rulesRevision}</code></dd>
-    <dt>{t('external.checks')}</dt><dd><code>{profile.checks.join(', ')}</code></dd>
-  </dl></details>;
+  return <details className="external-details"><summary>{t('external.technical')}</summary><Facts items={[
+    [t('external.toolHash'), <code key="tool">{profile.toolSha256}</code>],
+    [t('external.rulesRevision'), <code key="rules">{profile.rulesRevision}</code>],
+    [t('external.checks'), <code key="checks">{profile.checks.join(', ')}</code>],
+  ]} /></details>;
 }
 export function ListState({ pending, error, empty }: { pending: boolean; error: unknown; empty: boolean }) {
   const { t } = useI18n();

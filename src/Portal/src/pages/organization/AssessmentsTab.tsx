@@ -6,8 +6,9 @@ import { useAssessments } from '../../api/hooks';
 import { subjectText } from '../../components/Findings';
 import { Reason } from '../../components/Hint';
 import { Badge, Button, Empty, ErrorMessage, Loading, resultTone } from '../../components/ui';
+import { Whole } from '../../components/Whole';
 import { useI18n } from '../../i18n/i18n';
-import { formatDateTime } from '../../lib/format';
+import { dot, formatDateTime } from '../../lib/format';
 import { useOrganizationId } from './OrganizationLayout';
 
 export function AssessmentsTab() {
@@ -75,7 +76,7 @@ export function AssessmentsTab() {
         <label>{t('ux.since')}<input type="date" value={since} onChange={e => setSince(e.target.value)} /></label>
         <Button onClick={() => { setQuery(''); setResult(''); setSource(''); setSubject(''); setFreshness(''); setSince(''); }}>{t('ux.clear')}</Button>
       </div>
-      {subject && <button type="button" className="link-button" onClick={() => setSubject('')}>{t('ux.compare')} · {t('ux.clear')}</button>}
+      {subject && <button type="button" className="link-button" onClick={() => setSubject('')}>{t('ux.compare')}{dot}{t('ux.clear')}</button>}
       {assessments.hasNextPage && <div className="button-row"><span role="status">{t('ux.part')}</span>
         <Button busy={loadingAll || assessments.isFetchingNextPage} onClick={() => void loadRest()}>{t('ux.loadRest')}</Button></div>}
       {assessments.isPending && <Loading />}
@@ -100,8 +101,8 @@ export function AssessmentsTab() {
                     {t(`check.${assessment.checkId}`)}
                     <span className="id">{assessment.checkId}</span>
                   </th>
-                  <td data-label={t('findings.subject')} className="wrap">{subjectText(assessment, t)}
-                    {!subject && <button type="button" className="link-button" disabled={loadingAll} onClick={() => {
+                  <td data-label={t('findings.subject')} className="wrap"><Whole text={subjectText(assessment, t)} />
+                    {!subject && <button type="button" className="link-button compare-link" disabled={loadingAll} onClick={() => {
                       setSubject(assessment.subject.key); setQuery(assessment.checkId); setScope('all');
                       setResult(''); setSince(''); setFreshness('');
                     }}>{t('ux.compare')}</button>}
@@ -114,14 +115,14 @@ export function AssessmentsTab() {
                     ) : (
                       <Badge tone={resultTone(assessment.result)}>{t(`result.${assessment.result ?? 'unknown'}`)}</Badge>
                     )}
-                    {assessment.severity && <span className="muted"> · {t(`severity.${assessment.severity}`)}</span>}
+                    {assessment.severity && <span className="muted result-severity">{t(`severity.${assessment.severity}`)}</span>}
                     {assessment.freshness === 'stale' && assessment.result !== null && (
                       <div className="muted small">{t('agentReport.stale', { result: t(`result.${assessment.result}`) })}</div>
                     )}
                     {assessment.reasonCode && <div className="muted small"><Reason code={assessment.reasonCode} /></div>}
                   </td>
                   <td data-label={t('assessments.explanation')} className="wrap">
-                    {assessment.explanation}
+                    <Whole text={assessment.explanation} />
                     {assessment.evidenceAvailability === 'expired' && <div className="muted small">{t('assessments.evidenceExpired')}</div>}
                   </td>
                   <td data-label={t('assessments.observedAt')}>

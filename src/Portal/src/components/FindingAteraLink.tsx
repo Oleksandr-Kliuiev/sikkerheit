@@ -8,11 +8,12 @@ import type { Finding } from '../api/types';
 import { useI18n } from '../i18n/i18n';
 import { ateraTicketNumber, isDecided, needsTicket, previousTicket, parseAteraLink, ticketText } from '../lib/atera-ticket';
 import { useAuth } from '../lib/auth';
-import { formatDateTime } from '../lib/format';
+import { dot, formatDateTime } from '../lib/format';
 import { Rich } from './Hint';
 import { Icon } from './Icon';
 import { useToast } from './Toasts';
 import { Badge, Button, Dialog, ErrorMessage, Field } from './ui';
+import { Whole } from './Whole';
 
 function useTicketName() {
   const { t } = useI18n();
@@ -169,7 +170,7 @@ export function AteraTicketDialog({ finding, etag, subject, organizationName, on
       <form id={formId} className="atera-ticket-form" noValidate onSubmit={save}>
         {creating && (
           <>
-            <p className="ticket-summary"><strong>{customer}</strong> · {subject}</p>
+            <p className="ticket-summary"><strong>{customer}</strong>{dot}<Whole text={subject} /></p>
             <TicketDraft key={text} text={text} field={field} copyButton={copyButton} />
           </>
         )}

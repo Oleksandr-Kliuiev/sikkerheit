@@ -19,6 +19,7 @@ import { ReportFigures } from '../components/ReportFigures';
 import { monthName, monthOf, parseMonthKey, shiftMonth } from '../lib/months';
 import { useMatches } from '../lib/use-narrow';
 import { useNow } from '../lib/use-now';
+import { capital, dot, unbroken } from '../lib/format';
 import { parseWeekKey, primaryReport, shiftWeek, weekOf, weekRange, weekReportStatus } from '../lib/weekly';
 
 /** A week or a month of «Rapporter»: its key in the address, what it is called and how to step through them. */
@@ -42,7 +43,7 @@ function usePeriod(): Period {
     const asked = params.get('month');
     const key = asked && parseMonthKey(asked) && asked <= current ? asked : shiftMonth(current, -1);
     const name = monthName(key, locale);
-    return { kind: 'month', key, current, shift: shiftMonth, title: name.charAt(0).toLocaleUpperCase(locale) + name.slice(1),
+    return { kind: 'month', key, current, shift: shiftMonth, title: capital(name, locale),
       kicker: t('monthly.preview', { month: name }) };
   }
   const current = weekOf(new Date(now));
@@ -50,7 +51,7 @@ function usePeriod(): Period {
   const key = asked && parseWeekKey(asked) && asked <= current ? asked : shiftWeek(current, -1);
   const number = parseWeekKey(key)!.week;
   return { kind: 'week', key, current, shift: shiftWeek, title: t('weekly.weekTitle', { week: number, range: weekRange(key, locale) }),
-    kicker: t('weekly.preview', { week: number, range: weekRange(key, locale) }) };
+    kicker: t('weekly.preview', { week: number, range: unbroken(weekRange(key, locale)) }) };
 }
 
 /**
@@ -129,10 +130,10 @@ function PeriodicReports({ period, historyState, choose, now }: {
 
   return (
     <>
-      <div className="page-header daily-header">
+      <div className="page-header daily-header report-header">
         <div className="page-heading">
           <h1 tabIndex={-1}>{t('nav.reports')}</h1>
-          <p className={kind === 'month' ? 'page-sub report-month-heading' : 'page-sub'}>{period.title}</p>
+          <p className="page-sub">{period.title}</p>
         </div>
         <div className="rep-period">
           <nav className="week-nav" aria-label={t(kind === 'month' ? 'reports.month' : 'reports.week')}>
@@ -144,7 +145,7 @@ function PeriodicReports({ period, historyState, choose, now }: {
               {keys.map(key => {
                 const iso = parseWeekKey(key);
                 return <option key={key} value={key}>
-                  {iso ? t('reports.weekLabel', { year: iso.year, week: iso.week }) : monthName(key, locale)}
+                  {iso ? t('reports.weekLabel', { year: iso.year, week: iso.week }) : capital(monthName(key, locale), locale)}
                 </option>;
               })}
             </select>
@@ -166,21 +167,23 @@ function PeriodicReports({ period, historyState, choose, now }: {
       {automation && !automation.processingEnabled && <Notice>{t('reports.processingPaused')}</Notice>}
       {week === current && <Notice>{t(`${words}.current`)}</Notice>}
       <ErrorMessage error={rows.error} onRetry={() => void rows.refetch()} />
-      <div className="rep-grid">
+      {(rows.isPending || rows.data) && <div className="rep-grid">
         <section className="card rep-list" aria-labelledby="rep-list-heading">
           <header className="card-header">
             <h2 id="rep-list-heading">{t('nav.organizations')}</h2>
           </header>
-          <ReportFilters statuses={matches.map(row => weekReportStatus(row, now))} filter={filter}
-            onChange={value => void navigate(address(kind, week, chosen, value), { replace: true, state: historyState })} />
-          <label className="search-field report-search">
-            <Icon name="search" />
-            <span className="visually-hidden">{t('orgs.search')}</span>
-            <input type="search" placeholder={t('orgs.search')} value={search} onChange={(event) => void navigate({ search: location.search }, { replace: true, state: { ...historyState, reportSearch: event.target.value } })} />
-          </label>
+          {rows.data?.length !== 0 && <>
+            <ReportFilters statuses={rows.data && matches.map(row => weekReportStatus(row, now))} filter={filter}
+              onChange={value => void navigate(address(kind, week, chosen, value), { replace: true, state: historyState })} />
+            <label className="search-field report-search">
+              <Icon name="search" />
+              <span className="visually-hidden">{t('orgs.search')}</span>
+              <input type="search" placeholder={t('orgs.search')} value={search} onChange={(event) => void navigate({ search: location.search }, { replace: true, state: { ...historyState, reportSearch: event.target.value } })} />
+            </label>
+          </>}
           {rows.isPending && <Loading />}
-          {rows.data && items.length === 0 && <Empty>{t(filter || search.trim() ? 'orgs.noMatch' : 'weekly.empty')}
-            {(filter || search.trim()) && <Button variant="link" onClick={() => void navigate(address(kind, week, chosen, ''), {
+          {rows.data && items.length === 0 && <Empty>{t(rows.data.length ? 'orgs.noMatch' : 'weekly.empty')}
+            {rows.data.length > 0 && <Button variant="link" onClick={() => void navigate(address(kind, week, chosen, ''), {
               replace: true, state: { ...historyState, reportSearch: '' },
             })}>{t('reportNav.reset')}</Button>}
           </Empty>}
@@ -201,7 +204,7 @@ function PeriodicReports({ period, historyState, choose, now }: {
           )}
         </section>
         {selected && !narrow && <ReportPreview row={selected} period={period} now={now} origin={origin} />}
-      </div>
+      </div>}
     </>
   );
 }
@@ -240,7 +243,7 @@ function ReportPreview({ row, period, now, origin }: {
   const canChoose = canWork && processing && finished && status === 'missing' && row.organization.status === 'active';
   const actions = (
     <div className="rep-actions">
-      <span className="muted small">{report && [t(`language.${report.language}`), report.version && t('reports.versionValue', { version: report.version })].filter(Boolean).join(' · ')}</span>
+      <span className="muted small">{report && [t(`language.${report.language}`), report.version && t('reports.versionValue', { version: report.version })].filter(Boolean).join(dot)}</span>
       <div className="rep-action-buttons">
         {report?.state === 'ready' && (
           <>

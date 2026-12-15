@@ -168,7 +168,7 @@ await scenario('software-ticket',async s=>{
   const risk=await section(d,'Risiko').innerText();
   assert.match(risk,/ingen kjente CVE/i);
   const {form,text}=await draft(s);
-  assert.match(text,/KONTOR-01 · Google Chrome 156\.0\.8078\.48 → 157\.0\.8103\.15/);
+  assert.match(text,/KONTOR-01\s· Google Chrome 156\.0\.8078\.48\s→ 157\.0\.8103\.15/);
   assert.match(text,/ingen kjente CVE/i);
   assert.doesNotMatch(text,/SALG-02|Microsoft Edge|brukes i angrep/i);
   await s.capture('software-ticket');
@@ -282,7 +282,7 @@ for (const [width,height] of [[320,640],[390,844],[768,1024]]) {
     await p.getByRole('link',{name:/^Kritiske avvik/}).click();
     await p.locator('.finding-row').filter({hasText:'Defender-beskyttelsen trenger gjennomgang'}).first().click();
     const cell=s.dialog().locator('td[data-label="Resultat"]');
-    await cell.waitFor(); assert.match(await cell.textContent(), /Skybeskyttelse · Av · Krav På/); await cell.scrollIntoViewIfNeeded();
+    await cell.waitFor(); assert.match(await cell.textContent(), /Skybeskyttelse\s· Av\s· Krav På/); await cell.scrollIntoViewIfNeeded();
     const layout=await cell.evaluate(td=>{
       const range=document.createRange(); range.selectNodeContents(td);
       const value=range.getBoundingClientRect(), bounds=td.getBoundingClientRect(), before=getComputedStyle(td,'::before');
@@ -297,5 +297,39 @@ for (const [width,height] of [[320,640],[390,844],[768,1024]]) {
     await s.dialog().getByRole('heading',{name:'Tiltak'}).scrollIntoViewIfNeeded();
     return layout;
   },{},width,height);
+}
+// The label in «Arbeid» stays on one line: on the customer's page badges may break anywhere, and the column is as narrow as its content.
+for (const [width,language] of [[1440,'nn'],[1000,'nb'],[901,'nb'],[768,'nb'],[390,'nn']]) {
+  await scenario('work-column-'+width,async s=>{
+    await openGroup(s,'M365-002');
+    const layouts={};
+    const measure=async name=>{
+      const d=s.dialog(); await d.locator('td.fact-work .finding-work').first().waitFor();
+      const layout=await d.evaluate(node=>{
+        const lines=element=>{const range=document.createRange(); range.selectNodeContents(element);
+          return new Set([...range.getClientRects()].filter(r=>r.width>1&&r.height>1).map(r=>Math.round(r.bottom/8))).size;};
+        const wrap=node.querySelector('.facts-table-wrap'), body=node.querySelector('.dialog-body');
+        return {inWorkspace:Boolean(node.closest('.customer-workspace')),
+          heading:innerWidth>900?lines(node.querySelector('thead th:last-child')):1,
+          labels:[...node.querySelectorAll('td.fact-work .badge')].map(x=>({text:x.textContent,lines:lines(x)})),
+          column:Math.round(node.querySelector('td.fact-work').getBoundingClientRect().width),
+          tableOverflow:wrap.scrollWidth-wrap.clientWidth, bodyOverflow:body.scrollWidth-body.clientWidth};
+      });
+      layouts[name]=layout; await s.capture('work-column-'+width+'-'+name);
+      assert.ok(layout.inWorkspace,'The dialog must be measured inside the customer page');
+      assert.equal(layout.heading,1,JSON.stringify(layout));
+      assert.ok(layout.labels.every(x=>x.lines===1),JSON.stringify(layout));
+      assert.ok(layout.tableOverflow<=1&&layout.bodyOverflow<=1,JSON.stringify(layout));
+    };
+    await measure('no-ticket');
+    const [first,second]=checks(s);
+    Object.assign(first,{workflowState:'risk_accepted',workflowReason:'Godkjent',reviewAt:new Date(Date.now()+9e8).toISOString(),workflowDecidedBy:'ola'});
+    Object.assign(second,{ateraTicket:{url:'https://app.atera.com/new/ticket/48197',linkedAt:new Date(Date.now()-9e8).toISOString(),linkedBy:'ola'},
+      reopenedAt:new Date(Date.now()-9e7).toISOString()});
+    await openGroup(s,'M365-002');
+    assert.equal(await s.dialog().getByText(/kom tilbake etter at/).first().isVisible(),true);
+    await measure('decision-and-returned');
+    return layouts;
+  },{language},width,900);
 }
 if (results.some(r=>!r.passed)) process.exitCode=1;

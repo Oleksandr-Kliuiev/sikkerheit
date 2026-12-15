@@ -160,7 +160,7 @@ describe('DevicesTab', () => {
     const freshRow = screen.getByRole('button', { name: 'PC-FERSK' }).closest('tr')!;
     expect(within(silentRow).getByText('Stale')).toBeTruthy();
     expect(within(freshRow).getByText('Fresh')).toBeTruthy();
-    await waitFor(() => expect(within(silentRow).getByText('Critical: 1 · warnings: 1')).toBeTruthy());
+    await waitFor(() => expect(silentRow.querySelector('.device-counts')?.textContent?.replace(/\s+/g, ' ')).toBe('Critical: 1 · warnings: 1'));
     expect(within(freshRow).getByText('none')).toBeTruthy();
   });
 
@@ -186,11 +186,11 @@ describe('DevicesTab', () => {
     const rows = within(list).getAllByRole('button');
     // Critical first; a volume is named, and the second line says what to do.
     expect(rows.map((row) => row.querySelector('.finding-row-title')?.textContent)).toEqual(['Disk is not encrypted', 'Pending restart']);
-    expect(rows[0]!.textContent).toContain('C: · Turn on BitLocker.');
+    expect(rows[0]!.textContent).toContain('C:\u00a0· Turn on BitLocker.');
     expect(rows[1]!.textContent).toContain('Restart the PC.');
     await userEvent.click(rows[1]!);
     const deviation = await screen.findByRole('dialog', { name: 'Pending restart' });
-    expect(within(deviation).getByText(/1 PC: PC-ANNE/)).toBeTruthy();
+    expect(deviation.querySelector('.group-dialog-scope')?.textContent).toContain('1 PC: PC-ANNE');
     expect(within(deviation).queryByText(/PC-BJORN/)).toBeNull();
     // The PC stays open underneath; closing the deviation returns to it.
     expect(screen.getAllByRole('dialog')).toHaveLength(2);

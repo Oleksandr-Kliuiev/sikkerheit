@@ -136,7 +136,7 @@ async function flow() {
   await drawer.getByRole('button', { name: /Be om ny innsamling/ }).click();
   await drawer.locator('.verify-running').waitFor();
   // The run reads its modules one by one: the trail names the module and counts what is done.
-  await drawer.locator('.trail-detail', { hasText: /^Leser .+ · \d+ av 14 moduler$/ }).waitFor({ timeout: 6000 });
+  await drawer.locator('.trail-detail', { hasText: /^Leser .+\s· \d+ av 14 moduler$/ }).waitFor({ timeout: 6000 });
   check('the trail names the module being read', true, await drawer.locator('.trail-detail').textContent());
   check('only the phase is in the live region', (await drawer.locator('.verify-running [role="status"]').textContent()) === 'Innsamlingen: Samler inn.');
   await page.screenshot({ path: resolve(out, 'flow-2-collecting.png') });
@@ -301,7 +301,7 @@ async function reports() {
   await chart.locator('.chart-line-opened').waitFor();
   check('the chart has a week label for each of 8 weeks', await chart.locator('text.chart-axis').evaluateAll((labels) =>
     labels.filter((label) => /^Uke \d+$/.test(label.textContent)).length) === 8);
-  check('«Verifisert løst» tile counts this week', (await page.getByRole('link', { name: /^Verifisert løst: 3\./ }).count()) === 1);
+  check('«Verifisert løst» tile counts this week', (await page.getByRole('link', { name: /^Verifisert løst:\s3\./ }).count()) === 1);
   await chart.locator('.chart').focus();
   await page.keyboard.press('ArrowLeft');
   check('the arrow keys move the crosshair to the week before', /^Uke \d+$/.test((await chart.locator('.chart-tip strong').textContent()).trim()));

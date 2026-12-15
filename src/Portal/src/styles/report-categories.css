@@ -34,6 +34,11 @@
 .report-categories .icon { flex: none; width: 21px; height: 21px; }
 .report-categories strong { display: block; font-size: var(--text-body); line-height: 1.35; }
 .report-category-hint { display: block; margin-top: 2px; font-size: var(--text-meta); color: var(--ink-2); line-height: 1.45; }
+/* Week, month and review: the header keeps one height, so the tiles under it stay under the pointer. */
+.report-header { min-height: 50px; }
+@media (pointer: coarse) {
+  .report-header { min-height: 54px; }
+}
 .report-guide { margin-bottom: 14px; font-size: var(--text-label); color: var(--ink-2); }
 .report-guide > summary { display: list-item; width: fit-content; cursor: pointer; }
 .report-guide p { margin: 6px 0; max-width: 78ch; }
@@ -51,6 +56,10 @@
 .report-archive-tools .search-field input { min-width: 0; }
 .report-period-link { display: block; width: fit-content; margin-top: 4px; color: var(--accent-text); font-size: var(--text-meta); font-weight: 600; }
 .report-archive .report-more { margin-top: 14px; }
+/* The words start where the table under them starts. */
+/* 8 px to the filter row above and to the table it opens below: 4 px left the table's edge against the button. */
+.report-archive .report-versions-toggle { display: flex; width: fit-content; padding-inline: 0; margin: -8px 0 8px -1px; }
+.stack > .report-categories { margin-bottom: 0; }
 .report-archive #report-new { scroll-margin-top: calc(var(--bar-height) + 24px); }
 .report-crosslink { display: inline-flex; align-items: center; gap: 4px; align-self: center; overflow-wrap: anywhere; }
 .report-crosslink .icon { flex: none; }
@@ -73,7 +82,7 @@
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.report-revision-list .actions-row { margin-top: 5px; }
+.report-revision-list .actions-row { align-items: center; margin-block: 5px 0; }
 .report-revision-list .revision-link { color: var(--ink); font-weight: 700; }
 .report-revision-docs { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .report-revision-docs .inline-link { display: grid; gap: 2px; padding-block: 4px; }
@@ -97,20 +106,28 @@
   .rep-period, .rep-period .week-nav { max-width: 100%; }
   .rep-period .week-nav { display: flex; width: 100%; }
   .week-nav .report-period-picker { flex: 1; min-height: 44px; }
+  .week-nav .icon-button { width: 44px; height: 44px; }
   .rep-period { width: 100%; }
   .report-guide + .rep-grid { margin-top: 8px; }
   .rep-list { padding-top: 14px; }
   .rep-list .report-filters, .rep-list .report-search { margin: 8px 14px; }
+  .rep-list > :is(.empty, .message, .loading-status) { margin-inline: 14px; }
+  .rep-list:has(> .empty) { padding-bottom: 14px; }
   .rep-open .rep-actions { gap: 8px; justify-content: flex-start; }
   .rep-open .rep-action-buttons { display: contents; }
-  .rep-open .rep-actions .button { padding-inline: 6px; gap: 4px; text-align: center; overflow-wrap: break-word; }
-  .rep-open .rep-actions:has(a.button-primary):has(a.button-secondary) {
+  .rep-open .rep-actions > span:empty { display: none; }
+  .rep-open .rep-actions:has(.button-primary):has(.button-secondary) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
   }
+  .rep-open .rep-actions > span { align-self: center; }
+  .rep-open .rep-actions:has(.button-primary):has(.button-secondary) .button { padding-inline: 6px; gap: 4px; text-align: center; overflow-wrap: break-word; }
   .rep-open .rep-preview { gap: 12px; padding-top: 8px; }
   .rep-open .paper { padding-top: 12px; gap: 10px; }
-  .report-month-heading { display: none; }
+  /* The picker names the period and the sheet its dates. */
+  .report-header .page-sub { display: none; }
+  .report-header:not(:has(.rep-period)) .page-sub { display: flex; align-items: center; min-height: 52px; }
 }
 @media (max-width: 480px) {
   .report-categories:not(.report-categories-client) .icon { display: none; }

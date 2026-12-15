@@ -1,17 +1,18 @@
 import { CopyButton } from '../../components/CopyButton';
 import { DraftGuard } from '../../components/DraftGuard';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { get, post } from '../../api/client';
 import { reasonLines } from '../../lib/assessment-reasons';
 import { all, org, useCheckAssessments, usePolicyRevisions } from '../../api/hooks';
 import type { BackupUploadKey, BackupUploadKeySummary, BackupWorkload, Organization, PolicyConfiguration, PolicyRevision } from '../../api/types';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Field, Loading, Notice, Section } from '../../components/ui';
+import { Whole } from '../../components/Whole';
 import { useI18n } from '../../i18n/i18n';
 import defaults from '../../lib/policy-defaults.g.json';
 import { useAuth } from '../../lib/auth';
-import { formatDateTime } from '../../lib/format';
+import { dot, formatDateTime, typeset } from '../../lib/format';
 import { useOrganizationId } from './OrganizationLayout';
 
 type UploadKey = BackupUploadKey;
@@ -56,8 +57,8 @@ export function BackupsTab() {
   return (
     <div className="stack backups-workspace">
       {hasJobs ? <details className="backup-about"><summary>{t('common.details')}</summary>
-        <p className="muted">{t('backup.lead')}</p>
-      </details> : <p className="muted">{t('backup.lead')}</p>}
+        <p className="muted"><Whole text={t('backup.lead')} /></p>
+      </details> : <p className="muted"><Whole text={t('backup.lead')} /></p>}
       {!hasJobs && keys}
       <WorkloadsCard workloads={workloads} canEditPolicy={isAdmin && organization.status === 'active'} canRecord={canWork && organization.status === 'active'} />
       {hasJobs && keys}
@@ -137,7 +138,7 @@ function UploadKeysCard({ organization }: { organization: Organization }) {
                 <th scope="col">{t('backup.keys.label')}</th>
                 <th scope="col">{t('keys.prefix')}</th>
                 <th scope="col">{t('backup.keys.lastUpload')}</th>
-                <th scope="col">{t('backup.keys.workloads')}</th>
+                <th scope="col" className="num">{t('backup.keys.workloads')}</th>
                 <th scope="col">{t('devices.status')}</th>
                 <th scope="col"><span className="visually-hidden">{t('common.actions')}</span></th>
               </tr>
@@ -164,13 +165,19 @@ function UploadKeysCard({ organization }: { organization: Organization }) {
       <Dialog open={created !== null} title={t('keys.secretTitle')} onClose={() => setCreated(null)}
         footer={<Button variant="primary" onClick={() => setCreated(null)}>{t('common.close')}</Button>}>
         {created && (
-          <>
+          <div className="stack">
             <Notice tone="warn">{t('keys.secretLead')}</Notice>
-            <p><code className="secret" data-testid="backup-secret">{created.uploadKey}</code></p>
-            <CopyButton text={created.uploadKey} />
-            <p className="help">{t('backup.keys.atera')}</p>
-            <p><code className="wrap">Collect-BackupEvidence.ps1 -OrganizationId {id} -Upload</code></p>
-          </>
+            <div className="secret-copy">
+              <code className="secret" data-testid="backup-secret">{created.uploadKey}</code>
+              <CopyButton text={created.uploadKey} />
+            </div>
+            <div className="secret-copy">
+              <p className="help">{t('backup.keys.atera')}</p>
+              <code className="secret">
+                {['Collect-BackupEvidence.ps1', '-OrganizationId', id, '-Upload'].map((part, index) => <Fragment key={index}>{index > 0 && ' '}<span>{part}</span></Fragment>)}
+              </code>
+            </div>
+          </div>
         )}
       </Dialog>
       <Dialog open={confirm !== null} title={t('keys.revokeTitle')} onClose={() => setConfirm(null)}
@@ -287,7 +294,7 @@ function WorkloadsCard({ workloads, canEditPolicy, canRecord }: {
   return (
     <Section icon="cloud" title={t('backup.workloads.title')} id="backup-workloads-title">
       <DraftGuard dirty={Object.keys(draft).length > 0} />
-      {items.length > 0 && <div className="button-row">
+      {items.length > 0 && <div className="button-row backup-summary">
         <strong>{t('ux.jobs', { failed: items.filter(item => item.lastAttemptStatus === 'failed').length,
           missing: items.filter(item => !item.lastRestoreTestAt).length })}</strong>
         {canEditPolicy && !editing && <Button onClick={() => { setSelected([]); setEditing(true); }}>{t('ux.editJobs')}</Button>}
@@ -298,8 +305,8 @@ function WorkloadsCard({ workloads, canEditPolicy, canRecord }: {
         <ErrorMessage error={result.error} onRetry={() => void result.refetch()} />
         {result.data?.filter(item => item.result === 'fail').map(item =>
           <div key={item.id} className="batch-status">
-            <strong>{item.checkId} · {t('cause.policy', { version: item.evaluatedPolicyVersion })}</strong>
-            {item.reasons?.length ? <ul>{reasonLines(item, t, locale).map((reason, i) => <li key={i}>{reason}</li>)}</ul>
+            <strong>{item.checkId}{dot}{t('cause.policy', { version: item.evaluatedPolicyVersion })}</strong>
+            {item.reasons?.length ? <ul>{reasonLines(item, t, locale).map((reason, i) => <li key={i}>{typeset(reason)}</li>)}</ul>
               : <p>{item.explanation}</p>}
           </div>)}
       </div>)}
@@ -424,8 +431,8 @@ function RestoreTestDialog({ jobs, onClose, onSaved }: {
           </Button>
         </>
       }>
-      <p>{t('ux.freeze')} ({jobs.length})</p>
-      <ul className="target-list">{jobs.map(row => <li key={row.id}>{row.keyLabel} · {row.id.split(':').slice(2).join(':') || row.id}</li>)}</ul>
+      <p>{jobs.length === 1 ? t('backup.restore.leadOne') : t('backup.restore.lead', { count: jobs.length })}</p>
+      <ul className="target-list">{jobs.map(row => <li key={row.id}>{row.keyLabel}{dot}{row.id.split(':').slice(2).join(':') || row.id}</li>)}</ul>
       <Field label={t('backup.restore.date')}>
         {(fieldId) => <input id={fieldId} type="date" max={today()} value={date} onChange={(event) => setDate(event.target.value)} />}
       </Field>

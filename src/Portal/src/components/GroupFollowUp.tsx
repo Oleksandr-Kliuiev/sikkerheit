@@ -10,7 +10,7 @@ import { useI18n } from '../i18n/i18n';
 import { isDecided, needsTicket, previousTicket } from '../lib/atera-ticket';
 import { useAuth } from '../lib/auth';
 import type { FindingGroup } from '../lib/finding-groups';
-import { formatDate, formatDateTime } from '../lib/format';
+import { dot, formatDate, formatDateTime } from '../lib/format';
 import { decisionLines, extendable, mergeHistory, subjectsLine, subjectsShort, ticketLines, type TicketLine } from '../lib/group-follow-up';
 import { historyText } from '../lib/history';
 import { useNow } from '../lib/use-now';
@@ -19,6 +19,7 @@ import { AteraTicketLink } from './FindingAteraLink';
 import { Icon } from './Icon';
 import { useToast } from './Toasts';
 import { Badge, Button, ErrorMessage, Field, Loading } from './ui';
+import { Whole } from './Whole';
 
 /**
  * «Arbeid» of a deviation, for all its PCs or accounts at once: the Atera tickets that follow it and the risk decisions.
@@ -49,14 +50,14 @@ export function GroupFollowUp({ group, onChangeTicket, onDraft }: {
               <li key={line.url}>
                 <span>
                   <AteraTicketLink url={line.url} />
-                  {line.findings.some(previousTicket) && <strong> {t('ateraLink.recurrence')}</strong>}
-                  {several && <> · {subjectsLine(group.area, line.findings, name, t)}</>}
-                  <span className="muted"> · {t('groupFollow.linked', { time: formatDate(line.linkedAt, locale) })}</span>
+                  {several && <>{dot}<Whole text={subjectsLine(group.area, line.findings, name, t)} /></>}
+                  <span className="muted">{dot}<span className="whole">{t('groupFollow.linked', { time: formatDate(line.linkedAt, locale) })}</span></span>
                 </span>
+                {line.findings.some(previousTicket) && <strong className="group-follow-returned">{t('ateraLink.recurrence')}</strong>}
                 {canWork && <Button variant="link" onClick={(event) => onChangeTicket(line, event)}>{t('ateraLink.change')}</Button>}
               </li>
             ))}
-            {without.length > 0 && <li>{t('groupFollow.noTicket', { scope: subjectsLine(group.area, without, name, t) })}</li>}
+            {without.length > 0 && <li><Whole text={t('groupFollow.noTicket', { scope: subjectsLine(group.area, without, name, t) })} /></li>}
           </ul>
         )}
         <p className="help">{t('groupFollow.ticketHelp')}</p>
@@ -92,6 +93,7 @@ function GroupDecision({ group, onDraft }: { group: FindingGroup; onDraft: ((dir
   const [reviewAt, setReviewAt] = useState(dates.preset);
   const dirty = !!form && (!!reason || excluded.size > 0 || reviewAt !== dates.preset);
   const guard = useDraftAction(dirty);
+  const dateError = useId();
   useLayoutEffect(() => { onDraft?.(dirty); }, [onDraft, dirty]);
   const reviewEnd = new Date(`${reviewAt}T23:59`).getTime();
   const validDate = reviewAt >= dates.min && reviewAt <= dates.max && reviewEnd > now && reviewEnd <= dates.limit;
@@ -169,7 +171,7 @@ function GroupDecision({ group, onDraft }: { group: FindingGroup; onDraft: ((dir
         <div key={line.key} className="group-follow-decision">
           <p>
             <Badge tone="info">{t(`workflow.${line.state}`)}</Badge>
-            {several && <> {subjectsLine(group.area, line.findings, name, t)}</>}
+            {several && <> <Whole text={subjectsLine(group.area, line.findings, name, t)} /></>}
           </p>
           <p className="help">
             {line.reason && <>{t('finding.decidedReason', { reason: line.reason })} </>}
@@ -181,7 +183,7 @@ function GroupDecision({ group, onDraft }: { group: FindingGroup; onDraft: ((dir
               {undecided.length > 0 && extendable(line, now) && (
                 <Button variant="link" busy={decide.isPending && decide.variables?.findings === undecided} disabled={decide.isPending}
                   onClick={() => decide.mutate({ findings: undecided, body: { decision: 'risk_accepted', reason: line.reason!, reviewAt: line.reviewAt! } })}>
-                  {t('groupFollow.extend', { scope: subjectsShort(group.area, undecided, group.findings.length, name, t) })}
+                  <Whole text={t('groupFollow.extend', { scope: subjectsShort(group.area, undecided, group.findings.length, name, t) })} />
                 </Button>
               )}
               <Button variant="link" busy={decide.isPending && decide.variables?.findings === line.findings} disabled={decide.isPending}
@@ -193,7 +195,7 @@ function GroupDecision({ group, onDraft }: { group: FindingGroup; onDraft: ((dir
         </div>
       ))}
       {decisions.length > 0 && undecided.length > 0 && (
-        <p className="group-follow-undecided">{t('groupFollow.undecided', { scope: subjectsLine(group.area, undecided, name, t) })}</p>
+        <p className="group-follow-undecided"><Whole text={t('groupFollow.undecided', { scope: subjectsLine(group.area, undecided, name, t) })} /></p>
       )}
       <BatchStatus result={decide.data?.result} />
       {!form && <ErrorMessage error={decide.error} />}
@@ -224,7 +226,7 @@ function GroupDecision({ group, onDraft }: { group: FindingGroup; onDraft: ((dir
                         else next.add(finding.id);
                         return next;
                       })} />
-                    {name(finding)}
+                    <Whole text={name(finding)} />
                   </label>
                 ))}
               </div>
@@ -236,9 +238,10 @@ function GroupDecision({ group, onDraft }: { group: FindingGroup; onDraft: ((dir
           </Field>
           <Field label={t('finding.reviewAt')} help={t('groupFollow.reviewHelp')}>
             {(id) => <input id={id} type="date" value={reviewAt} min={dates.min} max={dates.max}
-              aria-invalid={!validDate} disabled={decide.isPending} onChange={(event) => setReviewAt(event.target.value)} />}
+              aria-invalid={!validDate} aria-describedby={validDate ? undefined : dateError} disabled={decide.isPending} onChange={(event) => setReviewAt(event.target.value)} />}
           </Field>
-          {!validDate && <p role="alert">{t('batch.date', { min: dates.min, max: dates.max })}</p>}
+          {!validDate && <p className="atera-link-error" id={dateError} role="alert">
+            {t('batch.date', { min: formatDate(`${dates.min}T12:00`, locale), max: formatDate(`${dates.max}T12:00`, locale) })}</p>}
           <ErrorMessage error={decide.error} />
           {guard.question}
           <div className="button-row">
@@ -280,7 +283,7 @@ export function GroupHistory({ group, closedHistoryHref }: { group: FindingGroup
   return (
     <details className="group-technical group-history" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>{t('finding.history')}</summary>
-      {open && closedHistoryHref && <p><Link to={closedHistoryHref}>{t('closed.forCheck')}</Link></p>}
+      {open && closedHistoryHref && <p><Link className="inline-link" to={closedHistoryHref}>{t('closed.forCheck')}</Link></p>}
       {open && pending && <Loading />}
       {failed && <ErrorMessage error={failed.error} onRetry={() => void failed.refetch()} />}
       {open && !pending && (
@@ -292,7 +295,8 @@ export function GroupHistory({ group, closedHistoryHref }: { group: FindingGroup
                 <span>
                   {historyText(line.eventType, line.cause, t, { state: line.state, actor: line.actorId ? names.get(line.actorId) : null })}
                   {group.findings.length > 1 && (
-                    <span className="muted"> · {subjectsShort(group.area, line.findings, group.findings.length, (finding) => subjectText(finding, t), t)}</span>
+                    <span className="muted">{dot}<span className={line.findings.length === group.findings.length ? 'whole' : undefined}>
+                      <Whole text={subjectsShort(group.area, line.findings, group.findings.length, (finding) => subjectText(finding, t), t)} /></span></span>
                   )}
                 </span>
               </li>

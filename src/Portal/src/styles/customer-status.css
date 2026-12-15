@@ -13,4 +13,5 @@
 
 /* A destructive action next to everyday ones stands apart at the end of the row (Fitts: no neighbour to slip onto). */
 .button-row > .button-apart { margin-inline-start: auto; }
+@media (max-width: 479px) { .button-row:has(> .button-apart) > .button { flex: 1 1 auto; margin-inline: 0; } }
 .connection-gaps { margin-top: 4px; }

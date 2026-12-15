@@ -8,7 +8,7 @@ import { ReportCategories } from '../../components/ReportCategories';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Field, Loading, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
-import { formatDate } from '../../lib/format';
+import { dash, formatDate } from '../../lib/format';
 import { useOrganizationId } from './OrganizationLayout';
 
 /** A revision number such as 2-2026 never breaks at its hyphen (a non-breaking hyphen). */
@@ -35,7 +35,7 @@ export function dayEnd(day: string): string {
 }
 
 export function periodText(start: string, end: string, locale: string): string {
-  return `${formatDate(start, locale)} – ${formatDate(end, locale)}`;
+  return formatDate(start, locale) + dash + formatDate(end, locale);
 }
 
 /** Half-yearly security revisions of the customer (docs/dev/revision-report-plan.md, stage 2). */

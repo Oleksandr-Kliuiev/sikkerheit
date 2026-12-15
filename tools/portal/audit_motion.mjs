@@ -116,7 +116,8 @@ await run({ width: 1440, height: 960, motion: true }, async ({ page, visit, capt
   await page.waitForFunction(() => document.activeElement === document.querySelector('.finding-row'));
   await page.locator('.portal-nav a[href="/reports"]').click();
   await page.locator('.rep-row').first().waitFor();
-  await page.locator('.rep-period').getByRole('button', {name: 'Måned'}).click();
+  // Week and month are report categories since the reports navigation was unified.
+  await page.locator('.report-categories').getByRole('button', {name: 'Måned'}).click();
   await page.waitForURL('**/reports?month=*');
   await page.locator('.portal-home').click();
   await page.emulateMedia({ reducedMotion: 'reduce' });

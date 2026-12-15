@@ -153,7 +153,7 @@ try {
     if ((await securityReview.innerText()).includes('[object Object]')) throw new Error('Unreviewable catalog value');
     await securityReview.getByText(/Revision reviewed-catalog-audit; 1 products;/).waitFor();
     await securityReview.getByRole('region', { name: 'Impact on saved facts', exact: true })
-      .getByText(/^9 evaluations, 3 subjects · policy 1 · /).waitFor();
+      .getByText(/^9 evaluations, 3 subjects\s· policy 1\s· /).waitFor();
     const impactRequest = impactRequests.at(-1);
     if (impactRequest?.ifMatch !== '"1"' || impactRequest.configuration.checks['M365-009'].parameters.expectedEntraDeviceIds[0] !== orgId
       || impactRequest.configuration.checks['WIN-016'].parameters.catalog.revision !== 'reviewed-catalog-audit') throw new Error('Impact was not previewed for the proposed policy');

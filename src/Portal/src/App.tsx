@@ -1,4 +1,5 @@
 import { AccessShell } from './components/AccessShell';
+import { Icon } from './components/Icon';
 import { useI18n } from './i18n/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy } from 'react';
@@ -62,7 +63,7 @@ export function App() {
   if (me.error instanceof ApiError && me.error.status === 403) {
     return <AccessShell>
       <h1>{t('ux.denied')}</h1><Notice tone="bad">{t('ux.askAdmin')}</Notice>
-      <a className="button button-primary" href={`/auth/login?returnUrl=${encodeURIComponent(location.pathname + location.search)}&switchAccount=1`}>{t('ux.login')}</a>
+      <a className="button button-primary" href={`/auth/login?returnUrl=${encodeURIComponent(location.pathname + location.search)}&switchAccount=1`}><Icon name="lock" />{t('ux.login')}</a>
     </AccessShell>;
   }
   if (!me.data) {

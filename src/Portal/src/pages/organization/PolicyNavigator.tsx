@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { PolicyConfiguration } from '../../api/types';
+import { Whole } from '../../components/Whole';
 import { useI18n } from '../../i18n/i18n';
 import { policyChanges, type PolicyChange } from '../../lib/policy-changes';
 import { policyFieldKey } from './PolicyReview';
+import { dot } from '../../lib/format';
 
 /** Apply one inverse diff to the current draft. Arrays are single policy values. */
 export function undoChange(current: PolicyConfiguration, change: PolicyChange) {
@@ -28,7 +30,7 @@ export function PolicyNavigator({ editedRef, draft, changes, onUndo, formId, def
     const field = change.path.at(-1)!;
     const key = policyFieldKey(field);
     return [change.path[0] === 'checks' && change.path[1] !== field && change.path[1],
-      t(key) === key ? field : t(key)].filter(Boolean).join(' · ');
+      t(key) === key ? field : t(key)].filter(Boolean).join(dot);
   };
   const fields = useRef(new Map<string, HTMLElement>());
   const index = useRef<HTMLDetailsElement>(null);
@@ -40,7 +42,7 @@ export function PolicyNavigator({ editedRef, draft, changes, onUndo, formId, def
       const label = group.querySelector(':scope > legend')?.textContent;
       const first = group.querySelector<HTMLElement>('textarea, input, select');
       if (!label || !first) return [];
-      const entry = group.closest('.policy-more') ? `${t('policy.more.title')} · ${label}` : label;
+      const entry = group.closest('.policy-more') ? `${t('policy.more.title')}${dot}${label}` : label;
       const edits = changes.filter(change => group.contains(fields.current.get(change.path.join('.')) ?? null)).length;
       const errors = invalid.filter(field => group.contains(field)).length;
       return [{ label: entry, first, edits, errors }];
@@ -79,27 +81,27 @@ export function PolicyNavigator({ editedRef, draft, changes, onUndo, formId, def
       <summary>{t('ux.jump')}</summary>
       {sections.map(({ label, first, edits, errors }, i) => (
         <button type="button" key={i} className="link-button" onClick={() => jump(first)}>
-          {label} · {t('ux.changed')} {edits}{errors > 0 && ` · ${t('ux.invalidFields')} ${errors}`}
+          <Whole text={[label, edits > 0 && `${t('ux.changed')} ${edits}`, errors > 0 && `${t('ux.invalidFields')} ${errors}`].filter(Boolean).join(dot)} />
         </button>
       ))}
     </details>
     <details className="policy-standard" onToggle={event => setShowDefaults(event.currentTarget.open)}>
-      <summary>{t('ux.standard')} · {compared.length}</summary>
-      {showDefaults && <ul>{compared.map(change => <li key={change.path.join('.')}>{labelFor(change)}</li>)}</ul>}
+      <summary>{t('ux.standard')}{dot}{compared.length}</summary>
+      {showDefaults && <ul>{compared.map(change => <li key={change.path.join('.')}><Whole text={labelFor(change)} /></li>)}</ul>}
     </details>
     {invalid.length > 0 && <div role="alert" className="message message-bad">
-      <button type="button" className="link-button" onClick={() => jump(invalid[0])}>{t('ux.invalidFields')} · {invalid.length}</button>
+      <button type="button" className="link-button" onClick={() => jump(invalid[0])}>{t('ux.invalidFields')}{dot}{invalid.length}</button>
     </div>}
     {(changes.length > 0 || onlyChanged) && <label className="check">
       <input type="checkbox" checked={onlyChanged} onChange={toggle} />{t('ux.onlyChanged')}
     </label>}
     {changes.length > 0 && <details className="policy-changes" open>
-    <summary>{t('ux.changed')} · {changes.length}</summary>
+    <summary>{t('ux.changed')}{dot}{changes.length}</summary>
     {changes.map(change => {
       const path = change.path.join('.');
       const label = labelFor(change);
       return <div className="button-row" key={path}>
-        <button type="button" className="link-button" onClick={() => jump(fields.current.get(path))}>{label}</button>
+        <button type="button" className="link-button" onClick={() => jump(fields.current.get(path))}><Whole text={label} /></button>
         <button type="button" className="button button-secondary" aria-label={`${t('ux.undo')} · ${label}`}
           onClick={() => {
             if (index.current) index.current.open = false;

@@ -14,6 +14,7 @@ import { FindingGroupRow } from './FindingGroups';
 import { FindingGroupWalk } from './FindingGroupWalk';
 import { Icon } from './Icon';
 import { ErrorMessage, Loading } from './ui';
+import { dot } from '../lib/format';
 
 /**
  * The queue of all customers, one row per check at a customer (owner review 2026-12-09: 122 single rows hid that they
@@ -82,13 +83,13 @@ export function QueueGroups({ names, check }: { names: Map<string, string>; chec
       <div className="queue-quick">
         {(['critical', 'untracked'] as const).map(value => <button type="button" key={value}
           aria-pressed={scope === value} onClick={() => choose(scope === value ? 'all' : value)}>
-          {t(`queue.scope.${value}`)} {open.data && groups.filter(group => inScope(group, value)).length}
+          {t(`queue.scope.${value}`)}{open.data && `\u00a0${groups.filter(group => inScope(group, value)).length}`}
         </button>)}
         {applied > 0 && <Link className="inline-link" replace to="/findings">{t('ux.clear')}</Link>}
       </div>
       <details className="queue-options">
-        <summary>{t('ux.filters')} · {applied}{scope === 'warning' && ` · ${t('queue.scope.warning')}`}
-          {order === 'customer' && ` · ${t('queue.order.customer')}`}</summary>
+        <summary>{t('ux.filters')}{dot}{applied}{scope === 'warning' && `${dot}${t('queue.scope.warning')}`}
+          {order === 'customer' && `${dot}${t('queue.order.customer')}`}</summary>
       <div className="list-tools list-tools-queue">
         <span className="visually-hidden" id={scopeLabel}>{t('queue.scopeLabel')}</span>
         <div className="filter-scroll">
@@ -100,7 +101,7 @@ export function QueueGroups({ names, check }: { names: Map<string, string>; chec
             ))}
             {!check && latest && (
               <Link className="segment verified-link" to={`/findings?verifiedWeek=${latest.week}`}>
-                {t('overview.statVerified')} · {latest.week}<span className="count-pill">{latest.verified}</span>
+                {t('queue.verifiedWeek', { week: Number(latest.week.slice(-2)) })}<span className="count-pill">{latest.verified}</span>
               </Link>
             )}
           </Segments>

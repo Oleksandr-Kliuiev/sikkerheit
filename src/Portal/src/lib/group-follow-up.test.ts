@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Finding, FindingEvent } from '../api/types';
-import { allDecided, decisionLines, mergeHistory, subjectsLine, subjectsShort, ticketLines } from './group-follow-up';
+import { allDecided, decisionLines, mergeHistory, scopeLine, subjectsLine, subjectsShort, ticketLines } from './group-follow-up';
 
 const finding = (id: string, patch: Partial<Finding> = {}) => ({
   id, organizationId: 'org', checkId: 'WIN-018', title: 'Login policy', severity: 'warning', technicalState: 'open', workflowState: 'new',
@@ -12,6 +12,12 @@ const event = (occurredAt: string, patch: Partial<FindingEvent> = {}) => ({
   toWorkflowState: null, ...patch,
 } as FindingEvent);
 const t = (key: string, values?: Record<string, string | number>) => `${key}${values ? `(${Object.values(values).join(',')})` : ''}`;
+
+it('names the customer alone when the deviation is about the whole customer', () => {
+  const whole = finding('alle', { subject: { type: 'organization', key: 'org', displayName: 'Hele kunden', deviceId: null } } as Partial<Finding>);
+  expect(scopeLine('cov', [whole], (item) => item.subject.displayName ?? '', t)).toBe('Hele kunden');
+  expect(scopeLine('pc', [finding('A'), finding('B')], (item) => item.id, t)).toBe('groups.scope.pcs.other(2): A, B');
+});
 
 it('names at most three PCs and counts the rest', () => {
   const line = subjectsLine('pc', ['A', 'B', 'C', 'D', 'E'].map((id) => finding(id)), (item) => item.id, t);

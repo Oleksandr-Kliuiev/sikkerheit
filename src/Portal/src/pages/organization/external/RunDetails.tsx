@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { get } from '../../../api/client';
-import { Button, Dialog, ErrorMessage, Notice } from '../../../components/ui';
+import { Button, Dialog, ErrorMessage, Facts, Notice } from '../../../components/ui';
 import { useI18n } from '../../../i18n/i18n';
 import { useAuth } from '../../../lib/auth';
 import { formatDateTime } from '../../../lib/format';
 import { useNow } from '../../../lib/use-now';
 import { externalPath, useExternalItem } from './api';
 import { bindingTemplate, ImportFileError, readImport, scopeState, type Asset, type Execution, type Profile, type Run, type Scope } from './model';
+import { Whole } from '../../../components/Whole';
 import { CheckNames, ProfileName, ScopeName, State, type Review } from './shared';
 
 export function RunDetails({ id, runId, active, review, onClose }: { id: string; runId: string; active: boolean; review: Review; onClose: () => void }) {
@@ -31,7 +32,7 @@ export function RunDetails({ id, runId, active, review, onClose }: { id: string;
     try {
       const rawJson = await readImport(file, id, runId);
       if (current !== sequence.current) return;
-      review({ title: t('external.importReport'), summary: <><p>{t('external.fileSelected', { name: file.name })}</p>
+      review({ title: t('external.importReport'), summary: <><p><Whole text={t('external.fileSelected', { name: file.name })} /></p>
         {value && <p><ScopeName id={id} scopeId={value.scopeId} revision={value.scopeRevision} known={scope.data} /></p>}
         <Notice tone="warn">{t('external.operatorUnverified')}</Notice></>, success: t('external.reportImported'),
         path: `runs/${runId}/operator-report`, rawJson, imported: true });
@@ -52,27 +53,24 @@ export function RunDetails({ id, runId, active, review, onClose }: { id: string;
       {value && <>
         <h3><ScopeName id={id} scopeId={value.scopeId} revision={value.scopeRevision} known={scope.data} /></h3>
         <State state={value.state} /><p>{t(`external.source.${value.sourceKind ?? 'none'}`)}</p>
-        <dl className="external-facts"><dt>{t('external.created')}</dt><dd>{formatDateTime(value.createdAt, locale)}</dd>
-          <dt>{t('external.completed')}</dt><dd>{formatDateTime(value.completedAt, locale)}</dd>
-          <dt>{t('external.received')}</dt><dd>{formatDateTime(value.receivedAt, locale)}</dd></dl>
+        <Facts items={[[t('external.created'), formatDateTime(value.createdAt, locale)], [t('external.completed'), formatDateTime(value.completedAt, locale)],
+          [t('external.received'), formatDateTime(value.receivedAt, locale)]]} />
         {profile.data && <><p><ProfileName profile={profile.data} /></p><p><CheckNames checks={profile.data.checks} /></p></>}
         <p className="external-copy">{t('external.resultBoundary')}</p>
         {execution.data && <><h3>{t('external.execution')}</h3>
-          <dl className="external-facts"><dt>{t('external.deadline')}</dt><dd>{formatDateTime(execution.data.deadlineAt, locale)}</dd>
-            <dt>{t('external.dnsRequests')}</dt><dd>{execution.data.dnsRequests}</dd>
-            <dt>{t('external.policyRequests')}</dt><dd>{execution.data.policyRequests}</dd>
-            <dt>{t('external.normalizations')}</dt><dd>{execution.data.normalizations}</dd>
-          </dl>{execution.data.reasonCode && <Notice tone="warn">{t(`external.reason.${execution.data.reasonCode}`)}</Notice>}
+          <Facts items={[[t('external.deadline'), formatDateTime(execution.data.deadlineAt, locale)], [t('external.dnsRequests'), execution.data.dnsRequests],
+            [t('external.policyRequests'), execution.data.policyRequests], [t('external.normalizations'), execution.data.normalizations]]} />
+          {execution.data.reasonCode && <Notice tone="warn">{t(`external.reason.${execution.data.reasonCode}`)}</Notice>}
           {execution.data.cancelRequestedAt && <Notice tone="warn">{t('external.cancelRequested')}</Notice>}
         </>}
-        {canWork && active && cancellable && <Button disabled={!!execution.data?.cancelRequestedAt} onClick={() => review({ title: t('external.cancelRun'),
+        {canWork && active && cancellable && <Button disabled={!!execution.data?.cancelRequestedAt} onClick={() => review({ title: t('external.cancelRun'), danger: true,
           summary: <><p><ScopeName id={id} scopeId={value.scopeId} revision={value.scopeRevision} known={scope.data} /></p><p>{t('external.cancelHelp')}</p></>,
           success: t('external.cancellationSaved'), path: `runs/${runId}/cancel` })}>{t('external.cancelRun')}</Button>}
         {canWork && active && value.executionMode === 'operator' && value.state === 'awaiting_report' && <>
           <Notice tone="warn">{t('external.operatorUnverified')}</Notice><p>{t('external.importHelp')}</p>
+          {!asset.isPending && !scope.isPending && !importAllowed && <Notice tone="warn">{t('external.authorizationInactive')}</Notice>}
           <div className="external-actions"><Button disabled={!profile.data || !importAllowed} onClick={template}>{t('external.templateDownload')}</Button>
             <Button variant="primary" disabled={!importAllowed} busy={reading} onClick={() => input.current?.click()}>{t('external.importReport')}</Button></div>
-          {!asset.isPending && !scope.isPending && !importAllowed && <Notice tone="warn">{t('external.authorizationInactive')}</Notice>}
           <p className="help">{t('external.templateHelp')}</p>
           <input ref={input} type="file" hidden accept=".json,application/json" aria-label={t('external.importReport')}
             onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void open(file); }} />

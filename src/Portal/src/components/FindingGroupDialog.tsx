@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { DraftGuard, useDraftAction } from './DraftGuard';
 import { useQueries } from '@tanstack/react-query';
-import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { get } from '../api/client';
 import { org, useCheckAssessments, usePolicyRevisions } from '../api/hooks';
 import type { components } from '../api/schema';
@@ -12,11 +12,11 @@ import { withReasons } from '../lib/assessment-reasons';
 import { needsTicket, previousTicket } from '../lib/atera-ticket';
 import { useAuth } from '../lib/auth';
 import { sourceOf } from '../lib/check-sources';
-import { factTable } from '../lib/finding-facts';
+import { factTable, type FactCell } from '../lib/finding-facts';
 import { rowCountText, ageInDays, type FindingGroup } from '../lib/finding-groups';
 import { codeParts } from '../lib/finding-help';
-import { formatDateTime } from '../lib/format';
-import { subjectsLine, type TicketLine } from '../lib/group-follow-up';
+import { dash, dot, formatDateTime, typeset } from '../lib/format';
+import { scopeLine, type TicketLine } from '../lib/group-follow-up';
 import generatedDefaults from '../lib/policy-defaults.g.json';
 import { verificationRoute } from '../lib/verification';
 import { FindingWork } from './FindingAteraLink';
@@ -28,26 +28,46 @@ import { Icon } from './Icon';
 import { GroupCollectionResult, useGroupCollection } from './GroupCollection';
 import { guidanceFor, ticketFacts } from '../lib/finding-guidance';
 import { Button, Dialog, ErrorMessage, Loading, SeverityBadge } from './ui';
+import { Whole } from './Whole';
 
 type DeviceCheckReview = components['schemas']['DeviceCheckReview'];
 const defaults = generatedDefaults as { checks: Record<string, { parameters?: Record<string, unknown> }> };
 
 /** «Gjelder»: the PCs or accounts of a group in words, at most three names and the rest as a number. */
 export function scopeText(group: FindingGroup, t: (key: string, values?: Record<string, string | number>) => string): string {
-  const first = group.findings[0];
-  if (group.findings.length === 1 && first && (first.subject.type === 'organization' || first.subject.type === 'tenant')) {
-    return subjectText(first, t);
-  }
-  return subjectsLine(group.area, group.findings, (finding) => subjectText(finding, t), t);
+  return scopeLine(group.area, group.findings, (finding) => subjectText(finding, t), t);
 }
 
-/** A command too long for a line of text stands on its own lines and is selected whole with one click, ready to copy. */
-const longCommand = 60;
+/** The words of a command: a line ends between them, in a long path after a slash, in a long name after a dot, never after a hyphen. */
+const commandWord = /(\S*[-/\\]\S*)/;
+const wholeWord = (word: string) => word.length <= 32 || /^-[^-/.]+$/.test(word);
+function commandText(text: string) {
+  return text.split(commandWord).map((word, index) => {
+    if (index % 2 === 0) return word;
+    const pieces = wholeWord(word) ? [word] : word.split(/[/\\]/.test(word) ? /(?<=[/\\])(?=[^/\\])/ : /(?<=\.)/);
+    return <Fragment key={index}>{pieces.map((piece, at) => <Fragment key={at}>
+      {at > 0 && <wbr />}{wholeWord(piece) ? <span className="whole">{piece}</span> : piece}</Fragment>)}</Fragment>;
+  });
+}
 
+/** What a cell of the facts says. Several facts stand a little apart: once one of them wraps, nothing else tells where the next begins. */
+function CellText({ cell }: { cell: FactCell }) {
+  if (!cell.facts) return <Whole text={typeset(cell.text)} />;
+  return (
+    <span className="fact-lines">
+      {cell.facts.map((fact, index) => <span key={index}><Whole text={typeset(fact)} /></span>)}
+      {cell.note && <small>{cell.note}</small>}
+    </span>
+  );
+}
+
+/** A text of the guidance with its commands marked; `Whole` keeps the names in the words between them in one piece. */
 function Code({ value }: { value: string }) {
-  return <>{codeParts(value).map((part, index) => (part.code
-    ? <code key={index} className={part.text.length > longCommand ? 'code-command' : undefined}>{part.text}</code>
-    : <span key={index}>{part.text}</span>))}</>;
+  return <>{codeParts(value).map((part, index) => {
+    if (!part.code) return <span key={index}><Whole text={part.text} /></span>;
+    return part.block ? <code key={index} className="code-command">{commandText(part.text)}</code>
+      : <span key={index} className="code-piece">{part.before}<code>{commandText(part.text)}</code>{part.after}</span>;
+  })}</>;
 }
 
 /**
@@ -99,7 +119,7 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
   }, [assessments.data, group.findings]);
   const reviewMap = new Map(deviceIds.map((deviceId, position) => [deviceId, reviews[position]?.data]));
   const input = {
-    evaluatedOnly: true, findings: group.findings, assessments: byFinding, parameters, reviews: reviewMap,
+    evaluatedOnly: true, unread: assessments.isError, findings: group.findings, assessments: byFinding, parameters, reviews: reviewMap,
     subject: (finding: FindingGroup['findings'][number]) => subjectText(finding, t), t, locale,
   };
   const table = factTable(checkId, input);
@@ -147,7 +167,7 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
   const draftHelp = confirmedTargets.length ? guidance(confirmedTargets) :
     { risk: t('cause.unconfirmed'), steps: [t('cause.retry')], verify: null, note: null, closes: null };
   const draftFacts = [...ticketFacts(checkId, { ...table, rows: ticketRows.filter(row => confirmed(row.finding)) }),
-    ...incomplete.map(row => subjectText(row, t) + ' · ' + t('cause.unconfirmed'))];
+    ...incomplete.map(row => subjectText(row, t) + dot + t('cause.unconfirmed'))];
   const ticketOpener = useRef<HTMLElement | null>(null);
   function openTicket(event: MouseEvent<HTMLElement>, which: 'create' | TicketLine = 'create') {
     ticketOpener.current = event.currentTarget;
@@ -164,6 +184,9 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
   const guard = useDraftAction(dirty);
   const move = (next: number) => guard.ask(() => onIndex(next));
   const canRecheck = route.kind === 'collection' || route.kind === 'device';
+  // Nothing to ask for while every PC has its request already: no «0 PC-er» on the button.
+  const recheckScope = route.kind === 'collection' ? 'Microsoft 365' : scans.targets.length === 0 ? null
+    : scans.targets.length === 1 ? t('ux.deviceOne') : t('ux.devices', { n: scans.targets.length });
   const columns = table.columns.length;
   return (
     <>
@@ -192,7 +215,7 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
               <SeverityBadge severity={group.severity} />
               <span className="muted">
                 <span className="mono">{checkId}</span>
-                {' · '}{t('groupDialog.opened', { date: formatDateTime(group.openedAt, locale), count: ageInDays(group.openedAt) })}
+                {dot}{t('groupDialog.opened', { date: formatDateTime(group.openedAt, locale), count: ageInDays(group.openedAt) })}
               </span>
             </div>
           </div>
@@ -212,11 +235,11 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
               <div className="button-row">
                 {canRecheck && (
                   <Button aria-label={collecting ? t('verify.collecting') : scans.waiting ? t('verify.waiting') : t('verify.request')}
-                    aria-describedby="recheck-scope" busy={recheck.isPending} disabled={collecting || (route.kind === 'collection' && collection.checking) || (route.kind === 'device' && (scans.checking || scans.waiting))} onClick={requestRecheck}>
+                    aria-describedby={recheckScope ? 'recheck-scope' : undefined} busy={recheck.isPending} disabled={collecting || (route.kind === 'collection' && collection.checking) || (route.kind === 'device' && (scans.checking || scans.waiting))} onClick={requestRecheck}>
                     <Icon name="refresh" className={collecting ? 'spin' : undefined} />
                     <span className="action-long">{collecting ? t('verify.collecting') : scans.waiting ? t('verify.waiting') : t('verify.request')}</span>
-                    <span className="action-short">{collecting || scans.waiting ? '…' : t('ux.recheckShort')}</span>
-                    <span className="scope-count" id="recheck-scope">{route.kind === 'collection' ? 'Microsoft 365' : scans.targets.length === 1 ? t('ux.deviceOne') : t('ux.devices', { n: scans.targets.length })}</span>
+                    <span className="action-short">{t(collecting || scans.waiting ? 'ux.waitingShort' : 'ux.recheckShort')}</span>
+                    {recheckScope && <span className="scope-count" id="recheck-scope">{recheckScope}</span>}
                   </Button>
                 )}
                 {ticketable.length > 0 && (
@@ -231,29 +254,31 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
         {guard.question}
         <DraftGuard dirty={dirty && !ticket} />
         <div ref={top} className="group-dialog-content">
-          <p className="group-dialog-scope">
-            {scopeText(group, t)}
-          </p>
-          {canWork && (ticketable.length > 1 || group.findings.length > 1) && <details className="action-targets">
-            <summary>{t('batch.targets')}</summary>
-            {ticketable.length > 0 && <p>{t('ateraLink.create')} ({ticketable.length}) · {ticketable.map(row => subjectText(row, t)).join(', ')}</p>}
-            {route.kind === 'collection' && <p>{t('verify.request')} ({group.findings.length}) · {group.findings.map(row => subjectText(row, t)).join(', ')}</p>}
-            {route.kind === 'device' && <p>{t('verify.request')} ({scans.targets.length}) · {scans.targets.map(row => row.displayName).join(', ')}</p>}
-          </details>}
-          {route.kind === 'device' && <DeviceRecheckStatus status={scans} />}
-          <GroupCollectionResult collection={collection} name={organizationName ?? t('verify.theCustomer')} />
-          {!canRecheck && <p className="help">{t(route.kind === 'external' ? 'domain.verify' : 'verify.scheduled')}</p>}
-          <ErrorMessage error={deviceRequest.error} />
+          {/* Whom it is about, whom the actions reach and how the last request went: one group under the title. */}
+          <div className="group-dialog-lead">
+            <p className="group-dialog-scope"><Whole text={scopeText(group, t)} /></p>
+            {canWork && (ticketable.length > 1 || group.findings.length > 1) && <details className="action-targets">
+              <summary>{t('batch.targets')}</summary>
+              {ticketable.length > 0 && <p>{t('ateraLink.create')} ({ticketable.length}){dot}<Whole text={ticketable.map(row => subjectText(row, t)).join(', ')} /></p>}
+              {route.kind === 'collection' && <p>{t('verify.request')} ({group.findings.length}){dot}<Whole text={group.findings.map(row => subjectText(row, t)).join(', ')} /></p>}
+              {route.kind === 'device' && <p>{t('verify.request')} ({scans.targets.length}){dot}<Whole text={scans.targets.map(row => row.displayName).join(', ')} /></p>}
+            </details>}
+            {route.kind === 'device' && <DeviceRecheckStatus status={scans} />}
+            <GroupCollectionResult collection={collection} name={organizationName ?? t('verify.theCustomer')} />
+            {!canRecheck && <p className="help">{t(route.kind === 'external' ? 'domain.verify' : 'verify.scheduled')}</p>}
+            <ErrorMessage error={deviceRequest.error} />
+          </div>
 
           <section className="group-section" aria-labelledby={`facts-${group.key}`}>
             <h3 id={`facts-${group.key}`}>{t('groupDialog.facts')}</h3>
             <p className="help">
               {t('groupDialog.source', { source: t(`how.source.${sourceOf(checkId)}.name`) })}
-              {observed && <> · {t('groupDialog.observed', { date: formatDateTime(observed, locale) })}
-                {dates.at(-1) !== observed && <> – {formatDateTime(dates.at(-1)!, locale)}</>}</>}
+              {observed && <>{dot}{t('groupDialog.observed', { date: formatDateTime(observed, locale) })}
+                {dates.at(-1) !== observed && <>{dash}{formatDateTime(dates.at(-1)!, locale)}</>}</>}
             </p>
-            {incomplete.length > 0 && !preparingTicket && canWork &&
-              <p className="help">{t('cause.unconfirmed')} {incomplete.map(row => subjectText(row, t)).join(', ')}</p>}
+            {incomplete.length > 0 && !preparingTicket && !assessments.isError && canWork &&
+              <p className="help"><Whole text={group.findings.length === 1 ? t('cause.unconfirmed')
+                : t('cause.unconfirmedFor', { names: incomplete.map(row => subjectText(row, t)).join(', ') })} /></p>}
             <ErrorMessage error={revisions.error} onRetry={() => void revisions.refetch()} />
             {reviews.map((review, index) => review.error &&
               <ErrorMessage key={deviceIds[index]} error={review.error} onRetry={() => void review.refetch()} />)}
@@ -264,26 +289,26 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
                   <tr>
                     <th scope="col">{t(`groupDialog.subject.${group.area}`)}</th>
                     {table.columns.map((column) => <th key={column} scope="col">{column}</th>)}
-                    <th scope="col">{t('findings.workflow')}</th>
+                    <th scope="col" className="fact-work">{t('findings.workflow')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {table.rows.map((row, position) => (
                     <tr key={`${row.finding.id}:${position}`}>
-                      <th scope="row" aria-label={row.subject}><span>{row.subject}</span>
+                      <th scope="row" aria-label={row.subject}><span className="fact-subject"><span><Whole text={row.subject} /></span>
                         {group.findings.length > 1 && <Link className="fact-history" state={{ subject: row.finding.subject.key }}
                           to={`/organizations/${encodeURIComponent(group.organizationId)}/assessments?check=${group.checkId}`}
-                          aria-label={`${t('ux.allHistory')} · ${row.subject}`}><Icon name="history" /></Link>}
+                          aria-label={`${t('ux.allHistory')} · ${row.subject}`}><Icon name="history" /></Link>}</span>
                         <small className="fact-time">{formatDateTime(row.finding.latestObservedAt, locale)}
-                          {row.finding.freshness === 'stale' && <strong> · {t('freshness.stale')}</strong>}
+                          {row.finding.freshness === 'stale' && <strong>{dot}{t('freshness.stale')}</strong>}
                         </small>
                       </th>
                       {row.cells.length < columns
-                        ? <td colSpan={columns}>{row.cells[0]?.text}</td>
+                        ? <td colSpan={columns}>{row.cells[0] && <CellText cell={row.cells[0]} />}</td>
                         : row.cells.map((cell, cellIndex) => (
                           <td key={cellIndex} data-label={table.columns[cellIndex]}
                             className={[cell.bad ? 'fact-bad' : '', cell.mono ? 'mono fact-mono' : ''].filter(Boolean).join(' ') || undefined}>
-                            {cell.text}
+                            <CellText cell={cell} />
                           </td>
                         ))}
                       {/* Where the work is followed, once per finding: rows of the same finding (Atera agents of SYS-004) share the first row's. */}
@@ -295,19 +320,19 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
                 </tbody>
               </table>
             </div>}
-            {help.note && <p className="help group-note">{help.note}</p>}
+            {help.note && <p className="help group-note"><Code value={help.note} /></p>}
           </section>
 
           {help.risk && (
             <section className="group-section">
               <h3>{t('groupDialog.risk')}</h3>
-              <p>{help.risk}</p>
+              {help.risk.split('\n').map(line => <p key={line}><Whole text={line} /></p>)}
             </section>
           )}
           {help.verify && (
             <section className="group-section">
               <h3>{t('groupDialog.verify')}</h3>
-              <p><Code value={help.verify} /></p>
+              {help.verify.split('\n').map(line => <p key={line}><Code value={line} /></p>)}
             </section>
           )}
           {help.steps.length > 0 && (
@@ -330,7 +355,7 @@ function GroupDialog({ groups, index, organizationName, closedHistoryHref, onInd
               const assessment = byFinding.get(finding.id);
               return (
                 <div key={finding.id} className="group-technical-item">
-                  <p><strong>{subjectText(finding, t)}</strong>{assessment?.explanation ? ` — ${assessment.explanation}` : ''}</p>
+                  <p><strong><Whole text={subjectText(finding, t)} /></strong>{assessment?.explanation && <>{'\u00a0— '}<Whole text={assessment.explanation} /></>}</p>
                   {assessment?.evidence && <pre className="mono">{JSON.stringify(assessment.evidence, null, 2)}</pre>}
                 </div>
               );

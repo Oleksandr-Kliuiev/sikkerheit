@@ -1,6 +1,6 @@
 import type { ReportSummary } from '../api/types';
 import { useI18n } from '../i18n/i18n';
-import { formatPercent } from '../lib/format';
+import { formatPercent, unbroken } from '../lib/format';
 import { lacksResults, reportGaps } from '../lib/weekly';
 import { Term } from './Hint';
 import { Icon } from './Icon';
@@ -19,7 +19,7 @@ export function ReportDataNote({ summary, paper = false }: { summary: ReportSumm
           {gaps.map(({ key, date, ...counts }) => {
             // The first day of observation is a local calendar day, independent of the viewer’s time zone.
             const values: Record<string, string | number> = counts;
-            if (date) values.date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(Date.parse(date));
+            if (date) values.date = unbroken(new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(Date.parse(date)));
             if (key === 'weekly.lastRun') values.state = t(`runState.${summary.lastRunState}`).toLowerCase();
             return <li key={key}>{t(key, values)}</li>;
           })}

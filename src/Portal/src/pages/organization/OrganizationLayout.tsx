@@ -9,7 +9,7 @@ import { Badge, ErrorMessage, Loading } from '../../components/ui';
 import { M365AssessmentNotice } from '../../components/M365AssessmentNotice';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
-import { formatDateTime } from '../../lib/format';
+import { dot, formatDateTime } from '../../lib/format';
 import { rememberHeroCustomer } from '../../lib/motion';
 import { customerState } from '../../lib/overview';
 import { useMatches } from '../../lib/use-narrow';
@@ -94,14 +94,14 @@ export function OrganizationLayout() {
                 {overview && organization.data.status === 'active' && <CustomerStateBadge state={customerState(overview, now)} />}
               </div>
               <p className="muted">
-                {organization.data.timezone} · {t('organization.reportLanguage', { language: t(`language.${organization.data.reportLanguage}`) })}
+                {organization.data.timezone}{dot}{t('organization.reportLanguage', { language: t(`language.${organization.data.reportLanguage}`) })}
                 {organization.data.status !== 'active' && (
                   <>
-                    {' · '}
+                    {dot}
                     <Badge tone="warn">{t(`orgStatus.${organization.data.status}`)}</Badge>
                   </>
                 )}
-                {organization.data.deletionDueAt && <> · {t('settings.deletionDue', { time: formatDateTime(organization.data.deletionDueAt, locale) })}</>}
+                {organization.data.deletionDueAt && <>{dot}{t('settings.deletionDue', { time: formatDateTime(organization.data.deletionDueAt, locale) })}</>}
               </p>
             </div>
           </div>

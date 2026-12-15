@@ -1,5 +1,5 @@
 .chart-card {
-  min-height: 355px;
+  min-height: 337px;
   padding: 18px 20px 16px;
   animation: rise var(--t-4) var(--e-in) 200ms backwards;
 }
@@ -191,7 +191,12 @@
   padding: 6px 28px 6px 10px;
   cursor: pointer;
   min-height: 36px;
+  margin-block: -6px;
 }
+/* The field is taller on a touch screen. Beside another card both headings stay on one line; on a phone the cards stand
+   under each other, and the field keeps the card's padding above it as a button in a heading does. */
+@media (pointer: coarse) { .chart-head { margin-bottom: 14px; } .chart-head .chart-period { margin-block: -10px; } }
+@media (max-width: 759px) { .chart-head { margin-bottom: 6px; } .chart-head .chart-period { margin-block: 0; } }
 .chart-tools .button { color: var(--accent-text); border: 0; padding-inline: 6px; }
 @media (max-width: 759px) {
   .chart-card { padding: 14px; min-height: 0; }

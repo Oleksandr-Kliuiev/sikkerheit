@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setApiLanguage } from '../api/client';
+import { typeset } from '../lib/format';
 
 export type Language = 'nb' | 'nn' | 'en';
 
@@ -9,7 +10,8 @@ export const languages: readonly Language[] = ['nb', 'nn', 'en'];
 export const dictionaries: Record<Language, Record<string, string>> = { nb: {}, nn: {}, en: {} };
 const loaders = { nb: () => import('./nb.json'), nn: () => import('./nn.json'), en: () => import('./en.json') };
 async function load(language: Language) {
-  dictionaries[language] = (await loaders[language]()).default;
+  const texts = (await loaders[language]()).default;
+  dictionaries[language] = Object.fromEntries(Object.entries(texts).map(([key, text]) => [key, typeset(text)]));
 }
 
 const storageKey = 'sikkerheit.language';
@@ -42,7 +44,13 @@ export const messageKeys = Object.keys(dictionaries[first]);
 
 export function translate(language: Language, key: string, values?: Record<string, string | number>): string {
   const text = dictionaries[language][key] ?? dictionaries.nb[key] ?? key;
-  return values ? text.replace(/\{(\w+)\}/g, (match, name: string) => (name in values ? String(values[name]) : match)) : text;
+  if (!values) return text;
+  return text.replace(/(: )?\{(\w+)\}/g, (match, label: string | undefined, name: string) => {
+    if (!(name in values)) return match;
+    const value = String(values[name]);
+    // A count stays with its label: no line ends with «Atera:» while the next one begins with «2».
+    return (label && /^\d+$/.test(value) ? ':\u00a0' : label ?? '') + value;
+  });
 }
 
 interface I18n {

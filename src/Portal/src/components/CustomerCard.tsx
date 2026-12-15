@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import { Link } from 'react-router';
 import type { OrganizationOverview } from '../api/types';
 import { useI18n } from '../i18n/i18n';
-import { formatDateTime } from '../lib/format';
+import { dot, formatDateTime } from '../lib/format';
 import { sourcesOf, staleDevices, type CustomerState } from '../lib/overview';
 import { CustomerMark } from './CustomerMark';
 import { Icon, type IconName } from './Icon';
@@ -76,7 +76,7 @@ export function CustomerCard({ item, state, hero, onOpen, counts }: {
       </span>
       {active ? <>
         {openCritical + openWarning > 0 && <span className="cc-counts">
-          {counts && <>{t('orgs.counts', { critical: counts.critical, warning: counts.warning })} · </>}
+          {counts && <>{t('orgs.counts', { critical: counts.critical, warning: counts.warning })}{dot}</>}
           {rowCountText(t, counts?.rows ?? openCritical + openWarning)}
         </span>}
         <span className="cc-coverage">

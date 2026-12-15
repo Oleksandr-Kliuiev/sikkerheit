@@ -9,11 +9,13 @@ import { useI18n } from '../i18n/i18n';
 import { ateraTicketNumber, groupTicketText, needsTicket, parseAteraLink, previousTicket } from '../lib/atera-ticket';
 import type { FindingGroup } from '../lib/finding-groups';
 import type { FindingHelp } from '../lib/finding-help';
-import type { TicketLine } from '../lib/group-follow-up';
+import { scopeLine, type TicketLine } from '../lib/group-follow-up';
 import { subjectText } from './FindingDrawer';
 import { TicketDraft } from './TicketDraft';
 import { useToast } from './Toasts';
 import { Button, Dialog, ErrorMessage, Field } from './ui';
+import { dot } from '../lib/format';
+import { Whole } from './Whole';
 
 /**
  * «Lag sak i Atera» for a whole deviation: one text for every PC or account, one ticket, and its link saved on each
@@ -87,8 +89,7 @@ export function GroupTicketDialog({ group, findings: initial, subjects: names, f
       {guard.question}
       <DraftGuard dirty={!!link} />
       <form id={formId} className="atera-ticket-form" noValidate onSubmit={submit}>
-        <p className="ticket-summary"><strong>{customer}</strong> · {subjects.slice(0, 2).join(', ')}
-          {subjects.length > 2 && ` · ${t('ux.extra', { n: subjects.length - 2 })}`}</p>
+        <p className="ticket-summary"><strong>{customer}</strong>{dot}<Whole text={scopeLine(group.area, findings, finding => subjectText(finding, t), t)} /></p>
         <TicketDraft key={text} text={text} field={field} copyButton={copyButton} />
         <Field label={t('ateraLink.field')} help={t('groupTicket.fieldHelp', { count: findings.length })}>
           {(id) => (

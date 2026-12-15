@@ -111,6 +111,8 @@
     border-bottom: 1px solid var(--line);
   }
 
+  .install-table tbody tr:last-child { border-bottom: 0; }
+
   .install-table th,
   .install-table td {
     padding: 0;
@@ -136,8 +138,10 @@
   }
 }
 
+/* The heading that opens the card stands where the headings of the other cards do; its target reaches past it. */
 .install-paste > summary {
   padding: 10px 0;
+  margin-block: -10px;
   cursor: pointer;
 }
 
@@ -147,7 +151,7 @@
 }
 
 .install-paste[open] > summary {
-  margin-bottom: 12px;
+  margin-bottom: 2px;
 }
 
 .install-paste textarea {
@@ -165,3 +169,8 @@
 .install-sms {
   align-items: center;
 }
+
+/* An address and what can be done with it are one group; the next address starts a new one. */
+.install-share { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.install-share > .field { margin: 0; }
+.install-share + .install-share { margin-top: 8px; }

@@ -28,7 +28,7 @@ function reportView(processing: boolean, scheduled: boolean, role: 'Admin' | 'Te
 it('shows both disabled automation and paused processing, without allowing requests into a stopped worker', () => {
   reportView(false, false);
   expect(screen.getByText(/Automatic reporting is off/)).toBeTruthy();
-  expect(screen.getByText(/Report processing is also paused/)).toBeTruthy();
+  expect(screen.getByText(/Report processing is paused/)).toBeTruthy();
   expect((screen.getByRole('button', { name: 'New monthly report' }) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByRole('button', { name: 'New weekly report' }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.queryByText(/The weekly report is created automatically/)).toBeNull();
@@ -44,7 +44,7 @@ it('allows a technician to request a manual report when processing is enabled an
 it('shows the actual scheduled mode only when the server reports it', () => {
   reportView(true, true);
   expect(screen.getByText(/The weekly report is created automatically/)).toBeTruthy();
-  expect(screen.queryByText(/Report processing is also paused/)).toBeNull();
+  expect(screen.queryByText(/Report processing is paused/)).toBeNull();
 });
 
 it('keeps report creation hidden from a reader', () => {

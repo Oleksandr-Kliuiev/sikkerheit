@@ -1,5 +1,6 @@
 import { reasonLines, withReasons } from './assessment-reasons';
 import { nonblockingAsr } from './finding-guidance';
+import { arrow } from './format';
 import type { components } from '../api/schema';
 import type { Assessment, Finding } from '../api/types';
 
@@ -13,6 +14,14 @@ export interface FactCell {
   bad?: boolean;
   /** SIDs, ids and versions: shown in the monospace face. */
   mono?: boolean;
+  /** The facts of `text` one by one when there are several, and what is said of all of them. */
+  facts?: string[];
+  note?: string;
+}
+
+/** Several facts under one another in a cell. */
+function several(facts: string[]): Pick<FactCell, 'text' | 'facts'> {
+  return { text: facts.join('\n'), ...(facts.length > 1 ? { facts } : {}) };
 }
 
 export interface FactRow {
@@ -40,6 +49,8 @@ export interface FactInput {
   locale: string;
   now?: number;
   evaluatedOnly?: boolean;
+  /** The current results could not be read: a row says nothing about them instead of «Laster …» for good. */
+  unread?: boolean;
 }
 
 const record = (value: unknown): Evidence => (value && typeof value === 'object' && !Array.isArray(value) ? value as Evidence : {});
@@ -104,6 +115,18 @@ function unanswered(assessment: Assessment | null | undefined, t: Translate): Fa
   return { text: t('facts.value.notCheckedNow', { reason: assessment.explanation }) };
 }
 
+/** A row without the facts of its check: what the service still knows, or that the read is on its way. */
+function withoutFacts(finding: Finding, input: FactInput, answered: string): FactCell[] {
+  const { assessments, t } = input;
+  return [{ text: assessments.get(finding.id)?.explanation
+    ?? (assessments.has(finding.id) ? answered : input.unread ? '—' : t('common.loading')) }];
+}
+
+/** The sign-in methods the collection tells apart (evidence.methodKinds), each with a name in facts.method.<kind>. */
+export const methodKinds = ['password', 'microsoft_authenticator', 'fido2', 'windows_hello_for_business', 'platform_credential',
+  'software_oath', 'hardware_oath', 'phone', 'external', 'email', 'temporary_access_pass', 'qr_code_pin', 'other'];
+const methodName = (kind: string, t: Translate) => (methodKinds.includes(kind) ? t(`facts.method.${kind}`) : kind);
+
 type Columns = (input: FactInput) => string[];
 type Cells = (evidence: Evidence, finding: Finding, input: FactInput) => FactCell[];
 
@@ -121,7 +144,7 @@ const formatters: Partial<Record<Finding['checkId'], { columns: Columns; cells: 
       const methods = Array.isArray(e.methodKinds) ? e.methodKinds.filter((m): m is string => typeof m === 'string') : [];
       const onlyPassword = methods.every((m) => m === 'password');
       return [
-        { text: onlyPassword ? t('facts.value.passwordOnly') : methods.join(', '), bad: onlyPassword },
+        { text: onlyPassword ? t('facts.value.passwordOnly') : methods.map((kind) => methodName(kind, t)).join(', '), bad: onlyPassword },
         { text: t(bool(e.accountEnabled) ? 'facts.value.yes' : 'facts.value.no') },
       ];
     },
@@ -139,8 +162,8 @@ const formatters: Partial<Record<Finding['checkId'], { columns: Columns; cells: 
       const words = (own.length ? own : policies).map((policy) => (policy.startsWith(consentPrefix) ? t(`facts.consent.${kind(policy)}`) : policy));
       const breaks = own.some((policy) => kind(policy) !== 'mailApps' && !allowed.includes(policy.toLowerCase()));
       return [
-        { text: [...new Set(words)].join('\n'), bad: breaks },
-        { text: policies.map((policy) => (policy.startsWith(consentPrefix) ? policy.slice(consentPrefix.length) : policy)).join('\n'), mono: true },
+        { ...several([...new Set(words)]), bad: breaks },
+        { ...several(policies.map((policy) => (policy.startsWith(consentPrefix) ? policy.slice(consentPrefix.length) : policy))), mono: true },
       ];
     },
   },
@@ -165,7 +188,7 @@ const formatters: Partial<Record<Finding['checkId'], { columns: Columns; cells: 
       const summary = [...counts].map(([kind, count]) => t(`facts.member.${kind}.${count === 1 ? 'one' : 'other'}`, { count })).join(', ');
       return [
         { text: summary || t('facts.value.none'), bad: members.length > 0 },
-        { text: members.map((m) => sidText(String(m.sid), t)).join('\n') || '—', mono: true },
+        { ...(members.length ? several(members.map((m) => sidText(String(m.sid), t))) : { text: '—' }), mono: true },
       ];
     },
   },
@@ -216,12 +239,13 @@ const formatters: Partial<Record<Finding['checkId'], { columns: Columns; cells: 
     cells: (e, _f, { t }) => {
       const accounts = list(e.accounts).filter((a) => a.disabled === false
         && (a.passwordRequired === false || relativeId(String(a.sid)) === '501'));
+      if (accounts.length === 0) return [{ text: t('facts.value.none'), bad: false }, { text: '—', mono: true }];
       return [
-        { text: accounts.map((a) => {
+        { ...several(accounts.map((a) => {
           const rid = relativeId(String(a.sid));
           return knownRelativeIds.has(rid) ? t(`facts.rid.${rid}`) : t('facts.value.localAccount', { rid });
-        }).join('\n') || t('facts.value.none'), bad: accounts.length > 0 },
-        { text: accounts.map((a) => String(a.sid)).join('\n') || '—', mono: true },
+        })), bad: true },
+        { ...several(accounts.map((a) => String(a.sid))), mono: true },
       ];
     },
   },
@@ -302,8 +326,7 @@ function coverageTable(input: FactInput): FactTable {
     if (unmatched > 0) {
       rows.push({ finding, subject: input.subject(finding), cells: [{ text: t('facts.value.notInAtera', { count: unmatched }), bad: true }] });
     } else if (gaps.length === 0) {
-      rows.push({ finding, subject: input.subject(finding),
-        cells: [{ text: assessment?.explanation ?? (assessments.has(finding.id) ? t('facts.value.noEvidence') : t('common.loading')) }] });
+      rows.push({ finding, subject: input.subject(finding), cells: withoutFacts(finding, input, t('facts.value.noEvidence')) });
     }
   }
   return { columns: [t('facts.col.agentState'), t('facts.col.ateraAgentId')], rows };
@@ -324,8 +347,7 @@ function domainTable(input: FactInput): FactTable {
     const assessment = assessments.get(finding.id);
     const domains = list(record(assessment?.evidence).domains);
     if (domains.length === 0) {
-      rows.push({ finding, subject: subject(finding),
-        cells: [{ text: assessment?.explanation ?? (assessments.has(finding.id) ? t('facts.value.noEvidence') : t('common.loading')) }] });
+      rows.push({ finding, subject: subject(finding), cells: withoutFacts(finding, input, t('facts.value.noEvidence')) });
       continue;
     }
     for (const domain of domains) {
@@ -352,13 +374,13 @@ function softwareTable(input: FactInput): FactTable {
   const rows = findings.map((finding): FactRow => {
     const deviceId = finding.subject.deviceId ?? finding.subject.key;
     const products = reviews?.get(deviceId)?.software?.products.filter((product) => product.status === 'outdated') ?? [];
-    const names = products.map((product) => `${product.name} ${product.installedVersion ?? '?'} → ${product.targetVersion ?? '?'}`);
-    const assessment = assessments.get(finding.id);
+    const names = products.map((product) => `${product.name} ${product.installedVersion ?? '?'}${arrow}${product.targetVersion ?? '?'}`);
+    const noAnswer = unanswered(assessments.get(finding.id), t);
     return {
       finding, subject: subject(finding),
-      cells: [unanswered(assessment, t) ?? (names.length
-        ? { text: names.join('\n'), bad: true, mono: true }
-        : { text: assessment?.explanation ?? (assessments.has(finding.id) ? t('facts.value.unknown') : t('common.loading')) })],
+      cells: noAnswer ? [noAnswer] : names.length
+        ? [{ ...several(names), bad: true, mono: true }]
+        : withoutFacts(finding, input, t('facts.value.unknown')),
     };
   });
   return { columns: [t('facts.col.outdatedPrograms')], rows };
@@ -380,9 +402,11 @@ export function factTable(checkId: Finding['checkId'], input: FactInput): FactTa
         const a = assessments.get(finding.id);
         const reasons = a ? reasonLines(a, t, input.locale, sid => sidText(sid, t)) : [];
         const version = a?.evaluatedPolicyVersion;
-        const suffix = version ? ' · ' + t('cause.policy', { version }) : '';
-        const cell = unanswered(a, t) ?? (reasons.length ? { text: reasons.join('\n') + suffix, bad: true }
-          : { text: (a?.explanation ? a.explanation + ' ' : '') + t('facts.value.noEvidence') + suffix });
+        const policy = version ? t('cause.policy', { version }) : '';
+        const suffix = policy && ' · ' + policy;
+        const cell: FactCell = unanswered(a, t) ?? (reasons.length > 1 ? { text: reasons.join('\n') + suffix, facts: reasons, note: policy, bad: true }
+          : reasons.length ? { text: reasons[0]! + suffix, bad: true }
+            : { text: (a?.explanation ? a.explanation + ' ' : '') + t('facts.value.noEvidence') + suffix });
         return { finding, subject: subject(finding), cells: [cell] };
       }),
     };
@@ -391,11 +415,10 @@ export function factTable(checkId: Finding['checkId'], input: FactInput): FactTa
   if (!formatter) {
     return {
       columns: [t('facts.col.result')],
-      rows: findings.map((finding) => ({
-        finding, subject: subject(finding),
-        cells: [unanswered(assessments.get(finding.id), t)
-          ?? { text: assessments.get(finding.id)?.explanation ?? (assessments.has(finding.id) ? '—' : t('common.loading')) }],
-      })),
+      rows: findings.map((finding) => {
+        const noAnswer = unanswered(assessments.get(finding.id), t);
+        return { finding, subject: subject(finding), cells: noAnswer ? [noAnswer] : withoutFacts(finding, input, '—') };
+      }),
     };
   }
   return {
@@ -407,7 +430,7 @@ export function factTable(checkId: Finding['checkId'], input: FactInput): FactTa
       if (noAnswer) return { finding, subject: subject(finding), cells: [noAnswer] };
       // Expired evidence (older than 90 days) or no current result: the explanation is all the service still has.
       const cells = evidence ? formatter.cells(record(evidence), finding, input)
-        : [{ text: assessment?.explanation ?? (assessments.has(finding.id) ? t('facts.value.noEvidence') : t('common.loading')) }];
+        : withoutFacts(finding, input, t('facts.value.noEvidence'));
       return { finding, subject: subject(finding), cells };
     }),
   };

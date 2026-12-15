@@ -24,7 +24,7 @@
   cursor: pointer;
 }
 .directory-chip { white-space: nowrap; }
-.directory-chip input[type='radio'] { width: 16px; height: 16px; margin: 0; padding: 0; border: 0; flex: 0 0 auto; }
+.directory-chip input[type='radio'] { width: 18px; height: 18px; }
 .directory-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .directory-row {
   display: grid;

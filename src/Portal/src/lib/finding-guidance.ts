@@ -17,6 +17,7 @@ export function nonblockingAsr(evidence: Record<string, unknown>, parameters: Re
   });
 }
 
+/** Each cause on a line of its own, in the risk and in the checks by hand: several PCs read as one paragraph otherwise. */
 function defenderHelp(input: FactInput, base: FindingHelp): FindingHelp {
   const { t, parameters } = input;
   const risks = new Set<string>(), checks = new Set<string>(), steps = new Set<string>();
@@ -48,7 +49,7 @@ function defenderHelp(input: FactInput, base: FindingHelp): FindingHelp {
       steps.add(input.findings.length === 1 ? action : input.subject(finding) + ' — ' + action);
     }
   }
-  return { ...base, risk: [...risks].join(' '), verify: [...checks].join(' '),
+  return { ...base, risk: [...risks].join('\n'), verify: [...checks].join('\n'),
     steps: steps.size ? [...steps] : [t('guide.defender.inspect')], note: null };
 }
 
@@ -70,7 +71,7 @@ function domainHelp(input: FactInput, base: FindingHelp): FindingHelp {
       }
     }
   }
-  return { ...base, verify: verify.join(' · ') || null, steps: steps.length ? steps : [input.t('guide.mail.inspect')], note: null };
+  return { ...base, verify: verify.join('\n') || null, steps: steps.length ? steps : [input.t('guide.mail.inspect')], note: null };
 }
 
 /** Use the same facts and the same subjects in the technician's dialog and in the ticket. */
@@ -90,7 +91,7 @@ export function guidanceFor(checkId: Finding['checkId'], input: FactInput, polic
         steps.push(input.subject(row) + ' — ' + t(`cause.${reason.code}Fix`, { sid: reason.subject }));
       }
     }
-    return steps.length ? { ...base, risk: [...risks].join(' '), steps } : base;
+    return steps.length ? { ...base, risk: [...risks].join('\n'), steps } : base;
   }
   if (checkId === 'SYS-009') return domainHelp(input, base);
   if (checkId === 'WIN-017') return defenderHelp(input, base);
@@ -116,7 +117,7 @@ export function guidanceFor(checkId: Finding['checkId'], input: FactInput, polic
     describe(members, t(`guide.mfa.${mode}.risk`), t(`guide.mfa.${mode}.fix`));
     return { ...base, note: t(`guide.mfa.${mode}.requirement`) +
       (mode === 'standard' && phoneAccepted === true ? ' ' + t('guide.mfa.phone') : ''),
-      risk: risks.join(' '), steps };
+      risk: risks.join('\n'), steps };
   }
   if (checkId === 'WIN-016') {
     const risks = findings.flatMap(f => {

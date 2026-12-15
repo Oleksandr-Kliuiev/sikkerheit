@@ -76,7 +76,7 @@ describe('policy review', () => {
 
   it('writes lists of rules, profiles and backups in words', () => {
     render(<I18nProvider initial="nb"><PolicyChangesTable before={before} after={after} /></I18nProvider>);
-    const text = document.body.textContent ?? '';
+    const text = (document.body.textContent ?? '').replaceAll('\u00a0', ' ');
     expect(text).not.toContain('[object Object]');
     expect(text).not.toMatch(/policy\.(param|profile)\./);
     expect(text).toContain('Navn inneholder «TeamViewer», utgiver inneholder «TeamViewer Germany GmbH» – alvorlighet: Kritisk');

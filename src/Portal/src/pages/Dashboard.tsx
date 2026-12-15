@@ -13,10 +13,11 @@ import { FreshnessLine } from '../components/FreshnessLine';
 import { Rich, Term } from '../components/Hint';
 import { Icon, type IconName } from '../components/Icon';
 import { PageIntro } from '../components/PageIntro';
-import { ErrorMessage, Loading, SeverityBadge } from '../components/ui';
+import { Empty, ErrorMessage, Loading, SeverityBadge } from '../components/ui';
+import { Whole } from '../components/Whole';
 import { VerifiedTrend, WeeklyChart } from '../components/WeeklyChart';
 import { useI18n } from '../i18n/i18n';
-import { formatDateTime, isoWeek } from '../lib/format';
+import { capital, dot, formatDateTime, isoWeek } from '../lib/format';
 import { heroCustomerId, rememberHeroCustomer, useCountUp } from '../lib/motion';
 import { isUntracked } from '../lib/queue-groups';
 import { useAuth } from '../lib/auth';
@@ -67,7 +68,7 @@ export function DashboardPage() {
   const today = new Date(now);
   const day = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(today);
   // Norwegian weekdays are lower case; the line starts a sentence.
-  const dateLine = t('overview.dateLine', { date: day.charAt(0).toUpperCase() + day.slice(1), week: isoWeek(today).week });
+  const dateLine = t('overview.dateLine', { date: capital(day, locale), week: isoWeek(today).week });
 
   // An item opens the deviation dialog with every PC or account of the check at that customer.
   const groupRow = (group: FindingGroup) => (
@@ -79,11 +80,11 @@ export function DashboardPage() {
         <CustomerMark name={names.get(group.organizationId) ?? '—'} />
         <span className="attention-body">
           <span className="attention-title">
-            {group.title}
+            <Whole text={group.title} />
             {isNew(group, now) && <span className="badge badge-bad badge-new">{t('overview.new')}</span>}
           </span>
           <span className="attention-meta">
-            {`${names.get(group.organizationId) ?? '—'}\u00a0· ${scopeText(group, t)}\u00a0· ${t('overview.opened', { time: formatDateTime(group.openedAt, locale) })}`}
+            <Whole text={`${names.get(group.organizationId) ?? '—'}\u00a0· ${scopeText(group, t)}\u00a0· ${t('overview.opened', { time: formatDateTime(group.openedAt, locale) })}`} />
           </span>
         </span>
         <SeverityBadge severity={group.severity} />
@@ -109,7 +110,7 @@ export function DashboardPage() {
     const when = (issue.kind === 'failed' || issue.kind === 'partial') && issue.lastCollectionAttemptAt
       ? [t('overview.attempt', { time: formatDateTime(issue.lastCollectionAttemptAt, locale) }),
         issue.lastFullCollectionAt ? t('overview.full', { time: formatDateTime(issue.lastFullCollectionAt, locale) }) : t('overview.noFull'),
-        t('overview.unchecked', { count: issue.unchecked ?? 0 })].join(' · ')
+        t('overview.unchecked', { count: issue.unchecked ?? 0 })].join(dot)
       : issue.kind === 'no_sources' || devices ? null
       : (issue.lastCollectedAt ? t('overview.lastCollected', { time: formatDateTime(issue.lastCollectedAt, locale) }) : t('overview.neverCollected'));
     // PCs open on the device list of the customer, where the silent ones are marked; the rest on the customer.
@@ -152,8 +153,10 @@ export function DashboardPage() {
           <h1 tabIndex={-1}>{t('nav.overview')}</h1>
           <p className="page-sub">{dateLine}</p>
         </div>
-        <Link className="button button-secondary" to="/overview/today">{t('care.title')}</Link>
-        <FreshnessLine showLink={false} summary={summary} updatedAt={organizations.dataUpdatedAt} />
+        <div className="page-actions">
+          <FreshnessLine showLink={false} summary={summary} updatedAt={organizations.dataUpdatedAt} />
+          <Link className="button button-secondary" to="/overview/today">{t('care.title')}</Link>
+        </div>
       </div>
       <ErrorMessage error={organizations.error} onRetry={() => void organizations.refetch()} />
       {summary && <FreshnessTerrain summary={summary} />}
@@ -180,7 +183,7 @@ export function DashboardPage() {
           {loading && <Loading />}
           <ErrorMessage error={open.error} onRetry={() => void open.refetch()} />
           {isAdmin && pending.isError && (
-            <div><h3>{t('overview.groupRegistration')}</h3><ErrorMessage error={pending.error} onRetry={() => void pending.refetch()} /></div>
+            <div className="attention-group"><h3>{t('overview.groupRegistration')}</h3><ErrorMessage error={pending.error} onRetry={() => void pending.refetch()} /></div>
           )}
           {!loading && !failed && !attentionCount && (
             <div className="empty empty-cairn"><Icon name="cairn" /><p>{t('overview.nothing')}</p></div>
@@ -200,15 +203,16 @@ export function DashboardPage() {
           {weekly.data && <WeeklyChart weeks={weekly.data.weeks} />}
         </div>
       </div>
-      <section className="card customer-field" aria-labelledby="field-heading">
+      {(organizations.isPending || organizations.data) && <section className="card customer-field" aria-labelledby="field-heading">
         <header className="card-header">
           <h2 id="field-heading">{t('nav.organizations')}</h2>
-          <Link className="inline-link" to="/organizations">{t('overview.allCustomers', { count: active.length })}</Link>
+          {active.length > 0 && <Link className="inline-link" to="/organizations">{t('overview.allCustomers', { count: active.length })}</Link>}
         </header>
         {organizations.isPending && <Loading />}
+        {organizations.data && !active.length && <Empty>{t(organizations.data.length ? 'orgs.noActive' : 'orgs.empty')}</Empty>}
         {/* The customers that need a look, by name and the most urgent first (a square of colour alone did not say whose it
             was); those without open issues and with fresh data are one line, so forty customers do not make a long column. */}
-        <div className="tiles">
+        {active.some((item) => customerState(item, now) !== 'ok') && <div className="tiles">
           {active.filter((item) => customerState(item, now) !== 'ok').sort((a, b) => states.indexOf(customerState(a, now)) - states.indexOf(customerState(b, now))
             || b.openCritical - a.openCritical || b.openWarning - a.openWarning
             || a.organization.name.localeCompare(b.organization.name, locale)).map((item) => {
@@ -216,7 +220,7 @@ export function DashboardPage() {
             const count = totals?.get(item.organization.id);
             const rows = count?.rows ?? item.openCritical + item.openWarning;
             const open = rows ? [count && t('orgs.counts', { critical: count.critical, warning: count.warning }),
-              rowCountText(t, rows)].filter(Boolean).join(' · ') : '';
+              rowCountText(t, rows)].filter(Boolean).join(dot) : '';
             const counts = open || t(`overview.state.${state}`);
             return (
               <Link key={item.organization.id} className={`tile tile-${state}`} to={`/organizations/${encodeURIComponent(item.organization.id)}`}
@@ -232,21 +236,21 @@ export function DashboardPage() {
               </Link>
             );
           })}
-        </div>
+        </div>}
         {calm > 0 && (
           <p className="tiles-ok">
             <span className="swatch tile-ok" aria-hidden="true" />
             <Link className="inline-link" to="/organizations">{t(`overview.calmCustomers.${calm === 1 ? 'one' : 'other'}`, { count: calm })}</Link>
           </p>
         )}
-        {summary && (
+        {summary && states.some((state) => summary.byState[state] > 0) && (
           <ul className="legend">
             {states.filter((state) => summary.byState[state] > 0).map((state) => (
               <li key={state}><span className={`swatch tile-${state}`} aria-hidden="true" />{t(`overview.state.${state}`)} {summary.byState[state]}</li>
             ))}
           </ul>
         )}
-      </section>
+      </section>}
       <PageIntro page="overview" title={t('intro.overview.title')} lines={[
         <Rich key="1" text={t('intro.overview.1')} parts={{ verified: <Term word="verifisert" inline />, fresh: <Term word="fersk" inline /> }} />,
         t('intro.overview.2'),

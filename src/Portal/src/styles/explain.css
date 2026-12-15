@@ -90,7 +90,7 @@
   color: var(--muted);
 }
 
-.hint-example > span {
+.hint-example > span:first-child {
   font-weight: 700;
   color: var(--ink-2);
 }
@@ -151,10 +151,14 @@
   display: block;
 }
 
+/* The way back to a hidden introduction belongs to the heading above it: the same left edge, close under it. */
 .page-intro-mini {
   display: flex;
-  justify-content: flex-end;
-  margin: -16px 0 16px;
+  margin: -12px 0 16px;
+}
+
+@media (max-width: 759px) {
+  .page-intro-mini { margin-top: -6px; }
 }
 
 .page-intro-mini .link-button {
@@ -182,7 +186,8 @@
 }
 
 .help-faq summary {
-  padding: 10px 0;
+  padding: 10px 0 10px 1.06em;
+  text-indent: -1.06em;
   color: var(--ink);
   font-weight: 700;
   cursor: pointer;
@@ -239,7 +244,7 @@
   font-size: var(--text-meta);
 }
 
-.glossary-example > span {
+.glossary-example > span:first-child {
   color: var(--ink-2);
   font-weight: 700;
 }
@@ -376,18 +381,22 @@
 
 .how-area > .how-note {
   justify-self: start;
+  margin-top: 4px;
 }
+
+/* The table of the other checks keeps the distance the cards of the core keep. */
+.how-area > .controls-extra { margin-top: 12px; }
 
 .control-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 16px;
-  align-items: start;
   margin-top: 12px;
 }
 
 .control-card {
   display: grid;
+  align-content: start;
   gap: 8px;
   padding: 16px;
   border: 1px solid var(--line);
@@ -501,6 +510,7 @@
 
 .how-answer {
   display: grid;
+  align-content: start;
   gap: 4px;
   padding: 12px 14px;
   border: 1px solid var(--line);
@@ -582,3 +592,12 @@
     grid-row: 2;
   }
 }
+
+/* The name of a group of checks keeps room for its longest word beside the list of its checks. */
+@media (min-width: 521px) {
+  .controls-extra tbody th { min-width: 11rem; overflow-wrap: break-word; }
+}
+.help + .glossary { margin-top: 12px; }
+/* The note is about all the rows above it, so the last of them is closed with a line too. */
+.how-often > div:last-child { border-bottom: 1px solid var(--line); }
+.how-often + .help { margin-top: 12px; }

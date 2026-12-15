@@ -67,7 +67,11 @@
 .portal-nav:has(:nth-child(2).active) { --position: 100%; }
 .portal-nav:has(:nth-child(3).active) { --position: 200%; }
 .portal-nav:has(:nth-child(4).active) { --position: 300%; }
+/* The count stands in the words of its link, so the link's box and hit area hold it at every menu width; a separate
+   word for screen readers too («Avvik 15», not «Avvik15»). When it appears the label moves by half its width. */
 .nav-count {
+  display: inline-block;
+  margin-inline-start: 2px;
   padding: 1px 6px;
   background: var(--sunken);
   border-radius: 7px;

@@ -58,9 +58,9 @@ function view(role: 'Technician' | 'Reader' | 'Admin') {
 
 it('puts the work that needs a person first and never calls missing data «in order»', async () => {
   view('Technician');
-  expect(await screen.findByRole('link', { name: /^Critical issues: 1\. New in the last day: 1/ })).toBeTruthy();
-  expect(screen.getByRole('link', { name: /^Warnings: 2/ })).toBeTruthy();
-  expect(await screen.findByRole('link', { name: /^Verified fixed: 3\. This week, confirmed by a new collection · other closures: 2/ })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: /^Critical issues:\s1\. New in the last day:\s1/ })).toBeTruthy();
+  expect(screen.getByRole('link', { name: /^Warnings:\s2/ })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: /^Verified fixed:\s3\. This week, confirmed by a new collection\s· other closures:\s2/ })).toBeTruthy();
   // A count of what is counted, not a share: two of the four monitored customers have fresh data.
   expect(screen.getByRole('link', { name: 'Customers with fresh data: 2 of 4. All their data sources have fresh data' })).toBeTruthy();
   const intro = screen.getByRole('region', { name: 'About this page' });
@@ -137,7 +137,7 @@ it('shows the verified fixes of the week and no personal queue or deadlines: the
 it('draws opened and verified fixed per week and shows the same numbers as a table', async () => {
   const user = userEvent.setup();
   view('Technician');
-  const chart = await screen.findByRole('group', { name: /^Opened and verified fixed per week, last 8 weeks\. Week 43: 2 opened, 3 verified fixed/ });
+  const chart = await screen.findByRole('group', { name: /^Opened and verified fixed per week, last 8 weeks\. Week 43:\s2 opened, 3 verified fixed/ });
   expect(within(screen.getByRole('region', { name: 'Opened and verified fixed' })).getByText('Opened')).toBeTruthy();
   expect(screen.getByText(/week 43 so far/)).toBeTruthy();
   chart.focus();
@@ -147,7 +147,7 @@ it('draws opened and verified fixed per week and shows the same numbers as a tab
   const table = screen.getByRole('table', { name: 'Opened and verified fixed' });
   const rows = within(table).getAllByRole('row').map((row) => row.textContent);
   expect(rows[1]).toBe('Week 36420');
-  expect(rows.at(-1)).toBe('Week 43 · in progress232');
+  expect(rows.at(-1)).toBe('Week 43\u00a0· in progress232');
   expect(screen.getByRole('button', { name: 'Show chart' }).getAttribute('aria-pressed')).toBe('true');
 });
 
@@ -166,7 +166,7 @@ it('links only monitored customers with a gap and counts two stale sources once'
   expect(hero.getByRole('link', { name: 'Show 1 customer without fresh data' }).getAttribute('href')).toBe('/organizations?state=gap');
   expect(hero.getByRole('link', { name: /No fresh data.*North/ }).getAttribute('href')).toBe('/organizations/dual');
   expect(hero.queryByText('No source')).toBeNull();
-  expect(screen.getByRole('link', { name: /not set up: 1/ }).getAttribute('href')).toBe('/organizations?state=setup');
+  expect(screen.getByRole('link', { name: /not set up:\s1/ }).getAttribute('href')).toBe('/organizations?state=setup');
 });
 
 it('changes the chart and accessible table together without changing the weekly total', async () => {

@@ -19,7 +19,7 @@
 .how-card { background: var(--sunken); border: 0; padding: 16px; }
 .how-card h3, .how-area h3 { font-size: var(--text-body); letter-spacing: -.01em; }
 .how-card p { color: var(--ink-2); }
-.help-faq summary, .how-nav + .stack details > summary { padding-block: 12px; line-height: 1.5; cursor: pointer; }
+.help-faq summary { padding-block: 12px; line-height: 1.5; cursor: pointer; }
 .install-summary { gap: 18px; }
 .install-summary > div { min-width: 0; }
 .install-summary p.muted { font-size: var(--text-label); line-height: 1.7; }
@@ -56,7 +56,6 @@
   border-color: var(--accent);
 }
 .revision-row .revision-link, .revision-back { color: var(--accent-text); font-weight: 700; }
-.revision-period { font-variant-numeric: tabular-nums; }
 .revision-editor .revision-metric, .revision-editor .revision-item {
   border-radius: 12px;
   padding: 14px;
@@ -68,7 +67,6 @@
 .revision-metric-counts { font-size: var(--text-meta); font-weight: 650; }
 .revision-breakdown { display: block; width: 100%; height: 6px; overflow: hidden; border-radius: 8px; }
 .revision-item .field-label { font-weight: 650; }
-.revision-editor .revision-work-row { align-items: start; }
 .revision-bar, .builder-bar, .policy-savebar-unsaved {
   background: var(--surface);
   box-shadow: var(--shadow-2);
@@ -113,7 +111,6 @@
   .revision-bar-actions .button, .builder-bar-actions .button { flex: 1 1 auto; min-height: 44px; }
   .customer-workspace .report-new { padding: 12px; }
   .report-view-page :is(.page-actions, .report-view-header) { gap: 10px; }
-  .builder-switch .segment { min-height: 44px; }
   :is(.builder-page,.report-view-page) .crumbs > :is(span[aria-current],.icon:last-of-type) { display: none; }
   .builder-page .builder-header .tool-heading, .report-view-page .report-view-header .tool-heading { flex-basis: 100%; }
   .builder-page .builder-switch { justify-self: stretch; }

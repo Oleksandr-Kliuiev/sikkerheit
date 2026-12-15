@@ -6,10 +6,11 @@ import { post } from '../../api/client';
 import { org, usePolicyRevisions } from '../../api/hooks';
 import type { PolicyConfiguration, PolicyRevision } from '../../api/types';
 import { Button, Dialog, ErrorMessage, Field, Loading, Notice, Section } from '../../components/ui';
+import { Whole } from '../../components/Whole';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
 import { isCore, needsReason, type CheckId } from '../../lib/core-policy';
-import { formatDateTime } from '../../lib/format';
+import { dot, formatDateTime } from '../../lib/format';
 import { policyChanges } from '../../lib/policy-changes';
 import { useLeaveGuard } from '../../lib/use-leave-guard';
 import generatedDefaults from '../../lib/policy-defaults.g.json';
@@ -151,18 +152,18 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
           <label className="check">
             <input type="checkbox" aria-describedby="mfa-registration-help" checked={config.checks['M365-002'].parameters.phishingResistantRegistrationRequired ?? false}
               onChange={(event) => setCheck('M365-002', (check) => { check.parameters.phishingResistantRegistrationRequired = event.target.checked; })} />
-            {t('policy.phishingResistantRegistration')}
+            <Whole text={t('policy.phishingResistantRegistration')} />
           </label>
           <p id="mfa-registration-help" className="help">{t('policy.phishingResistantRegistrationHelp')}</p>
           <label className="check">
             <input type="checkbox" checked={config.checks['M365-001'].parameters.phoneMethodsAccepted}
               onChange={(event) => setCheck('M365-001', (check) => { check.parameters.phoneMethodsAccepted = event.target.checked; })} />
-            {t('policy.phoneAccepted')}
+            <Whole text={t('policy.phoneAccepted')} />
           </label>
           <label className="check">
             <input type="checkbox" checked={config.checks['M365-003'].parameters.deviceAlternativeAccepted}
               onChange={(event) => setCheck('M365-003', (check) => { check.parameters.deviceAlternativeAccepted = event.target.checked; })} />
-            {t('policy.deviceAlternative')}
+            <Whole text={t('policy.deviceAlternative')} />
           </label>
           <label className="check">
             <input type="checkbox" checked={config.checks['M365-003'].parameters.trustedLocationsExclusionAccepted}
@@ -188,11 +189,11 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
             <TemplateFields configuration={config} scope="linux" only={linuxMore} onChange={setConfig} settingsOnly />
           </fieldset>
           <fieldset id="domain-settings" disabled={disabled}><legend>{t('domain.settings')}</legend>
-            <p className="help">{t('domain.help')}</p>
-            <p className="help">{t('service.help')}</p>
+            <p className="help"><Whole text={t('domain.help')} /></p>
+            <p className="help"><Whole text={t('service.help')} /></p>
             <TemplateFields configuration={config} scope="external" only={externalChecks} onChange={setConfig} />
           </fieldset>
-          <fieldset disabled={disabled}><legend>{t('controls.extra.device-health.name')} · Windows</legend>
+          <fieldset disabled={disabled}><legend>{t('controls.extra.device-health.name')}{dot}Windows</legend>
             <TemplateFields configuration={config} scope="windows" only={windowsHealth} onChange={setConfig} settingsOnly />
           </fieldset>
           <WindowsPolicyFields configuration={config} disabled={disabled} update={update} part="more" />
@@ -203,7 +204,7 @@ function PolicyEditor({ revision, onSaved }: { revision: PolicyRevision; onSaved
       </form>
       {isAdmin && (
         <div className={`button-row policy-savebar${unsaved ? ' policy-savebar-unsaved' : ''}`}>
-          <p className="policy-savebar-text" role="status">{unsaved ? <a href="#policy-title">{t('policy.unsaved')} · {changes.length}</a> : ''}</p>
+          <p className="policy-savebar-text" role="status">{unsaved ? <><a href="#policy-title">{t('ux.changed')}{'\u00a0·\u00a0'}{changes.length}</a> {t('policy.unsaved')}</> : ''}</p>
           <Button variant="primary" type="submit" form={policyForm} disabled={invalid.length > 0} busy={save.isPending}>
             {t('policy.save')}
           </Button>

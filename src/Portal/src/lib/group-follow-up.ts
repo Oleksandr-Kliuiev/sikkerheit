@@ -13,6 +13,12 @@ export function subjectsLine(area: FindingArea, findings: readonly Finding[], na
   return `${t(`groups.scope.${unit}.${count === 1 ? 'one' : 'other'}`, { count })}: ${names.join(', ')}${more}`;
 }
 
+/** «Gjelder»: the customer alone when the deviation is about the whole customer, the PCs or accounts otherwise. */
+export function scopeLine(area: FindingArea, findings: readonly Finding[], name: (finding: Finding) => string, t: Translate): string {
+  const only = findings.length === 1 ? findings[0] : undefined;
+  return only && (only.subject.type === 'organization' || only.subject.type === 'tenant') ? name(only) : subjectsLine(area, findings, name, t);
+}
+
 /** The same for a line of history: «alle 7 PC-er» when it is every one of them, only the names when they are few. */
 export function subjectsShort(area: FindingArea, findings: readonly Finding[], total: number, name: (finding: Finding) => string, t: Translate): string {
   const unit = area === 'm365' ? 'accounts' : area === 'pc' ? 'pcs' : 'subjects';

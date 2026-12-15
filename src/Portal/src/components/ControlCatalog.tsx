@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { useI18n } from '../i18n/i18n';
 import { coreAreas, coreControls, offByDefaultChecks } from '../lib/core-policy';
+import { Whole } from './Whole';
 
 const offWith = (...prefixes: string[]) => offByDefaultChecks.filter((id) => prefixes.some((prefix) => id.startsWith(prefix)));
 
@@ -30,20 +31,20 @@ function Control({ slug, checks }: { slug: string; checks: string[] }) {
   return (
     <article tabIndex={-1} className="control-card" id={`control-${slug}`}>
       <h4><a className="control-anchor" href={`#control-${slug}`}>{t(`controls.${slug}.name`)}</a></h4>
-      <p>{t(`controls.${slug}.what`)}</p>
-      <p><strong>{t('controls.why')}</strong> {t(`controls.${slug}.why`)}</p>
+      <p><Whole text={t(`controls.${slug}.what`)} /></p>
+      <p><strong>{t('controls.why')}</strong> <Whole text={t(`controls.${slug}.why`)} /></p>
       <details>
         <summary>{t('controls.more')}<span className="visually-hidden">: {t(`controls.${slug}.name`)}</span></summary>
         <dl className="control-facts">
           {answers.map((answer) => (
             <div key={answer}>
               <dt>{t(`controls.label.${answer}`)}</dt>
-              <dd>{t(`controls.${slug}.${answer}`)}</dd>
+              <dd><Whole text={t(`controls.${slug}.${answer}`)} /></dd>
             </div>
           ))}
           <div>
             <dt>{t('controls.label.ids')}</dt>
-            <dd>{inPolicy}</dd>
+            <dd><Whole text={inPolicy} /></dd>
           </div>
         </dl>
       </details>
@@ -93,9 +94,9 @@ export function ExtraChecks() {
               <tr key={key} id={`extra-${key}`} tabIndex={-1}>
                 <th scope="row"><a className="control-anchor" href={`#extra-${key}`}>{t(`controls.extra.${key}.name`)}</a></th>
                 <td className="wrap" data-label={t('controls.extra.ids')}>
-                  {ids.map((id, index) => <Fragment key={id}>{index > 0 && ', '}{t(`check.${id}`)} <span className="control-id">({id})</span></Fragment>)}
+                  {ids.map((id, index) => <Fragment key={id}>{index > 0 && ', '}<Whole text={t(`check.${id}`)} /> <span className="control-id">({id})</span></Fragment>)}
                 </td>
-                <td className="wrap" data-label={t('controls.extra.when')}>{t(`controls.extra.${key}.when`)}</td>
+                <td className="wrap" data-label={t('controls.extra.when')}><Whole text={t(`controls.extra.${key}.when`)} /></td>
               </tr>
             ))}
           </tbody>

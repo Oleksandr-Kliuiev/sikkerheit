@@ -7,6 +7,12 @@
   gap: 12px 16px;
 }
 
+/* On a line of their own under the heading: how fresh the figures are at the start, the action at the end. */
+@media (max-width: 1199px) {
+  :is(.daily-header, .overview-header) > .page-actions { flex: 1 1 100%; justify-content: space-between; }
+  :is(.daily-header, .overview-header) > .page-actions > .button:last-child { margin-inline-start: auto; }
+}
+
 .list-tools {
   display: flex;
   flex-wrap: wrap;
@@ -57,6 +63,7 @@
 .search-field input {
   flex: 1;
   min-width: 0;
+  max-width: none;
   min-height: 38px;
   padding: 0;
   border: 0;
@@ -76,7 +83,7 @@
 }
 
 /* Coverage on the scale the meter element carries: good from 95 %, a warning below, bad below 80 %. */
-.cc-meter {
+:is(.cc-meter, .device-disk meter) {
   flex: 1;
   min-width: 0;
   height: 6px;
@@ -86,17 +93,17 @@
   appearance: none;
 }
 
-.cc-meter::-webkit-meter-bar {
+:is(.cc-meter, .device-disk meter)::-webkit-meter-bar {
   height: 6px;
   border: 0;
   border-radius: 3px;
   background: var(--sunken);
 }
 
-.cc-meter::-webkit-meter-optimum-value { border-radius: 3px; background: var(--good-mark); }
+:is(.cc-meter, .device-disk meter)::-webkit-meter-optimum-value { border-radius: 3px; background: var(--good-mark); }
 .cc-meter::-webkit-meter-suboptimum-value { border-radius: 3px; background: var(--warn-mark); }
 .cc-meter::-webkit-meter-even-less-good-value { border-radius: 3px; background: var(--bad-mark); }
-.cc-meter::-moz-meter-bar { border-radius: 3px; background: var(--good-mark); }
+:is(.cc-meter, .device-disk meter)::-moz-meter-bar { border-radius: 3px; background: var(--good-mark); }
 .cc-meter:-moz-meter-sub-optimum::-moz-meter-bar { background: var(--warn-mark); }
 .cc-meter:-moz-meter-sub-sub-optimum::-moz-meter-bar { background: var(--bad-mark); }
 
@@ -126,7 +133,7 @@
   flex: none;
   width: 16px;
   height: 16px;
-  margin-top: 2px;
+  margin-top: calc((1lh - 16px) / 2);
   color: var(--muted);
 }
 
@@ -165,6 +172,7 @@
 .crumbs .icon {
   width: 14px;
   height: 14px;
+  margin-top: 1px;
 }
 
 /* The customer page header is a card too, so the opening card can become it. */
@@ -199,7 +207,7 @@
 
 /* The queue's tools: more filters at the start, the order at the end; open filters take the next line */
 .list-tools-queue {
-  align-items: flex-start;
+  align-items: center;
   margin-bottom: 12px;
 }
 

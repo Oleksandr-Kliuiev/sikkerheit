@@ -2,6 +2,7 @@ import type { PolicyConfiguration } from '../../api/types';
 import defaults from '../../lib/policy-defaults.g.json';
 import { Field } from '../../components/ui';
 import { StringListInput } from '../../components/StringListInput';
+import { Whole } from '../../components/Whole';
 import { useI18n } from '../../i18n/i18n';
 import { isCore } from '../../lib/core-policy';
 import { TemplateFields } from '../policy-templates/TemplateFields';
@@ -26,7 +27,7 @@ export function AssuranceFields({ configuration, disabled, update, part }: {
   if (shown.length === 0 && lists.length === 0 && part !== 'core') return null;
   const ateraCustomer = (configuration.checks['SYS-004']?.parameters as { ateraCustomerId?: string | null } | undefined)?.ateraCustomerId;
   return <fieldset disabled={disabled} className="security-settings">
-    <legend>{t('assurance.settings')}</legend><p className="help">{t('assurance.help')}</p>
+    <legend><Whole text={t('assurance.settings')} /></legend><p className="help"><Whole text={t('assurance.help')} /></p>
     <TemplateFields configuration={configuration} scope="all" only={shown} settingsOnly={part === 'core'}
       onChange={next => update(draft => Object.assign(draft, next))} />
     {part === 'core' && <Field label={t('assurance.ateraCustomer')} help={t('assurance.ateraCustomerHelp')}>

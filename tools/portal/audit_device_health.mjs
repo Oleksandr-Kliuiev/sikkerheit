@@ -52,9 +52,9 @@ async function inspect(platform, language, width, theme) {
     await diagnostics.waitFor();
     for (const detail of await diagnostics.locator('summary').all()) await detail.click();
     const text = await diagnostics.innerText();
-    assert.match(text, /32 GiB/);
-    assert.match(text, /1.0 → 1.2/);
-    assert.match(text, /81%/);
+    assert.match(text, /32\sGiB/);
+    assert.match(text, /1.0\s→ 1.2/);
+    assert.match(text, /81\s?%/);
     assert.match(text, /planlagt|planlagde|planned/);
     if (!mac) assert.equal(await diagnostics.locator('li strong').filter({ hasText: 'Example Browser' }).count(), 1);
     assert.doesNotMatch(text, /(?:health|agentReport|deviceReview|check|policy|care)\./);

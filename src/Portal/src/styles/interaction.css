@@ -12,10 +12,33 @@
   gap: 5px;
   flex: 1 1 10rem;
   min-width: 0;
-  font-weight: 600;
-  font-size: var(--text-label);
 }
-.tool-filters :is(input, select), .help-search input { width: 100%; min-width: 0; min-height: 44px; }
+.tool-filters :is(input, select), .help-search input { width: 100%; min-width: 0; max-width: none; }
+/* The label of a filter looks as the label of a field in a form does, and what is chosen is plain text. */
+:is(.tool-filters, .care-tools) label:not(.check), .help-search, .care-mobile, .device-diagnostics label { font-size: .9rem; font-weight: 500; }
+:is(.tool-filters, .care-tools, .care-mobile, .help-search, .device-diagnostics label) :is(input, select) { font-weight: 400; }
+/* The second row of filters stands in the columns of the first. */
+.device-more > .form-row { gap: 12px; }
+.device-more > .form-row > .field { flex: 1 1 10rem; max-width: 20rem; }
+.stack > .tool-filters { margin: 0; }
+/* A filter in force stands on the page's own ground, where the fill of a plain badge does not show. */
+.active-filters .badge { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2); }
+@media (min-width: 600px) { .tool-filters label { max-width: 20rem; } }
+/* On a narrow page the filters stand in even columns, those on the second line under the first. */
+@media (max-width: 939px) {
+  .tool-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: end; }
+  .tool-filters label { max-width: none; }
+  .tool-filters > label:only-child { max-width: 20rem; }
+  .tool-filters > .button { justify-self: start; }
+  .device-more > .form-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
+  .device-more > .form-row > .field { max-width: none; }
+}
+@media (max-width: 599px) {
+  .tool-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tool-filters > label:only-child { grid-column: 1 / -1; max-width: none; }
+  .tool-filters > .button { justify-self: stretch; }
+  .device-more > .form-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .help-search { max-width: 38rem; margin-bottom: 12px; }
 .report-filters { margin: 0 0 14px; }
 .rep-row, .jump-links, .policy-changes, .customer-workspace :is(h2,h3), .control-card, [id^="extra-"] {
@@ -43,13 +66,25 @@
   color: var(--accent-text);
   background: var(--accent-soft);
 }
-.queue-options > summary, .source-details > summary, .policy-changes > summary, .backup-keys > summary {
-  padding: 10px 0;
-  min-height: 44px;
+/* Every line that opens something looks alike: the accent colour, one weight, 33 px for a pointer, 44 px for a finger.
+   The padding that makes the target is a token: whatever sets the distance around such a line takes it off. */
+:root { --summary-pad: 6px; }
+summary:not(.tab-more > *, .registration-idle > *, .install-paste > *, .help-faq *) {
+  padding-block: var(--summary-pad);
   color: var(--accent-text);
-  font-weight: 600;
+  font-size: var(--text-label);
+  font-weight: 650;
+  line-height: 1.5;
   cursor: pointer;
 }
+/* What it opens starts at one distance under that line, so the first thing brings no margin of its own. */
+details[open] > summary:not(.tab-more > *, .registration-idle > *, .install-paste > *, .help-faq *) { margin-bottom: calc(12px - var(--summary-pad)); }
+details[open] > summary:not(.tab-more > *, .registration-idle > *, .install-paste > *, .help-faq *) + :is(p, ul, ol, dl, .tool-filters) { margin-top: 0; }
+@media (max-width: 759px), (pointer: coarse) {
+  :root { --summary-pad: 11.5px; }
+}
+/* Right under the heading of a card it starts where a line of text would. */
+.card-header + details { margin-top: calc(-1 * var(--summary-pad)); }
 .queue-options .list-tools { flex-wrap: wrap; }
 .queue-options .segmented-auto { flex-wrap: wrap; }
 .queue-quick { margin-top: 10px; }
@@ -60,27 +95,45 @@
 .copy-control .help, .copy-control textarea { display: block; margin-top: 8px; width: 100%; }
 .copy-control textarea { font-family: monospace; overflow-wrap: anywhere; }
 .scope-count { padding: 2px 6px; background: rgb(110 139 177 / 18%); border-radius: 6px; font-size: var(--text-caption); }
-.button-primary .scope-count { background: rgb(255 255 255 / 16%); }
+.button-primary .scope-count { background: rgb(255 255 255 / 10%); }
 .ticket-shortcuts { justify-content: space-between; }
-.atera-ticket-form textarea.atera-ticket-text[rows="3"] { min-height: 0; height: 5.5em; }
+/* Two actions between a text and a field read as actions, not as headings. */
+.ticket-shortcuts .link-button { color: var(--accent-text); }
+.ticket-summary { margin: 0; }
+/* Three whole lines of the text; the fourth does not show under them. */
+.atera-ticket-form textarea.atera-ticket-text[rows="3"] { min-height: 0; height: calc(3lh + .45rem + 4px); }
 .palette-input .palette-close, .terrain-expand {
   display: inline-grid;
   place-items: center;
   flex: 0 0 44px;
   height: 44px;
   width: 44px;
-  background: var(--sunken);
+  background: transparent;
+  color: var(--muted);
   border: 0;
   border-radius: 12px;
   cursor: pointer;
 }
+.palette-input .palette-close:hover { background: var(--sunken); color: var(--ink); }
 .palette-help { margin: 4px 12px; color: var(--accent-text); }
 .palette-results .palette-title { white-space: normal; overflow-wrap: anywhere; }
-.palette-box .palette-results { min-height: 5rem; }
-.terrain-expand { position: absolute; z-index: 2; top: 10px; right: 60px; color: white; background: #ffffff24; }
+.palette-box .palette-results {
+  min-height: 5rem;
+  /* A shadow at the edge behind which the list goes on; it leaves with the last row. */
+  background:
+    linear-gradient(var(--surface) 40%, transparent) top / 100% 32px local no-repeat,
+    linear-gradient(transparent, var(--surface) 60%) bottom / 100% 32px local no-repeat,
+    linear-gradient(color-mix(in srgb, var(--ink) 16%, transparent), transparent) top / 100% 10px scroll no-repeat,
+    linear-gradient(transparent, color-mix(in srgb, var(--ink) 16%, transparent)) bottom / 100% 10px scroll no-repeat;
+}
+.palette-box .palette-results:empty { min-height: 0; padding: 0; }
+/* The toggle keeps its place when the map opens; the motion button, where there is one, stands beside it. */
+.terrain-expand { position: absolute; z-index: 2; top: 8px; right: 8px; color: white; background: #ffffff24; }
+.terrain-expand ~ .terrain-motion { top: 8px; right: 60px; width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: #ffffff24; }
 .terrain-expand .icon { transform: rotate(90deg); }
 .terrain-expand[aria-expanded="true"] .icon { transform: rotate(-90deg); }
-.terrain-expand[aria-expanded="true"] + canvas + .terrain-summary .terrain-total > span { padding-right: 86px; }
+.terrain-expand[aria-expanded="true"] + canvas + .terrain-summary .terrain-total > span { padding-right: 46px; }
+.terrain-expand[aria-expanded="true"] + canvas + .terrain-summary:has(~ .terrain-motion) .terrain-total > span { padding-right: 98px; }
 .terrain-pin:nth-child(3) { left: 65%; top: 61%; --stem: 0; }
 .terrain-pin:nth-child(3)::after, .terrain-pin:nth-child(3)::before { display: none; }
 .terrain.terrain-compact { display: flex; align-items: center; min-height: 60px; padding: 8px 60px 8px 12px; }
@@ -89,21 +142,43 @@
 .terrain-compact .terrain-total > span { padding: 0; font-size: var(--text-caption); }
 .terrain-compact .terrain-total .icon { display: none; }
 .terrain-compact .terrain-total strong { margin: 1px 0; font-size: 21px; }
-.terrain-compact .terrain-cta { padding: 5px 8px; font-size: var(--text-caption); min-height: 44px; white-space: normal; }
+/* The button keeps its words on two lines at most; the figure beside it keeps 7rem, enough for its label on two lines. */
+.terrain-compact .terrain-cta { padding: 5px 8px; gap: 6px; font-size: var(--text-caption); min-height: 44px; white-space: normal; flex-shrink: 0; max-width: calc(100% - 7rem - 8px); }
+.terrain-compact .terrain-total > span { text-wrap: balance; }
+/* On the narrowest phones the arrow gives its room to the words: the framed button still reads as a way on. */
+@media (max-width: 359px) {
+  .terrain-compact .terrain-cta { padding-inline: 6px; }
+  .terrain-compact .terrain-cta .icon { display: none; }
+}
 .terrain-compact .terrain-expand { top: calc(50% - 22px); right: 8px; }
 .message:has(> a) { flex-wrap: wrap; row-gap: 0; }
+/* Words and one button: the words take the room, the button stays whole and steps under them where there is none. */
+.message:has(> .button) { flex-wrap: wrap; }
+.message:has(> .button) > span:first-child:not(.problem-text) { flex: 1 1 16rem; min-width: 0; }
+.message > .button { flex: none; white-space: nowrap; }
+.message > .badge { flex: none; white-space: nowrap; }
+.message > .button-link { margin-inline: -7px; }
+.message:has(> .button-link) > span:first-child { margin-inline-end: 8px; }
+/* A message of several parts is running text: its paragraphs, its list and its buttons stand one under the other. */
+.message:has(> :is(p, ul, .actions-row)) { display: block; }
+.message > :is(p, ul) { margin: 6px 0 0; }
+.message > p:first-child { margin-top: 0; }
+.message > .actions-row { margin: 12px 0 2px; }
 .message > a { max-width: 100%; overflow-wrap: anywhere; }
 .menu-item small { margin-left: auto; font-size: var(--text-caption); }
 .menu-section .menu-item { flex-wrap: wrap; }
 .tab-more-menu { overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: 759px), (pointer: coarse) {
-  .message > a, .customer-workspace .link-button, .attention-toggle, .attention-queue, .terrain .terrain-pin, .terrain .terrain-motion,
+  .customer-workspace .link-button, .attention-toggle, .attention-queue, .terrain .terrain-pin, .terrain .terrain-motion,
   .queue-quick button, .queue-quick a, .report-filters button, .palette-help, .section-jumps a, .jump-links a,
-  .ticket-shortcuts button, .tab-more-menu a, .customer-workspace .inline-link, .queue-options .segment {
+  .ticket-shortcuts button, .tab-more-menu a, .customer-workspace .inline-link {
     min-height: 44px;
     display: inline-flex;
     align-items: center;
   }
+  .tab-more-menu a { display: flex; }
+  /* A link beside a card's heading keeps its target without pushing the heading down. */
+  .card-header :is(.inline-link, .link-button, .attention-queue) { margin-block: -10px; }
   .terrain .terrain-motion { min-width: 44px; }
   .terrain-compact .terrain-motion { display: none; }
   .palette-input { padding: 4px 10px; gap: 8px; }
@@ -114,12 +189,7 @@
   .queue-options .list-tools { margin-block: 6px; }
   .queue-groups .queue-count { margin: 4px 0 8px; }
   .queue-order-help { display: none; }
-  .queue-quick { gap: 5px; }
-  .queue-quick button { padding-inline: 7px; flex: 1 1 40%; }
-  .tabs-row:has(.other-active) { flex-wrap: wrap; }
-  .tabs-row:has(.other-active) .tabs { flex-basis: 100%; }
-  .tabs-row .tab-more:has(.other-active) { width: 100%; }
-  .tab-more .other-active { justify-content: space-between; background: var(--accent-soft); }
+  .queue-quick button { padding-inline: 10px; flex: 1 1 auto; }
   .tab-more-menu { max-width: calc(100vw - 32px); }
   .group-dialog-footer .button-row .button { height: auto; white-space: normal; overflow-wrap: anywhere; }
   .scope-count { padding: 0 4px; }
@@ -145,11 +215,7 @@
 }
 
 .action-short { display: none; }
-.report-info > summary, .device-more > summary {
-  cursor: pointer; padding: 12px 0; color: var(--accent-text); font-size: var(--text-meta); font-weight: 600;
-}
-.report-filters { margin-inline: 16px; }
-.tab-more-menu { scrollbar-gutter: stable; border-bottom: 3px solid var(--line-2); }
+.report-filters { margin-inline: 20px; }
 @media (max-width: 600px) {
   .group-dialog-footer .action-short { display: inline; }
   .group-dialog-footer .action-long { display: none; }
@@ -158,11 +224,10 @@
   .report-info { margin-bottom: 8px; }
   .report-filters button { padding-inline: 8px; }
   .report-filters { gap: 6px; }
-  .customer-workspace .term, .customer-crumbs a, .inline-link.hint-more {
-    display: inline-flex;
-    min-height: 44px;
-    align-items: center;
-  }
+  /* A finger's target around words that keep their line: the padding reaches past the line without making it taller. */
+  .customer-workspace .term { padding-block: 12px; margin-block: -12px; }
+  .crumbs a { padding-block: 10px; margin-block: -10px; }
+  .inline-link.hint-more { display: inline-flex; min-height: 44px; align-items: center; }
 }
 @media (max-height: 440px) {
   .group-dialog .dialog-footer .group-dialog-footer .button-row { display: flex; min-width: max-content; flex-wrap: nowrap; }
@@ -176,14 +241,18 @@
 }
 
 .policy-form[hidden] { display: none; }
-.policy-standard > summary { padding: 10px 0; min-height: 44px; cursor: pointer; }
 .policy-standard ul { max-height: 16rem; overflow-y: auto; overflow-wrap: anywhere; }
 
 .control-anchor { color: inherit; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 4px; }
 .control-anchor:hover, a.cc-source:hover { color: var(--accent-text); }
-a.cc-source { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
-.fact-history { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; vertical-align: middle; }
-.backup-about summary { cursor: pointer; color: var(--accent-text); padding-block: 12px; min-height: 44px; }
+a.cc-source { padding-block: 2px; text-decoration: underline; text-underline-offset: 3px; }
+.facts .cc-sources { margin-block: -2px; }
+/* The name and the way to its history share a line, however narrow the column is. */
+.fact-subject { display: flex; align-items: flex-start; gap: 4px; }
+.fact-subject > span { min-width: 0; }
+.fact-history { display: inline-grid; flex: none; place-items: center; width: 28px; height: 28px; margin-block: calc((1lh - 28px) / 2); border-radius: 8px; }
+.fact-history:hover { background: var(--accent-soft); }
+.fact-history .icon { width: 18px; height: 18px; }
 @media (max-width: 600px) and (min-height: 441px) {
   .group-dialog .group-dialog-footer .button-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); width: 100%; }
   .group-dialog .group-dialog-footer .button-row .button { padding-block: 5px; }
@@ -198,11 +267,52 @@ a.cc-source { min-height: 44px; text-decoration: underline; text-underline-offse
   .queue-groups .queue-count { margin-block: 0 3px; }
 }
 
+/* Places to go to, one under the other: links, not headings. The next disclosure stands clear of the last one. */
+.policy-index[open] { padding-bottom: 8px; }
 .policy-index .link-button {
-  display: block;
-  min-height: 44px;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 32px;
+  padding-block: 4px;
+  color: var(--accent-text);
+  font-weight: 500;
   text-align: left;
   overflow-wrap: anywhere;
 }
+@media (max-width: 759px), (pointer: coarse) {
+  .policy-index .link-button { min-height: 44px; padding-block: 8px; }
+}
 .install-link-error { margin-top: 10px; scroll-margin-block: 6rem; }
 .install-link-error p { margin-block: 6px; }
+
+@media (max-width: 759px), (pointer: coarse) {
+  a.cc-source { padding-block: 6px; }
+  .fact-history { width: 44px; height: 44px; margin-block: calc((1lh - 44px) / 2); }
+  /* Links inside a line or a cell get a finger's target without making the line or the row taller. */
+  .message > a { padding-block: 11px; margin-block: -11px; }
+  .customer-workspace :is(p, dd, h3, .freshness-text, .event-list > li) > :is(.inline-link, .link-button) { min-height: 0; padding-block: 11px; margin-block: -11px; }
+  .customer-workspace :is(td, th) :is(.link-button, .inline-link, .atera-ticket-link) { min-height: 0; padding-block: 8px; margin-block: -8px; }
+  .customer-workspace td .link-button.compare-link { display: flex; margin-block: -4px -8px; }
+  .group-dialog .group-follow-list .atera-ticket-link { min-height: 0; padding-block: 11px; margin-block: -11px; }
+}
+
+/* A page from «Mer» names itself in a row of its own on a phone: a field that opens the list, not a block of colour. */
+@media (max-width: 759px) {
+  .tabs-row:has(.other-active) { flex-wrap: wrap; border-bottom: 0; }
+  .tabs-row:has(.other-active) .tabs { flex-basis: 100%; margin-bottom: 0; border-bottom: 1px solid var(--line); }
+  .tabs-row .tab-more:has(.other-active) { width: 100%; margin-top: 10px; }
+  .tab-more > summary.other-active {
+    justify-content: space-between;
+    margin-bottom: 0;
+    padding: 0 14px;
+    border: 1px solid var(--field);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .tab-more:has(.other-active) .tab-more-menu { left: 0; width: auto; max-width: none; }
+}
+@media (max-width: 759px), (pointer: coarse) {
+  .atera-steps .inline-link { min-height: 0; padding-block: 11px; margin-block: -11px; }
+}

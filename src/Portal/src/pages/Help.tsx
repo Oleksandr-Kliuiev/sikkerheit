@@ -4,8 +4,10 @@ import { useLocation } from 'react-router';
 import { CoreControls, ExtraChecks, extraChecks } from '../components/ControlCatalog';
 import { glossaryWords } from '../components/Hint';
 import { PageHeading, Section } from '../components/ui';
+import { Whole } from '../components/Whole';
 import { useI18n } from '../i18n/i18n';
 import { STANDARD_M365_HOUR, STANDARD_SCAN_HOURS } from '../lib/check-sources';
+import { dot } from '../lib/format';
 
 // «Hva betyr Ukjent?» was the second question; «Hva svarene betyr» and the glossary answer it now.
 const questions = [1, 3, 4, 5, 6, 7, 8];
@@ -64,7 +66,7 @@ export function HelpPage() {
       {term && <div className="jump-links">
         {!hits.length && <p role="status">{t('ux.none')}</p>}
         {hits.map(hit => <a href={`#${hit.id}`} key={hit.id}>{hit.name}
-          {hit.checks.length > 0 && ` · ${hit.checks.join(', ')}`}</a>)}
+          {hit.checks.length > 0 && `${dot}${hit.checks.join(', ')}`}</a>)}
       </div>}
       <nav className="how-nav" aria-label={t('how.nav')}>
         <a href="#how-what">{t('how.what.title').replace(/^\d\. /, '')}</a>
@@ -86,14 +88,14 @@ export function HelpPage() {
             {sources.map((source) => (
               <article key={source} className="how-card">
                 <h3>{t(`how.source.${source}.name`)}</h3>
-                <p>{t(`how.source.${source}.text`)}</p>
+                <p><Whole text={t(`how.source.${source}.text`)} /></p>
               </article>
             ))}
           </div>
         </Section>
         <Section icon="clock" title={t('how.often.title')} id="how-often">
           <dl className="how-often" aria-label={t('how.often.title')}>
-            {often.map(([what, when]) => <div key={what}><dt>{what}</dt><dd>{when}</dd></div>)}
+            {often.map(([what, when]) => <div key={what}><dt>{what}</dt><dd><Whole text={when} /></dd></div>)}
           </dl>
           <p className="help">{t('how.often.note')}</p>
         </Section>
@@ -102,7 +104,7 @@ export function HelpPage() {
             {answers.map((answer) => (
               <div key={answer.key} className={`how-answer how-answer-${answer.tone}`}>
                 <strong><span aria-hidden="true">{answer.mark} </span>{t(`how.answer.${answer.key}.name`)}</strong>
-                <span>{t(`how.answer.${answer.key}.text`)}</span>
+                <span><Whole text={t(`how.answer.${answer.key}.text`)} /></span>
               </div>
             ))}
           </div>
@@ -112,7 +114,7 @@ export function HelpPage() {
             {questions.map((n) => (
               <details key={n}>
                 <summary>{t(`help.faq${n}.q`)}</summary>
-                <p>{t(`help.faq${n}.a`, { hours: STANDARD_SCAN_HOURS })}</p>
+                <p><Whole text={t(`help.faq${n}.a`, { hours: STANDARD_SCAN_HOURS })} /></p>
               </details>
             ))}
           </div>
@@ -124,8 +126,8 @@ export function HelpPage() {
               <div key={word} id={`ord-${word}`} tabIndex={-1} className="glossary-entry">
                 <dt>{t(`glossary.${word}.title`)}</dt>
                 <dd>
-                  {t(`glossary.${word}.text`)}
-                  <span className="glossary-example"><span>{t('glossary.example')}</span> {t(`glossary.${word}.example`)}</span>
+                  <Whole text={t(`glossary.${word}.text`)} />
+                  <span className="glossary-example"><span>{t('glossary.example')}</span> <Whole text={t(`glossary.${word}.example`)} /></span>
                 </dd>
               </div>
             ))}

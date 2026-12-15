@@ -15,9 +15,69 @@ select {
   text-overflow: ellipsis;
 }
 
-input[type='checkbox'],
+/* Ticks and dots in the portal's own colours: the browser's unchecked box is a brown-grey square on the dark theme. */
+input:is([type='checkbox'], [type='radio']) {
+  appearance: none;
+  display: inline-grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--field);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--accent-ink);
+  cursor: pointer;
+  transition: background-color var(--t-2), border-color var(--t-2);
+}
+
 input[type='radio'] {
-  accent-color: var(--accent);
+  border-radius: 50%;
+}
+
+input:is([type='checkbox'], [type='radio'])::before {
+  content: '';
+  width: 62%;
+  height: 62%;
+  background: currentColor;
+  clip-path: polygon(14% 47%, 3% 59%, 39% 92%, 97% 22%, 85% 11%, 38% 69%);
+  transform: scale(0);
+  transition: transform var(--t-2) var(--e-std);
+}
+
+input[type='radio']::before {
+  width: 46%;
+  height: 46%;
+  border-radius: 50%;
+  clip-path: none;
+}
+
+input[type='checkbox']:indeterminate::before {
+  clip-path: inset(40% 8%);
+}
+
+input:is([type='checkbox'], [type='radio']):checked,
+input[type='checkbox']:indeterminate {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+input:is([type='checkbox'], [type='radio']):checked::before,
+input[type='checkbox']:indeterminate::before {
+  transform: scale(1);
+}
+
+input:is([type='checkbox'], [type='radio']):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  input:is([type='checkbox'], [type='radio']) { appearance: auto; }
+  input:is([type='checkbox'], [type='radio'])::before { content: none; }
 }
 
 /* Phone tabs and the account menu */
@@ -90,8 +150,8 @@ input[type='radio'] {
 .menu-section,
 .account-admin {
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 8px;
+  gap: 4px;
+  padding: 10px 8px;
   border-top: 1px solid var(--line);
 }
 
@@ -112,9 +172,11 @@ input[type='radio'] {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  min-height: 40px;
-  padding: 0 10px;
+  /* The words start on the line of the section's label; only the highlight reaches past it. */
+  width: calc(100% + 16px);
+  min-height: 36px;
+  margin-inline: -8px;
+  padding: 0 8px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -203,11 +265,12 @@ input[type='radio'] {
 }
 
 .inline-link {
+  /* 24 px to press on, while the line of text it stands in keeps its height. */
+  --reach: max(0px, calc((24px - 1lh) / 2));
   display: inline-flex;
   align-items: center;
-  min-height: 24px;
-  margin: 0 -4px;
-  padding: 0 4px;
+  margin: calc(-1 * var(--reach)) -4px;
+  padding: var(--reach) 4px;
   color: var(--accent-text);
   font-weight: 650;
   text-decoration: underline;
@@ -252,11 +315,27 @@ input[type='radio'] {
   flex: none;
   width: 8px;
   height: 8px;
-  margin-top: 6px;
+  margin-top: calc((1lh - 8px) / 2);
   border-radius: 50%;
   background: var(--good-mark);
 }
 
 .freshness-warn .freshness-dot {
   background: var(--warn-mark);
+}
+
+/* Inside the line: a link box of its own height would push the words off the dot. */
+.freshness .inline-link {
+  display: inline;
+  margin: 0;
+  padding: 4px 0;
+}
+
+@media (pointer: coarse) {
+  .menu-item { min-height: 44px; }
+}
+
+/* A hint longer than its field ends with «…», not in the middle of a letter. */
+input:placeholder-shown {
+  text-overflow: ellipsis;
 }

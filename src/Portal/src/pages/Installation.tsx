@@ -7,7 +7,7 @@ import { PageHeading, Badge, Button, Dialog, ErrorMessage, Field, Loading, Notic
 import { useI18n } from '../i18n/i18n';
 import { CustomerMark } from '../components/CustomerMark';
 import { useAuth } from '../lib/auth';
-import { formatDate, formatDateTime } from '../lib/format';
+import { dot, formatDate, formatDateTime } from '../lib/format';
 
 /** Install invitations of an Atera customer (2026-12-02); the service API is outside the generated contract. */
 export interface Invitation {
@@ -76,6 +76,12 @@ export function invitationSms(invitation: Invitation, shortAddress: string): str
     ? new Intl.DateTimeFormat('nn-NO', { day: 'numeric', month: 'long' }).format(new Date(invitation.expiresAt)) : null;
   return `Hei ${first}! Vardahei IT: skriv ${shortAddress} i nettlesaren på jobb-PC-en for å installere IT-tilsynet.`
     + (until ? ` Gjeld til ${until}.` : '');
+}
+
+/** Why the last read from Atera failed: the service keeps a code per failure, the page says it in words. */
+function ateraReason(code: string): string {
+  if (/^credential_|^atera_http_40[13]$/.test(code)) return 'install.atera.reason.access';
+  return /^atera_(unreachable|http_(429|5\d\d))$/.test(code) ? 'install.atera.reason.noAnswer' : 'install.atera.reason.invalid';
 }
 
 export function InstallationPage() {
@@ -155,11 +161,11 @@ function CampaignView({ campaign, ateraConnected, setAdding, setPasting }: { set
           <h2 className="person-name"><CustomerMark name={campaign.name} />{campaign.name}</h2>
           <p className="muted">
             {t('install.ateraCustomer', { id: String(campaign.ateraCustomerId) })}
-            {campaign.ateraFolderName && ` · ${t('install.ateraFolder', { folder: campaign.ateraFolderName })}`}
+            {campaign.ateraFolderName && `${dot}${t('install.ateraFolder', { folder: campaign.ateraFolderName })}`}
           </p>
           <p className="muted">
             {!ateraConnected ? t('install.atera.off')
-              : campaign.checkError ? t('install.atera.error', { code: campaign.checkError })
+              : campaign.checkError ? t('install.atera.error', { reason: t(ateraReason(campaign.checkError)) })
               : campaign.checkedAt ? t('install.atera.checked', { at: formatDateTime(campaign.checkedAt, locale) })
               : t('install.atera.waiting')}
           </p>
@@ -254,8 +260,8 @@ function CampaignView({ campaign, ateraConnected, setAdding, setPasting }: { set
             setConfirming(null);
           }}>{t('common.confirm')}</Button>
         </>}>
-        <p>{campaign.name} · {confirming.row.displayName} · {confirming.row.email}</p>
-        <p>{t(`install.state.${confirming.row.state}`)}{confirming.row.expiresAt && ` · ${formatDateTime(confirming.row.expiresAt, locale)}`}</p>
+        <p>{campaign.name}{dot}{confirming.row.displayName}{dot}{confirming.row.email}</p>
+        <p>{t(`install.state.${confirming.row.state}`)}{confirming.row.expiresAt && `${dot}${formatDateTime(confirming.row.expiresAt, locale)}`}</p>
         <Notice tone="warn">{t(confirming.revoke ? 'ux.revoke' : 'ux.replacing')}</Notice>
       </Dialog>}
       <LinkDialog campaign={campaign} issued={issued} onClose={() => setIssued(null)} />
@@ -371,13 +377,15 @@ function LinkDialog({ campaign, issued, onClose }: { campaign: Campaign; issued:
         <div className="stack">
           <p role="status">{t('ux.sendYourself')}</p>
           <p>{t('install.linkText', { email: issued.invitation.email, date: formatDate(issued.invitation.expiresAt, locale) })}</p>
-          <Field label={t('install.link')}>{(id) => <input id={id} className="install-link" readOnly value={link} onFocus={(e) => e.target.select()} />}</Field>
-          <div className="install-actions">
-            <a className="button button-primary" href={invitationMail(campaign, issued.invitation, link)}>{t('install.openMail')}</a>
-            <CopyButton text={link} label={t('install.copy')} />
+          <div className="install-share">
+            <Field label={t('install.link')}>{(id) => <input id={id} className="install-link" readOnly value={link} onFocus={(e) => e.target.select()} />}</Field>
+            <div className="install-actions">
+              <a className="button button-primary" href={invitationMail(campaign, issued.invitation, link)}>{t('install.openMail')}</a>
+              <CopyButton text={link} label={t('install.copy')} />
+            </div>
           </div>
           {shortAddress && (
-            <>
+            <div className="install-share">
               <Field label={t('install.shortLink')} help={t('install.shortHelp')}>
                 {(id) => <input id={id} className="install-link install-short" readOnly value={shortAddress} onFocus={(e) => e.target.select()} />}
               </Field>
@@ -385,7 +393,7 @@ function LinkDialog({ campaign, issued, onClose }: { campaign: Campaign; issued:
                 <CopyButton text={invitationSms(issued.invitation, shortAddress)} label={t('install.copySms')} />
                 {issued.invitation.phone && <span className="muted">{t('install.smsTo', { phone: issued.invitation.phone })}</span>}
               </div>
-            </>
+            </div>
           )}
           <p className="muted">{t('install.linkOnce')}</p>
         </div>

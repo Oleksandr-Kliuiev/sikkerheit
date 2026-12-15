@@ -1,16 +1,19 @@
 /* Queue */
+/* «Alle rader»: the views and the order on one line, the two disclosures under it, then what the list holds. */
+.rows-tools {
+  margin-bottom: 12px;
+}
+
+.rows-tools .queue-scope {
+  margin: 6px 0 0;
+}
+
 .views {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   margin-bottom: 0;
 }
 
 .views-row {
   margin-bottom: 6px;
-}
-
-.views-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -22,17 +25,7 @@
 }
 
 .filters-details {
-  margin-bottom: 16px;
-}
-
-.saved-views > summary,
-.filters-details > summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  color: var(--accent-text);
-  font-weight: 650;
-  cursor: pointer;
+  margin-bottom: 0;
 }
 
 .saved-view {
@@ -41,23 +34,14 @@
   gap: 2px;
 }
 
-/* «Lagrede visninger» and «Flere filtre» open and close: a chevron says so and turns down when open. */
-.saved-views > summary::before,
-.filters-details > summary::before {
-  content: '';
-  flex: 0 0 auto;
-  width: 7px;
-  height: 7px;
-  margin: 0 10px 0 2px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(-45deg);
-  transition: transform var(--t-2);
+.saved-view > .button-link {
+  justify-content: center;
+  min-width: 32px;
 }
 
-.saved-views[open] > summary::before,
-.filters-details[open] > summary::before {
-  transform: rotate(45deg);
+/* The name of a new view is a step of its own under the views already saved. */
+.saved-views > .button-row + .form-row {
+  margin-top: 16px;
 }
 
 .filters-details .filters {
@@ -130,6 +114,11 @@
   padding: 16px 16px 6px 24px;
 }
 
+/* The first line of the heading and the close button beside it share one centre line. */
+.dialog-drawer .dialog-heading {
+  padding-top: 7px;
+}
+
 .dialog-drawer .dialog-header h2 {
   font-size: 21px;
   line-height: 1.25;
@@ -158,7 +147,14 @@
   font-weight: 650;
 }
 
-.drawer-section h3,
+.drawer-section h3 {
+  margin: 24px 0 8px;
+}
+
+.dialog-drawer .panel {
+  margin-top: 24px;
+}
+
 .dialog-drawer .panel h3 {
   margin: 16px 0 8px;
 }
@@ -330,7 +326,7 @@
 
 /* The module read now under «Samler inn»: it changes every few seconds, so it is quiet text. */
 .trail-detail {
-  max-width: 18ch;
+  padding-inline: 4px;
   color: var(--muted);
   font-size: var(--text-caption);
   line-height: 1.3;
@@ -378,10 +374,11 @@
   font: 500 12px/1 var(--font-mono);
 }
 
+/* The box inside sets the height for every window; a second limit here would cut its last rows off. */
 .palette {
   width: min(640px, calc(100vw - 32px));
   max-width: none;
-  max-height: min(560px, 76vh);
+  max-height: none;
   margin: 12vh auto auto;
   padding: 0;
   overflow: hidden;
@@ -432,6 +429,7 @@
 .palette-input input {
   flex: 1;
   min-width: 0;
+  max-width: none;
   min-height: 36px;
   padding: 0;
   border: 0;
@@ -536,13 +534,18 @@
   overflow-wrap: anywhere;
 }
 .palette-warning { width: 100%; color: var(--ink); }
+/* A target for a finger that leaves the line its height. */
 .palette-warning button {
-  margin-inline-start: .5rem;
-  min-height: 44px;
+  margin: -12px 0;
+  padding: 12px 0;
   background: none;
   border: 0;
   text-decoration: underline;
   font: inherit;
   color: inherit;
   cursor: pointer;
+}
+
+@media (max-width: 759px), (pointer: coarse) {
+  .saved-view > .button-link { min-width: 44px; min-height: 44px; }
 }
