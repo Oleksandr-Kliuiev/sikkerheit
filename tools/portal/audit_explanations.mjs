@@ -78,7 +78,7 @@ async function desktop() {
   await page.goto(`${base}/overview`, { waitUntil: 'networkidle' });
   const intro = page.getByRole('region', { name: 'Om siden' });
   check('overview opens with what the page is for', await intro.getByText('Oversikten viser dagens arbeid hos alle kunder.').count() === 1);
-  check('fresh customers are a count, not a share', await page.getByRole('link', { name: /^Kunder med ferske data: \d+ av \d+\./ }).count() === 1);
+  check('fresh customers are a count, not a share', await page.getByRole('link', { name: /^Kunder med ferske data:\s\d+ av \d+\./ }).count() === 1);
 
   await intro.getByRole('button', { name: 'ferske data' }).click();
   await page.waitForTimeout(120);

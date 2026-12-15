@@ -92,13 +92,13 @@ async function inspect(language, width, theme) {
     await page.locator('.today input[type=checkbox]').uncheck();
     await page.locator('.today select').last().selectOption('0.3.15');
     assert.equal(await rows.count(), 1);
-    assert.match(await rows.first().innerText(), /0.3.14 → 0.3.15/);
+    assert.match(await rows.first().innerText(), /0.3.14\s→ 0.3.15/);
     await fits();
     await capture('versions-' + width);
     await rows.locator('a').click();
     const health = page.locator('dialog[open] .agent-health');
     await health.locator('summary').first().click({ timeout: 8000 });
-    assert.match(await health.innerText(), /64 MiB/);
+    assert.match(await health.innerText(), /64\sMiB/);
     await health.locator('details:has(.timeout-history) summary').click();
     assert.match(await health.locator('.timeout-history').innerText(), /8.*2.*6/);
     await fits();

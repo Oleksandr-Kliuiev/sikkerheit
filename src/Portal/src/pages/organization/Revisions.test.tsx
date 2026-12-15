@@ -136,7 +136,7 @@ describe('Revisions', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add equipment' }));
     const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    expect(screen.getByText('Give all equipment a name.')).toBeDefined();
+    expect(screen.getByText('Give all equipment a name. (1)')).toBeDefined();
     await userEvent.type(screen.getByLabelText('Name'), 'HPE Aruba 2530');
     await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
     await userEvent.type(screen.getByLabelText('Suggestion 2'), 'Backup av M365.');
@@ -163,6 +163,10 @@ describe('Revisions', () => {
     await userEvent.type(await screen.findByLabelText('Item 1'), ' <b>');
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/cannot be used in the text/)).toBeDefined();
+    // The count stays in the words' own text: as a second child of the flex button it lost the space before it («text.(1)»).
+    const problem = document.querySelector('.revision-bar-problem');
+    expect(problem?.children).toHaveLength(1);
+    expect(problem?.textContent).toMatch(/\S \(\d+\)$/);
   });
 
   it('completes the revision after saving unsaved changes and then shows it read-only', async () => {
@@ -177,7 +181,9 @@ describe('Revisions', () => {
     expect(methods).toEqual([['PUT', '"3"'], ['POST', '"4"']]);
     expect(await screen.findByText(/cannot be changed\. The report/)).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    expect((screen.getByLabelText('Item 1') as HTMLInputElement).disabled).toBe(true);
+    // The points are text now, not fields: a long one is read whole on a phone.
+    expect(screen.queryByLabelText('Item 1')).toBeNull();
+    expect(document.querySelector('.revision-work-done')?.textContent).toContain('Oppgradert Aruba 6000.');
   });
 
   it('shows a final revision read-only to a reader', async () => {
@@ -187,5 +193,20 @@ describe('Revisions', () => {
     expect(screen.queryByRole('button', { name: 'Add equipment' })).toBeNull();
     expect(screen.queryByText('Figures of the last revision')).toBeNull();
     expect(screen.getByText(/Kari Nordmann/)).toBeDefined();
+  });
+
+  it('links only to the sections that the page shows', async () => {
+    const jumps = async () => within(await screen.findByRole('navigation', { name: 'Jump to section' })).getAllByRole('link')
+      .map((link) => link.getAttribute('href')!.slice(1));
+    view(`revisions/${revisionId}`);
+    expect(await jumps()).toContain('revision-previous-title');
+    for (const id of await jumps()) expect(document.getElementById(id), id).not.toBeNull();
+    cleanup();
+
+    // Completed, and nobody typed the figures of the revision before it: the section is not there, and no link leads to it.
+    current = draft({ state: 'final', finalizedAt: '2026-11-02T10:00:00Z', finalizedBy: me, previousMetrics: [] });
+    view(`revisions/${revisionId}`);
+    expect(await jumps()).not.toContain('revision-previous-title');
+    for (const id of await jumps()) expect(document.getElementById(id), id).not.toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { useI18n } from '../i18n/i18n';
 import { collectionAdvice, errorDescription, type Collection, type CollectionError } from '../lib/collection-status';
-import { formatDateTime } from '../lib/format';
+import { dot, formatDateTime } from '../lib/format';
 import { Badge } from './ui';
 
 export function CollectionCounts({ scan }: { scan?: Collection }) {
@@ -17,8 +17,8 @@ function Failure({ error }: { error: CollectionError }) {
   const advice = collectionAdvice(error);
   const reasons = errorDescription(error, t);
   return <li>
-    <strong>{t(`check.${error.checkId}`)}</strong> · {error.checkId}
-    {' · '}{reasons}
+    <strong>{t(`check.${error.checkId}`)}</strong>{dot}{error.checkId}
+    {dot}{reasons}
     {error.attempts > 0 && <p className="help">
       {t('scan.attempts', { failures: error.failures, attempts: error.attempts })}
       {error.consecutiveFailures > 1 && <> {t('scan.series', { count: error.consecutiveFailures })}</>}
@@ -35,7 +35,7 @@ export function ScanCoverage({ scan }: { scan: Collection }) {
   const showMissing = scan.missingChecks.length > 0;
   const sameGap = showMissing && !changed && scan.matchesRequest && unsupported.length === scan.missingChecks.length
     && scan.missingChecks.every(id => unsupported.includes(id));
-  const checks = (ids: string[]) => <ul>{ids.map(id => <li key={id}>{t(`check.${id}`)} · {id}</li>)}</ul>;
+  const checks = (ids: string[]) => <ul>{ids.map(id => <li key={id}>{t(`check.${id}`)}{dot}{id}</li>)}</ul>;
   return <div className="scan-coverage">
     <div className="actions-row">
       <strong>{t('scan.latest', { date: formatDateTime(scan.completedAt, locale) })}</strong>

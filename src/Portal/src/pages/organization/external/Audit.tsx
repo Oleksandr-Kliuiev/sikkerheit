@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { idempotencyKey } from '../../../api/client';
-import { Button, ErrorMessage, Field, Notice, Section } from '../../../components/ui';
+import { Button, ErrorMessage, Facts, Field, Notice, Section } from '../../../components/ui';
 import { useI18n } from '../../../i18n/i18n';
 import { useAuth } from '../../../lib/auth';
-import { formatDateTime } from '../../../lib/format';
+import { dash, dot, formatDateTime } from '../../../lib/format';
 import { useNow } from '../../../lib/use-now';
 import { useExternalPage } from './api';
 import { auditProfiles, auditWindow, currentAuditScope, profileKey, scopeKey } from './audit-model';
@@ -32,7 +32,7 @@ export function Audit({ id, active, capabilities }: { id: string; active: boolea
             {targetName(value.target)}
           </option>)}
         </select>}</Field><PageFooter page={page} />
-        <p><Link to="?view=assets">{t('external.addAsset')}</Link></p>
+        <p><Link className="inline-link" to="?view=assets">{t('external.addAsset')}</Link></p>
       </div>
     </Section>
     {asset && <AuditAsset key={`${asset.id}:${asset.revision}`} id={id} asset={asset} active={active} capabilities={capabilities} />}
@@ -66,7 +66,7 @@ function AuditAsset({ id, asset, active, capabilities }: { id: string; asset: As
       })}</fieldset>
       {!page.isPending && !choices.length && <Notice>{t('external.auditNoProfiles')}</Notice>}
       <PageFooter page={page} />
-      <p><Link to="?view=profiles">{t('external.profiles')}</Link></p>
+      <p><Link className="inline-link" to="?view=profiles">{t('external.profiles')}</Link></p>
     </Section>
     {selected.length > 0 && isAdmin && <Section title={t('external.auditNewAuthorization')}>
       <p className="external-copy">{t('external.auditScopeHelp')}</p>
@@ -85,7 +85,7 @@ function AuditAsset({ id, asset, active, capabilities }: { id: string; asset: As
         active={active} capabilities={capabilities} window={window} session={sessions[profileKey(profile)] ?? emptySession}
         save={value => setSessions(previous => ({ ...previous, [profileKey(profile)]: value }))} />)}</div>
     {selected.length > 0 && <><PageFooter page={scopesPage} /><p className="external-copy">{t('external.auditIndependentRuns')}</p>
-      <p><Link to="?view=runs">{t('external.auditHistory')}</Link></p></>}
+      <p><Link className="inline-link" to="?view=runs">{t('external.auditHistory')}</Link></p></>}
   </>;
 }
 
@@ -109,10 +109,13 @@ function AuditProfile({ id, asset, profile, scopes, active, capabilities, window
       const authority = kind === 'scope' ? window! : scope!;
       next = { kind, action: {
         title: t(kind === 'scope' ? 'external.addScope' : 'external.startManaged'),
-        summary: <><p data-raw="canonical-external-target">{targetName(asset.target)}</p><p><ProfileName profile={profile} /></p>
-          <p><CheckNames checks={profile.checks} /></p><ProfileDetails profile={profile} />
-          <p>{formatDateTime(authority.authorizedFrom, locale)} – {formatDateTime(authority.expiresAt, locale)}</p>
-          <p>{authority.authorityReference}</p><p>{t(kind === 'scope' ? 'external.scopeNoSchedule' : 'external.managedReview')}</p>
+        summary: <><Facts items={[
+            [t('external.asset'), <span key="asset" data-raw="canonical-external-target">{targetName(asset.target)}</span>],
+            [t('external.authorityReference'), authority.authorityReference],
+            [t('external.profile'), <ProfileName key="profile" profile={profile} />],
+            [t('external.checks'), <CheckNames key="checks" checks={profile.checks} />],
+            [t('external.period'), formatDateTime(authority.authorizedFrom, locale) + dash + formatDateTime(authority.expiresAt, locale)],
+          ]} /><ProfileDetails profile={profile} /><p>{t(kind === 'scope' ? 'external.scopeNoSchedule' : 'external.managedReview')}</p>
           <p>{t('external.auditIndependentRuns')}</p></>,
         success: t(kind === 'scope' ? 'external.scopeSaved' : 'external.auditQueued'), path: kind === 'scope' ? 'scopes' : 'managed-runs',
         body: kind === 'scope' ? { idempotencyKey: idempotencyKey(), assetId: asset.id, assetRevision: asset.revision,
@@ -126,17 +129,18 @@ function AuditProfile({ id, asset, profile, scopes, active, capabilities, window
   return <Section title={t(`external.adapter.${profile.adapter}`)}>
     <p><ProfileName profile={profile} /></p><p className="external-copy"><CheckNames checks={profile.checks} /></p>
     <div className="external-form">
-      <Field label={t('external.authorization')}>{field => <select id={field} value={selectedScope} disabled={!!run}
+      <Field label={t('external.authorization')} help={scope ? formatDateTime(scope.authorizedFrom, locale) + dash + formatDateTime(scope.expiresAt, locale)
+        : t('external.auditScopeRequired')}>{field => <select id={field} value={selectedScope} disabled={!!run}
         onChange={event => save({ ...session, selectedScope: event.target.value })}>
         <option value="">{t('external.choose')}</option>{matching.map(value => <option key={scopeKey(value)} value={scopeKey(value)}>
-          {value.authorityReference} · {formatDateTime(value.expiresAt, locale)}
+          {value.authorityReference}{dot}{formatDateTime(value.expiresAt, locale)}
         </option>)}
       </select>}</Field>
-      {!scope && <p className="help">{t('external.auditScopeRequired')}</p>}
       {created && !run && <Notice>{t('external.scopeSaved')}</Notice>}
-      {scope && <p className="help">{formatDateTime(scope.authorizedFrom, locale)} – {formatDateTime(scope.expiresAt, locale)}</p>}
-      {isAdmin && !run && <Button disabled={!enabled || !window} onClick={() => review('scope', Date.now())}>{t('external.auditCreateScope')}</Button>}
-      {canWork && !run && <Button variant="primary" disabled={!enabled || !scope} onClick={() => review('run', Date.now())}>{t('external.startManaged')}</Button>}
+      {!run && (isAdmin || canWork) && <div className="external-actions">
+        {isAdmin && <Button disabled={!enabled || !window} onClick={() => review('scope', Date.now())}>{t('external.auditCreateScope')}</Button>}
+        {canWork && <Button variant="primary" disabled={!enabled || !scope} onClick={() => review('run', Date.now())}>{t('external.startManaged')}</Button>}
+      </div>}
       {run && <Notice tone={['failed', 'cancelled', 'partial'].includes(run.state) ? 'warn' : 'info'}>
         <State state={run.state} /> <span>{t('external.auditQueued')}</span></Notice>}
       {!enabled && <Notice>{t('external.approvalRequired')}</Notice>}

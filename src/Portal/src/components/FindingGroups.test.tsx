@@ -74,7 +74,7 @@ it('opens the dialog with the facts per PC, walks to the other deviation and ret
   const table = await within(dialog).findByRole('table');
   await within(table).findByRole('rowheader', { name: 'GLENN' });
   expect(await within(table).findAllByText(/0 s · Required ≤ 900 s/)).toHaveLength(2);
-  expect(within(table).getAllByText(/7 · Required ≥ 14/)[0]!.className).toContain('fact-bad');
+  expect(within(table).getAllByText(/7 · Required ≥ 14/)[0]!.closest('td')!.className).toContain('fact-bad');
   expect(within(table).getAllByText(/Policy v2/)).toHaveLength(2);
   expect(within(dialog).getByText('Risk')).toBeTruthy();
   expect(within(dialog).getByText('net accounts').tagName).toBe('CODE');
@@ -298,6 +298,6 @@ it('follows a Microsoft 365 collection it asked for and says when the result is 
   await within(dialog).findByText('A new collection for IRAS is running.');
   expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: /Collecting/ }).disabled).toBe(true);
   runState = 'completed';
-  await within(dialog).findByText('Still not passed.', undefined, { timeout: 8000 });
+  await within(dialog).findByText('Still not passed (1)', undefined, { timeout: 8000 });
   expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Request a new collection' }).disabled).toBe(false);
 }, 12_000);

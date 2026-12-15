@@ -33,6 +33,8 @@
   --paper-muted: #626568;
   --paper-line: #e2e6e9;
   --paper-note: #f1f3f5;
+  --paper-warn: #935203;
+  --paper-warn-soft: #fff3da;
   --shadow-paper: 0 1px 2px rgb(0 0 0 / 10%), 0 14px 36px rgb(0 0 0 / 14%);
   --bad-soft: #ffedf0;
   --info: #174fc7;

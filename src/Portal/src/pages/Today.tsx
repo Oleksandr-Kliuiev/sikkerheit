@@ -9,14 +9,16 @@ import { SignalDetail } from '../components/AgentHealth';
 import { CustomerMark } from '../components/CustomerMark';
 import { scopeText } from '../components/FindingGroupDialog';
 import { FindingGroupWalk } from '../components/FindingGroupWalk';
+import { Icon } from '../components/Icon';
 import { TimeoutHistory } from '../components/TimeoutHistory';
-import { Badge, Button, ErrorMessage, Loading, Notice } from '../components/ui';
+import { Badge, Button, Empty, ErrorMessage, Loading, Notice } from '../components/ui';
+import { Whole } from '../components/Whole';
 import { useI18n } from '../i18n/i18n';
 import { timeoutFilters, timeoutRows, type TimeoutFilter } from '../lib/check-timeouts';
 import { careItems, careViews, versionState, type CareView, type FleetDevice } from '../lib/device-care';
 import { platformName } from '../lib/device-freshness';
 import { findingHelp } from '../lib/finding-help';
-import { formatDateTime } from '../lib/format';
+import { arrow, dot, formatDateTime } from '../lib/format';
 import { useNow } from '../lib/use-now';
 import '../styles/today.css';
 
@@ -66,9 +68,13 @@ export function TodayPage() {
     for (const key of ['organizations', 'findings', 'devices']) void client.invalidateQueries({ queryKey: [key] });
   }
   return <div className="today stack">
+    <nav className="crumbs" aria-label={t('orgs.crumbs')}>
+      <Link to="/overview">{t('nav.overview')}</Link>
+      <Icon name="chevron" />
+      <span aria-current="page">{t('care.title')}</span>
+    </nav>
     <div className="page-header">
       <div className="page-heading">
-        <Link to="/overview">{t('nav.overview')}</Link>
         <h1 tabIndex={-1}>{t('care.title')}</h1>
         <p className="page-sub">{t('care.scope')}</p>
       </div>
@@ -76,7 +82,8 @@ export function TodayPage() {
     </div>
     <ErrorMessage error={customers.error} onRetry={refresh} />
     {(customers.isPending || source.loading) && <Loading />}
-    {incomplete && <Notice tone="warn">{t('care.partial')} {source.unavailable.map(id => names.get(id)).join(', ')}
+    {incomplete && <Notice tone="warn">
+      <span>{t('care.partial')}{source.unavailable.length > 0 && <>{' '}{t('common.affects', { customers: source.unavailable.map(id => names.get(id)).join(', ') })}</>}</span>
       <Button variant="secondary" onClick={refresh}>{t('external.refresh')}</Button></Notice>}
     <div className="care-tools">
       <label>{t('care.search')}<input type="search" value={search} onChange={event => {
@@ -108,11 +115,11 @@ export function TodayPage() {
         </select></label>
         <p className="help" role="status">{t('care.timeouts.scope', { count })}</p>
       </div>
-      <ul className="care-list">{timeouts.slice(0, limit).map(row => <li key={row.organizationId + row.device.id}>
+      <ul className="care-list card">{timeouts.slice(0, limit).map(row => <li key={row.organizationId + row.device.id}>
         <CustomerMark name={names.get(row.organizationId) ?? ''} />
         <div>
-          <small>{names.get(row.organizationId)} · {platformName(row.device.platform)} · {t('care.timeouts.current', { version: versionName(row) })}</small>
-          <h3>{row.device.displayName}</h3>
+          <small>{names.get(row.organizationId)}{dot}{platformName(row.device.platform)}{dot}{t('care.timeouts.current', { version: versionName(row) })}</small>
+          <h3><Whole text={row.device.displayName} /></h3>
           <TimeoutHistory checks={row.checks} />
         </div>
         <Link className="button button-secondary" to={deviceLink(row)}>{t('care.openDevice')}</Link>
@@ -128,14 +135,14 @@ export function TodayPage() {
         }} />{t('care.pendingOnly')}</label>
       </div>
       <p className="help">{t('care.proof')}</p>
-      <ul className="care-list">{machines.slice(0, limit).map(row => {
+      <ul className="care-list card">{machines.slice(0, limit).map(row => {
         const { device, organizationId } = row;
         const state = versionState(device, now);
         return <li key={organizationId + device.id}>
-          <div><small>{names.get(organizationId)} · {platformName(device.platform)}</small><h3><Link to={deviceLink(row)}>{device.displayName}</Link></h3>
-            {device.health?.previousVersion && <span>{device.health.previousVersion} → </span>}<strong>{versionName(row)}</strong>
+          <div><small>{names.get(organizationId)}{dot}{platformName(device.platform)}</small><h3><Link to={deviceLink(row)}><Whole text={device.displayName} /></Link></h3>
+            {device.health?.previousVersion && <span>{device.health.previousVersion}{arrow}</span>}<strong>{versionName(row)}</strong>
             <CollectionCounts scan={device.latestCollection} />
-            {device.health?.verifiedAt && <p>{t('care.complete')} · {formatDateTime(device.health.verifiedAt, locale)}</p>}
+            {device.health?.verifiedAt && <p>{t('care.complete')}{dot}{formatDateTime(device.health.verifiedAt, locale)}</p>}
           </div><Badge tone={state === 'verified' ? 'neutral' : 'warn'}>{t(`care.version.${state}`)}</Badge>
         </li>;
       })}</ul>
@@ -145,7 +152,7 @@ export function TodayPage() {
         <p className="care-mobile">{t('care.scope')}</p>
         <p>{t('care.rules')}</p>
       </details>
-      <ul className="care-list">{selected.slice(0, limit).map(item => {
+      <ul className="care-list card">{selected.slice(0, limit).map(item => {
         const name = names.get(item.organizationId) ?? '';
         const group = 'group' in item ? item.group : null;
         const risk = group && findingHelp(group.checkId, group.findings[0]!.recommendation, t).risk;
@@ -153,24 +160,24 @@ export function TodayPage() {
           <CustomerMark name={name} />
           <div>
             <small>{name}</small>
-            <h3>{'group' in item ? item.group.title : item.device.displayName}</h3>
+            <h3><Whole text={'group' in item ? item.group.title : item.device.displayName} /></h3>
             <div className="actions-row">{item.categories.map(key =>
               <Badge key={key} tone={key === 'critical' ? 'bad' : 'warn'}>{t(`care.view.${key}`)}</Badge>)}</div>
             {group && 'group' in item ? <>
-              <p>{scopeText(group, t)} · {t('care.since', { date: formatDateTime(group.openedAt, locale) })}</p>
+              <p><Whole text={scopeText(group, t)} />{dot}{t('care.since', { date: formatDateTime(group.openedAt, locale) })}</p>
               {item.returned > 0 && <p>{t('care.returned', { count: item.returned })}</p>}
               {item.affected > 1 && <p>{t('care.shared', { count: item.affected })}</p>}
               {group.findings.some(f => f.freshness === 'stale' || f.assessmentResult === 'unknown') && <p>{t('care.confirm')}</p>}
               {risk && risk !== group.findings[0]!.recommendation && <p>{risk}</p>}
               <p>{group.findings[0]!.recommendation}</p>
             </> : 'device' in item && <>
-              <p>{t('agentReport.contact')} · {item.device.lastSeenAt ? formatDateTime(item.device.lastSeenAt, locale) : t('agentReport.never')}</p>
+              <p>{t('agentReport.contact')}{dot}{item.device.lastSeenAt ? formatDateTime(item.device.lastSeenAt, locale) : t('agentReport.never')}</p>
               <CollectionCounts scan={item.device.latestCollection} />
               {item.issues.map(issue => <p key={issue}>{t(`care.issue.${issue}`)}</p>)}
               {item.device.latestCollection?.errors.map(error =>
-                <p key={error.checkId}>{t(`check.${error.checkId}`)} · {errorDescription(error, t)}</p>)}
+                <p key={error.checkId}>{t(`check.${error.checkId}`)}{dot}{errorDescription(error, t)}</p>)}
               {!item.device.latestCollection && item.device.timeoutHistory?.filter(c => c.latest !== 'collected').map(c =>
-                <p key={c.checkId}>{t(`check.${c.checkId}`)} · {t('care.timeouts.short', { timeouts: c.timeouts, attempts: c.attempts })}</p>)}
+                <p key={c.checkId}>{t(`check.${c.checkId}`)}{dot}{t('care.timeouts.short', { timeouts: c.timeouts, attempts: c.attempts })}</p>)}
               {item.signals.map(signal => <SignalDetail key={signal.kind} signal={signal} />)}
             </>}
           </div>
@@ -179,7 +186,7 @@ export function TodayPage() {
         </li>;
       })}</ul>
     </>}
-    {!count && !incomplete && !customers.isPending && !source.loading && <p>{t('care.empty')}</p>}
+    {!count && !incomplete && !customers.isPending && !source.loading && <Empty>{t('care.empty')}</Empty>}
     {count > limit && <Button variant="secondary" onClick={() => setLimit(limit + pageSize)}>{t('care.more', { count: count - limit })}</Button>}
     {start && <FindingGroupWalk expand={false} findings={selected.flatMap(row => 'group' in row ? row.group.findings : [])}
       start={start} organizationNames={names} onClose={() => { setStart(null); refresh(); }} />}

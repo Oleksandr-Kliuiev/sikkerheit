@@ -48,7 +48,41 @@ export function findingHelp(checkId: string, recommendation: string, t: Translat
   };
 }
 
-/** Splits `code` out of a text so it can be shown as code. */
-export function codeParts(value: string): { text: string; code: boolean }[] {
-  return value.split('`').map((part, index) => ({ text: part, code: index % 2 === 1 })).filter((part) => part.text !== '');
+/** A command longer than this does not fit a line of text: it is a block of its own, selected whole with one click. */
+const longCommand = 60;
+
+export interface CodePart {
+  text: string;
+  code: boolean;
+  /** A long command stands on its own, under the words about it. */
+  block?: true;
+  /** What touches a short command, a bracket or a full stop, and goes to the next line with it. */
+  before?: string;
+  after?: string;
+}
+
+/**
+ * Splits `code` out of a text so it can be shown as code. Around a block the bracket before it and the punctuation after
+ * it would stand alone on a line, so they are left out.
+ */
+export function codeParts(value: string): CodePart[] {
+  const parts: CodePart[] = [];
+  let rest = 0;
+  const words = (text: string) => { if (text) parts.push({ text, code: false }); };
+  for (const match of value.matchAll(/([^\s`]*)`([^`]+)`([^\s`]*)/g)) {
+    const [whole, before = '', text = '', after = ''] = match;
+    const lead = value.slice(rest, match.index);
+    rest = match.index + whole.length;
+    if (text.length > longCommand) {
+      words((lead + before).replace(/\s*\($/, ''));
+      parts.push({ text, code: true, block: true });
+      rest -= after.length;
+      rest += /^[).,;:]*\s*/.exec(value.slice(rest))![0].length;
+    } else {
+      words(lead);
+      parts.push({ text, code: true, ...(before && { before }), ...(after && { after }) });
+    }
+  }
+  words(value.slice(rest));
+  return parts;
 }

@@ -8,7 +8,7 @@ import type { Finding } from '../api/types';
 import { useI18n } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
 import { focusNeighbour, neighboursOf } from '../lib/focus';
-import { formatDateTime } from '../lib/format';
+import { dot, formatDateTime } from '../lib/format';
 import { prefersReducedMotion, useFlip } from '../lib/motion';
 import { queueSorts, sortFindings, type QueueSort } from '../lib/queue-sort';
 import { FindingWork } from './FindingAteraLink';
@@ -17,7 +17,9 @@ import { FindingGroupWalk } from './FindingGroupWalk';
 import { FindingViews } from './FindingViews';
 import { Term } from './Hint';
 import { Icon } from './Icon';
+import { Segments } from './Segments';
 import { Badge, Button, ErrorMessage, Loading, SeverityBadge } from './ui';
+import { Whole } from './Whole';
 
 export { subjectText } from './FindingDrawer';
 
@@ -117,21 +119,25 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
   }, [leaving]);
 
   const count = new Set(items.map(row => `${row.organizationId}:${row.checkId}`)).size;
+  const more = !scope && findings.hasNextPage;
   const activeFilters = (Object.keys(filterValues) as (keyof typeof filterValues)[])
     .reduce((sum, name) => sum + (name === 'technicalState' && filters[name]?.length === 1 && filters[name]?.[0] === 'open' ? 0 : filters[name]?.length ?? 0), 0);
   return (
     <>
-      <div className="queue-scope active-filters">
-        {scope && <span>{t(scope === 'new' || scope === 'stale' ? `queue.scopeLine.${scope}` : `queue.scope.${scope}`)}</span>}
-        {source.data && <span>{count === 1 ? t('ux.checkOne') : t('ux.checks', { n: count })} · {rowCountText(t, items.length)}
-          {!scope && findings.hasNextPage && ' +'}</span>}
-        {(Object.keys(filterValues) as (keyof typeof filterValues)[]).flatMap(name =>
-          (filters[name] ?? []).map(value => <span key={name + value}>{t(`${valuePrefix[name]}.${value}`)}</span>))}
-        {scope ? <Link className="inline-link" replace to="/findings?list=rows">{t('ux.clear')}</Link>
-          : <Button variant="link" onClick={() => { setFilters({ technicalState: ['open'] }); setSort('severity'); }}>{t('ux.clear')}</Button>}
-      </div>
-      <FindingViews key={currentStaff.entraUserId} filters={filters} onChange={setFilters} />
-      <div className="list-tools list-tools-queue">
+      <div className="rows-tools">
+      <FindingViews key={currentStaff.entraUserId} filters={filters} onChange={setFilters}>
+        {/* A new order moves the rows to their places (useFlip); the service order is «Alvorlighet». */}
+        <div className="sort-control">
+          <span className="sort-label" id={sortLabel}>{t('sort.label')}</span>
+          <Segments className="segmented-auto" aria-labelledby={sortLabel}>
+            {queueSorts.map((value) => (
+              <button key={value} type="button" className="segment" aria-pressed={sort === value} onClick={() => setSort(value)}>
+                {t(`sort.${value}`)}
+              </button>
+            ))}
+          </Segments>
+        </div>
+      </FindingViews>
       <details className="filters-details">
         <summary>{t('findings.moreFilters')}{activeFilters > 0 && <span className="count-pill">{activeFilters}</span>}</summary>
         <div className="filters" role="group">
@@ -148,16 +154,15 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
           ))}
         </div>
       </details>
-      {/* A new order moves the rows to their places (useFlip); the service order is «Alvorlighet». */}
-      <div className="sort-control">
-        <span className="sort-label" id={sortLabel}>{t('sort.label')}</span>
-        <div className="segmented-control segmented-auto" role="group" aria-labelledby={sortLabel}>
-          {queueSorts.map((value) => (
-            <button key={value} type="button" className="segment" aria-pressed={sort === value} onClick={() => setSort(value)}>
-              {t(`sort.${value}`)}
-            </button>
-          ))}
-        </div>
+      {/* What the list under it holds: the count, the filters in force and the way back to all open rows. */}
+      <div className="queue-scope active-filters">
+        {scope && <span>{t(scope === 'new' || scope === 'stale' ? `queue.scopeLine.${scope}` : `queue.scope.${scope}`)}</span>}
+        {source.data && <span>{more ? t('ux.checks', { n: `${count}+` }) : count === 1 ? t('ux.checkOne') : t('ux.checks', { n: count })}{dot}
+          {more ? t('ux.rows', { n: `${items.length}+` }) : rowCountText(t, items.length)}</span>}
+        {(Object.keys(filterValues) as (keyof typeof filterValues)[]).flatMap(name =>
+          (filters[name] ?? []).map(value => <Badge key={name + value}>{t(`${valuePrefix[name]}.${value}`)}</Badge>))}
+        {scope ? <Link className="inline-link" replace to="/findings?list=rows">{t('ux.clear')}</Link>
+          : <Button variant="link" onClick={() => { setFilters({ technicalState: ['open'] }); setSort('severity'); }}>{t('ux.clear')}</Button>}
       </div>
       </div>
       {sort !== 'severity' && !scope && findings.hasNextPage && <p className="help sort-hint">{t('sort.loadedOnly', { count: items.length })}</p>}
@@ -204,17 +209,17 @@ export function FindingsList({ organizationId, organizationNames, initialFilters
                     </td>
                     <th scope="row">
                       <button type="button" className="link-button" onClick={(event) => { event.stopPropagation(); open(finding, event.currentTarget.closest('tr')); }}>
-                        {finding.title}
+                        <Whole text={finding.title} />
                       </button>
                       <span className="id">
                         <span className="mono">{finding.checkId}</span>
-                        {organizationNames && <span className="row-customer"> · {organizationNames.get(finding.organizationId) ?? '—'}</span>}
+                        {organizationNames && <span className="row-customer">{dot}{organizationNames.get(finding.organizationId) ?? '—'}</span>}
                         {/* The PC or account has its own column on a wide screen; without it the rows of one check look the same. */}
-                        <span className="row-subject"> · {subjectText(finding, t)}</span>
+                        <span className="row-subject">{dot}<Whole text={subjectText(finding, t)} /></span>
                       </span>
                     </th>
                     {organizationNames && <td className="col-wide">{organizationNames.get(finding.organizationId) ?? '—'}</td>}
-                    <td className="wrap col-wide">{subjectText(finding, t)}</td>
+                    <td className="wrap col-wide"><Whole text={subjectText(finding, t)} /></td>
                     <td className="col-wide">
                       {t(`technical.${finding.technicalState}`)}
                       {finding.technicalState === 'open' && finding.freshness === 'stale' && (

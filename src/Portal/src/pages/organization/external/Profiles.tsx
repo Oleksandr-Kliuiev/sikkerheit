@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { idempotencyKey } from '../../../api/client';
-import { Button, Field, Notice, Section } from '../../../components/ui';
+import { Button, Facts, Field, Notice, Section } from '../../../components/ui';
 import { useI18n } from '../../../i18n/i18n';
 import { useAuth } from '../../../lib/auth';
+import { dot } from '../../../lib/format';
 import { useExternalPage } from './api';
 import { adapters, checkChoices, type Adapter, type Capabilities, type Profile } from './model';
 import { CheckNames, ListState, PageFooter, ProfileDetails, ProfileName, type Review } from './shared';
@@ -15,15 +16,17 @@ export function Profiles({ id, capabilities, review, active }: { id: string; cap
   const [templates, setTemplates] = useState('');
   function propose(profile: Omit<Profile, 'id' | 'revision'>) {
     if (!active) return;
-    review({ title: t('external.addProfile'), summary: <><p>{t(`external.adapter.${profile.adapter}`)} · {profile.toolVersion}</p>
-      <p><CheckNames checks={profile.checks} /></p><ProfileDetails profile={{ id: '', revision: 1, ...profile }} /></>,
+    review({ title: t('external.addProfile'), summary: <><Facts items={[
+        [t('external.profile'), `${t(`external.adapter.${profile.adapter}`)}${dot}${profile.toolVersion}`],
+        [t('external.checks'), <CheckNames key="checks" checks={profile.checks} />],
+      ]} /><ProfileDetails profile={{ id: '', revision: 1, ...profile }} /></>,
       success: t('external.profileSaved'), path: 'profiles', body: { idempotencyKey: idempotencyKey(), ...profile } });
   }
   return <div className="external-columns">
     {isAdmin && <Section title={t('external.addProfile')}>
       <p className="external-copy">{t('external.profilesHelp')}</p>
       {capabilities?.enabled && capabilities.profiles.map(candidate => <div key={candidate.approvalSha256} className="external-candidate">
-        <p>{t(`external.adapter.${candidate.adapter}`)} · {candidate.toolVersion}</p><p><CheckNames checks={candidate.checks} /></p>
+        <h3>{t(`external.adapter.${candidate.adapter}`)}{dot}{candidate.toolVersion}</h3><p><CheckNames checks={candidate.checks} /></p>
         <Button disabled={!active || !capabilities?.enabled} onClick={() => propose({ adapter: candidate.adapter,
           toolVersion: candidate.toolVersion, toolSha256: candidate.toolSha256, rulesRevision: candidate.rulesRevision,
           checks: candidate.checks })}>{t('external.useApproved')}</Button>

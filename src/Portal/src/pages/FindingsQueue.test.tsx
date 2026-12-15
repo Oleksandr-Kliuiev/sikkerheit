@@ -114,7 +114,7 @@ it('shows one row per check at a customer, in the order of the reports, and open
   // The dialog counts the rows of the list as shown, not single findings.
   expect(within(dialog).getByText('3 of 3')).toBeTruthy();
   expect(within(dialog).getByText('Berg Regnskap')).toBeTruthy();
-  expect(within(dialog).getByText('3 PCs: PC-1, PC-2, PC-3')).toBeTruthy();
+  expect(dialog.querySelector('.group-dialog-scope')?.textContent).toBe('3 PCs: PC-1, PC-2, PC-3');
   // jsdom's showModal stub only sets the open attribute.
   within(dialog).getAllByRole('button', { name: 'Close' })[0]!.focus();
   await userEvent.keyboard('{ArrowLeft}');

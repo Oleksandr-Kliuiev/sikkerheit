@@ -168,7 +168,7 @@ await scenario('software-ticket',async s=>{
   const risk=await section(d,'Risiko').innerText();
   assert.match(risk,/ingen kjente CVE/i);
   const {form,text}=await draft(s);
-  assert.match(text,/KONTOR-01 · Google Chrome 156\.0\.8078\.48 → 157\.0\.8103\.15/);
+  assert.match(text,/KONTOR-01\s· Google Chrome 156\.0\.8078\.48\s→ 157\.0\.8103\.15/);
   assert.match(text,/ingen kjente CVE/i);
   assert.doesNotMatch(text,/SALG-02|Microsoft Edge|brukes i angrep/i);
   await s.capture('software-ticket');
@@ -282,7 +282,7 @@ for (const [width,height] of [[320,640],[390,844],[768,1024]]) {
     await p.getByRole('link',{name:/^Kritiske avvik/}).click();
     await p.locator('.finding-row').filter({hasText:'Defender-beskyttelsen trenger gjennomgang'}).first().click();
     const cell=s.dialog().locator('td[data-label="Resultat"]');
-    await cell.waitFor(); assert.match(await cell.textContent(), /Skybeskyttelse · Av · Krav På/); await cell.scrollIntoViewIfNeeded();
+    await cell.waitFor(); assert.match(await cell.textContent(), /Skybeskyttelse\s· Av\s· Krav På/); await cell.scrollIntoViewIfNeeded();
     const layout=await cell.evaluate(td=>{
       const range=document.createRange(); range.selectNodeContents(td);
       const value=range.getBoundingClientRect(), bounds=td.getBoundingClientRect(), before=getComputedStyle(td,'::before');

@@ -11,9 +11,19 @@ h3 { line-height: 1.4; }
 p, .help, .field-label, .empty, .facts dd { overflow-wrap: anywhere; }
 .field-label, label.check, legend { font-size: var(--text-label); }
 .field-label { color: var(--ink-2); font-weight: 650; }
-label.check, .backup-check, .revision-choice { line-height: 1.45; }
+/* The title of a group of choices among fields looks as the labels of those fields do. */
+:is(.external-audit-choices, .unwanted-rules) > legend { font-weight: 500; }
+.revision-choice { line-height: 1.45; }
 small, .small, .help, .table .small { font-size: var(--text-meta); }
 button, input, select, textarea { font-family: var(--font-ui); }
+/* A value that can only be read looks the same whether it was typed or chosen. */
+:is(input:not([type='checkbox'], [type='radio']), select, textarea):disabled {
+  border-color: var(--line-2);
+  background-color: var(--sunken);
+  color: var(--ink-2);
+  opacity: 1;
+  cursor: not-allowed;
+}
 :where(button, a, summary) { touch-action: manipulation; }
 [class~="id"], code, .secret, .mono, .directory-login, .install-short code {
   font-family: var(--font-mono);
@@ -23,7 +33,9 @@ button, input, select, textarea { font-family: var(--font-ui); }
   letter-spacing: -.012em;
   overflow-wrap: anywhere;
 }
-time, .install-count, .facts dd, .revision-metrics, .directory-kpis, .backup-card-facts, .report-period {
+/* Equal digits are for columns of figures; in a line of words they pull a date apart, and a figure of its own
+   tile («12 av 13», «41») reads «1 2» with Manrope's wide one. */
+.install-count {
   font-variant-numeric: tabular-nums;
 }
 :where(.card, .dialog) .field > :is(input, select, textarea):focus-visible {
@@ -87,9 +99,8 @@ time, .install-count, .facts dd, .revision-metrics, .directory-kpis, .backup-car
   .section-mark { width: 29px; height: 29px; border-radius: 9px; }
   .card-actions .button, .actions-row .button, .button-row .button, .dialog-footer .button,
   .form-row .button, .install-row-actions .button, .customer-workspace .button { min-height: 44px; }
-  .form-row.align-end .button { margin-bottom: 0; }
-  .form-row { gap: 10px; }
-  .check, .backup-check, .revision-choice { min-height: 40px; }
+  .form-row { gap: 12px; }
+  .form-row > .field { flex: 1 1 12rem; }
   .dialog-heading h2 { font-size: var(--text-section); }
   .dialog:not(.group-dialog, .dialog-drawer) :is(.dialog-header, .dialog-body, .dialog-footer) { padding-inline: 14px; }
   .dialog-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
@@ -114,3 +125,44 @@ time, .install-count, .facts dd, .revision-metrics, .directory-kpis, .backup-car
   .customer-workspace:has(.revision-editor :is(textarea, input):focus) .revision-bar,
   .customer-workspace:has(.policy-form :is(textarea, input):focus) .policy-savebar { position: static; }
 }
+
+/* A name with hyphens stays in one piece (components/Whole.tsx). */
+.whole { white-space: nowrap; }
+
+/* In running words a name longer than its line (text enlarged to twice its size on a phone) may still break at its
+   hyphens: as an inline block it stays whole where it fits and wraps inside where it does not. A link keeps the plain
+   span, whose underline an inline block would drop; a table cell keeps it too, so that its column stays as wide as the
+   name. */
+:is(p, li, dd, label, legend, h1, h2, h3, h4) .whole:not(:is(a, .link-button, td, th) .whole) {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+}
+
+/* Breadcrumbs stand 16 px over the title, whichever page it is. */
+:is(.stack, .report-view-page) > .crumbs { margin-bottom: 0; }
+.builder-page > .crumbs { margin-bottom: 16px; }
+/* A message among other blocks keeps their distance, not one of its own on top of it. */
+.stack > .message { margin-block: 0; }
+/* The second line of a long disclosure starts under its words, not under the triangle. */
+summary:not(.tab-more > *, .registration-idle > *, .install-paste > *, .help-faq *) { padding-inline-start: 1.06em; text-indent: -1.06em; }
+summary > * { text-indent: 0; }
+@media (max-width: 759px) {
+  /* Beside a field the button stands on the field's line; only under a full-width field it starts a line of its own. */
+  .form-row:has(> .field > .help):has(> .field + .field) > .button { margin-top: 0; }
+}
+@media (max-width: 480px) {
+  /* The actions share the width of a phone's dialog: side by side, or one under the other when their words need a line. */
+  .dialog-footer > .button { flex: 1 1 auto; }
+  .dialog-footer > .atera-remove { flex-basis: 100%; margin-right: 0; }
+}
+
+/* Running text keeps a line from whose end the eye finds the next one, however wide the page is. A rule of a place
+   may set its own width: this one weighs nothing. */
+:where(p.help, p.muted, .page-intro-line, .sources-row p) { max-width: 78ch; }
+.queue-count { max-width: none; }
+/* A notice that is words only keeps that line too, inside its full width. */
+.message:not(:has(> *)) { padding-inline-end: max(14px, 100% - 78ch - 14px); }
+
+/* The marks of a list stand at the edge of the words over it; the browser's own 40 px leave it hanging mid-card. */
+:where(ul) { padding-inline-start: 18px; }

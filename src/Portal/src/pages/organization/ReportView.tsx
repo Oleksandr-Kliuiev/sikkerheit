@@ -7,7 +7,7 @@ import { Icon } from '../../components/Icon';
 import { ReportDownload } from '../../components/ReportDownload';
 import { PageHeading, Empty, ErrorMessage, Loading, Notice } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
-import { formatDateTime } from '../../lib/format';
+import { dot, formatDateTime } from '../../lib/format';
 import { reportPeriodText, versionsOf } from '../../lib/report-builder';
 import { holdsReport } from './ReportPreviewFrames';
 
@@ -37,7 +37,7 @@ function ReportView({ organization, report, all }: { organization: Organization;
   const reportsPath = `${customerPath}/reports`;
   const kindName = report ? t(report.kind === 'monthly' ? 'reports.monthly' : 'reports.weekly') : t('tabs.reports');
   const period = report ? reportPeriodText(report, locale) : '';
-  const heading = report ? `${kindName} · ${period}` : t('view.missingTitle');
+  const heading = report ? `${kindName}\u00a0· ${period}` : t('view.missingTitle');
   const download = report ? `${org(organization.id)}/reports/${report.id}/download` : '';
   const newer = report?.replacedByReportId
     ? versionsOf(all, report.kind, report.periodStart, report.language).find(item => item.state === 'ready' && item.version > report.version)
@@ -56,7 +56,7 @@ function ReportView({ organization, report, all }: { organization: Organization;
       </nav>
       <PageHeading className="report-view-header" icon="report" title={heading}
         lead={report ? [organization.name, t('reports.versionValue', { version: report.version }), t(`language.${report.language}`),
-          t('view.created', { at: formatDateTime(report.createdAt, locale) })].join(' · ') : undefined}>
+          t('view.created', { at: formatDateTime(report.createdAt, locale) })].join(dot) : undefined}>
         {report?.state === 'ready' && <div className="page-actions"><ReportDownload href={download} /></div>}
       </PageHeading>
       {!report && <Empty>{t('view.missing')} <Link className="inline-link" {...backTo}>{t('view.toReports')}</Link></Empty>}
@@ -92,10 +92,11 @@ function ReportFrame({ href, title }: { href: string; title: string }) {
   }, [state]);
 
   // The report lays itself out for the frame's width (it is responsive), so its height follows every change of width.
+  // Its own box and not scrollHeight, which is never less than the frame: a wider window left a blank band under the report.
   const fit = useCallback(() => {
     const target = frame.current;
     const page = target?.contentDocument?.documentElement;
-    if (target && page) target.style.setProperty('height', `${Math.ceil(page.scrollHeight)}px`);
+    if (target && page) target.style.setProperty('height', `${Math.ceil(page.getBoundingClientRect().height)}px`);
   }, []);
 
   useEffect(() => {

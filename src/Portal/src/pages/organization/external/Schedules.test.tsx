@@ -27,7 +27,7 @@ it('reviews an explicit weekly UTC anchor and exact scope before creating a sche
   const dialog = await screen.findByRole('dialog', { name: 'Add schedule' });
   expect(within(dialog).getByText('example.test')).toBeTruthy(); expect(within(dialog).getByText(/DNS and mail policy · 6.0.4 · Version 4/)).toBeTruthy();
   expect(within(dialog).getByText(/Weekly · every 168 hours/)).toBeTruthy(); expect(within(dialog).getByText(/less than 30 minutes/)).toBeTruthy();
-  expect(within(dialog).getByText(/Expires at \(UTC\): .* UTC/)).toBeTruthy();
+  expect(within(dialog).getByText('Expires at (UTC)').nextElementSibling?.textContent).toMatch(/ UTC$/);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
   expect(await screen.findByText('Schedule saved. No immediate scan was requested.')).toBeTruthy();
   expect(f.posts).toHaveLength(1); expect(f.posts[0]?.path).toBe('schedules');

@@ -51,7 +51,7 @@ it('keeps inactive customers out of monitoring counters and the default list', a
   expect(screen.queryByRole('link', { name: /^Retired customer/ })).toBeNull();
   expect(screen.getByRole('button', { name: /^No fresh data\s*0$/ })).toBeTruthy();
   expect(screen.getByRole('button', { name: /^Critical\s*0$/ })).toBeTruthy();
-  expect(screen.getByText(/^Customers · 1 · Critical checks · (0|—)$/)).toBeTruthy();
+  expect(screen.getByText(/^Customers: 1 · Critical checks: (0|—)$/)).toBeTruthy();
   expect((screen.getByRole('checkbox', { name: 'Show inactive customers (2)' }) as HTMLInputElement).checked).toBe(false);
   // A customer without required check points says so instead of «0 %».
   expect(screen.getByText('No check points with data yet')).toBeTruthy();

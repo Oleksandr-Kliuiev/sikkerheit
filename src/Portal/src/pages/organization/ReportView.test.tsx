@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CurrentStaff, Report } from '../../api/types';
@@ -52,7 +52,7 @@ function view(reportId: string) {
 it('shows the stored report in the portal, with download beside it', async () => {
   view(NEW);
   const heading = await screen.findByRole('heading', { level: 1 });
-  expect(heading.textContent).toMatch(/^Ukerapport · /);
+  expect(heading.textContent).toMatch(/^Ukerapport\s· /);
   const frame = screen.getByTitle(/^Ukerapport for Fjord Regnskap AS, /) as HTMLIFrameElement;
   // The print endpoint: the same stored bytes as the download, inline, and no scripts in the frame.
   expect(frame.getAttribute('src')).toBe(`/api/v1/organizations/${ORG}/reports/${NEW}/print`);
@@ -62,6 +62,21 @@ it('shows the stored report in the portal, with download beside it', async () =>
   expect(screen.getByRole('link', { name: 'Rapporter' }).getAttribute('href')).toBe(`/organizations/${ORG}/reports`);
   expect(screen.queryByText(/eldre versjon/)).toBeNull();
   expect(unreadable(document.body.textContent ?? '')).toEqual([]);
+});
+
+it('makes the frame as tall as the report, not as tall as the frame was before', async () => {
+  // jsdom lays nothing out, so it has no ResizeObserver: the load alone sizes the frame here.
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  view(NEW);
+  const frame = await screen.findByTitle(/^Ukerapport for Fjord Regnskap AS, /) as HTMLIFrameElement;
+  const stored = document.implementation.createHTMLDocument('Ukerapport');
+  stored.documentElement.lang = 'nb';
+  Object.defineProperty(frame, 'contentDocument', { value: stored });
+  // A browser never gives a scrollHeight under the height of the frame: after a narrower window it would keep the old one.
+  Object.defineProperty(stored.documentElement, 'scrollHeight', { value: 4000 });
+  stored.documentElement.getBoundingClientRect = () => ({ height: 500.4 }) as DOMRect;
+  fireEvent.load(frame);
+  expect(frame.style.height).toBe('501px');
 });
 
 it('says when a newer version replaces the report and links to it', async () => {

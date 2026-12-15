@@ -42,8 +42,6 @@
 .daily-header .page-heading { gap: 8px 16px; }
 .daily-header .page-sub { padding-left: 16px; }
 .daily-header .queue-scope { flex-basis: 100%; }
-.daily-header + .page-intro-mini, .page-lead + .page-intro-mini { margin: 0 0 12px; }
-.page-lead + .page-intro-mini { justify-content: start; }
 .daily-header + .page-intro { margin-top: 0; }
 
 .customer-mark, .finding-row-bar {
@@ -75,7 +73,8 @@
   color: var(--muted);
   transition: transform var(--t-3) var(--e-std), color var(--t-2);
 }
-.rep-row[aria-pressed=true] .rep-chevron, .rep-row:hover .rep-chevron,
+.rep-row[aria-pressed=true] .rep-chevron { color: var(--accent); }
+.rep-row:hover .rep-chevron,
 .customer-card:hover .cc-chevron, .finding-row:hover .finding-row-chevron .icon {
   color: var(--accent);
   transform: translateX(3px);
@@ -93,11 +92,12 @@
   background: var(--surface);
   box-shadow: var(--shadow);
 }
-.customer-grid > li, .finding-rows > li { position: relative; animation: rise var(--t-4) var(--e-in) backwards; }
+/* The line between two rows starts and ends where their words do, at every width. */
+.customer-grid > li, .finding-rows > li { --row-pad: 16px; position: relative; animation: rise var(--t-4) var(--e-in) backwards; }
 :is(.finding-rows, .customer-grid) > li + li::before {
   content: '';
   position: absolute;
-  inset: 0 16px auto;
+  inset: 0 var(--row-pad) auto;
   height: 1px;
   background: var(--line);
 }
@@ -106,7 +106,7 @@
   min-width: 0;
   display: grid;
   align-items: center;
-  padding: 12px 16px;
+  padding: 12px var(--row-pad);
   gap: 4px 16px;
   border: 0;
   border-radius: 11px;
@@ -123,14 +123,21 @@
 :is(.customer-card, .finding-row):hover { background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface)); }
 :is(.customer-card, .finding-row):hover :is(.cc-name, .finding-row-title) { color: var(--accent-text); }
 
+/* The first and the last row only take up room: beside a tall cell the name and its figures stay together. */
 .customer-card {
-  grid-template-areas: 'mark name sources coverage state arrow' 'mark counts sources coverage state arrow';
+  grid-template-areas:
+    'mark . sources coverage state arrow'
+    'mark name sources coverage state arrow'
+    'mark counts sources coverage state arrow'
+    'mark . sources coverage state arrow';
   grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr) 186px auto;
+  grid-template-rows: 1fr auto auto 1fr;
+  padding-block: 8px;
 }
 .customer-card .customer-mark, .finding-row .customer-mark, .finding-row-bar { grid-area: mark; }
 .cc-name { grid-area: name; font-weight: 750; font-size: var(--text-body); }
 .cc-counts { grid-area: counts; font-size: var(--text-meta); color: var(--muted); }
-.customer-card:not(:has(.cc-counts)) .cc-name { grid-row: 1 / 3; }
+.customer-card:not(:has(.cc-counts)) .cc-name { grid-row: 1 / -1; }
 .cc-meta { grid-area: sources; min-width: 0; }
 .cc-coverage { grid-area: coverage; flex-direction: column-reverse; align-items: start; gap: 6px; }
 .cc-meter { width: min(144px, 100%); flex: none; }
@@ -156,31 +163,49 @@
 .finding-row-severity { grid-area: severity; justify-self: end; }
 .finding-row-age { grid-area: age; text-align: right; }
 .finding-row-chevron { grid-area: arrow; display: flex; }
+/* Inside a card the rows have no frame: their words start and end where the card's other lines do, and only the
+   highlight reaches 8 px past them. */
 .customer-priorities { margin-bottom: 0; box-shadow: none; border: 0; padding: 0; }
+.customer-priorities > li + li::before { inset-inline: 0; }
+.customer-priorities .finding-row { width: calc(100% + 16px); margin-inline: -8px; padding-inline: 8px; }
 
 @container (max-width: 1020px) {
   .customer-card {
-    grid-template-areas: 'mark name sources state arrow' 'mark counts sources state arrow' 'mark coverage sources state arrow';
-    grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1.3fr) auto auto;
+    grid-template-areas:
+      'mark . sources state arrow'
+      'mark name sources state arrow'
+      'mark counts sources state arrow'
+      'mark coverage sources state arrow'
+      'mark . sources state arrow';
+    /* Every card is a grid of its own: only fixed tracks stand under each other from row to row. */
+    grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1.6fr) 168px 17px;
+    grid-template-rows: 1fr auto auto auto 1fr;
   }
+  .customer-card:not(:has(.cc-counts)):has(.cc-coverage) .cc-name { grid-row: 2 / 4; }
   .finding-row {
     grid-template-areas: 'mark main work severity arrow' 'mark scope work age arrow';
-    grid-template-columns: 40px minmax(0, 1fr) minmax(0, .42fr) 145px 17px;
+    grid-template-columns: 40px minmax(0, 1fr) minmax(0, .42fr) 168px 17px;
   }
+  /* Two lines of words beside the badge and its date: a long one must not pull the other pair apart. */
+  .finding-row-main, .finding-row-severity { align-self: end; }
+  .finding-row-scope, .finding-row-age { align-self: start; }
 }
 @container (max-width: 720px) {
+  :is(.finding-rows, .customer-grid) > li { --row-pad: 8px; }
   .finding-row, .customer-card {
-    padding: 12px 8px;
     grid-template-columns: 32px minmax(0, 1fr) 17px;
     gap: 4px 10px;
   }
   .finding-row {
     grid-template-areas: 'mark main arrow' '. scope arrow' '. work arrow' '. severity arrow' '. age arrow';
   }
+  .finding-row-main { align-self: center; }
   .customer-card {
     grid-template-areas: 'mark name arrow' '. state arrow' '. counts arrow' '. sources arrow' '. coverage arrow';
+    grid-template-rows: none;
+    padding-block: 12px;
   }
-  .customer-card:not(:has(.cc-counts)) .cc-name { grid-row: 1; }
+  .customer-card:not(:has(.cc-counts)) .cc-name, .customer-card:not(:has(.cc-counts)):has(.cc-coverage) .cc-name { grid-row: 1; }
   .finding-row .customer-mark, .customer-card .customer-mark, .finding-row-bar {
     width: 32px;
     height: 32px;
@@ -194,9 +219,10 @@
 }
 @container (min-width: 420px) and (max-width: 720px) {
   .finding-row {
-    grid-template-columns: 32px minmax(0, 1fr) 130px 17px;
-    grid-template-areas: 'mark main severity arrow' '. scope age arrow' '. work . arrow';
+    grid-template-columns: 32px minmax(0, 1fr) 150px 17px;
+    grid-template-areas: 'mark main severity arrow' 'mark scope age arrow' '. work . arrow';
   }
+  .finding-row-main { align-self: end; }
   .finding-row-severity { justify-self: end; }
   .finding-row-age { text-align: right; }
 }
@@ -208,25 +234,23 @@
     justify-content: center;
     font-size: var(--text-caption);
     padding-inline: 7px;
-    min-height: 38px;
   }
 }
 @media (max-width: 759px) {
-  .rep-row { padding: 10px 12px; gap: 8px; font-size: var(--text-label); }
+  .rep-row { padding: 10px 14px; gap: 8px; font-size: var(--text-label); }
+  .rep-list .card-header { padding-inline: 14px; }
+  .rep-list :is(.report-filters, .report-search) { margin-inline: 14px; }
   .rep-row .customer-mark { width: 30px; height: 30px; font-size: var(--text-body); }
   .rep-chevron { display: none; }
   .daily-header .page-sub { padding: 0; border: 0; flex-basis: 100%; }
   .daily-header { margin-bottom: 12px; gap: 6px; }
   .daily-header .freshness { font-size: var(--text-caption); }
-  .daily-header + .page-intro-mini { margin-bottom: 8px; }
   .queue-groups .list-tools { gap: 6px; }
   .queue-groups .queue-count { font-size: var(--text-caption); }
   .queue-order-help { display: none; }
-  .queue-groups .sort-control .segment { min-height: 36px; }
   .queue-groups .sort-control { justify-content: start; }
-  .daily-header .page-actions { justify-content: start; }
   .daily-header .page-heading { min-width: 0; overflow-wrap: anywhere; }
-  .finding-rows, .customer-grid { padding: 4px; }
+  .finding-rows:not(.customer-priorities), .customer-grid { padding: 4px; }
   .attention-item > .badge { display: none; }
   .attention-item .customer-mark { width: 30px; height: 30px; font-size: var(--text-body); }
 }
@@ -234,8 +258,45 @@
   .segments .segment[aria-pressed=true] { outline: 2px solid Highlight; }
 }
 
-.report-search { margin: 12px 18px 16px; }
+.report-search { margin: 12px 20px 16px; }
+.rep-list > :is(.empty, .message, .loading-status) { margin-inline: 20px; }
+.rep-list:has(> .empty) { padding-bottom: 20px; }
+/* On a phone the choices stand in two even columns; the last odd one takes the whole row. */
+@media (max-width: 480px) {
+  .filter-scroll .segments.segmented-control { display: grid; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-scroll .segments .segment:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 @media (min-width: 760px) and (max-width: 1179px) {
   .rep-open .rep-preview { margin: 8px 12px 12px; border-radius: 12px; box-shadow: none; }
   .rep-open .rep-actions { justify-content: center; }
 }
+
+/* What was closed, a row each: the deviation, then whose it is and when. On a phone the facts stand under the name. */
+.event-list { margin: 0; list-style: none; }
+.event-list:not(.card) { padding: 0; }
+.event-list.card { padding-block: 4px; }
+/* The list holds the columns, so the facts of every row stand under each other. */
+.event-list { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; }
+.event-list.card { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto; }
+.event-list > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; gap: 2px 24px; padding: 12px 0; overflow-wrap: anywhere; }
+.event-list > li + li { border-top: 1px solid var(--line); }
+.event-list > li > .inline-link { justify-self: start; }
+.event-list > li > :is(p, span, time) { margin: 0; color: var(--muted); font-size: var(--text-label); }
+.event-list:has(+ .button) { margin-bottom: 12px; }
+@media (max-width: 759px) {
+  .event-list.card, .care-list.card { padding-inline: 14px; }
+  .event-list { display: block; }
+  .event-list > li { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .event-list > li > .inline-link { flex: 0 0 auto; max-width: calc(100% + 8px); }
+  .event-list > li::after { content: ''; order: 1; flex-basis: 100%; height: 0; margin-top: -4px; }
+  .event-list > li > :is(p, span, time) { order: 2; }
+}
+
+/* The deviations of one account: its name, the way back to the whole list beside it, then the choices. */
+.account-findings { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 16px; }
+.account-findings h2 { margin: 0; }
+
+/* A note under an empty list keeps the distance it has under a full one. */
+.empty + .help { margin-top: 18px; }
+/* The way back out of a filter is a line of its own under the words. */
+.empty > .button { display: flex; width: fit-content; margin: 8px auto 0; }

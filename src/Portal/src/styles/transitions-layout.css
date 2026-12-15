@@ -150,8 +150,9 @@
     padding: 18px 12px 16px;
   }
 
-  .paper-kpis {
-    gap: 6px;
+  .paper-kpis,
+  .paper-facts {
+    gap: 8px;
   }
 
   .paper-kpis > div,
@@ -160,7 +161,6 @@
   }
 
   .views .segment {
-    min-height: 44px;
     padding: 4px 8px;
     line-height: 1.2;
     white-space: normal;
@@ -171,15 +171,20 @@
     gap: 6px 16px;
   }
 
-  .dialog-drawer .facts dd {
-    margin-bottom: 0;
+  .dialog-drawer .fact {
+    display: contents;
   }
 
   .views-row {
     align-items: stretch;
   }
 
-  .views .segmented-control {
+  .views-row > .segmented-control {
+    width: 100%;
+  }
+
+  .views .sort-control {
+    justify-content: space-between;
     width: 100%;
   }
 
@@ -219,6 +224,19 @@
     order: -1;
     flex: 1 1 100%;
     min-width: 0;
+  }
+
+  /* A card keeps no column wide: its title and PC are running words, and a name longer than the card (text enlarged to
+     twice its size) breaks at its hyphens as in a paragraph (portal-type.css). On hover the name draws the button's
+     line itself, which does not reach into an inline block. */
+  .queue-table tbody th .whole {
+    display: inline-block;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .queue-table tbody th .link-button:hover .whole {
+    text-decoration: underline;
   }
 
   .dialog-drawer {

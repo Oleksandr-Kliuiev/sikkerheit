@@ -10,7 +10,7 @@ import { Badge, Button, Dialog, ErrorMessage, Field, Loading, Notice, Section } 
 import { useI18n, type Language } from '../../i18n/i18n';
 import { auditActionText, auditTargetText, shortId } from '../../lib/audit';
 import { useAuth } from '../../lib/auth';
-import { formatDateTime } from '../../lib/format';
+import { dot, formatDateTime } from '../../lib/format';
 import { useOrganizationId } from './OrganizationLayout';
 
 export function SettingsTab() {
@@ -34,8 +34,8 @@ function AdminSettings() {
     <div className="stack">
       <nav className="jump-links" aria-label={t('ux.jump')}>
         <a href="#export-title">{t('settings.export')}
-          {status.data && <> · {t(`exportState.${status.data.state}`)}
-            {status.data.expiresAt && <> · {t('settings.exportExpires', { time: formatDateTime(status.data.expiresAt, locale) })}</>}
+          {status.data && <>{dot}{t(`exportState.${status.data.state}`)}
+            {status.data.expiresAt && <>{dot}{t('settings.exportExpires', { time: formatDateTime(status.data.expiresAt, locale) })}</>}
           </>}
         </a>
         <a href="#audit-title" onClick={() => setHistory(true)}>{t('settings.audit')}</a>
@@ -149,11 +149,11 @@ function LifecycleCard({ current }: { current: OrganizationExport | undefined })
           <Button disabled={change.isPending} onClick={() => setAction(null)}>{t('common.cancel')}</Button>
           <Button variant="danger" busy={change.isPending} onClick={() => change.mutate(action)}>{t(`settings.action.${action}`)}</Button>
         </>}>
-        <p>{t('settings.reason')} — {reason}</p>
+        <p>{t('settings.reason')}{'\u00a0— '}{reason}</p>
         {action === 'disable' && <Notice tone="warn">{t('ux.stop')}</Notice>}
         {action === 'schedule_deletion' && <>
           <Notice tone="warn">{t('settings.lifecycleLead')} {t('ux.cancelPeriod')}</Notice>
-          <p>{t('settings.export')} — {exportWaived ? t('settings.exportWaived') : current
+          <p>{t('settings.export')}{'\u00a0— '}{exportWaived ? t('settings.exportWaived') : current
             ? t(`exportState.${current.state}`) : t('ux.noExport')}</p>
           {!exportWaived && current?.expiresAt && <p>{t('settings.exportExpires', { time: formatDateTime(current.expiresAt, locale) })}</p>}
         </>}
@@ -163,10 +163,12 @@ function LifecycleCard({ current }: { current: OrganizationExport | undefined })
         {(id) => <textarea id={id} rows={2} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} />}
       </Field>
       {organization.status === 'disabled' && (
-        <label className="check">
-          <input type="checkbox" checked={exportWaived} onChange={(event) => setExportWaived(event.target.checked)} />
-          {t('settings.exportWaived')}
-        </label>
+        <div className="checks">
+          <label className="check">
+            <input type="checkbox" checked={exportWaived} onChange={(event) => setExportWaived(event.target.checked)} />
+            {t('settings.exportWaived')}
+          </label>
+        </div>
       )}
       <div className="button-row">
         {transitions[organization.status].map((action) => (
@@ -292,8 +294,8 @@ function AuditCard({ open, setOpen }: { open: boolean; setOpen: (open: boolean) 
                       <td data-label={t('audit.time')}>{formatDateTime(event.occurredAt, locale)}</td>
                       <td data-label={t('audit.actor')}>
                         {event.actorType === 'system' ? t('audit.system')
-                          : event.actorType === 'device' ? [t('audit.actorDevice'), devices.get(event.actorId ?? '') ?? t('ux.unknownName')].join(' · ')
-                          : staffName ?? <>{t('audit.actorStaff')} <AuditId id={event.actorId ?? ''} /> · {t('ux.unknownName')}</>}
+                          : event.actorType === 'device' ? [t('audit.actorDevice'), devices.get(event.actorId ?? '') ?? t('ux.unknownName')].join(dot)
+                          : staffName ?? <>{t('audit.actorStaff')} <AuditId id={event.actorId ?? ''} />{dot}{t('ux.unknownName')}</>}
                       </td>
                       <td data-label={t('audit.action')} className="wrap">{action ?? <code>{event.action}</code>}</td>
                       <td data-label={t('audit.target')} className="wrap">

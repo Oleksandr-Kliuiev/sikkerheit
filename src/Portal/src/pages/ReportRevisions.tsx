@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon';
 import { ReportCategories, ReportFilterOptions } from '../components/ReportCategories';
 import { Badge, Button, Empty, ErrorMessage, Loading, Section } from '../components/ui';
 import { useI18n } from '../i18n/i18n';
-import { formatDate } from '../lib/format';
+import { dash, dot, formatDate } from '../lib/format';
 import type { PortfolioState, ReportCategory } from '../lib/report-categories';
 
 const states = ['all', 'draft', 'final', 'none', 'error'] as const;
@@ -44,28 +44,34 @@ export function ReportRevisions({ onChoose }: { onChoose: (category: ReportCateg
     void navigate({ search: next.toString() }, { state, replace: true });
   };
   return <>
-    <div className="page-header daily-header"><div className="page-heading">
+    <div className="page-header daily-header report-header"><div className="page-heading">
       <h1 tabIndex={-1}>{t('nav.reports')}</h1>
       <p className="page-sub">{t('reportNav.revisions')}</p>
     </div></div>
     <ReportCategories active="revision" onChoose={onChoose} />
     <Section icon="history" title={t('nav.organizations')} id="revision-customers">
       <p className="help">{t('reportNav.revisionHelp')}</p>
-      <div className="report-archive-tools">
+      {(clients.isPending || active.length > 0) && <div className="report-archive-tools">
+        <ReportFilterOptions filter={filter} onChange={choose} choices={states.map(value => ({
+          value, count: clients.isPending || pending ? undefined : value === 'all' ? rows.length : rows.filter(row => row.status === value).length,
+          label: t(value === 'all' ? 'common.all' : 'reportNav.revision.' + value),
+        })).filter(({ value, count }) => value !== 'error' || count || value === filter)} />
         <label className="search-field">
           <Icon name="search" /><span className="visually-hidden">{t('orgs.search')}</span>
           <input type="search" value={search} placeholder={t('orgs.search')} onChange={event =>
             void navigate({ search: location.search }, { replace: true, state: { ...state, reportSearch: event.target.value } })} />
         </label>
-        <ReportFilterOptions filter={filter} onChange={choose} choices={states.map(value => ({
-          value, count: value === 'all' ? rows.length : rows.filter(row => row.status === value).length,
-          label: t(value === 'all' ? 'common.all' : 'reportNav.revision.' + value),
-        })).filter(({ value, count }) => value !== 'error' || count || value === filter)} />
-      </div>
+      </div>}
       <ErrorMessage error={clients.error} onRetry={() => void clients.refetch()} />
       {(clients.isPending || pending) && <Loading />}
-      {clients.isSuccess && !pending && !visible.length && <Empty>{t('orgs.noMatch')}</Empty>}
-      <ul className="report-revision-list">
+      {clients.isSuccess && !pending && !visible.length && <Empty>{t(active.length ? 'orgs.noMatch' : 'weekly.empty')}
+        {active.length > 0 && <Button variant="link" onClick={() => {
+          const next = new URLSearchParams(params);
+          next.delete('status');
+          void navigate({ search: next.toString() }, { replace: true, state: { ...state, reportSearch: '' } });
+        }}>{t('reportNav.reset')}</Button>}
+      </Empty>}
+      {visible.length > 0 && <ul className="report-revision-list">
         {visible.map(({ organization, status, draft, latest, result }) => {
           const path = '/organizations/' + encodeURIComponent(organization.id) + '/revisions';
           return <li key={organization.id}>
@@ -79,16 +85,16 @@ export function ReportRevisions({ onChoose }: { onChoose: (category: ReportCateg
                 {status === 'error' && <Button variant="link" onClick={() => void result.refetch()}>{t('common.retry')}</Button>}
               </div>
             </div>
-            {status !== 'error' && <div className="report-revision-docs">
+            {status !== 'error' && (draft || latest) && <div className="report-revision-docs">
               {[draft, latest].map(item => item && <Link className="inline-link" key={item.id} to={path + '/' + encodeURIComponent(item.id)}>
-                <span>{t(item.state === 'draft' ? 'revision.state.draft' : 'reportNav.latestFinal')} · {item.number}</span>
-                <span className="small muted">{formatDate(item.periodStart, locale)} – {formatDate(item.periodEnd, locale)}</span>
+                <span>{t(item.state === 'draft' ? 'revision.state.draft' : 'reportNav.latestFinal')}{dot}{item.number}</span>
+                <span className="small muted">{formatDate(item.periodStart, locale)}{dash}{formatDate(item.periodEnd, locale)}</span>
               </Link>)}
             </div>}
             <Link className="button button-secondary" to={path}>{t('reportNav.openRevisions')}</Link>
           </li>;
         })}
-      </ul>
+      </ul>}
     </Section>
   </>;
 }

@@ -198,7 +198,8 @@ await scenario('incomplete search', 'Technician', {
   assert.equal(await results.count(), 10);
   assert.ok((await results.allTextContents()).every(label => label.includes('ukjent antall avvik')));
   await input.fill('RECEPTION Lab 110');
-  await page.locator('.palette [role=status]').filter({hasText:/Treff: 1$/}).waitFor();
+  // A count stays with its label behind a no-break space (i18n.tsx), so the pattern takes any space.
+  await page.locator('.palette [role=status]').filter({hasText:/Treff:\s1$/}).waitFor();
   await input.press('Enter');
   await page.waitForURL(url => url.pathname.includes(s.api.id(10)) && url.searchParams.get('device') === s.api.id(6009));
 });

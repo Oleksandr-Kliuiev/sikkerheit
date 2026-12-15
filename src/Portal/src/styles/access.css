@@ -79,6 +79,7 @@
 }
 .missing-code { font: 500 2.667rem/1 var(--font-mono); letter-spacing: .03em; color: var(--accent-text); }
 @media (max-width: 370px) {
+  .access-body .button-primary { padding-inline: 10px; }
   .signin-top { gap: 4px; }
   .signin-top .brand-logo { width: 104px; height: 24px; }
   .signin-top .brand-logo img { height: 24px; }

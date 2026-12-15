@@ -7,11 +7,12 @@ import { ScanCoverage } from '../../components/ScanCoverage';
 import { unsupported } from '../../lib/collection-status';
 import { Reason } from '../../components/Hint';
 import { Badge, ErrorMessage, Loading } from '../../components/ui';
+import { Whole } from '../../components/Whole';
 import { useI18n } from '../../i18n/i18n';
 import { reasonLines } from '../../lib/assessment-reasons';
 import { sidText } from '../../lib/finding-facts';
 import { agentWindowHours, isDeviceFresh } from '../../lib/device-freshness';
-import { formatDateTime } from '../../lib/format';
+import { dot, formatDateTime, typeset } from '../../lib/format';
 import { useNow } from '../../lib/use-now';
 
 type AgentDevice = Pick<Device, 'id' | 'platform' | 'status' | 'clockStatus' | 'lastSeenAt' | 'lastFullScanAt' | 'health' | 'latestCollection'>;
@@ -104,7 +105,7 @@ export function DeviceAgentResults({ organizationId, device }: { organizationId:
           <ul>{items.map(row => <li key={row.id}>
             <div>
               <strong>{t(`check.${row.checkId}`)}</strong>
-              {row.subject.type === 'volume' && <> · {row.subject.displayName || t('agentReport.volume')}</>}
+              {row.subject.type === 'volume' && <>{dot}{row.subject.displayName || t('agentReport.volume')}</>}
               <div className="help"><ResultDetail row={row} /></div>
             </div>
             <time dateTime={row.observedAt}>{formatDateTime(row.observedAt, locale)}</time>
@@ -130,5 +131,7 @@ function ResultDetail({ row }: { row: Assessment }) {
     return help === key ? <Reason code={row.reasonCode} /> : help;
   }
   const reasons = reasonLines(row, t, locale, sid => sidText(sid, t));
-  return reasons.length ? reasons.map((line, index) => <div key={index}>{line}</div>) : row.explanation;
+  return reasons.length
+    ? <div className="fact-lines">{reasons.map((line, index) => <span key={index}><Whole text={typeset(line)} /></span>)}</div>
+    : <Whole text={row.explanation} />;
 }

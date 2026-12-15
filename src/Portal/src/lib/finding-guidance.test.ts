@@ -57,7 +57,7 @@ it('keeps the evaluated login limits in both facts and ticket when the policy ch
   const facts = ticketFacts('WIN-018', table).join(' ');
   expect(facts).toContain('14 · Required ≥ 16');
   expect(facts).toContain('901 s · Required ≤ 900 s');
-  expect(facts).toContain('Policy v9');
+  expect(facts).toMatch(/Policy\sv9/);
   expect(guidanceFor('WIN-018', data, true).steps.join(' ')).not.toContain('14 characters');
 });
 

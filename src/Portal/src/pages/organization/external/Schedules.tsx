@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { idempotencyKey } from '../../../api/client';
-import { Button, ErrorMessage, Field, Loading, Notice, Section } from '../../../components/ui';
+import { Button, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../../components/ui';
 import { useI18n } from '../../../i18n/i18n';
 import { useAuth } from '../../../lib/auth';
-import { formatDateTime } from '../../../lib/format';
+import { dash, dot, formatDateTime } from '../../../lib/format';
 import { useNow } from '../../../lib/use-now';
 import { useExternalItem, useExternalPage } from './api';
 import { approved, scopeState, utcInput, type Asset, type Capabilities, type Profile, type Schedule, type Scope } from './model';
@@ -23,7 +23,7 @@ export function Schedules({ id, review, active, capabilities }: { id: string; re
       <p className="external-copy">{t('external.scheduleHelp')}</p><ErrorMessage error={scopesQuery.error} />
       <Field label={t('external.authorization')}>{field => <select id={field} value={scopeKey} onChange={e => setScopeKey(e.target.value)}>
         <option value="">{t('external.choose')}</option>{scopes.map((row, index) => <option key={`${row.id}:${row.revision}`} value={`${row.id}:${row.revision}`}>
-          {row.authorityReference} · {t('external.authorizationNumber', { number: index + 1 })}
+          {row.authorityReference}{dot}{t('external.authorizationNumber', { number: index + 1 })}
         </option>)}
       </select>}</Field><PageFooter page={scopesQuery} />
       {scope && <ScheduleForm key={`${scope.id}:${scope.revision}`} id={id} scope={scope} active={active} capabilities={capabilities}
@@ -58,17 +58,22 @@ function ScheduleForm({ id, scope, active, capabilities, review, duplicate }: {
     event.preventDefault();
     if (!eligible || !approval || !validTime || duplicate || firstMs < Date.now() || !profile.data) return;
     const firstDueAt = new Date(firstMs).toISOString();
-    review({ title: t('external.addSchedule'), summary: <><p><AssetName id={id} assetId={scope.assetId} known={asset.data} /></p>
-      <p>{scope.authorityReference}</p><p><ProfileName profile={profile.data} /></p><p><CheckNames checks={profile.data.checks} /></p>
-      <p>{t(`external.cadence.${cadence}`)}</p><p>{t('external.firstSlot')}: {utcLabel(firstDueAt)}</p>
-      <p>{t('external.localTime')}: {formatDateTime(firstDueAt, locale)}</p>
-      <p>{t('external.expiresAt')}: {utcLabel(scope.expiresAt)}</p><ProfileDetails profile={profile.data} />
+    review({ title: t('external.addSchedule'), summary: <><Facts items={[
+      [t('external.asset'), <AssetName key="asset" id={id} assetId={scope.assetId} known={asset.data} />],
+      [t('external.authorityReference'), scope.authorityReference],
+      [t('external.profile'), <ProfileName key="profile" profile={profile.data} />],
+      [t('external.checks'), <CheckNames key="checks" checks={profile.data.checks} />],
+      [t('external.cadence'), t(`external.cadence.${cadence}`)],
+      [t('external.firstSlot'), utcLabel(firstDueAt)],
+      [t('external.localTime'), formatDateTime(firstDueAt, locale)],
+      [t('external.expiresAt'), utcLabel(scope.expiresAt)],
+    ]} /><ProfileDetails profile={profile.data} />
       <p>{t('external.scheduleReview')}</p></>, success: t('external.scheduleSaved'), path: 'schedules',
       body: { idempotencyKey: idempotencyKey(), scopeId: scope.id, scopeRevision: scope.revision, cadence, firstDueAt } });
   }}>
     <h3><AssetName id={id} assetId={scope.assetId} known={asset.data} /></h3>
     <p>{scope.authorityReference}</p>
-    <State state={state} /><p className="help">{formatDateTime(scope.authorizedFrom, locale)} – {formatDateTime(scope.expiresAt, locale)}</p>
+    <State state={state} /><p className="help">{formatDateTime(scope.authorizedFrom, locale)}{dash}{formatDateTime(scope.expiresAt, locale)}</p>
     {loading && <Loading />}<ErrorMessage error={asset.error || profile.error} />
     {profile.data && <><p><ProfileName profile={profile.data} /></p><p><CheckNames checks={profile.data.checks} /></p></>}
     <Field label={t('external.cadence')}>{field => <select id={field} value={cadence} onChange={e => setCadence(e.target.value as Schedule['cadence'])}>
@@ -92,21 +97,30 @@ function ScheduleEntry({ id, row, active, known, review, openRun }: {
   const authorization = known ?? scope.data;
   const enabled = !row.disabledAt && !row.quarantinedAt;
   return <li>
-    <h3>{authorization ? <AssetName id={id} assetId={authorization.assetId} /> : t(scope.isPending ? 'common.loading' : 'external.referenceUnavailable')}</h3>
-    <State state={row.quarantinedAt ? 'quarantined' : row.disabledAt ? 'schedule_disabled' : 'schedule_enabled'} />
+    <div className="external-item-head">
+      <h3>{authorization ? <AssetName id={id} assetId={authorization.assetId} /> : t(scope.isPending ? 'common.loading' : 'external.referenceUnavailable')}</h3>
+      <State state={row.quarantinedAt ? 'quarantined' : row.disabledAt ? 'schedule_disabled' : 'schedule_enabled'} />
+    </div>
     {authorization && <><p>{authorization.authorityReference}</p><p>{t('external.authorization')}: <State state={scopeState(authorization, now)} /></p>
       <p><ProfileReference id={id} profileId={authorization.profileId} revision={authorization.profileRevision} /></p></>}
-    <p>{t(`external.cadence.${row.cadence}`)}</p><dl className="external-facts">
-      <dt>{t('external.firstSlot')}</dt><dd>{utcLabel(row.firstDueAt)}</dd>
-      <dt>{t('external.nextSlot')}</dt><dd>{enabled ? utcLabel(row.nextDueAt) : t('external.noFutureSlots')}</dd>
-      <dt>{t('external.lastSlot')}</dt><dd>{row.lastDueAt ? utcLabel(row.lastDueAt) : t('external.notProcessed')}</dd>
-      <dt>{t('external.slotOutcome')}</dt><dd>{row.lastOutcome ? t(`external.slot.${row.lastOutcome}`) : t('external.notProcessed')}</dd>
-    </dl><ErrorMessage error={scope.error} />
+    <p>{t(`external.cadence.${row.cadence}`)}</p>
+    <Facts items={[
+      [t('external.firstSlot'), utcLabel(row.firstDueAt)],
+      [t('external.nextSlot'), enabled ? utcLabel(row.nextDueAt) : t('external.noFutureSlots')],
+      [t('external.lastSlot'), row.lastDueAt ? utcLabel(row.lastDueAt) : t('external.notProcessed')],
+      [t('external.slotOutcome'), row.lastOutcome ? t(`external.slot.${row.lastOutcome}`) : t('external.notProcessed')],
+    ]} /><ErrorMessage error={scope.error} />
+    {(row.lastRunId || (isAdmin && active && !row.disabledAt)) && <div className="external-actions">
     {row.lastRunId && <Button onClick={() => openRun(row.lastRunId!)}>{t('external.openScheduledRun')}</Button>}
     {isAdmin && active && !row.disabledAt && <Button disabled={!authorization} onClick={() => review({ title: t('external.disableSchedule'),
-      summary: <><p>{authorization ? <AssetName id={id} assetId={authorization.assetId} /> : t('external.referenceUnavailable')}</p>
-        {authorization && <p>{authorization.authorityReference}</p>}<p>{t(`external.cadence.${row.cadence}`)} · {utcLabel(row.firstDueAt)}</p>
+      danger: true, summary: <><Facts items={[
+          [t('external.asset'), authorization ? <AssetName key="asset" id={id} assetId={authorization.assetId} /> : t('external.referenceUnavailable')],
+          ...(authorization ? [[t('external.authorityReference'), authorization.authorityReference] as [string, string]] : []),
+          [t('external.cadence'), t(`external.cadence.${row.cadence}`)],
+          [t('external.firstSlot'), utcLabel(row.firstDueAt)],
+        ]} />
         <p>{t('external.disableScheduleHelp')}</p></>, success: t('external.scheduleDisabled'), path: `schedules/${row.id}/disable` })}>{t('external.disableSchedule')}</Button>}
+    </div>}
     {row.disabledAt && <p className="help">{t('external.disabledAt')}: {formatDateTime(row.disabledAt, locale)}</p>}
   </li>;
 }

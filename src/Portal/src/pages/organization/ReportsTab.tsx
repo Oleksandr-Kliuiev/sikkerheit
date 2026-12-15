@@ -13,6 +13,7 @@ import { archiveSelection, matchesReportStatus, periodField, portfolioURL, repor
 import { useNow } from '../../lib/use-now';
 import { parseWeekKey, reportStatus } from '../../lib/weekly';
 import { useOrganizationId } from './OrganizationLayout';
+import { capital, dot } from '../../lib/format';
 
 type Origin = ReturnType<typeof reportOrigin>;
 const pageSize = 12;
@@ -58,7 +59,7 @@ export function ReportsTab() {
   const displayKey = (key: string) => {
     const week = parseWeekKey(key);
     return week ? t('reports.weekLabel', { year: week.year, week: week.week })
-      : t('reports.month') + ' · ' + monthName(key, locale);
+      : t('reports.month') + dot + monthName(key, locale);
   };
   const pages = Number(params.get('pages'));
   const limit = Number.isSafeInteger(pages) && pages > 0 ? pages * pageSize : pageSize;
@@ -117,7 +118,7 @@ export function ReportsTab() {
           </Button>}
         </Empty>}
         {replaced.length > 0 && (
-          <Button variant="link" aria-expanded={archived} onClick={() => update({ versions: archived ? '' : 'all' }, true)}>
+          <Button variant="link" className="report-versions-toggle" aria-expanded={archived} onClick={() => update({ versions: archived ? '' : 'all' }, true)}>
             {archived ? t('reports.hideReplaced') : t('reports.showReplaced', { count: replaced.length })}
           </Button>
         )}
@@ -147,7 +148,7 @@ export function ReportsTab() {
                 return (
                   <tr key={report.id} className={replaced ? 'report-replaced' : undefined}>
                     <td className="report-period">
-                      <span>{period}</span>
+                      <span>{capital(period, locale)}</span>
                       {organization.status === 'active' && <Link className="report-period-link" to={portfolioURL(id, report.kind, key)}
                         aria-label={t('reportNav.forEveryone', { period })}>{t('reportNav.compare')}</Link>}
                     </td>
@@ -160,7 +161,7 @@ export function ReportsTab() {
                     <td data-label={t('reports.state')}>
                       {replaced ? <Badge tone="neutral">{t('reports.replaced')}</Badge>
                         : <ReportStatusBadge status={reportStatus(report)} />}
-                      {report.failureCode && <span className="muted"> · {t(`reportFailure.${report.failureCode}`)}</span>}
+                      {report.failureCode && <span className="muted">{dot}{t(`reportFailure.${report.failureCode}`)}</span>}
                     </td>
                     <td className="actions report-actions">
                       <div className="report-action-row">
@@ -228,7 +229,7 @@ function ReportCreation({ kind, picked, organization, all, processing, origin }:
     <div className="report-new-row">
       <Field label={t(`reports.${periodField(kind)}`)}>
         {fieldId => <select id={fieldId} value={index} onChange={e => setSelected(periods[Number(e.target.value)]!.key)}>
-          {periods.map((p, i) => <option key={p.key} value={i}>{label(p)}</option>)}
+          {periods.map((p, i) => <option key={p.key} value={i}>{capital(label(p), locale)}</option>)}
         </select>}
       </Field>
       <BuilderLink origin={origin} to={to} open={processing && latest?.state !== 'queued'} variant="primary">

@@ -48,27 +48,19 @@
   gap: 12px;
 }
 
-.backup-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-}
-
-.backup-check input { width: 20px; height: 20px; margin: 0; flex: 0 0 auto; }
+/* The name and the state of a job share the first line; the box's target reaches past it without pushing it down. */
+.backup-card-title { line-height: 24px; }
+.backup-card-head > .backup-check { margin-block: calc(-1 * var(--check-pad)); }
+.backup-card-controls > .field { margin: 0; }
 
 .backup-choice {
   display: grid;
-  gap: 4px;
   margin: 0;
   padding: 0;
   border: 0;
   min-width: 0;
 }
 
-.backup-choice legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
-
-/* Server and product on one line each, separated by a dot that never starts a line. */
-.backup-source { display: inline-flex; flex-wrap: wrap; gap: 0 8px; }
-.backup-source > span { white-space: nowrap; }
-.backup-source > span + span::before { content: "·"; margin-right: 8px; }
+/* Server and product in one line of words; the dot holds on to the server's name, so it never starts a line. */
+.backup-source > span + span::before { content: "\00a0· "; }
+.backup-summary { justify-content: space-between; margin-bottom: 12px; }

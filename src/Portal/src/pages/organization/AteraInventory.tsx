@@ -1,8 +1,9 @@
 import { useId } from 'react';
 import type { Device } from '../../api/types';
 import { Badge, Facts, Notice } from '../../components/ui';
+import { Whole } from '../../components/Whole';
 import { useI18n } from '../../i18n/i18n';
-import { formatDateTime } from '../../lib/format';
+import { dot, formatDateTime } from '../../lib/format';
 
 /** External provenance stays separate from the agent's authenticated security assessment. */
 export function AteraInventory({ data }: { data: Device['atera'] }) {
@@ -12,7 +13,7 @@ export function AteraInventory({ data }: { data: Device['atera'] }) {
   const patches = data.patches;
   const available = patches?.availableAt ? patches.available : null;
   const tone = data.status === 'imported' ? 'info' : data.status === 'failed' ? 'bad' : 'warn';
-  return <section className="stack" aria-labelledby={titleId}>
+  return <section className="stack atera-inventory" aria-labelledby={titleId}>
     <div className="actions-row">
       <h3 id={titleId}>{t('atera.title')}</h3>
       <Badge tone={tone}>{t(`atera.status.${data.status}`)}</Badge>
@@ -30,7 +31,7 @@ export function AteraInventory({ data }: { data: Device['atera'] }) {
     ]} />
     {available && available.length > 0 && <ul>
       {available.slice(0, 10).map((patch, index) => <li key={index}>
-        {patch.name ?? t('atera.unknown')}{patch.class && <span className="muted"> · {patch.class}</span>}
+        <Whole text={patch.name ?? t('atera.unknown')} />{patch.class && <span className="muted">{dot}{patch.class}</span>}
       </li>)}
     </ul>}
     {available && available.length > 10 && <p className="muted">{t('atera.shown', { count: 10, total: available.length })}</p>}

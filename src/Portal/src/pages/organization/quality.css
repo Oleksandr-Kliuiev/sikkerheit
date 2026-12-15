@@ -11,3 +11,8 @@
 .quality-row summary { cursor: pointer; line-height: 1.6; }
 .quality-row code { white-space: normal; }
 .quality-row .badge { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+/* What a changed policy does to the saved results: one distance between its parts, the heading close to its text. */
+.policy-impact { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 24px; }
+.policy-impact > h3 { margin: 0 0 -4px; }
+.policy-impact > :is(.message, .quality-grid) { margin: 0; }
+.policy-impact > details { margin-block: -4px; }

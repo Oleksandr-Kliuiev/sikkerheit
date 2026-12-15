@@ -4,7 +4,7 @@
 .form-row { align-items: flex-end; }
 .report-create-form { max-width: 640px; }
 .reports-table { position: relative; }
-.form-row > .button { align-self: flex-end; margin-bottom: 12px; }
+.form-row > .button { align-self: flex-end; }
 input:not([type='checkbox']), select, textarea { min-width: 0; }
 input[type='checkbox'] { width: 24px; height: 24px; flex-shrink: 0; margin: 0; }
 select {
@@ -24,10 +24,8 @@ select {
 .policy-templates h3 { margin: 0 0 var(--space-2); }
 .policy-templates > .help { max-width: 65ch; margin: var(--space-2) 0; }
 .policy-templates .form-row { margin-top: var(--space-3); }
-.policy-form .form-grid { max-width: 960px; margin-top: var(--space-4); padding-top: var(--space-3); }
 .policy-form .form-grid .checks, .policy-form .form-grid .table-wrap,
 .policy-form .form-grid > .help { grid-column: 1 / -1; }
-.policy-form .check { align-self: start; }
 .table-wrap {
   background:
     linear-gradient(to right, var(--surface) 30%, transparent) left center / 40px 100% local,
@@ -39,16 +37,17 @@ select {
 }
 .dialog-header, .dialog-footer { flex-wrap: wrap; }
 .dialog-header h2 { overflow-wrap: anywhere; flex: 1 1 160px; }
+/* One distance between the fields of a section, in two columns and in one. */
+.policy-form .form-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+:is(.policy-form, .policy-more > .stack) > fieldset.form-grid > legend { grid-column: 1 / -1; margin-bottom: 0; }
+.policy-form .form-grid > .field { margin-bottom: 0; }
 @media (min-width: 720px) {
-  .policy-form .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .policy-form .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
   .policy-templates .form-row > * { flex: 1 1 100%; }
   .policy-form .table-wrap { max-width: 100%; }
   .card-header { flex-wrap: wrap; }
-}
-.tabs {
-  background: linear-gradient(to right, var(--page), transparent 24px, transparent calc(100% - 24px), var(--page));
 }
 @media (max-width: 520px) {
   .policy-review .table, .controls-extra .table { display: block; }
@@ -58,12 +57,16 @@ select {
   .policy-review th, .controls-extra th { grid-column: 1 / -1; }
   .policy-review td.wrap, .controls-extra td { overflow-wrap: anywhere; min-width: 0; }
   .policy-review td::before, .controls-extra td::before { content: attr(data-label); display: block; font-weight: 600; margin-bottom: var(--space-1); }
+  /* The line stands between two groups; inside a group space alone tells its parts apart. */
+  .policy-review tbody :is(th, td), .controls-extra tbody :is(th, td) { border-bottom: 0; }
+  .policy-review .compact td, .controls-extra .table td { padding-top: 0; }
+  .policy-review tbody tr + tr, .controls-extra tbody tr + tr { border-top: 1px solid var(--line); }
 }
 .field { align-content: start; }
 .atera-finding-link { min-width: 0; }
 .atera-finding-link h3:focus { outline: none; }
 .atera-finding-link .help { margin-bottom: 4px; }
-.atera-finding-link .actions-row { margin-block: 8px 0; }
+.atera-finding-link .actions-row { margin-block: 12px 0; }
 .atera-following { margin: 0 0 8px; }
 .atera-ticket-link { gap: 4px; }
 .atera-ticket-link .icon { flex: none; width: 14px; height: 14px; }
@@ -83,8 +86,24 @@ select {
 .device-check-review { min-width: 0; }
 .device-review-part { min-width: 0; border-top: 1px solid var(--line); padding-top: 16px; }
 .device-check-review .actions-row { flex-wrap: wrap; gap: 8px; }
+.device-check-review > .actions-row { align-items: center; justify-content: space-between; margin: 0; }
+.device-check-review :is(h3, h4, h5), .device-check-review .facts { margin: 0; }
+.device-check-review h5 { font-size: inherit; }
+.device-check-review, .device-review-part { gap: 12px; }
+/* The dialog of a PC: every section 24 px from the next one, its own parts closer together. */
+.device-dialog .dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px; }
+.device-dialog .dialog-body > * { margin-block: 0; }
+.device-dialog .device-deviations :is(h3, .finding-rows), .device-dialog .agent-technical .facts { margin-block: 0; }
+/* A disclosure that opens or ends a section: the padding of its line does not add to the distance between sections. */
+.device-dialog .dialog-body > :is(details, .agent-health:has(> details:first-child)) { margin-top: calc(-1 * var(--summary-pad)); }
+.device-dialog .dialog-body > :is(details:not([open]), .agent-health:has(> details:last-child:not([open])), .agent-results:has(> details:last-child:not([open]))) { margin-bottom: calc(-1 * var(--summary-pad)); }
+.device-dialog .dialog-body > .form-row { padding-top: 20px; border-top: 1px solid var(--line); }
+.device-dialog .dialog-body > .stack > .button { justify-self: start; }
 .device-check-review .badge { justify-self: start; align-self: start; white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 .device-check-review p, .device-check-review dt, .device-check-review dd { overflow-wrap: anywhere; }
+.device-check-review p { margin: 0; }
+.device-updates > :is(ul, p) { margin: 4px 0 0; }
+.device-review-part > details > :is(p, .facts) { margin-top: 10px; }
 .device-review-product { display: grid; gap: 8px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
 .device-review-product .facts { margin: 0; }
 .device-check-review li { overflow-wrap: anywhere; }
@@ -96,7 +115,6 @@ select {
 }
 
 .patch-proofs { min-width: 0; }
-.patch-proofs summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
 .patch-proof-form { max-width: 640px; }
 .patch-proof-check { display: flex; align-items: flex-start; gap: 8px; }
 .patch-proof-check input { flex: 0 0 auto; margin-top: 4px; }
@@ -114,8 +132,35 @@ select {
 .policy-form > .policy-core { max-width: 960px; margin-top: var(--space-4); padding-top: var(--space-4); }
 .policy-area { margin-top: var(--space-3); }
 .policy-area h4 { margin: 0 0 var(--space-2); font-size: 14.5px; }
-.policy-more { max-width: 960px; margin-top: var(--space-4); }
-.policy-more > summary { padding: var(--space-2) 0; font-weight: 700; cursor: pointer; }
+/* Its heading is a disclosure with a padding of its own (interaction.css): line and words keep the distance of the others. */
+.policy-more { max-width: 960px; margin-top: var(--space-4); padding-top: calc(20px - var(--summary-pad)); border-top: 1px solid var(--line); }
+/* Every section of the policy opens with a line and its heading under it. A floated legend is an ordinary block: the
+   line no longer runs through its words, and in a grid it is the first row. */
+:is(.policy-form, .policy-more > .stack) > fieldset { max-width: 960px; margin: var(--space-4) 0 0; padding: 20px 0 0; border-top: 1px solid var(--line); }
+.policy-more > .stack > fieldset { margin-top: var(--space-2); }
+:is(.policy-form, .policy-more > .stack) > fieldset > legend { float: left; width: 100%; margin: 0 0 var(--space-3); font-size: var(--text-section); line-height: 1.4; color: var(--ink); }
+:is(.policy-form, .policy-more > .stack) > fieldset > legend + * { clear: both; }
+:is(.policy-form, .policy-more > .stack) > fieldset > :last-child:not(.checks) { margin-bottom: 0; }
+.policy-form .security-settings { gap: var(--space-3); }
+.policy-form .security-settings > .field { margin-bottom: 0; }
+.policy-more > .stack > fieldset:not(.security-settings) > .help { max-width: 65ch; margin: 0 0 var(--space-2); }
+.policy-more > .stack > fieldset:not(.security-settings) > .help + .template-checks { margin-top: var(--space-3); }
+:is(.policy-form, .policy-more > .stack) > .security-settings > legend { margin-bottom: 0; }
+/* A box of its own: after a floated legend the first row could not move up into the gap otherwise. */
+.policy-form .template-checks { display: flow-root; margin: 0; }
+.policy-form .template-check { padding: 8px 0; }
+.policy-form .template-check:first-child { padding-top: 0; border-top: 0; }
+.policy-form details.template-check:first-child { margin-top: calc(-1 * var(--summary-pad)); }
+.policy-form .template-check:last-child { padding-bottom: 0; }
+.policy-form .template-check .template-fields { margin-bottom: 12px; }
+/* The last of them ends with its section; what else follows the list starts with a line, as each of its rows does. */
+.policy-form .template-checks:last-child > .template-check:last-child > .template-fields { margin-bottom: 0; }
+.policy-form .template-checks + :is(.help, .field) { margin-top: -8px; padding-top: 16px; border-top: 1px solid var(--line); }
+.policy-form .template-checks + .help { max-width: none; padding-inline-end: max(0px, 100% - 78ch); }
+/* A hint belongs to the box above it: under its words, and apart from the next box. */
+.policy-form fieldset > .checks { margin: calc(-1 * var(--check-pad)) 0; }
+.policy-form .check + .help { margin: 0 0 8px 32px; }
+.policy-form .check:has(+ .help) { padding-bottom: 0; }
 .policy-more > summary .muted { font-weight: 400; }
 .policy-off-badge { margin-left: 6px; }
 .control-id { white-space: nowrap; }
@@ -130,10 +175,11 @@ html:has(.policy-savebar-unsaved) { scroll-padding-bottom: 96px; }
   html:has(.policy-savebar-unsaved) { scroll-padding-bottom: calc(66px + env(safe-area-inset-bottom) + 112px); }
 }
 
-/* A last field alone on its row keeps the row's edge, at the width of its neighbours. */
+/* Every section has the same two columns. A field of its own is as wide as one of them; its label may take the row. */
 @media (min-width: 720px) {
-  .policy-form .form-grid > :last-child:nth-child(even) { grid-column: 1 / -1; }
-  .policy-form .form-grid > .field:last-child:nth-child(even) > :is(input, select, textarea) { max-width: calc(50% - var(--space-2)); }
+  .policy-form .form-grid > .field:nth-child(2):last-child { grid-column: 1 / -1; }
+  .policy-form .security-settings > .field, .policy-form .security-settings .template-fields { max-width: none; }
+  :is(.policy-form .form-grid > .field:nth-child(2):last-child, .policy-form .security-settings > .field) > :is(input, select, textarea, .help) { max-width: calc(50% - var(--space-2)); }
 }
 
 /* The same columns in every table of checks, so the four areas of the core line up. */
@@ -168,18 +214,26 @@ html:has(.policy-savebar-unsaved) { scroll-padding-bottom: 96px; }
 /* Separate contact, the policy results and the optional software inventory. */
 .agent-contact, .agent-results { overflow-wrap: anywhere; margin: 0 0 20px; }
 .agent-contact { background: var(--surface-2); padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
-.agent-contact .actions-row { flex-wrap: wrap; gap: 8px; }
+.agent-contact .actions-row { flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .agent-contact h3, .agent-results h3, .agent-contact p { margin: 0; }
 .agent-contact dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 10px; margin: 12px 0; }
 .agent-contact dt, .agent-results time { font-size: var(--text-meta); color: var(--muted); }
 .agent-contact dd { font-weight: 650; margin: 2px 0 0; }
 .agent-contact p, .agent-results p { font-size: var(--text-label); color: var(--ink-2); }
 .agent-results { margin-top: 20px; }
+.agent-results > h3 + .help { margin-top: 4px; }
+/* Its groups are separated by lines: the rows of one end 14 px above the next line. */
 .agent-results details { border-top: 1px solid var(--line); }
-.agent-results summary, .agent-technical summary { padding: 12px 0; cursor: pointer; font-weight: 600; }
+.agent-results details[open]:not(:last-child) { padding-bottom: 14px; }
+.agent-results details > p { margin: 0 0 10px; }
 .agent-results summary .badge { margin-inline-start: 6px; }
 .agent-results ul { padding: 0; margin: 0; list-style: none; }
-.agent-results li { padding: 10px 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.agent-results li:first-child { padding-top: 0; }
+.agent-results li:last-child { padding-bottom: 0; }
+.agent-results li { padding-block: 10px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .agent-results li > div { flex: 1 1 15rem; min-width: 0; }
 .agent-results li + li { border-top: 1px solid var(--line); }
 .agent-technical { margin-bottom: 20px; }
+.policy-savebar-text > a { margin-right: 6px; color: var(--accent-text); white-space: nowrap; }
+/* The labels over a waiting registration's facts look as those of any other card do. */
+.pending-registration-item .muted { font-size: var(--text-caption); font-weight: 650; }

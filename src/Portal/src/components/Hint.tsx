@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId, useRef, type MouseEvent, type ReactNode, ty
 import { Link, useInRouterContext } from 'react-router';
 import { useI18n } from '../i18n/i18n';
 import { Icon } from './Icon';
+import { Whole } from './Whole';
 
 /** The words the portal explains. Their texts are glossary.<word>.title, .text and .example in every dictionary. */
 export const glossaryWords = [
@@ -137,8 +138,8 @@ export function Term({ word, children, inline = false }: { word: GlossaryWord; c
   const routed = useInRouterContext();
   const more = `/help#ord-${word}`;
   return (
-    <Tip label={shown} title={title} text={t(`glossary.${word}.text`)}>
-      <span className="hint-example"><span>{t('glossary.example')}</span> {t(`glossary.${word}.example`)}</span>
+    <Tip label={shown} title={title} text={<Whole text={t(`glossary.${word}.text`)} />}>
+      <span className="hint-example"><span>{t('glossary.example')}</span> <Whole text={t(`glossary.${word}.example`)} /></span>
       {routed
         ? <Link className="inline-link hint-more" to={more}>{t('glossary.more')}</Link>
         : <a className="inline-link hint-more" href={more}>{t('glossary.more')}</a>}

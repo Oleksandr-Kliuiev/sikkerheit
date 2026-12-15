@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { useI18n } from '../i18n/i18n';
-import { formatDateTime } from '../lib/format';
+import { dot, formatDateTime } from '../lib/format';
 import type { OverviewSummary } from '../lib/overview';
 
 /**
@@ -28,8 +28,8 @@ export function FreshnessLine({ summary, updatedAt, showLink = true }: { summary
           : complete
             ? t('freshness.lineComplete', { time, count: summary.monitored })
             : t('freshness.lineMissing', { time, missing: summary.missingData, count: summary.monitored })}
-        {showLink && !complete && <> · <Link className="inline-link" to="/organizations?state=gap">{t('freshness.show')}</Link></>}
-        {unmonitored && <> · {unmonitored}</>}
+        {showLink && !complete && <>{dot}<Link className="inline-link" to="/organizations?state=gap">{t('freshness.show')}</Link></>}
+        {unmonitored && <>{dot}{unmonitored}</>}
       </span>
     </p>
   );

@@ -29,7 +29,7 @@ export function WindowsReleasesPage() {
             </Field>
             <Button onClick={() => { setMonth(''); setApplied(''); }}>{t('ux.clear')}</Button>
           </div>
-          <p role="status">{t('releases.month')} · {applied || t('common.all')}</p>
+          <p role="status">{`${t('releases.month')}:\u00a0${applied || t('common.all')}`}</p>
           {!monthValid && <Notice tone="warn">{t('releases.monthInvalid')}</Notice>}
           {releases.isPending && <Loading />}
           <ErrorMessage error={releases.error} onRetry={() => void releases.refetch()} />

@@ -1,6 +1,7 @@
 import { CustomerMark } from '../components/CustomerMark';
 import { useStaff } from '../api/hooks';
 import { PageHeading, Badge, ErrorMessage, Loading } from '../components/ui';
+import { Whole } from '../components/Whole';
 import { useI18n } from '../i18n/i18n';
 import { formatDateTime } from '../lib/format';
 
@@ -19,7 +20,7 @@ export function StaffPage() {
               <tr>
                 <th scope="col">{t('staff.name')}</th>
                 <th scope="col">{t('staff.roles')}</th>
-                <th scope="col">{t('staff.lastSignIn')}</th>
+                <th scope="col"><Whole text={t('staff.lastSignIn')} /></th>
                 <th scope="col">{t('staff.status')}</th>
               </tr>
             </thead>

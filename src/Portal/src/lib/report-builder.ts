@@ -1,4 +1,5 @@
 import type { Report, ReportKindBlocks } from '../api/types';
+import { unbroken } from './format';
 import { completedMonths, monthLabel } from './months';
 import { mondayOf, parseWeekKey, weekKey } from './weekly';
 import { completedWeeks, zonedInstant } from './weeks';
@@ -72,7 +73,7 @@ export function versionsOf(reports: readonly Report[], kind: ReportKind, periodS
 export function reportPeriodText(report: Report, locale: string): string {
   if (report.kind === 'monthly') return monthLabel(report.periodStart, report.timezone, locale);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: report.timezone });
-  return `${date.format(Date.parse(report.periodStart))} – ${date.format(Date.parse(report.periodEnd) - 1)}`;
+  return `${unbroken(date.format(Date.parse(report.periodStart)))}\u00a0– ${unbroken(date.format(Date.parse(report.periodEnd) - 1))}`;
 }
 
 /** Characters the service refuses in a report comment: control and direction characters and angle brackets (line breaks are fine). */

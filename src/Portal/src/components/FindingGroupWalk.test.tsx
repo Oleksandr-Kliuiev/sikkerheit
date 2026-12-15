@@ -52,7 +52,7 @@ it('opens the deviation dialog of the check at the customer, not the side panel,
   // All open PCs of the check at that customer, also the one the queue did not hold.
   expect(within(dialog).getByText(names.get('tore')!)).toBeTruthy();
   const pcNames = toreOpen.map((item) => item!.subject.displayName).sort().join(', ');
-  await waitFor(() => expect(within(dialog).getByText('3 PCs: ' + pcNames)).toBeTruthy());
+  await waitFor(() => expect(dialog.querySelector('.group-dialog-scope')?.textContent).toBe('3 PCs: ' + pcNames));
   expect(within(dialog).getByRole('rowheader', { name: 'SKVA-DE' })).toBeTruthy();
   // Two open checks at two customers in the list; the resolved row takes no part.
   expect(within(dialog).getByText('1 of 2')).toBeTruthy();

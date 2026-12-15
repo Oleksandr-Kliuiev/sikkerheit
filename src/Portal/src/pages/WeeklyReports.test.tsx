@@ -256,8 +256,8 @@ it('switches to the real revision lists on demand and keeps a completed review a
   await userEvent.click(screen.getByRole('button', { name: 'Revision' }));
   const drafts = await screen.findByRole('button', { name: 'Draft · 1' });
   await userEvent.click(drafts);
-  expect(screen.getByRole('link', { name: /Draft · 2-2026/ }).getAttribute('href')).toBe('/organizations/org-f/revisions/draft');
-  expect(screen.getByRole('link', { name: /Last completed · 1-2026/ }).getAttribute('href')).toBe('/organizations/org-f/revisions/final');
+  expect(screen.getByRole('link', { name: /Draft\s· 2-2026/ }).getAttribute('href')).toBe('/organizations/org-f/revisions/draft');
+  expect(screen.getByRole('link', { name: /Last completed\s· 1-2026/ }).getAttribute('href')).toBe('/organizations/org-f/revisions/final');
   expect(screen.queryByRole('link', { name: 'Nordlys Tannklinikk AS' })).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Week' }));
   expect(await screen.findByText(/^Week 42 · /)).toBeTruthy();

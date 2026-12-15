@@ -2,36 +2,62 @@
 .external-checks .external-copy { max-width: 65ch; overflow-wrap: anywhere; }
 .external-sections, .external-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
 .external-sections .button[aria-current="page"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
-.external-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.external-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .external-columns > .card { margin: 0; min-width: 0; }
 .external-columns > .card:only-child { grid-column: 1 / -1; }
 .external-form { display: grid; gap: 16px; max-width: 640px; margin-top: 16px; }
+.card-header + .external-form { margin-top: 0; }
+.external-form > .field { margin: 0; }
 .external-form > .button { justify-self: start; }
 .external-form > .badge { justify-self: start; }
 .external-form > h3 { font-size: 16px; margin: 0; overflow-wrap: anywhere; }
 .external-form > p { margin: 0; overflow-wrap: anywhere; }
 .external-form input, .external-form select, .external-form textarea { min-width: 0; max-width: 100%; }
-.external-form fieldset { display: grid; gap: 8px; min-width: 0; }
-.external-list { list-style: none; margin: 0 0 16px; padding: 0; max-height: 640px; overflow-y: auto; }
+.external-form > .field > .help { max-width: 78ch; }
+.external-form fieldset { display: grid; min-width: 0; }
+.external-list { list-style: none; margin: 0; padding: 0; }
+.external-list + .button { margin-top: 16px; }
+.external-list:empty { display: none; }
 .external-list > li { padding: 16px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; min-width: 0; }
 .external-list > li:first-child { padding-top: 0; }
+.external-list > li:last-child { padding-bottom: 0; border-bottom: 0; }
+/* The name with its state beside it, under it when the name needs the line. */
+.external-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.external-item-head > h3 { min-width: 0; }
 .external-list h3, .external-list p { margin: 0; overflow-wrap: anywhere; }
 .external-list h3 { font-size: 16px; }
 .external-list > li > .button, .external-list > li > .badge { justify-self: start; }
+/* The button of a row stands a little farther from the facts than they do from each other. */
+.external-list > li > .button { margin-top: 4px; }
 .external-details { margin-top: 16px; }
-.external-details summary { cursor: pointer; min-height: 32px; padding: 4px 0; overflow-wrap: anywhere; }
-.external-details dl, .external-facts { display: grid; gap: 8px; margin: 16px 0; }
-.external-details dd, .external-facts dd { margin: 0; overflow-wrap: anywhere; }
-.external-details dt, .external-facts dt { color: var(--muted); }
+.external-details summary { overflow-wrap: anywhere; }
+.external-details .facts { margin: 4px 0 0; }
+/* Among the lines of a row or of a question the disclosure keeps their distance; its target reaches past the line. */
+:is(.external-list > li, .external-confirm) > .external-details { margin-block: calc(-1 * var(--summary-pad)); }
+.external-checks .facts, .external-confirm > .facts, .external-list .facts { margin-bottom: 0; }
 .external-details code { white-space: pre-wrap; overflow-wrap: anywhere; }
-.external-candidate, .external-start { margin-top: 24px; }
+.external-start { margin-top: 24px; }
+.external-candidate { display: grid; gap: 8px; margin-top: 16px; min-width: 0; }
+.external-candidate :is(h3, p) { margin: 0; overflow-wrap: anywhere; }
+.external-candidate h3 { font-size: 16px; }
+.external-candidate > .button { justify-self: start; margin-top: 4px; }
 .external-candidate + .external-candidate { padding-top: 16px; border-top: 1px solid var(--line); }
+/* One field of its own is as wide as a whole form beside it. */
+.external-columns > .card > .field { max-width: 640px; }
+.external-columns > .card > .field > select { max-width: none; }
+.external-list .external-actions { margin-top: 4px; }
 .external-confirm { display: grid; gap: 16px; overflow-wrap: anywhere; }
 .external-confirm p { margin: 0; }
+.external-confirm .whole-long { display: inline-block; max-width: 100%; }
+/* The grid's gap stands around a notice, not its own margin on top of it. */
+:is(.external-form, .external-confirm, .external-detail-body) > .message { margin-block: 0; }
 .external-detail-body { display: grid; gap: 16px; }
 .external-detail-body p, .external-detail-body h3 { margin: 0; overflow-wrap: anywhere; }
 .external-detail-body > .badge, .external-detail-body > .button { justify-self: start; }
-.external-audit-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 24px; align-items: start; }
+.external-detail-body > .external-actions { margin-top: 0; }
+.external-audit > p { margin: 0; }
+.external-form > .external-actions { margin-top: 0; }
+.external-audit-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
 .external-audit-cards > .card { margin: 0; min-width: 0; }
 .external-audit-choices { display: grid; gap: 16px; margin: 16px 0; min-width: 0; max-width: 640px; }
 .external-audit-choices label { display: flex; align-items: flex-start; gap: 8px; min-width: 0; cursor: pointer; }
@@ -39,7 +65,19 @@
 .external-audit-choices label > span { min-width: 0; overflow-wrap: anywhere; }
 .external-audit-choices .help { display: block; margin-top: 4px; }
 .external-audit-cards .card > p { overflow-wrap: anywhere; }
-@media (min-width: 1100px) { .external-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (min-width: 1100px) {
+  .external-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  /* Two cards side by side: their first lines stand level, whether or not one of them has a button in its heading. */
+  .external-columns:has(> .card > .card-header .button) > .card > .card-header { min-height: 40px; align-items: center; }
+}
 @media (max-width: 600px) {
-  .external-sections .button, .external-actions .button { flex: 1 1 120px; white-space: normal; }
+  .external-sections .button { flex: 1 1 120px; white-space: normal; }
+  .external-actions .button { flex: 1 1 auto; white-space: normal; }
+}
+/* Once open it ends with its content, which keeps its distance to what follows. */
+:is(.external-list > li, .external-confirm) > .external-details[open] { margin-bottom: 0; }
+/* Two lists of facts in one panel share a column of values. */
+.external-detail-body .facts { grid-template-columns: 9.5rem minmax(0, 1fr); }
+@media (min-width: 760px) {
+  .external-detail-body .facts { grid-template-columns: 11rem minmax(0, 1fr); }
 }

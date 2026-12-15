@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { FindingFilters } from '../api/hooks';
 import { useI18n } from '../i18n/i18n';
 import { useAuth } from '../lib/auth';
 import { readFindingViews } from '../lib/finding-views';
+import { Segments } from './Segments';
 import { Button, Field, Notice } from './ui';
 
 type Preset = 'open' | 'newCritical';
@@ -22,7 +23,10 @@ export function activePreset(filters: FindingFilters): Preset | null {
   return (Object.keys(presets) as Preset[]).find((name) => listKeys.every((key) => norm(filters, key) === norm(presets[name], key))) ?? null;
 }
 
-export function FindingViews({ filters, onChange }: { filters: FindingFilters; onChange: (filters: FindingFilters) => void }) {
+/** The ready-made views beside the order of the list (children), and the technician's own views under them. */
+export function FindingViews({ filters, onChange, children }: {
+  filters: FindingFilters; onChange: (filters: FindingFilters) => void; children?: ReactNode;
+}) {
   const { t } = useI18n();
   const { staff } = useAuth();
   const storageKey = `sikkerheit.finding-views.v1.${staff.entraUserId}`;
@@ -38,22 +42,22 @@ export function FindingViews({ filters, onChange }: { filters: FindingFilters; o
   }
   return <section className="views" aria-label={t('views.title')}>
     <div className="views-row">
-      <div className="segmented-control" role="group" aria-label={t('views.presets')}>
+      <Segments className="segmented-auto" aria-label={t('views.presets')}>
         {(Object.keys(presets) as Preset[]).map((preset) => (
           <button key={preset} type="button" className="segment" aria-pressed={current === preset}
             onClick={() => onChange(structuredClone(presets[preset]))}>
             {t(presetLabels[preset])}
           </button>
         ))}
-      </div>
+      </Segments>
+      {children}
     </div>
-    {storageError && <Notice tone="warn">{t('views.storageError')}</Notice>}
     <details className="saved-views">
       <summary>{t('views.saved')}{views.length > 0 && <span className="count-pill">{views.length}</span>}</summary>
-      <div className="button-row">{views.map((view, index) => <span className="saved-view" key={view.name}>
+      {views.length > 0 && <div className="button-row">{views.map((view, index) => <span className="saved-view" key={view.name}>
         <Button onClick={() => onChange(structuredClone(view.filters))}>{view.name}</Button>
         <Button variant="link" aria-label={t('views.delete', { name: view.name })} onClick={() => store(views.filter((_, i) => i !== index))}>×</Button>
-      </span>)}</div>
+      </span>)}</div>}
       <form className="form-row" onSubmit={(event) => {
         event.preventDefault();
         const next = views.filter((view) => view.name !== name.trim());
@@ -62,6 +66,7 @@ export function FindingViews({ filters, onChange }: { filters: FindingFilters; o
         <Field label={t('views.name')}>{(id) => <input id={id} maxLength={40} value={name} onChange={(event) => setName(event.target.value)} />}</Field>
         <Button type="submit" disabled={!name.trim() || (views.length >= 8 && !views.some((view) => view.name === name.trim()))}>{t('views.save')}</Button>
       </form>
+      {storageError && <Notice tone="warn">{t('views.storageError')}</Notice>}
       <p className="help">{t('views.localHelp')}</p>
     </details>
   </section>;

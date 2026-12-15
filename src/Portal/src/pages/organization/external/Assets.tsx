@@ -35,9 +35,11 @@ export function Assets({ id, review, active }: { id: string; review: Review; act
     <Section title={t('external.assets')}>
       <ListState pending={page.isPending} error={page.error} empty={!assets.length} />
       <ul className="external-list">{assets.map(asset => <li key={asset.id}>
-        <h3 data-raw="canonical-external-target">{targetName(asset.target)}</h3>
-        <State state={asset.status} /><p className="help">{t('external.addedAt', { time: formatDateTime(asset.createdAt, locale) })}</p>
-        {isAdmin && active && asset.status === 'active' && <Button onClick={() => review({ title: t('external.retire'),
+        <div className="external-item-head">
+          <h3 data-raw="canonical-external-target">{targetName(asset.target)}</h3>
+          <State state={asset.status} />
+        </div><p className="help">{t('external.addedAt', { time: formatDateTime(asset.createdAt, locale) })}</p>
+        {isAdmin && active && asset.status === 'active' && <Button onClick={() => review({ title: t('external.retire'), danger: true,
           summary: <><p data-raw="canonical-external-target">{targetName(asset.target)}</p><p>{t('external.retireHelp')}</p></>,
           success: t('external.retired'), path: `assets/${asset.id}/retire`, ifMatch: `"${asset.revision}"` })}>{t('external.retire')}</Button>}
       </li>)}</ul><PageFooter page={page} />

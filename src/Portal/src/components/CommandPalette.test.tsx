@@ -94,7 +94,7 @@ it('says when nothing matches', async () => {
   palette();
   await user.type(await screen.findByRole('combobox'), 'zzz');
   expect(screen.getByText('No results for “zzz”.')).toBeTruthy();
-  expect(screen.getByRole('status').textContent).toBe('Results: 0');
+  expect(screen.getByRole('status').textContent).toBe('Results:\u00a00');
 });
 
 it('finds a PC and an account of any customer, says whose they are, and opens the PC', async () => {
@@ -105,8 +105,8 @@ it('finds a PC and an account of any customer, says whose they are, and opens th
   expect(requests.some((path) => path.includes('/devices') || path.startsWith('/api/v1/findings'))).toBe(false);
   await user.type(input, 'glenn');
   const pc = await screen.findByRole('option', { name: /^GLENN/ });
-  expect(pc.textContent).toBe('GLENNNordlys Tannklinikk AS · 1 open deviationDevice');
-  expect(screen.getByRole('option', { name: /^glenn@fjord/ }).textContent).toBe('glenn@fjord.exampleFjord Regnskap AS · 1 open deviationAccount');
+  expect(pc.textContent).toBe('GLENNNordlys Tannklinikk AS\u00a0· 1 open deviationDevice');
+  expect(screen.getByRole('option', { name: /^glenn@fjord/ }).textContent).toBe('glenn@fjord.exampleFjord Regnskap AS\u00a0· 1 open deviationAccount');
   expect(requests.filter((path) => path.includes('/devices'))).toHaveLength(3);
   await user.click(pc);
   expect(screen.getByTestId('where').textContent).toBe('/organizations/org-b/devices?device=d1');

@@ -148,6 +148,7 @@ function RevisionForm({ path, initial }: { path: string; initial: { revision: Re
   const revision = current.revision;
   const editable = revision.state === 'draft' && canWork && organization.status === 'active';
   const manual = revision.previousNumber === null;
+  const showsPrevious = manual && (editable || METRIC_CHECKS.some((check) => entered(form.previous[check])));
   const dirty = contentOf(form) !== contentOf(formOf(revision));
   const problems = problemsOf(form, manual);
   if (!form.periodEnd || form.periodEnd < dayOf(revision.periodStart) || form.periodEnd > dayOf(new Date())) {
@@ -185,7 +186,7 @@ function RevisionForm({ path, initial }: { path: string; initial: { revision: Re
   return (
     <div className="stack revision-editor">
       <DraftGuard dirty={editable && dirty} save={persist} />
-      <RevisionNavigation previous={manual} />
+      <RevisionNavigation previous={showsPrevious} />
       <Link className="revision-back" to=".." relative="path">{t('revision.back')}</Link>
       <Section icon="report" title={t('revision.numbered', { number: unbroken(revision.number) })} id="revision-title"
         actions={
@@ -212,7 +213,7 @@ function RevisionForm({ path, initial }: { path: string; initial: { revision: Re
           onChange={(performers) => change({ performers })} />
       </Section>
       <MetricsSection revision={revision} />
-      {manual && (editable || METRIC_CHECKS.some((check) => entered(form.previous[check]))) && (
+      {showsPrevious && (
         <PreviousSection rows={form.previous} editable={editable} onChange={(previous) => change({ previous })} />
       )}
       <WorkSection rows={form.work} editable={editable} onChange={(work) => change({ work })} />
@@ -223,7 +224,7 @@ function RevisionForm({ path, initial }: { path: string; initial: { revision: Re
         <div className="revision-bar">
           <div className="revision-bar-text" role="status">
             {problems.length > 0
-              ? <button type="button" className="link-button revision-bar-problem" onClick={focusProblem}><span>{t(problems[0]!)}</span> ({problems.length})</button>
+              ? <button type="button" className="link-button revision-bar-problem" onClick={focusProblem}><span>{t(problems[0]!)} ({problems.length})</span></button>
               : <span className="muted">{t(dirty ? 'revision.unsaved' : 'revision.allSaved')}</span>}
           </div>
           <div className="revision-bar-actions">
@@ -387,14 +388,14 @@ function WorkSection({ rows, editable, onChange }: { rows: Form['work']; editabl
       <p className="muted">{t('revision.work.lead')}</p>
       {rows.length === 0 && !editable && <p className="empty">{t('revision.none')}</p>}
       {rows.length > 0 && (
-        <ol className="revision-work">
+        <ol className={`revision-work${editable ? '' : ' revision-work-done'}`}>
           {rows.map((row, index) => (
-            <li key={row.key} className="revision-work-row">
-              <Field label={t('revision.work.line', { n: String(index + 1) })}>
-                {(fieldId) => <input id={fieldId} maxLength={300} disabled={!editable} value={row.text}
+            <li key={row.key} className={editable ? 'revision-work-row' : undefined}>
+              {editable ? <Field label={t('revision.work.line', { n: String(index + 1) })}>
+                {(fieldId) => <input id={fieldId} maxLength={300} value={row.text}
                   aria-invalid={unsafe(row.text) ? true : undefined}
                   onChange={(event) => onChange(rows.map((item) => (item.key === row.key ? { ...item, text: event.target.value } : item)))} />}
-              </Field>
+              </Field> : row.text}
               {editable && (
                 <Button variant="link" aria-label={t('revision.work.removeNamed', { n: String(index + 1) })}
                   onClick={() => onChange(rows.filter((item) => item.key !== row.key))}>{t('revision.remove')}</Button>
@@ -462,7 +463,13 @@ function DevicesSection({ rows, editable, onChange }: { rows: DeviceRow[]; edita
             const name = row.name.trim() || t('revision.devices.numbered', { n: String(index + 1) });
             return (
               <li key={row.key} className="revision-item">
-                <strong className="revision-item-title">{name}</strong>
+                <div className="revision-item-head">
+                  <strong className="revision-item-title">{name}</strong>
+                  {editable && (
+                    <Button variant="link" aria-label={t('revision.devices.removeNamed', { name })}
+                      onClick={() => onChange(rows.filter((item) => item.key !== row.key))}>{t('revision.remove')}</Button>
+                  )}
+                </div>
                 <div className="revision-item-grid">
                   <Field label={t('revision.devices.kind')}>
                     {(fieldId) => (
@@ -498,12 +505,6 @@ function DevicesSection({ rows, editable, onChange }: { rows: DeviceRow[]; edita
                       onChange={(event) => update(row.key, { note: event.target.value })} />}
                   </Field>
                 </div>
-                {editable && (
-                  <div>
-                    <Button variant="link" aria-label={t('revision.devices.removeNamed', { name })}
-                      onClick={() => onChange(rows.filter((item) => item.key !== row.key))}>{t('revision.remove')}</Button>
-                  </div>
-                )}
               </li>
             );
           })}

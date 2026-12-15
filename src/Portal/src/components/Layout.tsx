@@ -105,8 +105,9 @@ export function Layout() {
           <nav className="portal-nav" aria-label={t('nav.main')}>
             {main.map((item) => (
               <NavLink key={item.to} to={item.to} aria-label={item.to === '/reports' ? t('ux.allCustomers') : undefined} viewTransition>
-                <Icon name={item.icon} />{item.label}
-                {item.count !== undefined && item.count > 0 && <span className="nav-count">{item.count}</span>}
+                <Icon name={item.icon} />
+                <span className="nav-label">{item.label}
+                  {item.count !== undefined && item.count > 0 && <>{' '}<span className="nav-count">{item.count}</span></>}</span>
               </NavLink>
             ))}
           </nav>

@@ -13,11 +13,12 @@ import { FindingGroupRow } from '../../components/FindingGroups';
 import { scopeText } from '../../components/FindingGroupDialog';
 import { rowCountText, groupFindings, type FindingGroup } from '../../lib/finding-groups';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
+import { Whole } from '../../components/Whole';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
 import { platformName, silentDevices } from '../../lib/device-freshness';
 import { ReportsSummaryCard } from './ReportsSummaryCard';
-import { formatDateTime } from '../../lib/format';
+import { dot, formatDateTime } from '../../lib/format';
 import { sourcesOf } from '../../lib/overview';
 import { useNow } from '../../lib/use-now';
 import { connectionTone } from '../Organizations';
@@ -40,7 +41,7 @@ export function OverviewTab() {
   return (
     <div className="stack">
       <nav className="jump-links" aria-label={t('ux.jump')}>
-        {connection && <a href="#connection-title">Microsoft 365 · {item ? t(`connection.status.${item.m365Status}`) : '—'}</a>}
+        {connection && <a href="#connection-title">Microsoft 365{dot}{item ? t(`connection.status.${item.m365Status}`) : '—'}</a>}
         <a href="#pcs-title">{t('pcs.title')}</a>
         {sources.m365 && <a href="#runs-title">{t('runs.title')}</a>}
       </nav>
@@ -88,7 +89,7 @@ function SummaryCard({ item }: { item: OrganizationOverview }) {
       actions={open.data && <Link className="inline-link" to={`${path}/findings`}>
         {t('summary.allFindings', { count: groups.length })}</Link>}>
       <Facts items={[
-        [<Term key="problems" word="problem">{t('summary.problems')}</Term>, open.data ? [t('orgs.counts', { critical, warning: groups.length - critical }), rowCountText(t, open.data.length)].join(' · ') : '—'],
+        [<Term key="problems" word="problem">{t('summary.problems')}</Term>, open.data ? [t('orgs.counts', { critical, warning: groups.length - critical }), rowCountText(t, open.data.length)].join(dot) : '—'],
         [<Term key="coverage" word="dekning">{t('summary.coverage')}</Term>, <span key="coverage">{item.requiredPairs > 0
           ? t('summary.coveragePairs', { fresh: item.freshPairs.toLocaleString(locale), required: item.requiredPairs.toLocaleString(locale) })
           : t('orgs.coverageNone')}
@@ -187,8 +188,8 @@ function SourcesCard({ item }: { item: OrganizationOverview }) {
           <li key={row.key} className="sources-row">
             <strong>{row.name}</strong>
             <div>
-              <p>{row.text}</p>
-              {row.detail && <p className="muted">{row.detail}</p>}
+              <p>{typeof row.text === 'string' ? <Whole text={row.text} /> : row.text}</p>
+              {row.detail && <p className="muted">{typeof row.detail === 'string' ? <Whole text={row.detail} /> : row.detail}</p>}
             </div>
             <Badge tone={row.badge.tone}><span aria-hidden="true">{row.badge.mark} </span>{row.badge.label}</Badge>
           </li>
@@ -407,7 +408,7 @@ function ConsentDialog({ open, consent, onConsent, onClose }: {
     onSuccess: onConsent,
   });
   return (
-    <Dialog open={open} onClose={onClose} title={t('connection.startConsent')} wide
+    <Dialog open={open} onClose={onClose} title={t('connection.startConsent')}
       footer={consent ? <Button variant="primary" onClick={onClose}>{t('common.close')}</Button> : (
         <>
           <Button onClick={onClose}>{t('common.cancel')}</Button>
@@ -422,10 +423,12 @@ function ConsentDialog({ open, consent, onConsent, onClose }: {
           <Field label={t('connection.tenantHint')}>
             {(fieldId) => <input id={fieldId} value={tenantHint} maxLength={255} placeholder="kunde.no" onChange={(e) => setTenantHint(e.target.value)} />}
           </Field>
-          <label className="check">
-            <input type="checkbox" checked={allowCompanyTenant} onChange={(e) => setAllowCompanyTenant(e.target.checked)} />
-            {t('connection.allowCompanyTenant')}
-          </label>
+          <div className="checks">
+            <label className="check">
+              <input type="checkbox" checked={allowCompanyTenant} onChange={(e) => setAllowCompanyTenant(e.target.checked)} />
+              {t('connection.allowCompanyTenant')}
+            </label>
+          </div>
         </>
       ) : (
         <>
@@ -435,7 +438,7 @@ function ConsentDialog({ open, consent, onConsent, onClose }: {
             <CopyButton text={consent.consentUrl} />
           </div>
           <p className="muted">
-            {t('connection.expectedTenant', { tenant: consent.expectedTenantId })} · {t('connection.consentExpires', { time: formatDateTime(consent.expiresAt, locale) })}
+            {t('connection.expectedTenant', { tenant: consent.expectedTenantId })}{dot}{t('connection.consentExpires', { time: formatDateTime(consent.expiresAt, locale) })}
           </p>
         </>
       )}
@@ -453,7 +456,7 @@ function RunsCard() {
       <ErrorMessage error={runs.error} />
       {runs.data && runs.data.items.length === 0 && <Empty>{t('runs.empty')}</Empty>}
       {runs.data && runs.data.items.length > 0 && (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label={t('runs.title')}>
           <table className="table compact">
             <thead>
               <tr>

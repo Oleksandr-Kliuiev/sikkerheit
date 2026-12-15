@@ -12,7 +12,7 @@ import { useToast } from '../../components/Toasts';
 import { PageHeading, Button, Dialog, ErrorMessage, Facts, Field, Loading, Notice } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
-import { formatTime } from '../../lib/format';
+import { capital, dot, formatTime } from '../../lib/format';
 import { monthLabel } from '../../lib/months';
 import { periodFromKey, periodsFor, reportPeriodText, unsafeComment, versionsOf, type BuilderPeriod, type ReportKind } from '../../lib/report-builder';
 import { useDebounced } from '../../lib/use-debounced';
@@ -73,7 +73,7 @@ function BuilderData({ organization }: { organization: Organization }) {
     return <ErrorMessage error={catalog.error ?? reports.error} onRetry={() => { void catalog.refetch(); void reports.refetch(); }} />;
   }
   if (replaces && (!target || target.state !== 'ready' || target.language !== organization.reportLanguage)) {
-    return <Notice tone="warn">{t('builder.replaceMissing')} <Link {...backTo}>{t('builder.backToReports')}</Link></Notice>;
+    return <Notice tone="warn">{t('builder.replaceMissing')} <Link className="inline-link" {...backTo}>{t('builder.backToReports')}</Link></Notice>;
   }
   const latest = versionsOf(reports.data.items, kind, period.periodStart, organization.reportLanguage)[0];
   const scope = [organization.id, kind, organization.reportLanguage, ''].join(':');
@@ -273,7 +273,7 @@ function Builder({ initialText, previous, updateText, dirty, organization, catal
                 <Field label={t('reports.period')}>
                   {(id) => (
                     <select id={id} value={period.key} onChange={(event) => onPeriod(event.target.value)}>
-                      {periods.map((item) => <option key={item.key} value={item.key}>{nameOf(item)}</option>)}
+                      {periods.map((item) => <option key={item.key} value={item.key}>{capital(nameOf(item), locale)}</option>)}
                     </select>
                   )}
                 </Field>
@@ -336,7 +336,7 @@ function Builder({ initialText, previous, updateText, dirty, organization, catal
         <ErrorMessage error={create.error} />
         <Facts items={[
           [t('builder.confirm.customer'), customer],
-          [t('builder.confirm.report'), `${kindName} · ${periodName}`],
+          [t('builder.confirm.report'), `${kindName}${dot}${periodName}`],
           ...(corrects ? [[t('builder.confirm.version'), t('builder.confirm.versionValue', { next: corrects.version + 1, version: corrects.version })] as [string, string]] : []),
           ...(withComment ? [[t('builder.commentLabel'), sentComment ?? t('ux.noComment')] as [string, string]] : []),
           [t('builder.confirm.delivery'), t('builder.confirm.deliveryValue')],
