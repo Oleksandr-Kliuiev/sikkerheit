@@ -1,10 +1,15 @@
-.template-library { display: grid; gap: 24px; margin-top: 24px; align-items: start; }
+.template-library { display: grid; gap: 16px; margin-top: 16px; align-items: start; }
 .template-library .card { margin: 0; }
 .template-content { min-width: 0; }
 .template-list, .template-client-list, .template-history { max-height: 360px; overflow-y: auto; overflow-wrap: anywhere; }
 .template-list { display: grid; gap: 8px; margin: 16px 0; }
 .template-list .button { width: 100%; justify-content: flex-start; text-align: left; }
 .template-fields { display: grid; gap: 16px; align-items: start; }
+.template-fields .field { margin: 0; }
+/* Yes and no in the columns of the fields under them. */
+.template-fields > .checks { display: grid; grid-column: 1 / -1; grid-template-columns: inherit; column-gap: 16px; margin: calc(-1 * var(--check-pad)) 0; }
+/* Fields of one row stand on one line, also when one of the labels takes two. */
+.template-fields:not(:has(textarea, .help, fieldset)) > .field { align-self: end; }
 .template-editor .field { max-width: 640px; }
 .template-checks { margin: 24px 0; }
 .security-settings { max-width: 960px; display: grid; gap: 24px; }
@@ -26,7 +31,7 @@
 
 /* SYS-010 list: name, publisher and severity in one row; stacked on narrow screens. */
 .unwanted-rules { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.unwanted-rules legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
+.unwanted-rules legend { margin-bottom: 4px; padding: 0; }
 .unwanted-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .unwanted-row {
   display: grid;

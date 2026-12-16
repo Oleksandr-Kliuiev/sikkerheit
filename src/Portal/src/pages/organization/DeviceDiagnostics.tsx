@@ -3,7 +3,7 @@ import type { components } from '../../api/schema';
 import { Badge, Notice } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
 import { needsReview } from '../../lib/device-care';
-import { formatDateTime } from '../../lib/format';
+import { arrow, dot, formatDateTime, formatMeasure } from '../../lib/format';
 import '../../styles/device-diagnostics.css';
 
 type Diagnostics = NonNullable<components['schemas']['DeviceCheckReview']['diagnostics']>;
@@ -22,15 +22,15 @@ function MacApplications({ items, complete }: { items: Application[]; complete: 
   const term = search.trim().toLocaleLowerCase(locale);
   const visible = items.filter(app => [app.name, app.bundleId].some(s => s.toLocaleLowerCase(locale).includes(term)));
   return <details>
-    <summary>{t('check.MAC-014')} · {items.length}</summary>
+    <summary>{t('check.MAC-014')}{dot}{items.length}</summary>
     <p>{t('health.appScope')}</p>
     {!complete && <Notice tone="warn">{t('deviceReview.partialInventory')}</Notice>}
     {items.length > 0 && <label>{t('health.search')}<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>}
     {visible.length === 0 && <p>{t('health.noApps')}</p>}
     <ul>{visible.map((app, i) => <li key={app.bundleId + i}>
       <div><strong>{app.name}</strong> <Badge tone={['unknown', 'outdated'].includes(app.status) ? 'warn' : 'neutral'}>{t(`health.app.${app.status}`)}</Badge></div>
-      <div>{t('deviceReview.installed')} · {app.installed ?? t('deviceReview.unknown')}
-        {app.minimum && <> · {t('policy.param.minimumVersion')} {app.minimum}</>}</div>
+      <div>{t('deviceReview.installed')}{dot}{app.installed ?? t('deviceReview.unknown')}
+        {app.minimum && <>{dot}{t('policy.param.minimumVersion')} {app.minimum}</>}</div>
       <small>{app.bundleId}</small>
     </li>)}</ul>
   </details>;
@@ -44,16 +44,16 @@ export function DeviceDiagnostics({ data }: { data: Diagnostics }) {
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   function size(bytes: number) {
     const value = Math.abs(bytes);
-    if (value < 1024) return number.format(value) + ' B';
+    if (value < 1024) return number.format(value) + '\u00a0B';
     const units = ['KiB', 'MiB', 'GiB', 'TiB'];
     const unit = Math.min(4, Math.floor(Math.log2(value) / 10));
-    return number.format(value / (1024 ** unit)) + ' ' + units[unit - 1];
+    return number.format(value / (1024 ** unit)) + '\u00a0' + units[unit - 1];
   }
   function show(field: string, value: string) {
     if (field === 'totalBytes') return size(Number(value));
     if (field === 'memoryMiB') return size(Number(value) * 1024 ** 2);
-    if (field === 'capacityPercent') return value + '%';
-    if (field === 'offsetSeconds') return value + ' s';
+    if (['capacityPercent', 'offsetSeconds'].includes(field) && Number.isFinite(Number(value)))
+      return formatMeasure(Number(value), field === 'capacityPercent' ? '%' : 's', locale);
     if (field.endsWith('At') || field.endsWith('Expiry')) return when(value);
     if (flags.has(value) && !['model', 'version', 'appAdded', 'appRemoved'].includes(field)) return t(`health.value.${value}`);
     return value;
@@ -65,7 +65,7 @@ export function DeviceDiagnostics({ data }: { data: Diagnostics }) {
     {review.length > 0 && <Notice tone="warn">
       <strong>{t('care.reviewChange')}</strong>
       <ul>{review.map(({ kind, before, after }) => <li key={kind}>
-        {t(`health.field.${kind}`)} · {before && show(kind, before)}{before && after && ' → '}{after && show(kind, after)}
+        {t(`health.field.${kind}`)}{dot}{before && show(kind, before)}{before && after && arrow}{after && show(kind, after)}
       </li>)}</ul>
     </Notice>}
     {disk && <div className="device-disk">
@@ -77,7 +77,7 @@ export function DeviceDiagnostics({ data }: { data: Diagnostics }) {
         : !data.stale && <p className="help">{t('health.noForecast')}</p>}
     </div>}
     <details>
-      <summary>{t('health.history')} · {data.totalChanges}</summary>
+      <summary>{t('health.history')}{dot}{data.totalChanges}</summary>
       <p>{t('health.historyScope', { since: when(data.since), count: data.scans })}</p>
       {data.scans < 2 ? <p>{t('health.needsScan')}</p> : <>
         <p className="help">{t('health.comparison')}</p>
@@ -85,16 +85,16 @@ export function DeviceDiagnostics({ data }: { data: Diagnostics }) {
         {changes.length < data.totalChanges && <p>{t('health.limited', { shown: changes.length, total: data.totalChanges })}</p>}
         <ol>{changes.map(({ at, kind, item, before, after }, i) => <li key={at + i}>
           <time dateTime={at}>{when(at)}</time>
-          <div><strong>{t(`health.field.${kind}`)}</strong>{item && <> · {item}</>}</div>
-          {(before || after) && <div>{before && show(kind, before)}{before && after && ' → '}{after && show(kind, after)}</div>}
+          <div><strong>{t(`health.field.${kind}`)}</strong>{item && <>{dot}{item}</>}</div>
+          {(before || after) && <div>{before && show(kind, before)}{before && after && arrow}{after && show(kind, after)}</div>}
         </li>)}</ol>
       </>}
     </details>
     {data.correlations && data.correlations.length > 0 && <details>
-      <summary>{t('care.correlation')} · {data.correlations.length}</summary>
+      <summary>{t('care.correlation')}{dot}{data.correlations.length}</summary>
       <p className="help">{t('care.correlationHelp')}</p>
       <ul>{data.correlations.map((row, i) => <li key={i}>
-        <strong>{row.name}</strong> · {row.before} → {row.after}
+        <strong>{row.name}</strong>{dot}{row.before}{arrow}{row.after}
         <p>{t('care.crashes', { date: when(row.at), count: row.additionalCrashes })}</p>
       </li>)}</ul>
     </details>}
@@ -105,7 +105,7 @@ export function DeviceDiagnostics({ data }: { data: Diagnostics }) {
         if (!check || !field || !fields.has(field)) return null;
         const label = field === 'count' && check === 'MAC-007' ? 'count' : field === 'count' ? 'events' : field;
         return <div key={key}>
-          <dt>{t(`check.${check}`)} · {t(`health.field.${label}`)}</dt>
+          <dt>{t(`check.${check}`)}{dot}{t(`health.field.${label}`)}</dt>
           <dd>{show(field, value)}</dd>
         </div>;
       })}</dl>

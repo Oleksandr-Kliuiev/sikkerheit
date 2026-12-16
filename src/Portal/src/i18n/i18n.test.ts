@@ -30,6 +30,12 @@ describe('portal strings', () => {
     }
   });
 
+  it('let no line begin with the mark between two facts', () => {
+    for (const language of ['nb', 'nn', 'en'] as const) {
+      expect(Object.entries(dictionaries[language]).filter(([, text]) => / [·–—→›]/.test(text)).map(([key]) => key), language).toEqual([]);
+    }
+  });
+
   it('contain every literal key used in the code', () => {
     const missing = new Set<string>();
     for (const file of sources(root)) {

@@ -139,7 +139,7 @@ it('links to the current weekly and monthly reports and separates them from a pe
   const queued = { ...current, id: 'pending', version: 3, state: 'queued', summary: null, createdAt: '2026-10-26T10:00:00Z' };
   const month = { ...current, kind: 'monthly', id: 'month', periodStart: '2026-08-31T22:00:00Z', periodEnd: '2026-09-30T22:00:00Z' };
   setup([], false, { '/reports': { items: [week, current, month, queued], nextCursor: null } });
-  const link = await screen.findByRole('link', { name: 'View Weekly report, 19 Oct 2026 – 25 Oct 2026' });
+  const link = await screen.findByRole('link', { name: /^View Weekly report, 19\sOct\s2026\s– 25\sOct\s2026$/ });
   expect(link.getAttribute('href')).toBe('/organizations/org-1/reports/current');
   expect(screen.getByRole('link', { name: 'View Monthly report, September 2026' }).getAttribute('href')).toBe('/organizations/org-1/reports/month');
   expect(screen.getByText('Queued')).toBeTruthy();

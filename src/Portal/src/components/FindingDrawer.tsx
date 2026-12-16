@@ -14,7 +14,7 @@ import { Icon } from './Icon';
 import { AteraTicketDialog, FindingAteraLink } from './FindingAteraLink';
 import { Badge, Button, Dialog, ErrorMessage, Facts, Loading, Notice, SeverityBadge } from './ui';
 
-const INTERNAL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const INTERNAL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function subjectText(finding: Pick<Finding, 'subject'>, t: (key: string) => string): string {
   const { type, displayName, key } = finding.subject;
@@ -59,7 +59,7 @@ export function FindingDrawer({ organizationId, findingId, organizationName, onC
   const finding = detail.data?.finding;
   const policy = usePolicyRevisions(organizationId).data?.items?.[0]?.configuration;
   const often = frequencyOf(finding?.checkId ?? '', policy);
-  const outcome: VerificationOutcome = finding ? verificationOutcome(finding, events.data ?? []) : { kind: 'open' };
+  const outcome: VerificationOutcome = finding && events.data ? verificationOutcome(finding, events.data) : { kind: 'open' };
   const translated = detail.data?.contentLanguage === null || detail.data?.contentLanguage === language;
 
   function openTicketDialog(event: MouseEvent<HTMLElement>) {
@@ -150,8 +150,9 @@ function ClosedCard({ outcome }: { outcome: VerificationOutcome }) {
     return (
       <div className="verify-card" role="status">
         <Icon name="info" />
-        <p>{t('verify.closed', { time: formatDateTime(outcome.at, locale),
-          cause: outcome.eventType && outcome.cause ? historyText(outcome.eventType, outcome.cause, t) : t('verify.closedWhyUnknown') })}</p>
+        <p>{outcome.at ? t('verify.closed', { time: formatDateTime(outcome.at, locale),
+          cause: outcome.eventType && outcome.cause ? historyText(outcome.eventType, outcome.cause, t) : t('verify.closedWhyUnknown') })
+          : t('verify.closedNoHistory')}</p>
       </div>
     );
   }

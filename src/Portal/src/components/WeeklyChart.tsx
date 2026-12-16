@@ -3,6 +3,7 @@ import type { FindingWeek } from '../api/types';
 import { useI18n } from '../i18n/i18n';
 import { chartModel, nearestPoint } from '../lib/weekly';
 import { Button } from './ui';
+import { dot } from '../lib/format';
 
 const HEIGHT = 200;
 const TOP = 10;
@@ -129,7 +130,7 @@ export function WeeklyChart({ weeks: available }: { weeks: FindingWeek[] }) {
             <tbody>
               {weeks.map((week, index) => (
                 <tr key={week.week}>
-                  <th scope="row">{weekName(model.points[index]!.week)}{!week.complete && <> · {t('chart.ongoing')}</>}</th>
+                  <th scope="row">{weekName(model.points[index]!.week)}{!week.complete && <>{dot}{t('chart.ongoing')}</>}</th>
                   <td className="num">{number.format(week.opened)}</td>
                   <td className="num">{number.format(week.verified)}</td>
                   <td className="num">{number.format(week.closedOther)}</td>
@@ -195,7 +196,7 @@ export function WeeklyChart({ weeks: available }: { weeks: FindingWeek[] }) {
           </svg>
           {point && (
             <div ref={tip} className={`chart-tip chart-tip-${align}`} aria-hidden="true">
-              <strong>{weekName(point.week)}{!point.complete && <> · {t('chart.ongoing')}</>}</strong>
+              <strong>{weekName(point.week)}{!point.complete && <>{dot}{t('chart.ongoing')}</>}</strong>
               <span><span className="chart-key chart-key-opened" /><b>{number.format(point.opened)}</b> {t('chart.opened')}</span>
               <span><span className="chart-key chart-key-verified" /><b>{number.format(point.verified)}</b> {t('chart.verified')}</span>
             </div>
@@ -206,7 +207,7 @@ export function WeeklyChart({ weeks: available }: { weeks: FindingWeek[] }) {
       )}
       <p className="chart-note muted small">
         {t('chart.subtitle', { weeks: weeks.length })}
-        {last && !last.complete && <> · {t('chart.untilNow', { week: last.week })}</>}
+        {last && !last.complete && <>{dot}{t('chart.untilNow', { week: last.week })}</>}
       </p>
     </section>
   );

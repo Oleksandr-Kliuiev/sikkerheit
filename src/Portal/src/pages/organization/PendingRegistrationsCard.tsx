@@ -5,6 +5,7 @@ import { org, usePendingRegistrations, type PendingRegistration } from '../../ap
 import type { Organization } from '../../api/types';
 import { Icon } from '../../components/Icon';
 import { Button, Empty, ErrorMessage, Field, Loading, Notice, Section } from '../../components/ui';
+import { Whole } from '../../components/Whole';
 import { useI18n } from '../../i18n/i18n';
 import { formatDateTime } from '../../lib/format';
 import { useOrganizationId } from './OrganizationLayout';
@@ -56,7 +57,7 @@ export function PendingRegistrationsCard({ organization }: { organization: Organ
       {selected && <div className="stack">
         <Notice tone="warn">
           <div>
-            {t('pendingRegistration.verify', { name: selected.displayName })}
+            <Whole text={t('pendingRegistration.verify', { name: selected.displayName })} />
             <code className="pending-registration-proof">{selected.requestId.replaceAll('-', '').slice(0, 8)}</code>
           </div>
         </Notice>

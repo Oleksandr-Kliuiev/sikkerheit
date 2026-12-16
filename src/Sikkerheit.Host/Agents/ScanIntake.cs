@@ -169,7 +169,10 @@ public static partial class ScanIntake
         }
 
         var clockInconsistent = ClockInconsistent(batch, sentAt, receivedAt);
-        var full = !clockInconsistent && AgentPlatforms.Checks(device.Platform).Where(active.Contains)
+        // The job was narrowed to what the device supports (Negotiate), so a full batch covers that part of the policy only;
+        // the checks the installed version lacks stay unknown/missing_observation and are listed as unsupported (05 «Полный сбор»).
+        var supported = AgentCapabilities.Supported(device, device.ConfigSchemaVersion ?? 1).ToHashSet(StringComparer.Ordinal);
+        var full = !clockInconsistent && AgentPlatforms.Checks(device.Platform).Where(id => active.Contains(id) && supported.Contains(id))
             .All(id => batch.Observations.Any(o => o.CheckId == id));
         var replaces = !clockInconsistent && (device.ProjectionCompletedAt is null || batch.CompletedAt >= device.ProjectionCompletedAt);
         var row = new ScanBatch

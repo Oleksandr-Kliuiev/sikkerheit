@@ -2,7 +2,7 @@ import { CollectionCounts } from '../../components/ScanCoverage';
 import { AgentHealth } from '../../components/AgentHealth';
 import { CopyButton } from '../../components/CopyButton';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router';
 import { patch, post } from '../../api/client';
 import { org, useDevices, useEnrollmentKeys, useOpenFindings, usePolicyRevisions } from '../../api/hooks';
@@ -12,13 +12,14 @@ import { subjectText } from '../../components/FindingDrawer';
 import { FindingGroupDialog } from '../../components/FindingGroupDialog';
 import { FindingGroupRow } from '../../components/FindingGroups';
 import { Badge, Button, Dialog, Empty, ErrorMessage, Facts, Field, Loading, Notice, Section } from '../../components/ui';
+import { Whole } from '../../components/Whole';
 import { useI18n } from '../../i18n/i18n';
 import { useAuth } from '../../lib/auth';
 import { unsupported } from '../../lib/collection-status';
 import { decisionsFor, deviceTone } from '../../lib/devices';
 import { isDeviceFresh, platformName } from '../../lib/device-freshness';
 import { findingsOfDevice, groupFindings, type FindingGroup } from '../../lib/finding-groups';
-import { formatDateTime } from '../../lib/format';
+import { dot, formatDateTime } from '../../lib/format';
 import { useNow } from '../../lib/use-now';
 import { useOrganizationId } from './OrganizationLayout';
 import { RevokeDevicesByKey } from './RevokeDevicesByKey';
@@ -26,6 +27,9 @@ import { AteraInventory } from './AteraInventory';
 import { AgentContact, DeviceAgentResults } from './DeviceAgentReport';
 import { DeviceCheckReview } from './DeviceCheckReview';
 import { PendingRegistrationsCard } from './PendingRegistrationsCard';
+
+/** A date and its time may stand on two lines in a narrow column; neither breaks inside. */
+const moment = (value: string, locale: string) => formatDateTime(value, locale).replace(',\u00a0', ', ');
 
 /** Windows devices and enrollment keys of the customer (FR-09, FR-10; 04 «Регистрация и аутентификация агента»). */
 export function DevicesTab() {
@@ -38,6 +42,16 @@ export function DevicesTab() {
       {isAdmin && <KeysCard organization={organization} />}
     </div>
   );
+}
+
+/** «Kritiske: 1 · advarsler: 1»: in a narrow column the counts stand under each other, and no dot ends a line. */
+function Counts({ text }: { text: string }) {
+  return text.split(dot).map((part, index) => (
+    <Fragment key={part}>
+      {index > 0 && <span className="count-dot">{dot}</span>}
+      <span className="whole">{part}</span>
+    </Fragment>
+  ));
 }
 
 /** Open findings per PC: a finding of a volume belongs to its PC as well (subject.deviceId). */
@@ -124,8 +138,8 @@ function DevicesCard({ organization }: { organization: Organization }) {
         <Button onClick={() => { setFocus(''); setSearch(''); setKeyId(''); setStatus(''); }}>{t('ux.clear')}</Button>
       </div>
       <details className="device-more">
-        <summary>{t('devices.filterStatus')}{isAdmin && ` · ${t('devices.filterKey')}`}
-          {status && ` · ${t(`deviceStatus.${status}`)}`} {keys.data?.find(key => key.id === keyId)?.label}</summary>
+        <summary>{t('devices.filterStatus')}{isAdmin && `${dot}${t('devices.filterKey')}`}
+          {status && `${dot}${t(`deviceStatus.${status}`)}`} {keys.data?.find(key => key.id === keyId)?.label}</summary>
       <p className="muted">{t('devices.lead')}</p>
       <div className="form-row align-end">
         <Field label={t('devices.filterStatus')}>
@@ -149,7 +163,7 @@ function DevicesCard({ organization }: { organization: Organization }) {
       </details>
       {devices.hasNextPage && !locating && <p role="status">{t('ux.part')}</p>}
       {selected && !current && isSuccess && (locating || isFetching ? <Loading /> :
-        <Notice tone="warn">{t('devices.linkMissing')} <Button variant="secondary" onClick={() => select(null)}>{t('common.close')}</Button></Notice>)}
+        <Notice tone="warn"><span>{t('devices.linkMissing')}</span> <Button variant="secondary" onClick={() => select(null)}>{t('common.close')}</Button></Notice>)}
       {focus === 'open' && open.isPending && <Loading />}
       {focus === 'open' && <ErrorMessage error={open.error} onRetry={() => void open.refetch()} />}
       <ErrorMessage error={keys.error} />
@@ -181,31 +195,42 @@ function DevicesCard({ organization }: { organization: Organization }) {
                   }}>
                     <th scope="row" className="wrap">
                       <button type="button" className="link-button" onClick={(event) => { event.stopPropagation(); event.currentTarget.focus({ preventScroll: true }); select(device.id); }}>
-                        {device.displayName}
+                        <Whole text={device.displayName} />
                       </button> <span className="muted">{platformName(device.platform)}</span>
                     </th>
+                    {/* One element per value: on a phone the row is a card, and label and value take a row each. */}
                     <td data-label={t('agentReport.registration')}>
-                      <Badge tone={active && !fresh && deviceTone(device) === 'good' ? 'neutral' : deviceTone(device)}>{t(`deviceStatus.${device.status}`)}</Badge>
-                      {device.dormant && active && <>{' '}<Badge tone="warn">{t('devices.dormant')}</Badge></>}
-                      {device.clockStatus === 'inconsistent' && <>{' '}<Badge tone="warn">{t('clock.inconsistent')}</Badge></>}
-                      {device.identityState !== 'ok' && <>{' '}<Badge tone="bad">{t(`identity.${device.identityState}`)}</Badge></>}
+                      <div>
+                        <Badge tone={active && !fresh && deviceTone(device) === 'good' ? 'neutral' : deviceTone(device)}>{t(`deviceStatus.${device.status}`)}</Badge>
+                        {device.dormant && active && <>{' '}<Badge tone="warn">{t('devices.dormant')}</Badge></>}
+                        {device.clockStatus === 'inconsistent' && <>{' '}<Badge tone="warn">{t('clock.inconsistent')}</Badge></>}
+                        {device.identityState !== 'ok' && <>{' '}<Badge tone="bad">{t(`identity.${device.identityState}`)}</Badge></>}
+                      </div>
                     </td>
                     <td data-label={t('devices.lastFullScan')}>
                       {/* Fresh: a full scan inside the agent window of the policy; a silent PC is never shown as fine. */}
-                      {active && <><Badge tone={fresh ? 'neutral' : 'warn'}>{t(fresh ? 'devices.fresh' : 'devices.stale')}</Badge>{' '}</>}
-                      <span className="muted">{device.lastFullScanAt ? formatDateTime(device.lastFullScanAt, locale) : t('devices.noScan')}</span>
+                      <div>
+                        {active && <><Badge tone={fresh ? 'neutral' : 'warn'}>{t(fresh ? 'devices.fresh' : 'devices.stale')}</Badge>{' '}</>}
+                        <span className="muted">{device.lastFullScanAt ? moment(device.lastFullScanAt, locale) : t('devices.noScan')}</span>
+                      </div>
                     </td>
-                    <td data-label={t('devices.openFindings')}>
-                      {!active ? '—' : open.isPending ? '…' : open.isError ? t('result.unknown') : count
-                        ? t('orgs.counts', { critical: count.critical, warning: count.warning })
-                        : t('devices.noOpenFindings')}
+                    <td className="device-counts" data-label={t('devices.openFindings')}>
+                      <div>
+                        {!active ? '—' : open.isPending ? '…' : open.isError ? t('result.unknown') : count
+                          ? <Counts text={t('orgs.counts', { critical: count.critical, warning: count.warning })} />
+                          : t('devices.noOpenFindings')}
+                      </div>
                     </td>
-                    <td data-label={t('agentReport.contact')}>{device.lastSeenAt ? formatDateTime(device.lastSeenAt, locale) : t('agentReport.never')}</td>
+                    <td data-label={t('agentReport.contact')}>
+                      <div>{device.lastSeenAt ? moment(device.lastSeenAt, locale) : t('agentReport.never')}</div>
+                    </td>
                     <td data-label={t('devices.agent')}>
-                      {device.agentVersion ?? '—'}
-                      <CollectionCounts scan={device.latestCollection} />
-                      {!!device.latestCollection?.unsupportedChecks?.length &&
-                        <span className="muted">{t('scan.limited', { count: device.latestCollection.unsupportedChecks.length })}</span>}
+                      <div>
+                        {device.agentVersion ?? '—'}
+                        <CollectionCounts scan={device.latestCollection} />
+                        {!!device.latestCollection?.unsupportedChecks?.length &&
+                          <span className="muted">{t('scan.limited', { count: device.latestCollection.unsupportedChecks.length })}</span>}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -239,7 +264,7 @@ const deviationRowId = (checkId: string) => `device-deviation-${checkId}`;
 function deviationText(group: FindingGroup, t: (key: string) => string): string {
   const parts = group.findings.filter((finding) => finding.subject.type !== 'device').map((finding) => subjectText(finding, t));
   const recommendation = group.findings[0]?.recommendation ?? '';
-  return parts.length > 0 ? `${parts.join(', ')} · ${recommendation}` : recommendation;
+  return parts.length > 0 ? `${parts.join(', ')}${dot}${recommendation}` : recommendation;
 }
 
 function DeviceDialog({ device, policy, organization, onClose, deviations, deviationsPending, deviationsError, onOpenCheck, covered }: {
@@ -281,8 +306,8 @@ function DeviceDialog({ device, policy, organization, onClose, deviations, devia
   const decisions = decisionsFor(device.identityConflict);
   const deviationsId = useId();
   return (
-    <Dialog open onClose={onClose} wide title={`${device.displayName} · ${organization.name} · ${platformName(device.platform)}`}
-      className={covered ? 'dialog-covered' : undefined}
+    <Dialog open onClose={onClose} wide title={`${device.displayName}\u00a0· ${organization.name}\u00a0· ${platformName(device.platform)}`}
+      className={`device-dialog${covered ? ' dialog-covered' : ''}`}
       footer={<Button onClick={onClose}>{t('common.close')}</Button>}>
       <AgentContact device={device} policy={policy} />
       <section className="stack device-deviations" aria-labelledby={deviationsId}>
@@ -302,10 +327,10 @@ function DeviceDialog({ device, policy, organization, onClose, deviations, devia
       </section>
       {device.identityConflict && (
         <Notice tone="bad">
-          <strong>{t('devices.conflictTitle')}</strong> {t(`conflictKind.${device.identityConflict.kind}`)} ·{' '}
+          <strong>{t('devices.conflictTitle')}</strong> {t(`conflictKind.${device.identityConflict.kind}`)}{' '}
           {t('devices.conflictSince', { time: formatDateTime(device.identityConflict.at, locale) })}
           {device.identityConflict.reportedDisplayName && (
-            <> · {t('devices.reportedName', { name: device.identityConflict.reportedDisplayName })}</>
+            <>{dot}{t('devices.reportedName', { name: device.identityConflict.reportedDisplayName })}</>
           )}
           <p>{t('devices.conflictHelp')}</p>
           {isAdmin && (
@@ -321,7 +346,7 @@ function DeviceDialog({ device, policy, organization, onClose, deviations, devia
         </Notice>
       )}
       {canWork && active && organization.status === 'active' && (
-        <div className="stack">
+        <div className="device-recheck">
           <p className="muted">{t(unsupported(device).length ? 'scan.requestLimited' : 'devices.scanLead')}</p>
           <div className="actions-row">
             <Button busy={scan.isPending} disabled={scans.checking} onClick={() => scan.mutate()}>
@@ -438,7 +463,7 @@ function KeysCard({ organization }: { organization: Organization }) {
                 <th scope="col">{t('keys.prefix')}</th>
                 <th scope="col">{t('keys.createdAt')}</th>
                 <th scope="col">{t('keys.lastUsed')}</th>
-                <th scope="col">{t('keys.devices')}</th>
+                <th scope="col" className="num">{t('keys.devices')}</th>
                 <th scope="col">{t('agentReport.registration')}</th>
                 <th scope="col">
                   <span className="visually-hidden">{t('common.actions')}</span>
@@ -459,7 +484,7 @@ function KeysCard({ organization }: { organization: Organization }) {
                     <Badge tone={key.revokedAt ? 'neutral' : 'good'}>{t(key.revokedAt ? 'keys.revoked' : 'keys.active')}</Badge>
                   </td>
                   <td className="actions">
-                    {!key.revokedAt && (
+                    {key.revokedAt ? <span className="muted" aria-hidden="true">–</span> : (
                       <Button variant="danger" onClick={() => setConfirm(key)}>
                         {t('keys.revoke')}
                       </Button>
@@ -474,15 +499,13 @@ function KeysCard({ organization }: { organization: Organization }) {
       <Dialog open={created !== null} title={t('keys.secretTitle')} onClose={() => setCreated(null)}
         footer={<Button variant="primary" onClick={() => setCreated(null)}>{t('common.close')}</Button>}>
         {created && (
-          <>
+          <div className="stack">
             <Notice tone="warn">{t('keys.secretLead')}</Notice>
-            <p>
-              <code className="secret" data-testid="enrollment-secret">
-                {created.enrollmentKey}
-              </code>
-            </p>
-            <CopyButton text={created.enrollmentKey} />
-          </>
+            <div className="secret-copy">
+              <code className="secret" data-testid="enrollment-secret">{created.enrollmentKey}</code>
+              <CopyButton text={created.enrollmentKey} />
+            </div>
+          </div>
         )}
       </Dialog>
       <Dialog open={confirm !== null} title={t('keys.revokeTitle')} onClose={() => setConfirm(null)}

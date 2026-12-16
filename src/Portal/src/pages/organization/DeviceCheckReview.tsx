@@ -4,8 +4,9 @@ import type { components } from '../../api/schema';
 import { get } from '../../api/client';
 import { org } from '../../api/hooks';
 import { Badge, Button, ErrorMessage, Facts, Loading, Notice } from '../../components/ui';
+import { Whole } from '../../components/Whole';
 import { useI18n } from '../../i18n/i18n';
-import { formatDateTime } from '../../lib/format';
+import { dot, formatDateTime } from '../../lib/format';
 
 type Review = components['schemas']['DeviceCheckReview'];
 
@@ -44,17 +45,19 @@ export function DeviceCheckReview({ organizationId, deviceId }: { organizationId
       </section>}
       <section className="stack device-review-part"><h4>{t('deviceReview.updates')}</h4>
         <Badge tone={review.updates.status === 'none_reported' ? 'neutral' : 'warn'}>{t(review.updates.status === 'unknown' ? 'deviceReview.noPatchData' : `deviceReview.status.${review.updates.status}`)}</Badge>
-        <Facts items={[[t('deviceReview.patchSource'), when(review.updates.sourceAt)]]} />
-        {review.updates.groups.map(group => <div key={group.kind}>
+        <Facts items={[
+          [t('deviceReview.patchSource'), when(review.updates.sourceAt)],
+          ...(review.updates.rebootObservedAt || review.updates.rebootRequired !== null ? [
+            [t('deviceReview.reboot'), value(review.updates.rebootRequired)] as [string, string],
+            [t('deviceReview.rebootSource'), when(review.updates.rebootObservedAt)] as [string, string],
+          ] : []),
+        ]} />
+        {review.updates.groups.map(group => <div className="device-updates" key={group.kind}>
           <strong>{t(`deviceReview.group.${group.kind}`, { count: group.count })}</strong>
           {group.kind === 'os_choices' && <p className="help">{t('deviceReview.alternatives')}</p>}
-          <ul>{group.names.map((name, index) => <li key={index}>{name}</li>)}</ul>
+          <ul>{group.names.map((name, index) => <li key={index}><Whole text={name} /></li>)}</ul>
           {group.count > group.names.length && <p className="help">{t('deviceReview.more', { count: group.count - group.names.length })}</p>}
         </div>)}
-        {(review.updates.rebootObservedAt || review.updates.rebootRequired !== null) && <Facts items={[
-          [t('deviceReview.reboot'), value(review.updates.rebootRequired)],
-          [t('deviceReview.rebootSource'), when(review.updates.rebootObservedAt)],
-        ]} />}
         {review.updates.status === 'updates_reported' && <p>{t('deviceReview.patchAction')}</p>}
         <p className="help">{t(review.updates.status === 'unknown' ? 'deviceReview.verifySource' : 'deviceReview.patchLimit')}</p>
       </section>
@@ -79,7 +82,7 @@ export function DeviceCheckReview({ organizationId, deviceId }: { organizationId
         {review.xProtect.historySourceAt && <p className="help">{t('deviceReview.historySource', { time: when(review.xProtect.historySourceAt) })}</p>}
         {review.xProtect.history?.map(event => <p key={event.family}>
           <strong>{t(event.family === 'XProtectPlistConfigData' ? 'deviceReview.definitions' : 'deviceReview.payloads')}</strong>
-          {' · '}{event.version}{' · '}{formatDateTime(event.installedAt, locale)}
+          {dot}{event.version}{dot}{formatDateTime(event.installedAt, locale)}
         </p>)}
         {(!review.xProtect.history?.length || review.xProtect.historyError) && <Notice>{t('deviceReview.historyUnknown')}</Notice>}
       </section>}

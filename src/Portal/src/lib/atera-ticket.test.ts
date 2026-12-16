@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Finding } from '../api/types';
 import { dictionaries, translate } from '../i18n/i18n';
 import { ateraTicketNumber, findingFromLink, findingLink, groupTicketText, needsTicket, parseAteraLink, ticketText } from './atera-ticket';
+import { dash, dot, formatDate } from './format';
 import { unreadable } from './readable-text';
 
 const t = (key: string, values?: Record<string, string | number>) => translate('nb', key, values);
@@ -161,4 +162,18 @@ it('writes one ticket for a deviation on several PCs: scope, numbered steps with
   expect(lines.at(-1)).toBe(`${t('ateraLink.text.link')}: ${origin}/organizations/${organizationId}/findings?check=WIN-018`);
   // The address carries the customer's id; the text a person reads does not.
   expect(unreadable(lines.slice(0, -1).join('\n'))).toEqual([]);
+});
+
+it('carries no hidden characters of the page into Atera', () => {
+  const hidden = /[\u00a0\u2060]/;
+  const text = groupTicketText({
+    organizationId, checkId: 'WIN-010', title: 'Tilknytning', customer: 'Fjord Regnskap AS', subjects: ['KONTOR-01'], risk: t('findingHelp.WIN-010.risk'),
+    facts: [`KONTOR-01${dot}Ikke tilknyttet`, `LAB-PC-02${dash}${formatDate('2026-12-14T12:00:00Z', 'nb-NO')}`],
+    steps: t('findingHelp.WIN-010.steps').split('\n'),
+    route: finding({ checkId: 'WIN-010', subject: { type: 'device', key: 'd', displayName: 'KONTOR-01', deviceId: 'd' } } as Partial<Finding>), origin,
+  }, t);
+  expect(t('findingHelp.WIN-010.steps')).toMatch(hidden);
+  expect(text).not.toMatch(hidden);
+  expect(text).toContain('KONTOR-01 · Ikke tilknyttet');
+  expect(ticketText({ finding: finding(), customer: 'Fjord AS', subject: 'RESEPSJON-02 C:', origin, explanation: `Ledig${dash}4 %` }, t)).not.toMatch(hidden);
 });

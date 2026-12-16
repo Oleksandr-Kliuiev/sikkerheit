@@ -1,7 +1,7 @@
 import type { Device } from '../api/types';
 import { useI18n } from '../i18n/i18n';
 import { agentIssues, versionState, type Signal } from '../lib/device-care';
-import { formatDateTime } from '../lib/format';
+import { dot, formatDateTime, formatMeasure } from '../lib/format';
 import { useNow } from '../lib/use-now';
 import { DeviceTimeouts } from './TimeoutHistory';
 import { Facts } from './ui';
@@ -30,7 +30,7 @@ export function AgentHealth({ device }: { device: Device }) {
       <p className="help">{t('care.advisory')}</p>
     </div>}
     <details open={issues.length > 0}>
-      <summary>{t('care.health')} · {version} · {t(`care.version.${versionState(device, now)}`)}</summary>
+      <summary>{t('care.health')}{dot}{version}{dot}{t(`care.version.${versionState(device, now)}`)}</summary>
       {issues.length > 0 && <ul>{issues.map(reason => <li key={reason}>{t(`care.issue.${reason}`)}</li>)}</ul>}
       <Facts items={[
         [t('care.checkin'), when(health.checkedInAt)],
@@ -39,15 +39,15 @@ export function AgentHealth({ device }: { device: Device }) {
         [t('care.complete'), when(health.verifiedAt)],
         [t('care.supported'), when(health.supportedScanAt)],
         [t('care.queue'), String(health.queueDepth ?? '—')],
-        [t('care.memory'), health.memoryMiB === null ? '—' : health.memoryMiB + ' MiB'],
-        [t('care.cpu'), health.cpuPercent === null ? '—' : health.cpuPercent + '%'],
-        [t('care.cpuTotal'), health.cpuSeconds === null ? '—' : health.cpuSeconds + ' s'],
+        [t('care.memory'), health.memoryMiB === null ? '—' : formatMeasure(health.memoryMiB, 'MiB', locale)],
+        [t('care.cpu'), health.cpuPercent === null ? '—' : formatMeasure(health.cpuPercent, '%', locale)],
+        [t('care.cpuTotal'), health.cpuSeconds === null ? '—' : formatMeasure(health.cpuSeconds, 's', locale)],
       ]} />
       <p className="help">{t('care.thresholds')}</p>
       <p>{t('care.counters', { starts: health.starts, dropped: health.dropped, rejected: health.rejected, abandoned: health.abandoned })}</p>
-      {health.lastCrashAt && <p>{t('care.crash')} · {when(health.lastCrashAt)}</p>}
+      {health.lastCrashAt && <p>{t('care.crash')}{dot}{when(health.lastCrashAt)}</p>}
       {health.timeouts.length > 0 && !device.timeoutHistory?.length &&
-        <p>{t('care.timeout')} · {when(health.measuredAt)} · {checks(health.timeouts)}</p>}
+        <p>{t('care.timeout')}{dot}{when(health.measuredAt)}{dot}{checks(health.timeouts)}</p>}
       {!device.latestCollection && health.missingChecks.length > 0 && <details><summary>{t('care.missing', { count: health.missingChecks.length })}</summary>
         <p>{checks(health.missingChecks)}</p></details>}
     </details>

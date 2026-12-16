@@ -9,11 +9,12 @@ import { ageInDays, findingAreas, groupFindings, type FindingArea, type FindingG
 import { ateraTicketNumber, isDecided } from '../lib/atera-ticket';
 import { allDecided } from '../lib/group-follow-up';
 import { ticketCoverage } from '../lib/queue-groups';
-import { subjectText } from './FindingDrawer';
+import { INTERNAL_ID, subjectText } from './FindingDrawer';
 import { FindingGroupDialog, scopeText } from './FindingGroupDialog';
 import { ClosedCheckHistory } from './ClosedCheckHistory';
 import { Icon } from './Icon';
 import { Badge, ErrorMessage, Loading, SeverityBadge } from './ui';
+import { Whole } from './Whole';
 
 type AreaFilter = 'all' | FindingArea;
 
@@ -45,10 +46,10 @@ export function FindingGroupRow({ group, scope, customer, id, onOpen }: {
         <span className="finding-row-bar" aria-hidden="true"><Icon name={group.area === 'pc' ? 'laptop' : group.area === 'm365' ? 'cloud' : 'shield'} /></span>
       )}
       <span className="finding-row-main">
-        <span className="finding-row-title">{group.title}</span>
+        <span className="finding-row-title"><Whole text={group.title} /></span>
         {customer && <strong className="finding-row-customer">{customer}</strong>}
       </span>
-      <span className="finding-row-scope">{scope}</span>
+      <span className="finding-row-scope"><Whole text={scope} /></span>
       <span className="finding-row-work">
         {tickets.total > 0 && tickets.linked === 0 && decided === 0 && t('ateraLink.noTicketShort')}
         {/* Accepted for every PC or account: nobody is going to fix it before the review date. */}
@@ -83,6 +84,8 @@ export function FindingGroups({ organizationId, organizationName, account }: { o
   const [params, setParams] = useSearchParams();
   const filterLabel = useId();
   const scoped = useMemo(() => (open.data ?? []).filter(f => !account || (f.subject.type === 'user' && f.subject.key === account)), [open.data, account]);
+  // Its name comes with its deviations; until they are read, or once the last one is closed, only an id is known.
+  const owner = scoped[0]?.subject.displayName ?? (account && !INTERNAL_ID.test(account) ? account : null);
   const groups = useMemo(() => groupFindings(scoped, item => subjectText(item, t)), [scoped, t]);
   const visible = area === 'all' ? groups : groups.filter((group) => group.area === area);
   const counts = new Map<AreaFilter, number>([['all', groups.length], ...findingAreas.map((value) => [value, groups.filter((group) => group.area === value).length] as const)]);
@@ -127,8 +130,8 @@ export function FindingGroups({ organizationId, organizationName, account }: { o
 
   return (
     <div className="finding-groups">
-      {account && <header><h2>{t('account.findings', { name: scoped[0]?.subject.displayName ?? account })}</h2>
-        <Link to={'/organizations/' + encodeURIComponent(organizationId) + '/findings'}>{t('account.all')}</Link></header>}
+      {account && <header className="account-findings"><h2>{owner ? t('account.findings', { name: owner }) : t('account.findingsUnnamed')}</h2>
+        <Link className="inline-link" to={'/organizations/' + encodeURIComponent(organizationId) + '/findings'}>{t('account.all')}</Link></header>}
       {showHistory && check && <ClosedCheckHistory organizationId={organizationId} checkId={check} account={account}
         onClose={() => closed && index >= 0 ? show(check, true) : close()} />}
       <div className="list-tools">

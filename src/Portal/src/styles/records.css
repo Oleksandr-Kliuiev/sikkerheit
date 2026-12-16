@@ -13,13 +13,18 @@
   font: 500 var(--text-meta)/1.5 var(--font-mono);
   color: var(--ink);
 }
+.release-table :is(tbody th, td:nth-child(2), td:nth-child(4), td:nth-child(5)) { white-space: nowrap; }
 .assessment-table th[scope="row"] { width: 22%; }
 .assessment-table td:nth-child(2) { width: 18%; }
 .assessment-table td:nth-child(3) { width: 19%; }
 .assessment-table td:last-child { width: 16%; color: var(--muted); font-size: var(--text-meta); }
-.assessment-scope { max-width: 100%; flex-wrap: wrap; margin-bottom: 16px; }
+.assessment-scope { display: flex; width: fit-content; max-width: 100%; flex-wrap: wrap; margin-bottom: 0; }
+/* The severity stands beside the result; the way to the same object's other results has a line of its own. */
+.assessment-table .badge:has(+ .result-severity) { margin-inline-end: 8px; }
+.result-severity { white-space: nowrap; }
+.compare-link { display: flex; width: fit-content; margin-top: 4px; color: var(--accent-text); font-size: var(--text-meta); font-weight: 600; }
 .assessment-scope .segment { white-space: normal; }
-.audit-table .table td { font-size: var(--text-meta); vertical-align: top; }
+.audit-table .table td { vertical-align: baseline; }
 .audit-table td:first-child { color: var(--muted); }
 @media (max-width: 939px) {
   .record-table, .card .record-table {
@@ -44,6 +49,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
+    align-content: start;
     padding: 14px;
     gap: 12px 16px;
     border: 1px solid var(--line);
@@ -72,6 +78,7 @@
     margin-bottom: 3px;
   }
   .assessment-table tr td:nth-child(n+4), .release-table tr td:nth-child(3) { grid-column: 1 / -1; }
+  .assessment-table .result-severity { display: block; margin-top: 4px; }
   .release-table tr td:nth-child(2) { order: -1; }
   .release-table tr th { order: -2; }
   .release-table tr td:nth-child(4) { order: -1; }
@@ -84,6 +91,13 @@
 }
 @media (max-width: 440px) {
   .assessment-table .table tbody > tr > td { grid-column: 1/-1; }
+  /* A time fits on one line at any width, and what happened has the whole row: its words are long («Registreringsnøkkel»). */
+  .audit-table .table tbody tr { grid-template-columns: minmax(8.5rem, 1fr) minmax(0, 1fr); }
+  .audit-table .table tbody td:nth-child(3) { grid-column: 1 / -1; }
+  .audit-table .table tbody td:last-child { grid-column: auto; }
   .assessment-scope { display: flex; width: 100%; }
-  .assessment-scope .segment { flex: 1 1 7rem; min-height: 44px; }
+  .assessment-scope .segment { flex: 1 1 7rem; }
+}
+@media (max-width: 379px) {
+  .release-table tr td:nth-child(n+5) { grid-column: 1 / -1; }
 }

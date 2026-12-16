@@ -46,13 +46,12 @@ export function RevokeDevicesByKey({ organizationId, keyId, devices, incomplete 
       {revoke.data.failures.length > 0 && <p className="id">{revoke.data.failures.join(', ')}</p>}
     </Notice>}
     <ErrorMessage error={revoke.data?.firstError} />
-    {snapshot && <Dialog open title={t('devices.revokeByKey')} onClose={() => { if (!revoke.isPending) setSnapshot(null); }}>
+    {snapshot && <Dialog open title={t('devices.revokeByKey')} onClose={() => { if (!revoke.isPending) setSnapshot(null); }} footer={<>
+      <Button disabled={revoke.isPending} onClick={() => setSnapshot(null)}>{t('common.cancel')}</Button>
+      <Button variant="danger" busy={revoke.isPending} onClick={() => revoke.mutate(snapshot)}>{t('devices.revokeConfirm')}</Button>
+    </>}>
       <p>{t('devices.bulkLead', { count: snapshot.length })}</p>
       <ul>{snapshot.map((device) => <li key={device.id}>{device.displayName}</li>)}</ul>
-      <div className="button-row">
-        <Button variant="danger" busy={revoke.isPending} onClick={() => revoke.mutate(snapshot)}>{t('devices.revokeConfirm')}</Button>
-        <Button disabled={revoke.isPending} onClick={() => setSnapshot(null)}>{t('common.cancel')}</Button>
-      </div>
     </Dialog>}
   </>;
 }

@@ -8,7 +8,8 @@ describe('periods and versions', () => {
   it('uses the customer’s local calendar across a clock change, including the last day', () => {
     const oslo = report('a', 1, { kind: 'weekly', timezone: 'Europe/Oslo',
       periodStart: '2026-10-18T22:00:00Z', periodEnd: '2026-10-25T23:00:00Z' });
-    expect(reportPeriodText(oslo, 'en-GB')).toBe('19 Oct 2026 – 25 Oct 2026');
+    // A line may end only after the dash: no date parts with its year, and no line begins with the dash.
+    expect(reportPeriodText(oslo, 'en-GB')).toBe('19\u00a0Oct\u00a02026\u00a0– 25\u00a0Oct\u00a02026');
     const honolulu = report('b', 1, { kind: 'weekly', timezone: 'Pacific/Honolulu',
       periodStart: '2026-10-19T10:00:00Z', periodEnd: '2026-10-26T10:00:00Z' });
     expect(reportPeriodText(honolulu, 'en-GB')).toBe(reportPeriodText(oslo, 'en-GB'));

@@ -54,7 +54,7 @@
 }
 .tab-more[open] .tab-more-menu { animation: pop var(--t-3) var(--e-in); transform-origin: right top; }
 .customer-workspace, .customer-workspace > .stack, .customer-workspace .grid-2 > * { min-width: 0; }
-.customer-workspace > .stack > p:first-child, .customer-workspace > p.muted:first-child {
+.customer-workspace > .stack > p:where(:not(.empty)), .customer-workspace > p.muted:first-child {
   margin: 0;
   max-width: 80ch;
   font-size: var(--text-label);
@@ -63,16 +63,17 @@
 .customer-workspace > .stack > .card, .customer-workspace > .card, .tool-header + .stack > .card {
   animation: rise var(--t-3) var(--e-in);
 }
-.customer-workspace .card-header + p, .customer-workspace .card-header + .help {
+.customer-workspace .card-header + p:where(:not(.empty)) {
   margin: 0 0 16px;
   font-size: var(--text-label);
   line-height: 1.6;
   max-width: 82ch;
 }
-.customer-workspace .card > :last-child { margin-bottom: 0; }
+/* The last content of a card ends at its padding. Closed dialogs stand after it in the markup: they are not the end of
+   the content, and an open one keeps the margins that centre it in the window. */
+.card > :nth-last-child(1 of :not(dialog)),
+.card > :nth-last-child(1 of :not(dialog)):is(form, div, section, details, fieldset) > :nth-last-child(1 of :not(dialog)) { margin-bottom: 0; }
 .customer-workspace .card-header { margin-bottom: 14px; }
-.customer-workspace .form-row { margin-bottom: 14px; }
-.customer-workspace .form-row > .field { flex: 0 1 19rem; }
 .customer-workspace .id { display: block; margin-top: 3px; }
 .customer-workspace[data-area='devices'] .device-table .link-button {
   font-size: var(--text-label);
@@ -85,10 +86,15 @@
   font-size: var(--text-meta);
   font-weight: 500;
 }
-.customer-workspace .device-table td .badge { margin-right: .25em; }
+.customer-workspace .device-table td .badge + .muted { display: block; margin-top: 4px; font-size: var(--text-meta); }
+.customer-workspace .device-table thead th { overflow-wrap: break-word; }
+.device-more { margin-bottom: 8px; }
 .customer-workspace .device-table tbody tr:focus-within { background: var(--accent-soft); }
-.customer-workspace .badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* break-word, not anywhere: a column may not shrink a badge to single letters. */
+.customer-workspace .badge { max-width: 100%; white-space: normal; overflow-wrap: break-word; }
 .customer-workspace .directory-row { align-items: center; gap: 12px; padding-block: 14px; }
+.customer-workspace .directory-row:first-child { padding-top: 0; }
+.customer-workspace .directory-row:last-child { padding-bottom: 0; }
 .directory-row .directory-name { min-width: 0; }
 .directory-kpis { grid-template-columns: repeat(4, minmax(0,1fr)); }
 .directory-kpis li {
@@ -99,7 +105,10 @@
   align-content: start;
   font-size: var(--text-meta);
   line-height: 1.45;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+@media (max-width: 939px) {
+  .directory-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .directory-kpi-value { font-size: 1.8667rem; font-weight: 800; color: var(--ink); }
 .directory-filter { gap: 6px; }
@@ -126,25 +135,17 @@
 .customer-workspace[data-area='settings'] .grid-2 { align-items: stretch; }
 .customer-workspace[data-area='settings'] .grid-2 > .card:only-child { grid-column: 1 / -1; }
 .customer-workspace[data-area='settings'] .grid-2 > .card:has(#lifecycle-title) .section-mark { color: var(--warn); background: var(--warn-soft); }
-.customer-workspace[data-area='settings'] details > summary,
-.policy-more > summary {
-  cursor: pointer;
-  font-size: var(--text-label);
-  font-weight: 700;
-  color: var(--accent-text);
-  padding: 12px;
-  background: var(--sunken);
-  border-radius: 10px;
+/* A list in the policy is read whole: its field starts at three lines, grows with the list and scrolls from the
+   seventeenth, which does not show under the sixteenth. Where the browser cannot do that yet, `rows` sets the height. */
+.policy-form textarea { line-height: 1.55; field-sizing: content; }
+@supports (field-sizing: content) {
+  :root body .policy-form textarea { min-height: calc(3lh + .9rem + 2px); max-height: calc(16lh + .45rem + 4px); }
 }
-.customer-workspace details[open] > summary { margin-bottom: 12px; }
-.customer-workspace .policy-form > fieldset { padding-block: 18px; border-color: var(--line); }
-.customer-workspace .policy-form > fieldset > legend { font-size: var(--text-section); color: var(--ink); }
-.policy-form textarea { line-height: 1.55; }
 .external-checks .external-sections {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
-  border: 0;
+  border: 1px solid var(--line);
   padding: 4px;
   background: var(--sunken);
   border-radius: 12px;
@@ -188,22 +189,17 @@
   .customer-workspace .form-row > .field { flex: 1 1 12rem; }
   .customer-workspace .form-row .field { margin-bottom: 0; }
   .customer-workspace .form-row.align-end .button { margin-bottom: 0; }
-  .customer-workspace[data-area='devices'] .card:has(#devices-title) .form-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-    align-items: end;
-  }
   .customer-workspace .form-row > .field :is(input,select) { max-width: 100%; }
   .customer-workspace .directory-row { gap: 8px; }
   .directory-kpis { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
   .directory-kpis li { padding: 10px; }
   .directory-kpi-value { font-size: 1.6rem; }
   .directory-chip { min-height: 44px; font-size: var(--text-meta); }
-  .customer-workspace .external-sections { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  /* «Sikkerhetsvurdering» stays whole on the narrowest phone: its column takes what the word needs. */
+  .customer-workspace .external-sections { display: grid; grid-template-columns: minmax(max-content,1fr) minmax(0,1fr); }
   .external-checks .external-sections .button { min-width: 0; padding-inline: 4px; font-size: var(--text-meta); }
   .customer-workspace .device-table tbody tr { background: var(--surface-2); padding: 12px; gap: 12px; }
   .customer-workspace .device-table tbody th { border-bottom: 1px solid var(--line); padding: 0 0 10px; }
-  .customer-workspace .device-table th[scope='row'] .muted { display: inline; margin-left: 4px; }
 }
 @media (max-width: 370px) {
   .customer-workspace .device-table tbody tr, .backup-card-facts { grid-template-columns: minmax(0, 1fr); }
@@ -224,3 +220,16 @@
 .registration-idle .icon:last-child { margin-left: auto; transition: transform var(--t-2); }
 .registration-idle[open] .icon:last-child { transform: rotate(90deg); }
 .registration-idle .help { margin: 0 0 14px; max-width: 76ch; }
+
+@media (max-width: 939px) {
+  .device-counts .whole { display: block; }
+  .device-counts .count-dot { display: none; }
+}
+@media (min-width: 940px) {
+  .customer-workspace .device-table td.device-counts { white-space: nowrap; }
+}
+/* A portrait tablet: tighter cells, so the last of the six columns does not start past the edge. */
+@media (min-width: 760px) and (max-width: 899px) {
+  .customer-workspace .device-table .table :is(th, td) { padding-inline: 8px; }
+  .customer-workspace .device-table .table :is(th, td):first-child { min-width: 7.5rem; padding-inline-start: 12px; }
+}

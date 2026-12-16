@@ -35,7 +35,7 @@ function Workspace({ id }: { id: string }) {
   function review(next: Action) { setMessage(null); setReceipt(null); setAction(next); }
   return <div className="stack external-checks">
     <Section icon="external" title={t('external.title')}>
-      {capabilities.data && !capabilities.data.enabled && <Notice>{t('ux.manualMode')} <Link to="?view=runs">{t('external.runs')}</Link></Notice>}
+      {capabilities.data && !capabilities.data.enabled && <Notice>{t('ux.manualMode')} <Link className="inline-link" to="?view=runs">{t('external.runs')}</Link></Notice>}
       <details><summary>{t('common.details')}</summary>
         <p className="external-copy">{t('external.intro')}</p>
         <p className="external-copy"><Link to={`/organizations/${id}/policy#domain-settings`}>{t('external.policyLink')}</Link></p>

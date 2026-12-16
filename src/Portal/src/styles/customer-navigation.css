@@ -275,6 +275,20 @@ button.download-option {
     font-weight: 650;
     content: attr(data-label);
   }
+
+  /* Two cells side by side share a row for their labels and a row for their values: a label of two lines does not push
+     its own value below the neighbour's, and a short label stays by its value. */
+  @supports (grid-template-rows: subgrid) {
+    .device-table td {
+      display: grid;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 2px;
+    }
+
+    .device-table td::before { align-self: end; margin-bottom: 0; }
+  }
 }
 
 /* Enrollment keys on a tablet and a phone: one card per key. The table has seven columns, and «Tilbakekall» in the last
@@ -335,7 +349,7 @@ button.download-option {
     content: none;
   }
 
-  .key-table td.actions:empty {
+  .key-table td.actions:not(:has(button)) {
     display: none;
   }
 }

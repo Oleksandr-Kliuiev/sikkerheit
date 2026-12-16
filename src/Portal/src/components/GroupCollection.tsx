@@ -11,6 +11,8 @@ import { subjectText } from './FindingDrawer';
 import { RunTrail } from './RunTrail';
 import { useToast } from './Toasts';
 import { ErrorMessage, Loading, Notice } from './ui';
+import { Whole } from './Whole';
+import { dot } from '../lib/format';
 
 async function readVerdicts(run: CollectionRun, targets: Finding[], signal: AbortSignal) {
   const { organizationId, checkId } = targets[0]!;
@@ -79,7 +81,7 @@ export function useGroupCollection(group: FindingGroup, enabled: boolean) {
     if (rows.every(row => row.closed)) {
       const verified = rows.every(row => row.verdict === 'verified');
       const text = verified ? t('verify.toastVerified', { title: group.title }) : byVerdict(rows).map(([outcome, items]) =>
-        t(`verdict.${outcome}`) + ' (' + items.length + ') · ' + items.map(row => subjectText(row.finding, t)).join(', ')).join(' · ');
+        t(`verdict.${outcome}`) + ' (' + items.length + ') ' + items.map(row => subjectText(row.finding, t)).join(', ')).join(dot);
       toast({ tone: verified ? 'good' : 'info', text });
     }
     void client.invalidateQueries({ queryKey: ['assessments-check', group.organizationId, group.checkId] });
@@ -103,6 +105,6 @@ export function GroupCollectionResult({ collection, name }: { collection: Return
   if (verdicts.error) return <ErrorMessage error={verdicts.error} onRetry={() => void verdicts.refetch()} />;
   if (!verdicts.data) return <Loading />;
   return <div className="verify-card" role="status"><div>{byVerdict(verdicts.data).map(([verdict, rows]) =>
-    <p key={verdict}><strong>{t(verdict === 'failed' ? 'verify.still' : `verdict.${verdict}`)}</strong>{' '}
-      {rows.length} · {rows.map(row => subjectText(row.finding, t)).join(', ')}</p>)}</div></div>;
+    <p key={verdict}><strong>{t(`verdict.${verdict}`)} ({rows.length})</strong>{' '}
+      <Whole text={rows.map(row => subjectText(row.finding, t)).join(', ')} /></p>)}</div></div>;
 }

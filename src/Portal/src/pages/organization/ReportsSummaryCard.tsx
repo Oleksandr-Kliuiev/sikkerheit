@@ -8,6 +8,7 @@ import { reportOrigin } from '../../lib/report-categories';
 import { reportPeriodText } from '../../lib/report-builder';
 import { hasReservation, lacksResults } from '../../lib/weekly';
 import { useOrganizationId } from './OrganizationLayout';
+import { dot } from '../../lib/format';
 
 /** Show both periods. A replacement being prepared must not hide the version that can still be opened. */
 export function ReportsSummaryCard({ language }: { language: Report['language'] | undefined }) {
@@ -36,12 +37,12 @@ export function ReportsSummaryCard({ language }: { language: Report['language'] 
             <h3><Link to={path + '?kind=' + kind} className="inline-link">{title}</Link></h3>
             {first.state !== 'ready' && (
               <p><Badge tone={first.state === 'queued' ? 'info' : 'bad'}>{t(`reportState.${first.state}`)}</Badge>{' '}
-                {reportPeriodText(first, locale)} · {t('reports.versionValue', { version: first.version })}</p>
+                {reportPeriodText(first, locale)}{dot}{t('reports.versionValue', { version: first.version })}</p>
             )}
             {latest ? <>
               <p className="muted small">
-                {first !== latest && <>{t('reportsCard.last')} · </>}
-                {reportPeriodText(latest, locale)} · {t('reports.versionValue', { version: latest.version })} · {t(`language.${latest.language}`)}
+                {first !== latest && <>{t('reportsCard.last')}{dot}</>}
+                {reportPeriodText(latest, locale)}{dot}{t('reports.versionValue', { version: latest.version })}{dot}{t(`language.${latest.language}`)}
               </p>
               <p>{summary ? <>{t('reportsCard.summary')}<br />{t('orgs.counts', { critical: summary.openCritical, warning: summary.openWarning })}</>
                 : t('weekly.noSummary')}</p>

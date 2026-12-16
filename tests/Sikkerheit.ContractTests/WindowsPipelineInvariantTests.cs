@@ -253,4 +253,38 @@ public sealed class WindowsPipelineInvariantTests(PostgresFixture postgres) : IA
         Assert.Equal(("unknown", "missing_observation"), (missing.Result, missing.ReasonCode));
         Assert.Equal(device.LastFullScanAt, (await _host.DeviceAsync(agent.DeviceId!.Value)).LastFullScanAt);
     }
+
+    [Fact]
+    [Invariant("INV-200")]
+    public async Task Inv200_completeness_counts_the_checks_the_installed_version_supports()
+    {
+        var agent = await _host.EnrolledAsync();
+        // An older version does not know WIN-009, which the policy expects: its job is narrowed, and its batch is still full.
+        var checkIn = await agent.CheckInAsync(body =>
+        {
+            var ids = body["supportedCheckIds"]!.AsArray().Select(n => n!.GetValue<string>()).Where(id => id != "WIN-009");
+            body["supportedCheckIds"] = new JsonArray(ids.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
+            return body;
+        });
+        Assert.Equal(HttpStatusCode.OK, checkIn.Status);
+        Assert.DoesNotContain(checkIn.Body.GetProperty("activeCheckIds").EnumerateArray(), e => e.GetString() == "WIN-009");
+        Accepted(await agent.SubmitAsync(agent.Batch(edit: b => FakeAgent.Remove(b, "WIN-009"))));
+        var device = await _host.DeviceAsync(agent.DeviceId!.Value);
+        Assert.NotNull(device.LastFullScanAt);
+        Assert.True(await _host.ReadAsync(scope => scope.Db.ScanBatches.AnyAsync(b => b.IsFull, Ct)));
+        // The gap stays visible: the unsupported assessed check has no data instead of a result.
+        var missing = (await _host.AssessmentsAsync("WIN-009", "current")).First();
+        Assert.Equal(("unknown", "missing_observation"), (missing.Result, missing.ReasonCode));
+
+        // A check the version does support is still required.
+        _host.Clock.Set(Now.AddHours(2));
+        await agent.StartSessionAsync();
+        Accepted(await agent.SubmitAsync(agent.Batch(edit: b =>
+        {
+            FakeAgent.Remove(b, "WIN-009");
+            FakeAgent.Remove(b, "WIN-008");
+        })));
+        Assert.Equal(1, await _host.ReadAsync(scope => scope.Db.ScanBatches.CountAsync(b => b.IsFull, Ct)));
+        Assert.Equal(device.LastFullScanAt, (await _host.DeviceAsync(agent.DeviceId!.Value)).LastFullScanAt);
+    }
 }

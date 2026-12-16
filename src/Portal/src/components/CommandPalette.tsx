@@ -5,6 +5,7 @@ import { messageKeys, useI18n } from '../i18n/i18n';
 import { customerState, type CustomerState } from '../lib/overview';
 import { searchSubjects } from '../lib/subject-search';
 import { interceptLeave } from '../lib/use-leave-guard';
+import { useNarrow } from '../lib/use-narrow';
 import { useNow } from '../lib/use-now';
 import { Icon, type IconName } from './Icon';
 
@@ -129,6 +130,7 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
     }
   }
 
+  const narrow = useNarrow();
   const trimmed = query.trim();
   const partial = subjects.incomplete || organizations.isError;
   const unavailable = organizations.data?.filter(({ organization }) => subjects.unavailable.includes(organization.id))
@@ -142,11 +144,11 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
             <Icon name="search" />
             <input ref={input} type="text" role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
               aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined} aria-label={t('palette.label')}
-              placeholder={t('palette.placeholder')} value={query} autoComplete="off" spellCheck={false}
+              placeholder={t(narrow ? 'palette.label' : 'palette.placeholder')} value={query} autoComplete="off" spellCheck={false}
               onChange={(event) => { setQuery(event.target.value); setSelectedKey(null); }} onKeyDown={onKeyDown} />
             <button className="palette-close" type="button" aria-label={t('common.close')} onClick={close}><Icon name="close" /></button>
           </div>
-          {selectedKey !== null && active < 0 && <p role="status">{t('ux.gone')}</p>}
+          {selectedKey !== null && active < 0 && <p className="palette-empty" role="status">{t('ux.gone')}</p>}
           <ul id={listId} role="listbox" aria-label={t('palette.results')} className="palette-results">
             {results.map((result, position) => (
               <li key={result.key} id={`${listId}-${position}`} role="option" aria-selected={position === active}
@@ -161,16 +163,16 @@ export function CommandPalette({ open, pages, onClose }: { open: boolean; pages:
               </li>
             ))}
           </ul>
-          {trimmed !== '' && !partial && results.length === 0 && (
-            <p className="palette-empty">{subjects.loading ? t('palette.searching') : t('palette.empty', { query: trimmed })}</p>
+          {trimmed !== '' && !partial && !subjects.loading && results.length === 0 && (
+            <p className="palette-empty">{t('palette.empty', { query: trimmed })}</p>
           )}
           {check && <button className="palette-help" type="button" onClick={() => go({
             key: 'help', title: check, kind: 'page', icon: 'help', to: `/help?check=${encodeURIComponent(check)}`,
           })}>{t('ux.explain', { id: check })}</button>}
           {searching && <div className="palette-summary">
-            <strong role="status">{t('palette.count', { count: results.length })}</strong>
-            {subjects.loading && <span>{t('palette.searching')}</span>}
-            {partial && <div className="palette-warning">{t('palette.partial')} {unavailable}
+            <strong role="status">{t(subjects.loading && !results.length ? 'palette.searching' : 'palette.count', { count: results.length })}</strong>
+            {subjects.loading && results.length > 0 && <span>{t('palette.searching')}</span>}
+            {partial && <div className="palette-warning">{t('palette.partial')} {unavailable && `${t('common.affects', { customers: unavailable })} `}
               <button type="button" onClick={() => {
                 subjects.retry();
                 if (organizations.isError) void organizations.refetch();

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { PolicyConfiguration } from '../../api/types';
 import generatedDefaults from '../../lib/policy-defaults.g.json';
 import { Field, Notice } from '../../components/ui';
+import { Whole } from '../../components/Whole';
 import { StringListInput } from '../../components/StringListInput';
 import { useI18n } from '../../i18n/i18n';
 import { formatDateTime } from '../../lib/format';
@@ -46,7 +47,7 @@ export function SecurityExpansionFields({ configuration, disabled, update, part,
     </Field>
   </fieldset>;
   return <fieldset disabled={disabled} className="security-settings">
-    <legend>{t('check.WIN-016')} (WIN-016)</legend>
+    <legend><Whole text={`${t('check.WIN-016')} (WIN-016)`} /></legend>
     <TemplateFields configuration={configuration} scope="windows" only={['WIN-016']} onChange={replace} settingsOnly />
     <Field label={t('security.catalogImport')} help={t('security.catalogHelp')}>
       {fieldId => <input id={fieldId} type="file" accept=".json,application/json" onChange={async event => {
@@ -69,8 +70,8 @@ export function SecurityExpansionFields({ configuration, disabled, update, part,
     </Field>
     {importError && <Notice tone="bad">{t('security.catalogInvalid')}</Notice>}
     {catalog && <p className="help">{t('security.catalogLoaded', { count: catalog.products.length })}</p>}
-    {catalog?.kev && <p className="help wrap">{t('security.kevSummary', { revision: catalog.kev.catalogVersion,
+    {catalog?.kev && <p className="help wrap"><Whole text={t('security.kevSummary', { revision: catalog.kev.catalogVersion,
       count: catalog.kev.entries.length, released: formatDateTime(catalog.kev.dateReleased, locale),
-      retrieved: formatDateTime(catalog.kev.retrievedAt, locale), sha256: catalog.kev.sha256 })}</p>}
+      retrieved: formatDateTime(catalog.kev.retrievedAt, locale), sha256: catalog.kev.sha256 })} /></p>}
   </fieldset>;
 }

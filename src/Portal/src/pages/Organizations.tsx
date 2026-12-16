@@ -18,6 +18,7 @@ import { useAuth } from '../lib/auth';
 import { heroCustomerId, rememberHeroCustomer, useFlip } from '../lib/motion';
 import { customerState, isFresh, sourcesOf, summarize, type CustomerState } from '../lib/overview';
 import { useNow } from '../lib/use-now';
+import { dot } from '../lib/format';
 
 export function connectionTone(status: string) {
   return status === 'active' ? 'good' : status === 'consent_pending' ? 'info' : status === 'disconnected' ? 'bad' : 'neutral';
@@ -122,7 +123,7 @@ export function OrganizationsPage() {
       <div className="page-header daily-header">
         <div className="page-heading">
           <h1 tabIndex={-1}>{t('orgs.title')}</h1>
-          {organizations.data && <p className="page-sub">{t('nav.organizations')} · {visibleCards.length} · {t('ux.criticalChecks')} · {totals ? critical : '—'}</p>}
+          {organizations.data && <p className="page-sub">{t('nav.organizations')}: {visibleCards.length}{dot}{t('ux.criticalChecks')}: {totals ? critical : '—'}</p>}
         </div>
         <div className="page-actions">
           <FreshnessLine summary={summary} updatedAt={organizations.dataUpdatedAt} />

@@ -340,7 +340,7 @@ code,
   justify-content: center;
   gap: 8px;
   min-height: 40px;
-  padding: 0 16px;
+  padding: 4px 16px;
   border: 1px solid var(--line-2);
   border-radius: 10px;
   background: var(--surface);
@@ -414,8 +414,23 @@ code,
 .button-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-top: 12px;
+}
+
+/* A line with a button above a table or a list never touches it. */
+.button-row:has(+ :is(.table-wrap, .backup-cards)) {
+  margin-bottom: 12px;
+}
+
+/* «Last inn flere» under a table never touches it. */
+:not(.stack) > .table-wrap + .button {
+  margin-top: 12px;
+}
+
+.stack > :is(.button-row, .actions-row, .form-row, .field) {
+  margin-block: 0;
 }
 
 .segmented {
@@ -484,6 +499,16 @@ code,
   width: 14px;
   height: 14px;
   stroke-width: 2.2;
+}
+
+/* The words, not the icon, set the line on which the badge stands in a row of a table. */
+.table .badge-icon {
+  line-height: 24px;
+  align-items: baseline;
+}
+
+.table .badge-icon > .icon {
+  align-self: center;
 }
 
 .badge-good {
@@ -558,12 +583,6 @@ code,
 }
 
 /* Connection modules */
-.modules summary {
-  margin: 8px 0;
-  color: var(--accent-text);
-  cursor: pointer;
-}
-
 .module-list {
   display: grid;
   gap: 4px;
@@ -606,16 +625,12 @@ code,
   }
 
   .facts {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .fact {
+    display: grid;
     gap: 2px;
-  }
-
-  .facts dd {
-    margin-bottom: 8px;
-  }
-
-  .timeline li {
-    grid-template-columns: 1fr;
-    gap: 0;
   }
 }

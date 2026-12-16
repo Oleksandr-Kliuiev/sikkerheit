@@ -1,6 +1,6 @@
 import { useI18n } from '../i18n/i18n';
 import type { TimeoutCheck } from '../lib/check-timeouts';
-import { formatDateTime } from '../lib/format';
+import { dot, formatDateTime } from '../lib/format';
 import { Badge } from './ui';
 
 export function TimeoutHistory({ checks }: { checks: TimeoutCheck[] }) {
@@ -16,7 +16,7 @@ export function TimeoutHistory({ checks }: { checks: TimeoutCheck[] }) {
         <Badge tone={recovered ? 'neutral' : 'warn'}>{t(`care.timeouts.${check.latest}`)}</Badge>
       </div>
       <p>{t('care.timeouts.totals', { attempts: check.attempts, timeouts: check.timeouts, collected: check.collected })}
-        {other > 0 && <> · {t('care.timeouts.other', { count: other })}</>}</p>
+        {other > 0 && <>{dot}{t('care.timeouts.other', { count: other })}</>}</p>
       {check.consecutiveTimeouts >= 2 && <p><strong>{t('care.timeouts.consecutive', { count: check.consecutiveTimeouts })}</strong></p>}
       <p className="help">{t('care.timeouts.last', { date: when(check.lastTimeoutAt, check.lastTimeoutVersion) })}</p>
       <p className="help">{check.lastCollectedAt
@@ -31,7 +31,7 @@ export function DeviceTimeouts({ checks }: { checks?: TimeoutCheck[] }) {
   if (!checks?.length) return null;
   const pending = checks.some(c => c.latest !== 'collected');
   return <details open={pending}>
-    <summary>{t('care.view.timeouts')} · {checks.length}</summary>
+    <summary>{t('care.view.timeouts')}{dot}{checks.length}</summary>
     <TimeoutHistory checks={checks} />
     <p>{t(pending ? 'care.timeouts.followUp' : 'care.timeouts.done')}</p>
   </details>;

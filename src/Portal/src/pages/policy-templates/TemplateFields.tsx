@@ -5,6 +5,7 @@ import type { PolicyConfiguration } from '../../api/types';
 import { Field } from '../../components/ui';
 import { StringListInput } from '../../components/StringListInput';
 import { UnwantedSoftwareRules, type UnwantedRule } from '../../components/UnwantedSoftwareRules';
+import { Whole } from '../../components/Whole';
 import { useI18n } from '../../i18n/i18n';
 import { isActive, needsReason, type CheckId } from '../../lib/core-policy';
 import { extractTemplateContent, templateCheckIds, type TemplateScope } from '../../lib/shared-policy-templates';
@@ -30,13 +31,22 @@ export function TemplateFields({ configuration, scope, onChange, only, onToggle,
     if (!draft.checks[id]) Object.assign(draft.checks, { [id]: structuredClone(defaults.checks[id]) });
     change(draft); onChange(draft); }
   const hasParameters = (id: CheckId) => Object.keys((portable.checks as Record<string, { parameters: Record<string, unknown> }>)[id]!.parameters).length > 0;
-  return <div className="template-checks">{ids.filter((id) => !settingsOnly || hasParameters(id)).map((id) => <details key={id} className="template-check">
-    <summary>{t(`check.${id}`)} <span className="muted">({id})</span>
+  const labelOf = (name: string) => t(labels[name] ? `policy.${labels[name]}` : `policy.param.${name}`);
+  return <div className="template-checks">{ids.filter((id) => !settingsOnly || hasParameters(id)).map((id) => {
+    const parameters = Object.entries({ ...(id === 'M365-002' ? { phishingResistantRegistrationRequired: false } : {}),
+      ...(portable.checks as Record<string, { parameters: Record<string, unknown> }>)[id]!.parameters } as Record<string, unknown>);
+    const flags = parameters.filter(([, value]) => typeof value === 'boolean');
+    const switchable = !settingsOnly && !id.startsWith('SYS-');
+    const setParameter = (name: string, next: unknown) => update(id, (draft) => Object.assign(draft.checks[id]!.parameters, { [name]: next }));
+    return <details key={id} className="template-check">
+    <summary>{t(`check.${id}`)} <span className="muted whole">({id})</span>
       {onToggle && needsReason(id) && <span className="badge badge-neutral policy-off-badge">{t('policy.offByDefault')}</span>}</summary>
     {onToggle && isActive(configuration, id) && configuration.checks[id]?.enabledReason
       && <p className="help">{t('policy.reasonShown', { reason: configuration.checks[id]!.enabledReason! })}</p>}
     <div className="template-fields">
-      {!settingsOnly && !id.startsWith('SYS-') && <label className="check"><input type="checkbox" aria-label={`${t('policy.active')}: ${t(`check.${id}`)} (${id})`}
+      {/* Yes and no stand together above the fields: a box beside a field is level neither with its label nor with the field. */}
+      {(switchable || flags.length > 0) && <div className="checks">
+      {switchable && <label className="check"><input type="checkbox" aria-label={`${t('policy.active')}: ${t(`check.${id}`)} (${id})`}
         disabled={id === 'WIN-011' || (id === 'MAC-008' && otherMacChecksActive) || (id === 'LIN-010' && otherLinuxChecksActive)}
         checked={configuration.activeCheckIds.includes(id as PolicyConfiguration['activeCheckIds'][number])}
         onChange={(event) => onToggle ? onToggle(id, event.target.checked) : update(id, (draft) => {
@@ -46,6 +56,9 @@ export function TemplateFields({ configuration, scope, onChange, only, onToggle,
           draft.activeCheckIds = (event.target.checked ? [...draft.activeCheckIds, id]
             : draft.activeCheckIds.filter((value) => value !== id)) as PolicyConfiguration['activeCheckIds'];
         })} />{t('policy.active')}</label>}
+      {flags.map(([name, value]) => <label className="check" key={name}><input type="checkbox" checked={value as boolean}
+        onChange={(event) => setParameter(name, event.target.checked)} /><Whole text={labelOf(name)} /></label>)}
+      </div>}
       {!settingsOnly && <Field label={t('policy.mode')}>{(fieldId) => <select id={fieldId} value={(configuration.checks[id] ?? defaults.checks[id]).assessmentMode}
         onChange={(event) => update(id, (draft) => { draft.checks[id]!.assessmentMode = event.target.value as 'assessed' | 'informational'; })}>
         {(metadata.constraints as Record<string, { modes: string[] }>)[id]!.modes.map((mode) => <option key={mode} value={mode}>{t(mode === 'assessed' ? 'policy.modeAssessed' : 'policy.modeInformational')}</option>)}
@@ -53,15 +66,12 @@ export function TemplateFields({ configuration, scope, onChange, only, onToggle,
       {!settingsOnly && <Field label={t('policy.freshness')}>{(fieldId) => <input id={fieldId} type="number" min={1} max={720} required
         value={(configuration.checks[id] ?? defaults.checks[id]).freshnessWindowHours}
         onChange={(event) => update(id, (draft) => { draft.checks[id]!.freshnessWindowHours = Number(event.target.value); })} />}</Field>}
-      {Object.entries({ ...(id === 'M365-002' ? { phishingResistantRegistrationRequired: false } : {}),
-        ...(portable.checks as Record<string, { parameters: Record<string, unknown> }>)[id]!.parameters } as Record<string, unknown>).map(([name, value]) => {
-        const label = t(labels[name] ? `policy.${labels[name]}` : `policy.param.${name}`);
-        function set(next: unknown) { update(id, (draft) => Object.assign(draft.checks[id]!.parameters, { [name]: next })); }
+      {parameters.filter(([, value]) => typeof value !== 'boolean').map(([name, value]) => {
+        const label = labelOf(name);
+        const set = (next: unknown) => setParameter(name, next);
         if (id === 'MAC-014' && name === 'minimumVersions') return <MacVersionField key={name}
           targets={value as { bundleId: string; minimumVersion: string }[]} onChange={set} />;
         if (id === 'SYS-010' && name === 'rules') return <UnwantedSoftwareRules key={name} rules={value as UnwantedRule[]} onChange={set} />;
-        if (typeof value === 'boolean') return <label className="check" key={name}><input type="checkbox" checked={value}
-          onChange={(event) => set(event.target.checked)} />{label}</label>;
         if (Array.isArray(value) && name !== 'requiredProfiles') return <Field key={name} label={label}>
           {(fieldId) => <StringListInput id={fieldId} value={value as string[]} invalidMessage={t('policy.invalidList')}
             onChange={set} validate={entries => {
@@ -80,5 +90,5 @@ export function TemplateFields({ configuration, scope, onChange, only, onToggle,
           onChange={(event) => set(Number(event.target.value))} />}</Field>;
       })}
     </div>
-  </details>)}</div>;
+  </details>; })}</div>;
 }

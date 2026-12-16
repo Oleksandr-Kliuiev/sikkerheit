@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { PolicyConfiguration } from '../../api/types';
 import { Field } from '../../components/ui';
+import { Whole } from '../../components/Whole';
 import { useI18n } from '../../i18n/i18n';
 import { isCore } from '../../lib/core-policy';
 
@@ -54,18 +55,23 @@ export function WindowsPolicyFields({ configuration, disabled, update, part }: {
   const { t } = useI18n();
   const groups = [...new Set(specs.map((spec) => spec.group))].filter((group) => isCore(group as CheckId) === (part === 'core'));
   return <>
-    {groups.map((group) => <fieldset key={group} className="form-grid" disabled={disabled}>
-      <legend>{group === 'agent' ? t('policy.agent') : `${t(`check.${group}`)} (${group})`}</legend>
-      {specs.filter((spec) => spec.group === group).map((spec) => {
-        const parameters = (group === 'agent' ? configuration.agent : configuration.checks[group].parameters) as unknown as Record<string, unknown>;
+    {groups.map((group) => {
+      const own = specs.filter((spec) => spec.group === group);
+      const flags = own.filter((spec) => spec.kind === 'boolean');
+      const parameters = (group === 'agent' ? configuration.agent : configuration.checks[group].parameters) as unknown as Record<string, unknown>;
+      const set = (name: string, next: unknown) => update((draft) => {
+        Object.assign(group === 'agent' ? draft.agent : draft.checks[group].parameters, { [name]: next });
+      });
+      return <fieldset key={group} className="form-grid" disabled={disabled}>
+      <legend><Whole text={group === 'agent' ? t('policy.agent') : `${t(`check.${group}`)} (${group})`} /></legend>
+      {/* Yes and no stand above the fields, as in the sections of the other checks. */}
+      {flags.length > 0 && <div className="checks">{flags.map((spec) => <label className="check" key={spec.name}>
+        <input type="checkbox" checked={Boolean(parameters[spec.name])} onChange={(event) => set(spec.name, event.target.checked)} />
+        <Whole text={t(`policy.param.${spec.name}`)} />
+      </label>)}</div>}
+      {own.filter((spec) => spec.kind !== 'boolean').map((spec) => {
         const value = parameters[spec.name];
-        const change = (next: unknown) => update((draft) => {
-          Object.assign(group === 'agent' ? draft.agent : draft.checks[group].parameters, { [spec.name]: next });
-        });
-        if (spec.kind === 'boolean') return <label className="check" key={spec.name}>
-          <input type="checkbox" checked={Boolean(value)} onChange={(event) => change(event.target.checked)} />
-          {t(`policy.param.${spec.name}`)}
-        </label>;
+        const change = (next: unknown) => set(spec.name, next);
         return <Field key={spec.name} label={t(`policy.param.${spec.name}`)}>
           {(fieldId) => spec.kind === 'list' || spec.kind === 'rids'
               ? <ListParameter id={fieldId} value={value as unknown[]} spec={spec} onChange={change} />
@@ -76,6 +82,6 @@ export function WindowsPolicyFields({ configuration, disabled, update, part }: {
                   onChange={(event) => change(Number(event.target.value))} />}
         </Field>;
       })}
-    </fieldset>)}
+    </fieldset>; })}
   </>;
 }

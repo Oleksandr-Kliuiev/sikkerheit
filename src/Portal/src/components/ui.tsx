@@ -5,6 +5,7 @@ import { prefersReducedMotion } from '../lib/motion';
 import { PanelBoundary } from './ErrorBoundary';
 import { Icon, type IconName, severityIcon } from './Icon';
 import { ToastOutlet } from './Toasts';
+import { Whole } from './Whole';
 
 type Tone = 'neutral' | 'good' | 'warn' | 'bad' | 'info';
 
@@ -49,8 +50,8 @@ export function PageHeading({ title, lead, icon, children, className = '' }: {
       <div className="tool-heading">
         <span className="tool-mark"><Icon name={icon} /></span>
         <div>
-          <h1 tabIndex={-1}>{title}</h1>
-          {lead && <p className="page-sub">{lead}</p>}
+          <h1 tabIndex={-1}><Whole text={title} /></h1>
+          {lead && <p className="page-sub"><Whole text={lead} /></p>}
         </div>
       </div>
       {children}
@@ -65,7 +66,7 @@ export function Section({ title, icon, actions, children, id }: { icon?: IconNam
         <header className="card-header">
           {title && <h2 id={id} className={icon ? 'section-name' : undefined}>
             {icon && <span className="section-mark"><Icon name={icon} /></span>}
-            {title}
+            {typeof title === 'string' ? <Whole text={title} /> : title}
           </h2>}
           {actions && <div className="card-actions">{actions}</div>}
         </header>
@@ -137,9 +138,9 @@ export function Field({ label, help, children }: { label: ReactNode; help?: Reac
     : control;
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>{typeof label === 'string' ? <Whole text={label} /> : label}</label>
       {described}
-      {help && <p id={helpId} className="help">{help}</p>}
+      {help && <p id={helpId} className="help">{typeof help === 'string' ? <Whole text={help} /> : help}</p>}
     </div>
   );
 }
@@ -211,6 +212,20 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, v
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, [open]);
+  const body = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    // A long text with nothing to press in it scrolls for the keyboard too: the body itself takes the focus.
+    const element = body.current;
+    if (!open || !element || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setScrolls(element.scrollHeight > element.clientHeight + 1
+      && !element.querySelector('a[href], summary, :is(button, input, select, textarea):not(:disabled)'));
+    const size = new ResizeObserver(measure);
+    const content = new MutationObserver(measure);
+    size.observe(element);
+    content.observe(element, { childList: true, subtree: true, attributeFilter: ['disabled'] });
+    return () => { size.disconnect(); content.disconnect(); };
+  }, [open]);
   const hasFooter = Boolean(footer);
   useEffect(() => {
     // Notices in the dialog sit just above its actions; the bar grows with an error or a hint.
@@ -265,14 +280,14 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, v
           <header className="dialog-header">
             <div className="dialog-heading">
               {header}
-              <h2 id={titleId}>{title}</h2>
+              <h2 id={titleId}>{typeof title === 'string' ? <Whole text={title} /> : title}</h2>
             </div>
             <button type="button" className="icon-button dialog-close" onClick={requestClose} aria-label={t('common.close')}>
               <Icon name="close" />
             </button>
           </header>
           <PanelBoundary>
-            <div className="dialog-body">{children}</div>
+            <div ref={body} className="dialog-body" {...(scrolls ? { tabIndex: 0, role: 'group', 'aria-labelledby': titleId } : {})}>{children}</div>
             {footer && <footer ref={footerRef} className="dialog-footer">{footer}</footer>}
           </PanelBoundary>
           <ToastOutlet />

@@ -1,5 +1,6 @@
 import type { Finding } from '../api/types';
 import { coreControls } from './core-policy';
+import { plainSpaces } from './format';
 import { verificationRoute } from './verification';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -118,7 +119,7 @@ export function ticketText({ finding, customer, subject, explanation, origin }: 
   const what = plain(explanation?.trim() || finding.title, t);
   const named = !subject || subject === customer || title.includes(subject);
   const heading = [customer ? `${customer}: ${title}` : title, named ? '' : `(${subject})`].filter(Boolean).join(' ');
-  return [
+  return plainSpaces([
     heading,
     '',
     `${t('findings.subject')}: ${subject}`,
@@ -129,7 +130,7 @@ export function ticketText({ finding, customer, subject, explanation, origin }: 
     t('ateraLink.text.close'),
     '',
     `${t('ateraLink.text.link')}: ${findingLink(origin, finding)}`,
-  ].join('\n');
+  ].join('\n'));
 }
 
 export interface GroupTicketInput {
@@ -157,7 +158,7 @@ export function groupLink(origin: string, organizationId: string, checkId: strin
 /** One ticket for a check on several PCs or accounts: the scope, the risk, the numbered steps and the way back. */
 export function groupTicketText({ organizationId, checkId, title, customer, subjects, facts = [], links, requirement, risk, steps, route, origin }: GroupTicketInput, t: Translate): string {
   const heading = plain(customer ? `${customer}: ${title}` : title, t);
-  return [
+  return plainSpaces([
     heading,
     '',
     `${t('ateraLink.text.scope')}: ${subjects.join(', ')}`,
@@ -171,5 +172,5 @@ export function groupTicketText({ organizationId, checkId, title, customer, subj
     '',
     ...(links ? links.map(({ finding, subject }) =>
       `${t('ateraLink.text.link')} (${subject}): ${findingLink(origin, finding)}`) : [`${t('ateraLink.text.link')}: ${groupLink(origin, organizationId, checkId)}`]),
-  ].join('\n');
+  ].join('\n'));
 }

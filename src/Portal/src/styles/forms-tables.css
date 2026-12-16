@@ -22,7 +22,7 @@
 .table th,
 .table td {
   text-align: left;
-  vertical-align: top;
+  vertical-align: baseline;
   padding: 0.6rem 0.8rem;
   border-bottom: 1px solid var(--line);
 }
@@ -34,7 +34,7 @@
   color: var(--muted);
   font-weight: 700;
   background: var(--sunken);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .table tbody tr:last-child > * {
@@ -82,6 +82,23 @@
   user-select: all;
 }
 
+/* A secret or an address with the button that copies it: one group. */
+.secret-copy {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.secret-copy > .secret {
+  justify-self: stretch;
+}
+
+/* A command wraps between its parts; a part breaks only where it is longer than the line. */
+.secret > span {
+  display: inline-block;
+  max-width: 100%;
+}
+
 .table tr.clickable {
   cursor: pointer;
 }
@@ -97,9 +114,10 @@
   margin-bottom: 0.85rem;
 }
 
-.field label {
+.field :is(label, .field-label) {
   font-weight: 500;
   font-size: 0.9rem;
+  line-height: 1.5;
 }
 
 .help {
@@ -108,6 +126,9 @@
   font-size: var(--text-meta);
   line-height: 1.55;
 }
+
+/* A note under a field is as wide as the field. */
+.field > .help { max-width: 32rem; }
 
 input:not([type='checkbox']),
 select,
@@ -147,37 +168,69 @@ fieldset.form-grid {
 }
 
 legend {
+  padding: 0;
   font-weight: 700;
   margin-bottom: 0.5rem;
 }
 
-.check {
+:root { --check-pad: 4px; }
+
+/* A box and its words. One of them takes 32 px in a list, 44 px for a finger, wherever the list is. The words' line is
+   as high as the box, so the box stands on the first line also when the words take two. */
+.check, .backup-check {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0.35rem 0;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding-block: var(--check-pad);
+  line-height: 24px;
+  overflow-wrap: anywhere;
 }
 
+/* A set of boxes begins and ends at its boxes: what stands around it keeps the same distance on every screen. */
 .checks {
-  margin: 0.25rem 0 0.75rem;
+  margin: calc(-1 * var(--check-pad)) 0 calc(12px - var(--check-pad));
 }
 
+fieldset:has(> :is(.check, .backup-check):last-child) {
+  margin-bottom: calc(-1 * var(--check-pad));
+}
+
+/* The question over a set of boxes is the label of a field, not the heading of a section. */
+fieldset > legend:has(+ :is(.check, .backup-check)) {
+  margin-bottom: max(0px, 8px - var(--check-pad));
+  font-weight: 500;
+}
+
+@media (max-width: 759px), (pointer: coarse) {
+  :root { --check-pad: 10px; }
+}
+
+/* Fields and their button stand on one line; the row, not each field, keeps the distance to what follows. */
 .form-row {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
+  margin-bottom: 0.85rem;
 }
 
 .form-row > .field {
-  flex: 1 1 14rem;
+  flex: 0 1 19rem;
+  margin-bottom: 0;
 }
 
 .form-row.align-end {
   align-items: flex-end;
 }
 
-.form-row.align-end .button {
-  margin-bottom: 0.85rem;
+/* A hint under a field would push the button below the field's line: such a row hangs from its labels. */
+.form-row:has(> .field > .help) {
+  align-items: flex-start;
+}
+
+.form-row:has(> .field > .help) > .button {
+  align-self: flex-start;
+  margin-top: 1.65rem;
 }
 
 .filters {
@@ -222,6 +275,15 @@ legend {
 .copy-row {
   display: flex;
   gap: 0.5rem;
+}
+
+/* The button keeps its word whole; the address gives way. */
+.copy-row > :not(input) {
+  flex: none;
+}
+
+.copy-row .button {
+  white-space: nowrap;
 }
 
 .copy-row input {

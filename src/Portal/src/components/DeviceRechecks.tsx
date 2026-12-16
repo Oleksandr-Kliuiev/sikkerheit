@@ -4,8 +4,9 @@ import { idempotencyKey, post } from '../api/client';
 import { all, org } from '../api/hooks';
 import type { Device, ScanRequest } from '../api/types';
 import { useI18n } from '../i18n/i18n';
-import { formatDateTime } from '../lib/format';
+import { dot, formatDateTime } from '../lib/format';
 import { ErrorMessage } from './ui';
+import { Whole } from './Whole';
 
 function pending(request?: ScanRequest | null) {
   return request?.state === 'requested' || request?.state === 'delivered';
@@ -62,11 +63,11 @@ export function DeviceRecheckStatus({ status }: { status: ReturnType<typeof useD
   const { t, locale } = useI18n();
   return <>
     <ErrorMessage error={status.query.error} onRetry={() => void status.query.refetch()} />
-    <div aria-live="polite">{status.devices.map(device => {
+    <div className="recheck-status" aria-live="polite">{status.devices.map(device => {
       const r = device.latestScanRequest;
-      return r && <p key={device.id}><strong>{device.displayName}</strong> · {t(`scan.state.${r.state}`)}
-        {r.createdAt && <> · {t('scan.time', { time: formatDateTime(r.createdAt, locale) })}</>}
-        {pending(r) && <> · {t('scan.until', { time: formatDateTime(r.expiresAt, locale) })}</>}</p>;
+      return r && <p key={device.id}><strong><Whole text={device.displayName} /></strong>{dot}{t(`scan.state.${r.state}`)}
+        {r.createdAt && <>{dot}<span className="whole">{t('scan.time', { time: formatDateTime(r.createdAt, locale) })}</span></>}
+        {pending(r) && <>{dot}<span className="whole">{t('scan.until', { time: formatDateTime(r.expiresAt, locale) })}</span></>}</p>;
     })}</div>
   </>;
 }

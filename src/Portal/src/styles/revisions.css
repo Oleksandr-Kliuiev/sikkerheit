@@ -48,16 +48,15 @@
   margin-bottom: 16px;
 }
 
+.revision-fields > .field { margin: 0; }
+
 .revision-choice {
   display: grid;
-  gap: 4px;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
-
-.revision-choice legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
 
 .revision-metrics,
 .revision-items {
@@ -87,6 +86,8 @@
 .revision-bad { color: var(--bad); font-weight: 600; }
 .revision-warn { color: var(--warn); font-weight: 600; }
 .revision-item-title { overflow-wrap: anywhere; }
+.revision-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; min-width: 0; }
+.revision-item-head .button-link { flex: none; margin-block: -6px; margin-inline-end: -6px; }
 
 .revision-item-grid,
 .revision-previous-grid,
@@ -97,9 +98,9 @@
   gap: 12px 16px;
 }
 
-.revision-item-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.revision-item-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 .revision-previous-grid { grid-template-columns: repeat(3, minmax(0, 160px)); }
-.revision-check-grid { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); }
+.revision-check-grid { grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); }
 .revision-recommendation-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 200px); max-width: 880px; }
 
 .revision-item-grid .field,
@@ -140,6 +141,8 @@
 }
 
 .revision-work-row .button-link { min-height: 40px; }
+/* A finished revision is read, not edited: the whole text of each point, numbered as in the report. */
+.revision-work-done { gap: 8px; padding-inline-start: 1.5rem; list-style: decimal; color: var(--ink-2); line-height: 1.6; overflow-wrap: anywhere; }
 
 /* Save and complete stay in reach while the long form scrolls. */
 .revision-bar {
@@ -167,3 +170,7 @@
 @media (max-width: 759px) {
   .revision-bar { bottom: calc(66px + env(safe-area-inset-bottom) + 8px); }
 }
+
+/* A note about the rows stands under them, apart from the button that adds another one. */
+.revision-items:has(+ .help) { margin-bottom: 8px; }
+.revision-items + .help { max-width: 44rem; margin-bottom: 16px; }

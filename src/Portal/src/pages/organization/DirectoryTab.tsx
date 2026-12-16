@@ -5,7 +5,7 @@ import { org } from '../../api/hooks';
 import type { DirectoryAccount, DirectoryAccountList } from '../../api/types';
 import { Badge, Empty, ErrorMessage, Loading, Section } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n';
-import { formatDate, formatDateTime } from '../../lib/format';
+import { dot, formatDate, formatDateTime } from '../../lib/format';
 import { useOrganizationId } from './OrganizationLayout';
 
 type Filter = 'attention' | 'privileged' | 'all';
@@ -64,9 +64,11 @@ export function DirectoryTab() {
             </ul>
             <p className="help">{t('directory.privacy')}</p>
           </Section>
-          <label>{t('ux.search')}<input type="search" value={query} onChange={e => {
-            setQuery(e.target.value); if (e.target.value) setFilter('all');
-          }} /></label>
+          <div className="tool-filters">
+            <label>{t('ux.search')}<input type="search" value={query} onChange={e => {
+              setQuery(e.target.value); if (e.target.value) setFilter('all');
+            }} /></label>
+          </div>
           <div className="directory-filter" role="radiogroup" aria-label={t('directory.filter')}>
             {(['attention', 'privileged', 'all'] as const).map((value) => (
               <label key={value} className="directory-chip">
@@ -85,7 +87,7 @@ export function DirectoryTab() {
                       <li key={account.id} className="directory-row">
                         <div className="directory-name">
                           <code className="directory-login">{account.name}</code>
-                          <span className="muted small">{account.domain}{account.operatingSystem ? ` · ${account.operatingSystem}` : ''}</span>
+                          <span className="muted small">{account.domain}{account.operatingSystem ? `${dot}${account.operatingSystem}` : ''}</span>
                         </div>
                         <div className="directory-dates">
                           <span>{t('directory.lastLogon')}: {account.lastLogonAt ? formatDate(account.lastLogonAt, locale) : t('directory.never')}</span>

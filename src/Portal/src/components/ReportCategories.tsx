@@ -61,7 +61,9 @@ export function ReportStatusBadge({ status }: { status: WeekReportStatus }) {
   return <span className={'badge badge-' + look.tone + ' badge-icon'}><Icon name={look.icon} />{t(`weekly.state.${status}`)}</span>;
 }
 
-type Choice<T extends string> = { value: T; label: string; count: number };
+/** The count of a choice is unknown until the list has been read: the button then stands without a number. */
+type Choice<T extends string> = { value: T; label: string; count: number | undefined };
+const counted = (label: string, count: number | undefined) => count === undefined ? label : `${label} · ${count}`;
 
 export function ReportFilterOptions<T extends string>({ choices, filter, onChange }: {
   choices: Choice<T>[]; filter: T; onChange: (next: T) => void;
@@ -72,24 +74,24 @@ export function ReportFilterOptions<T extends string>({ choices, filter, onChang
   if (narrow) return <div className="report-filters">
     <select aria-label={label} value={filter} onChange={event => onChange(event.target.value as T)}>
       {choices.map(({ value, label, count }, index) =>
-        <option key={value} value={value}>{index === 0 ? t('reportNav.allStates') : label} · {count}</option>)}
+        <option key={value} value={value}>{counted(index === 0 ? t('reportNav.allStates') : label, count)}</option>)}
     </select>
   </div>;
   return <div className="report-filters" role="group" aria-label={label}>
     {choices.map(({ value, label, count }) =>
       <button type="button" key={value} aria-pressed={filter === value}
-        onClick={() => onChange(value)}>{label} · {count}</button>)}
+        onClick={() => onChange(value)}>{counted(label, count)}</button>)}
   </div>;
 }
 
 export function ReportFilters({ statuses, filter, onChange }: {
-  statuses: WeekReportStatus[]; filter: ReportFilter; onChange: (next: ReportFilter) => void;
+  statuses: WeekReportStatus[] | undefined; filter: ReportFilter; onChange: (next: ReportFilter) => void;
 }) {
   const { t } = useI18n();
   const values: ReportFilter[] = ['', 'attention', ...reportStates];
   const choices = values.map(value => ({
     value,
-    count: statuses.filter(status => matchesReportStatus(status, value)).length,
+    count: statuses?.filter(status => matchesReportStatus(status, value)).length,
     label: t(!value ? 'common.all' : value === 'attention' ? 'ux.attention' : 'weekly.state.' + value),
   })).filter(({ value, count }) => count || !value || value === filter || value === 'attention');
   return <ReportFilterOptions choices={choices} filter={filter} onChange={value => onChange(value === filter ? '' : value)} />;

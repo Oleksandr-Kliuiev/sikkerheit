@@ -53,7 +53,7 @@
   letter-spacing: -.035em;
   font-variant-numeric: tabular-nums;
 }
-.terrain-total small { margin-left: 16px; font-size: .5em; color: #a7c6ec; font-weight: 600; }
+.terrain-total small { margin-left: 16px; font-size: max(12px, .5em); color: #a7c6ec; font-weight: 600; }
 .terrain-cta, .terrain-motion, .terrain-pin {
   display: inline-flex;
   justify-content: center;

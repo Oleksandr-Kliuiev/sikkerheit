@@ -1,28 +1,54 @@
-.device-diagnostics { min-width: 0; overflow-wrap: anywhere; }
-.device-diagnostics summary { padding-block: 12px; font-weight: 600; cursor: pointer; }
+/* One section: what the PC reports first, then its disclosures with lines between them. */
+.device-diagnostics { gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.device-diagnostics > h3 + .help { margin-top: -8px; }
+.device-diagnostics > details + details { margin-top: -12px; }
+.device-diagnostics > details[open]:not(:last-child) { padding-bottom: 14px; }
+.device-check-review > .device-diagnostics { margin-bottom: 12px; }
+.device-check-review > .device-diagnostics:has(> details:last-child:not([open])) { margin-bottom: calc(12px - var(--summary-pad)); }
 .device-diagnostics details, .device-diagnostics li + li, .device-diagnostics dl > div + div { border-top: 1px solid var(--line); }
 .device-diagnostics :is(ul, ol, dl) { padding: 0; margin: 0; list-style: none; }
 .device-diagnostics :is(ul, ol) { max-height: min(55dvh, 34rem); overflow: auto; }
+.device-diagnostics details > :not(summary) + * { margin-top: 12px; }
+.device-diagnostics details > p + p { margin-top: 4px; }
 .device-diagnostics li, .device-diagnostics dl > div { padding-block: 10px; }
+.device-diagnostics :is(li, dl > div):first-child { padding-top: 0; }
+.device-diagnostics :is(li, dl > div):last-child { padding-bottom: 0; }
+.device-diagnostics .message ul { max-height: none; margin-top: 4px; overflow: visible; }
+.device-diagnostics .message li { padding: 0; border: 0; }
 .device-diagnostics li > div { margin-top: 4px; }
 .device-diagnostics :is(dt, time, small) { color: var(--ink-2); font-size: var(--text-label); }
 .device-diagnostics dl > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; }
 .device-diagnostics dd { font-weight: 600; margin: 0; }
+/* On a phone every value stands under its name: beside it only where both happen to fit, the values would jump. */
+@media (max-width: 599px) { .device-diagnostics dl > div { display: grid; gap: 2px; } }
+.device-diagnostics li > div:has(> .badge) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .device-diagnostics label, .device-diagnostics input { display: block; width: 100%; }
-.device-disk meter { display: block; width: 100%; margin-block: 6px; }
+.device-diagnostics input { margin-top: 5px; }
+/* How much is free, in the colour of the portal: the bar measures, it does not judge. */
+.device-disk meter { display: block; width: 100%; margin-block: 8px; }
+.device-disk meter::-webkit-meter-optimum-value { background: var(--accent); }
+.device-disk meter::-moz-meter-bar { background: var(--accent); }
 .device-disk p { margin: 4px 0; }
 .agent-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 12px; }
-.agent-filter button { border: 1px solid var(--line); border-radius: 8px; background: transparent; padding: 8px 10px; color: inherit; cursor: pointer; min-height: 40px; font: inherit; font-size: var(--text-label); }
-.agent-filter button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-.agent-health { margin-top: 16px; overflow-wrap: anywhere; }
-.agent-health summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
-.agent-health ul { margin: 0 0 14px; padding-inline-start: 18px; }
-.agent-health li, .agent-health p, .care-outlook > div { font-size: var(--text-label); margin-block: 6px; }
-.care-outlook { padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; }
-.timeout-check { margin-top: 10px; border-inline-start: 3px solid var(--line); padding-inline-start: 12px; font-size: var(--text-label); overflow-wrap: anywhere; }
-.timeout-check .actions-row { flex-wrap: wrap; gap: 6px 10px; }
+.agent-filter button { min-height: 36px; padding: 6px 11px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--text-meta); font-weight: 600; cursor: pointer; }
+@media (pointer: coarse) { .agent-filter button { min-height: 44px; } }
+.agent-filter button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+.agent-health { overflow-wrap: anywhere; }
+.agent-health > * + details { margin-top: calc(16px - var(--summary-pad)); }
+.agent-health :is(ul, li, p), .care-outlook > * { margin: 0; }
+.agent-health .facts { margin-bottom: 0; }
+.agent-health :is(li, p), .care-outlook > div { font-size: var(--text-label); }
+.agent-health ul { padding-inline-start: 18px; }
+.agent-health li + li { margin-top: 6px; }
+.agent-health details > :not(summary) + * { margin-top: 12px; }
+.agent-health details > p + p { margin-top: 4px; }
+.agent-health details > :not(summary) + details { margin-top: calc(12px - var(--summary-pad)); }
+.agent-health .care-outlook { display: grid; gap: 6px; padding: 16px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; }
+.timeout-check { margin-top: 12px; border-inline-start: 3px solid var(--line); padding-inline-start: 12px; font-size: var(--text-label); overflow-wrap: anywhere; }
+details > .timeout-history > .timeout-check:first-child { margin-top: 0; }
+.timeout-check .actions-row { flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 0; }
 .timeout-check .actions-row strong { min-width: 0; }
-.timeout-check p { margin-block: 4px; line-height: 1.5; }
+.timeout-check p { margin-block: 4px 0; line-height: 1.5; }
 
 .scan-coverage { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .scan-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--text-label); }
@@ -31,3 +57,6 @@
 .agent-contact .scan-coverage p { margin-top: 5px; line-height: 1.5; }
 .agent-contact .scan-coverage .scan-errors { list-style: none; padding: 0; margin-bottom: 0; }
 .scan-errors li { margin-top: 10px; border-inline-start: 3px solid var(--line); padding-inline-start: 10px; font-size: var(--text-label); }
+.atera-inventory { gap: 12px; }
+.atera-inventory > .actions-row { align-items: center; }
+.atera-inventory > .actions-row > h3, .atera-inventory > :is(ul, p, .facts) { margin: 0; }

@@ -12,7 +12,7 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  padding: 18px 22px;
+  padding: 18px 20px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
@@ -111,8 +111,8 @@
 }
 
 .attention {
-  padding: 18px 14px 10px;
-  min-height: 355px;
+  padding: 18px 12px 10px;
+  min-height: 337px;
   animation: rise var(--t-4) var(--e-in) 140ms backwards;
 }
 
@@ -128,13 +128,21 @@
 .attention-group + .attention-group {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--line);
+}
+
+/* The highlight of a row reaches 8 px past its words; the lines start and end with the words. */
+.attention-group, .attention-list li { position: relative; }
+:is(.attention-group + .attention-group, .attention-list li + li)::before {
+  content: '';
+  position: absolute;
+  inset: 0 8px auto;
+  height: 1px;
+  background: var(--line);
 }
 
 .attention-group h3,
 .drawer-section h3,
 .dialog-drawer .panel h3 {
-  margin: 8px 8px 4px;
   color: var(--muted);
   font-size: var(--text-caption);
   font-weight: 800;
@@ -142,7 +150,7 @@
   text-transform: uppercase;
 }
 
-.attention-list li + li { border-top: 1px solid var(--line); }
+.attention-group h3 { margin: 8px 8px 4px; }
 .attention-list li { animation: rise 380ms var(--e-in) backwards; }
 .attention-toggle, .attention-queue { display: inline-flex; gap: 4px; align-items: center; font-size: var(--text-meta); }
 .attention-toggle .icon, .attention-queue .icon { width: 16px; transition: transform var(--t-3); }
@@ -189,14 +197,14 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
 }
 
 .attention-icon .icon {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
 }
 
 .tone-bad { background: var(--bad-soft); color: var(--bad); }
@@ -249,7 +257,7 @@
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
   gap: 8px;
   margin-bottom: 16px;
 }
@@ -293,6 +301,7 @@
 
 .tile-text {
   display: grid;
+  flex: 1;
   min-width: 0;
 }
 
@@ -310,12 +319,9 @@
 }
 
 .tile-counts {
-  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-caption);
   line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .tiles-ok {
@@ -370,7 +376,7 @@
 @media (max-width: 759px) {
   .overview-header { gap: 6px; margin-bottom: 14px; }
   .page-heading { gap: 6px 12px; }
-  .page-heading .page-sub { font-size: var(--text-caption); padding-left: 12px; }
+  .page-heading .page-sub { flex-basis: 100%; padding: 0; border: 0; font-size: var(--text-caption); }
   .overview-header .freshness { font-size: var(--text-caption); }
   .stats { gap: 8px; margin-block: 12px; }
   .stat { padding: 12px; gap: 6px; border-radius: 13px; }
@@ -380,9 +386,9 @@
   .stat-foot { font-size: var(--text-caption); }
   .beacon { right: 12px; top: 16px; width: 7px; height: 7px; }
   .overview-grid { gap: 12px; }
-  .attention { padding: 14px 8px 6px; }
+  .attention { padding: 14px 6px 6px; }
   .attention-item { gap: 8px; }
-  .attention-icon { width: 28px; height: 28px; }
+  .attention-icon { width: 30px; height: 30px; }
   .attention-meta { font-size: var(--text-caption); }
   .overview-grid h2 { font-size: var(--text-subheading); }
   .attention-group h3 { font-size: var(--text-caption); }
@@ -391,6 +397,21 @@
 @media (max-width: 539px) {
   .overview-header .page-sub { border: 0; padding: 0; }
   .stat { padding: 10px 8px; }
-  .stat-top { font-size: clamp(11px, 3.1vw, 13px); }
+  .stat-top { font-size: clamp(12px, 3.1vw, 13px); }
   .stat-foot { display: none; }
+}
+
+/* A box of the card (nothing to do, still reading, could not read) starts where the heading over it does. */
+.attention > :is(.empty, .message, .loading-status) { margin-inline: 8px; }
+.attention-group > .message { margin: 4px 8px 8px; }
+.overview-trend > .message { margin: 0; }
+.overview-grid + .page-intro { margin-top: 24px; }
+.attention > :is(.empty, .message) + .attention-group { margin-top: 20px; }
+@media (max-width: 759px) {
+  .attention > .empty { margin-bottom: 8px; }
+}
+@media (min-width: 1100px) {
+  .attention:has(> .empty-cairn) { display: flex; flex-direction: column; }
+  .attention > .empty-cairn { flex: 1 0 auto; justify-content: center; }
+  .overview-grid:not(:has(> .overview-trend > .chart-card)) > .attention { min-height: 0; }
 }
