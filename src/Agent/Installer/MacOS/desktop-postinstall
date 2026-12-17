@@ -21,6 +21,21 @@ printf '%s\n' "$loaded" | /usr/bin/awk -v file="$plist" '
 [ "$(/usr/bin/shasum -a 256 "$plist" | /usr/bin/awk '{print $1}')" = '@PLIST_SHA256@' ] || exit 1
 /usr/bin/codesign --verify --deep --strict "$app"
 [ "$(/usr/bin/stat -f %u /dev/console)" = "$uid" ] || exit 0
-/bin/launchctl bootout "$job"
-/bin/launchctl bootstrap "$domain" "$plist"
-/bin/launchctl print "$job" >/dev/null
+# The new payload is already installed. From here on a failed reload only delays
+# the menu app until the next login, so it must not fail the package or its receipts.
+/bin/launchctl bootout "$job" 2>/dev/null || true
+# bootout can return while launchd is still removing the job; bootstrap fails
+# with "Input/output error" until it has gone.
+attempt=0
+while /bin/launchctl print "$job" >/dev/null 2>&1; do
+    [ "$attempt" -lt 30 ] || { echo 'Menu app stop timed out; macOS loads it at the next login.'; exit 0; }
+    /bin/sleep 1
+    attempt=$((attempt + 1))
+done
+attempt=0
+until /bin/launchctl bootstrap "$domain" "$plist"; do
+    [ "$attempt" -lt 3 ] || { echo 'Menu app reload failed; macOS loads it at the next login.'; exit 0; }
+    /bin/sleep 1
+    attempt=$((attempt + 1))
+done
+/bin/launchctl print "$job" >/dev/null 2>&1 || echo 'Menu app job not visible after reload; macOS loads it at the next login.'
