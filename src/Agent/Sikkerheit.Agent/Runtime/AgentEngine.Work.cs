@@ -350,6 +350,12 @@ public sealed partial class AgentEngine
 
     private async Task RunScanAsync(CancellationToken ct)
     {
+        // WIN-034 compares the PC clock with the server time of the last configuration, which is only trusted for two hours.
+        // Check-ins come every few hours and the reference is lost at a restart, so without this many scans had no clock data.
+        // Only an active agent asks: backoff, suspension and blocked states keep their own check-in schedule. The scan
+        // goes ahead either way; without an answer WIN-034 reports temporary_error as before.
+        if (_position.State == AgentState.Active && _configuration!.ActiveCheckIds.Contains("WIN-034") && ClockOffset(Now) is null)
+            await CheckInAsync(ct).ConfigureAwait(false);
         var c = _configuration!;
         var started = Now;
         _scanRetryAfter = started.AddMinutes(5);

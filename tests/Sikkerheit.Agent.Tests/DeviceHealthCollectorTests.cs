@@ -94,6 +94,37 @@ public sealed class DeviceHealthCollectorTests
         Assert.Equal("permission_denied", Assert.Throws<CollectorException>(() => MacHealth.Backups(new(1, ""))).ReasonCode);
     }
 
+    [Fact]
+    public void Denied_Time_Machine_preferences_fall_back_to_tmutil_only_when_no_destination_exists()
+    {
+        var denied = new MacCommandResult(1, "");
+        const string empty = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0"><dict></dict></plist>
+            """;
+        var none = MacHealth.Backups(denied, () => new(0, empty));
+        Assert.True(none.IsCollected);
+        Assert.False(none.Evidence!["configured"]!.GetValue<bool>());
+        Assert.Equal(0, none.Evidence["destinations"]!.GetValue<int>());
+        Assert.Null(none.Evidence["lastSuccessAt"]);
+        Assert.True(MacHealth.Backups(denied, () => Plist("<key>Destinations</key><array></array>")).IsCollected);
+
+        // A configured destination has unreadable snapshot dates: the denial stays visible.
+        var configured = Plist("<key>Destinations</key><array><dict><key>Name</key><string>Disk</string></dict></array>");
+        Assert.Equal("permission_denied", Assert.Throws<CollectorException>(() => MacHealth.Backups(denied, () => configured)).ReasonCode);
+        Assert.Equal("permission_denied", Assert.Throws<CollectorException>(() => MacHealth.Backups(denied, () => new(1, ""))).ReasonCode);
+        Assert.Equal("permission_denied", Assert.Throws<CollectorException>(() => MacHealth.Backups(denied, () => new(0, "not xml"))).ReasonCode);
+        Assert.Equal("permission_denied", Assert.Throws<CollectorException>(
+            () => MacHealth.Backups(denied, () => Plist("<key>Other</key><string>x</string>"))).ReasonCode);
+
+        // Readable preferences are used as before; tmutil is not asked.
+        var asked = false;
+        var readable = MacHealth.Backups(Plist("<key>Destinations</key><array></array>"), () => { asked = true; return new(0, empty); });
+        Assert.False(asked);
+        Assert.False(readable.Evidence!["configured"]!.GetValue<bool>());
+    }
+
     [Fact(Explicit = true)]
     public async Task Native_Mac_health_contract_smoke_without_upload_or_raw_data_in_the_log()
     {

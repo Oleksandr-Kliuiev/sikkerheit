@@ -23,6 +23,7 @@ public sealed class MacCommands : IMacCommands
         ("/usr/sbin/sysctl", "-n\nhw.memsize" or "-n\nhw.logicalcpu" or "-n\nhw.model") or
         ("/usr/bin/plutil", "-convert\nxml1\n-o\n-\n/Library/Preferences/com.apple.TimeMachine.plist" or
             "-convert\nxml1\n-o\n-\n/Library/Preferences/com.apple.SoftwareUpdate.plist") or
+        ("/usr/bin/tmutil", "destinationinfo\n-X") or
         ("/usr/bin/fdesetup", "status") or
         ("/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate") or
         ("/usr/sbin/spctl", "--status") or ("/usr/bin/csrutil", "status") or
