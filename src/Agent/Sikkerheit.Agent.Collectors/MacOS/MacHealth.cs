@@ -63,8 +63,19 @@ internal static class MacHealth
         return CollectorOutcome.Collected(DeviceHealth.Battery(false, null));
     }
 
-    public static CollectorOutcome Backups(MacCommandResult result)
+    /// <summary>
+    /// The Time Machine preferences are protected by privacy controls (TCC): a daemon without Full Disk Access is denied.
+    /// tmutil still answers whether any destination exists, so a Mac without backups reports that instead of a read error.
+    /// With a destination the snapshot dates stay unreadable, and the denial is reported as before.
+    /// </summary>
+    public static CollectorOutcome Backups(MacCommandResult result, Func<MacCommandResult>? destinationInfo = null)
     {
+        if (result.ExitCode != 0 && destinationInfo is not null && NoDestinations(destinationInfo()))
+            return CollectorOutcome.Collected(new()
+            {
+                ["configured"] = false, ["lastSuccessAt"] = null, ["lastFailureAt"] = null,
+                ["destinations"] = 0, ["withoutSnapshot"] = 0, ["oldestSuccessAt"] = null,
+            });
         var destinations = Field(Plist(result), "Destinations");
         if (destinations?.Name != "array") return CollectorOutcome.Unavailable(ReasonCodes.Unsupported);
         var configured = destinations.Elements("dict").ToList();
@@ -78,6 +89,18 @@ internal static class MacHealth
             ["destinations"] = dates.Count, ["withoutSnapshot"] = dates.Count(d => d is null),
             ["oldestSuccessAt"] = Iso.FormatOrNull(dates.Min()),
         });
+    }
+
+    private static bool NoDestinations(MacCommandResult info)
+    {
+        if (info.ExitCode != 0) return false;
+        XElement plist;
+        try { plist = Plist(info); }
+        catch (Exception exception) when (exception is CollectorException or XmlException) { return false; }
+        // Any key other than an empty destination list is not proof that nothing is configured.
+        var keys = plist.Elements("key").Select(k => k.Value).ToArray();
+        return keys.Length == 0 || (keys is ["Destinations"] && Field(plist, "Destinations") is { Name.LocalName: "array" } list
+            && !list.Elements().Any());
     }
 
     public static CollectorOutcome Updates(MacCommandResult result)

@@ -145,6 +145,9 @@ public sealed class EngineFlowTests
     public async Task Sequence_conflict_after_a_restore_of_the_pc_renumbers_the_queue_from_the_last_accepted_sequence()
     {
         using var f = new AgentFixture();
+        // Without WIN-034 no check-in precedes the scan (ClockReferenceTests), so the stale sequence reaches the server.
+        f.Server.ConfigurationOverrides["activeCheckIds"] = new JsonArray(StubCollectors.CheckIds.Where(id => id != "WIN-034")
+            .Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
         await f.EnrolledAsync();
         // The server accepted sequences up to 40 after the checkpoint of the PC; the agent knows only 1.
         var device = f.Server.Devices.Values.Single();

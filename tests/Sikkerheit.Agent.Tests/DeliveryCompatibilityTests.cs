@@ -55,7 +55,10 @@ public sealed class DeliveryCompatibilityTests
         var ids = Contracts.AgentPlatforms.Checks(platform).ToArray();
         using var f = new AgentFixture(() => [.. ids.Select(id => (Collectors.ICollector)new StubCollector(id,
             _ => Collectors.CollectorOutcome.Unavailable(Collectors.ReasonCodes.PermissionDenied)))], platform: platform, version: "0.3.13");
-        f.Server.ConfigurationOverrides["activeCheckIds"] = new JsonArray(ids.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
+        // WIN-034 adds a check-in before a scan without a fresh clock reference (ClockReferenceTests); it would fetch the
+        // corrected limits early. This test is about the retained failure, so the check stays out.
+        f.Server.ConfigurationOverrides["activeCheckIds"] = new JsonArray(ids.Where(id => id != "WIN-034")
+            .Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
         await f.EnrolledAsync();
         var success = f.Engine.LocalStatus().LastScanAt;
         Assert.NotNull(success);
